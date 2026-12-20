@@ -44,23 +44,34 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
   const selectedVideos = recordedVideos.filter(item => selectedVideoIds.includes(item.id))
   const hasExportSelection = selectedVideos.length > 0 || (includeClientSummary && hasSummary)
   const reportService = useReportService()
-  const services = useContext(PortalData)?.services
-  const direct = role === 'owner' || role === 'trainer'
-  const selection = { kind: 'session', targetId: session.id, purchaseId: session.packageId, includeSummary: includeClientSummary, videoIds: selectedVideos.map(item => item.id) }
+  const portal = useContext(PortalData)
+  const services = portal?.services
+  const admin = role === 'admin'
+  const attach = Boolean(loadRecording || services?.prepareReportSharing)
+  const withVideos = attach && selectedVideos.length > 0
+  const selection = {
+    kind: 'session', targetId: session.id, purchaseId: session.packageId, includeSummary: includeClientSummary,
+    videoIds: selectedVideos.map(item => item.id),
+    ...(admin && withVideos && services?.prepareReportSharing && { recordingVersion: session.version }),
+  }
   const prepare = useCallback(async ({ selection, input }) => {
-    // Only Owner/Trainer authorization is read-only. Admin approval always needs an explicit action.
-    const reviewed = direct && services?.prepareReportSharing
-      ? (await services.prepareReportSharing({ ...selection, background: true })).inputs : input
-    try { return await reportService.sessionFile(reviewed) }
+    // Opening an Admin dialog can check access but must never submit a request.
+    const reviewed = services?.prepareReportSharing && (!admin || selection.recordingVersion)
+      ? await services.prepareReportSharing({ ...selection, background: true }) : null
+    try {
+      const pdf = await reportService.sessionFile(reviewed?.inputs ?? input)
+      return { pdf, direct: !admin || reviewed?.directRecordingShare === true }
+    }
     catch (error) { throw new Error('Could not prepare the session PDF. ' + error.message, { cause: error }) }
-  }, [direct, services, reportService])
+  }, [admin, services, reportService])
   const input = { client, session, summary: includeClientSummary ? displayedSummary : '', videos: selectedVideos }
   const report = usePreparedReport(prepare, { selection, input }, hasExportSelection)
   const sharing = useReportSharing(selection, input, reportService.sessionFile)
-  const file = sharing.file ?? report.file
-  const attach = direct && Boolean(loadRecording || services?.prepareReportSharing)
-  const attachments = useSessionAttachments(attach ? selectedVideos.map((item, i) => ({ ...item, number: i + 1 })) : [], loadRecording)
-  const withVideos = attach && selectedVideos.length > 0
+  const file = sharing.file ?? report.file?.pdf
+  const demoBlocked = admin && !sharing.enabled && portal?.snapshot?.user?.approvalNeeded?.sessionPdfSharing
+  const authorized = sharing.enabled ? !admin || Boolean(report.file?.direct || sharing.file) : !demoBlocked
+  const includeFiles = withVideos && authorized
+  const attachments = useSessionAttachments(includeFiles ? selectedVideos.map((item, i) => ({ ...item, number: i + 1 })) : [], loadRecording)
   const error = report.error || attachments.error
   const busy = saving || sharing.busy || packing
   const preparing = !error && (report.preparing || attachments.preparing)
@@ -73,7 +84,8 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
       return
     }
     if (!file) return
-    if (!direct && sharing.enabled && !sharing.file) return sharing.authorize(sharing.retry)
+    if (!authorized) return sharing.authorize(sharing.retry)
+    if (withVideos && attachments.files.length !== selectedVideos.length) return
     const expired = expiredVideo(attachments.files)
     if (expired) { setShareError(expired); return }
     setShareError('')
@@ -91,7 +103,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
   const download = async () => {
     if (busy || preparing || error || !file || !checkTrainingDate()) return
     try {
-      if (!withVideos) { reportService.download(file);setShareError('');return }
+      if (!includeFiles) { reportService.download(file);setShareError('');return }
       const clips = attachments.files
       if (expiredVideo(clips) || clips.length!==selectedVideos.length) throw Error('The selected videos are unavailable.')
       setPacking(true)
@@ -111,9 +123,9 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
       preparingLabel={preparing ? 'Preparing' : null}
       confirmIcon={!error && !sharing.pending && <ControlIcon name="share" />}
       confirmLabel={error ? 'Retry' : sharing.pending ? 'Check Approval' : withVideos ? 'Share files' : 'Share PDF'}
-      confirmDisabled={busy || Boolean(dateError) || !hasExportSelection || (!file && !error)}
+      confirmDisabled={demoBlocked || busy || preparing || Boolean(dateError) || !hasExportSelection || (!file && !error)}
       cancelLabel={null}
-      secondaryAction={<button type="button" className="secondary-button" disabled={busy || preparing || Boolean(error) || !file || !hasExportSelection || Boolean(dateError)} onClick={download}>{packing ? <span className="saving-spinner"/> : <ControlIcon name="import" />} {withVideos ? "Download ZIP" : "Download PDF"}</button>}
+      secondaryAction={<button type="button" className="secondary-button" disabled={busy || preparing || Boolean(error) || !file || !hasExportSelection || Boolean(dateError)} onClick={download}>{packing ? <span className="saving-spinner"/> : <ControlIcon name="import" />} {includeFiles ? "Download ZIP" : "Download PDF"}</button>}
       onCancel={close}
       onConfirm={exportSummary}
     >
@@ -149,6 +161,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
       </fieldset>}
       {!hasExportSelection && <p className="muted" role="status">{hasSummary || recordedVideos.length
         ? 'Select something to include in the PDF.' : 'There is no summary or video to export yet.'}</p>}
+      {demoBlocked && <p role="status">Owner approval is required. Use the staff portal to request it.</p>}
       {error && <FailureFeedback error={error} />}
       {sharing.message && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
       {shareError && <FailureFeedback error={shareError} />}

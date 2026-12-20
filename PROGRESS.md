@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 20 December 2026, 15:06 SGT*
+*Documentation review · 20 December 2026, 18:39 SGT*
 
 ## Current work
 
-[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. Focused local checks passed on the task branch. Full GitHub CI, merge and deployment remain open.
+[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. [Admin session sharing](docs/journey.md#admin-session-sharing) extends the existing permission to selected recordings and ZIP download. Deploy the API and UI together and verify [UAT-051](docs/uat/admin.md) on a device. Focused local checks passed on the task branch. Full GitHub CI, merge and deployment remain open.
 
 ## Developer deployment
 

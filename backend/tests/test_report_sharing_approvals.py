@@ -10,6 +10,7 @@ from tests.test_admin_api import invitations as invitations
 from tests.test_admin_approvals import decision
 from tests.test_admin_approvals import identities as identities
 from tests.test_admin_domain_approvals import enable
+from tests.test_session_media_api import recording as recording
 from tests.test_session_summaries_api import review, save
 from tests.test_staff_api import api as api
 
@@ -200,4 +201,53 @@ def test_progress_sharing_uses_its_separate_policy_and_rechecks_signed_measureme
         == 200
     )
     use("admin")
+    assert api.get(f"/api/report-sharing/{key}").status_code == 409
+
+
+def test_admin_recordings_bind_current_files_separately_from_caption_approval(
+    api, graph, identities, recording
+):
+    from tests.test_session_media_api import publish
+
+    _, item, _ = recording
+    _, use = identities
+    use("owner")
+    _, clip = publish(api, graph, item)
+    captions = {**selection(graph), "videoIds": [str(item)]}
+    files = {**captions, "recordingVersion": clip["version"]}
+
+    def preview(payload):
+        return api.post(
+            "/api/report-sharing/review",
+            headers={"Idempotency-Key": str(uuid4())},
+            json=payload,
+        )
+
+    use("admin")
+    direct = preview(files)
+    assert direct.status_code == 200, direct.text
+    assert direct.json()["directRecordingShare"] is True
+    assert api.get("/api/admin-requests").json() == []
+    enable(api, identities, "sessionPdfSharing")
+    reviewed = preview(files).json()
+    assert reviewed["directRecordingShare"] is False
+    assert reviewed["expected"] != preview(captions).json()["expected"]
+    assert api.get("/api/admin-requests").json() == []
+    key = uuid4()
+    result = api.post(
+        "/api/report-sharing",
+        json={**files, "expected": reviewed["expected"], "at": "2026-11-01T00:00:00Z"},
+        headers={"Idempotency-Key": str(key)},
+    )
+    assert result.status_code == 202, result.text
+    proposal = api.get("/api/admin-requests").json()[0]
+    assert proposal["body"]["review"]["proposed"]["inputs"]["recordingVersion"] == clip["version"]
+    use("owner")
+    assert decision(api, proposal).status_code == 200
+    use("admin")
+    assert api.get(f"/api/report-sharing/{key}").json()["inputs"] == reviewed["inputs"]
+    use("owner")
+    publish(api, graph, item)
+    use("admin")
+    assert preview(files).status_code == 409
     assert api.get(f"/api/report-sharing/{key}").status_code == 409

@@ -4838,6 +4838,18 @@
             "title": "Purchaseid",
             "type": "string"
           },
+          "recordingVersion": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordingversion"
+          },
           "targetId": {
             "format": "uuid",
             "title": "Targetid",
@@ -11257,6 +11269,17 @@
       "ReportReview": {
         "additionalProperties": false,
         "properties": {
+          "directRecordingShare": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directrecordingshare"
+          },
           "expected": {
             "title": "Expected",
             "type": "string"
@@ -11303,6 +11326,18 @@
             "format": "uuid",
             "title": "Purchaseid",
             "type": "string"
+          },
+          "recordingVersion": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordingversion"
           },
           "targetId": {
             "format": "uuid",
@@ -13508,6 +13543,18 @@
             "format": "uuid",
             "title": "Purchaseid",
             "type": "string"
+          },
+          "recordingVersion": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recordingversion"
           },
           "targetId": {
             "format": "uuid",

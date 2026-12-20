@@ -90,6 +90,8 @@ def notify_proposal(session, principal, proposal):
         "exerciseLibrary": "Exercise library change",
         "content": "Content change",
     }.get(proposal.area, "Admin change")
+    if proposal.operation == "report.session" and proposal.body["body"].get("recordingVersion"):
+        subject = "Session PDF and recording sharing"
     status = "awaiting review" if pending else proposal.status
     action = "Requested" if pending else proposal.status.capitalize()
     notice = Message(

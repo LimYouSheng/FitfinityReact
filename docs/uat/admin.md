@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 18 December 2026, 11:29 SGT*
+*Documentation review · 20 December 2026, 18:33 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -94,7 +94,7 @@ Trainer A requires approval for schedule changes; Trainer B has the permitted ap
 | UAT-048 | As the assigned Trainer, choose late/no-show in Trainer Sign, sign and select Complete Session. Edit and save Personal Notes, reload and check Completed and No-show. Review the automatic client summary with a planned exercise and no manually saved summary. Have the authorized sharer inspect the PDF. Open the trainer eye, check the reason and timestamp, then use Correct in the client row. Cancel once, reopen and save the client signature. Try changing it back to no-show. | No second trainer signature or completion prompt appears. Only Completed remains. The original trainer eye shows unchanged ink and time, the original reason and correction time. The client eye shows only client evidence. One credit is used overall. Saved comments and existing results survive correction and fresh sign-in. Both acknowledgement records remain in history. The no-show summary and PDF omit duration and planned exercises. The corrected preview and PDF reflect attendance. Saved custom text survives either state. Where mail is enabled, verify one balance receipt and one correction receipt explaining there was no additional debit. The reverse correction is blocked. | | |
 | UAT-049 | Complete a session leaving two credits. Repeat with two sessions purchased and one left, then one purchased and none left. Refresh, correct a no-show and test another usable purchase. | One reminder per eligible package reaches the package Trainer and authorized staff. Creation and correction add none. Another usable purchase suppresses the follow-up. | | |
 | UAT-050 | Open a completed/cancelled cover session and inactive client/package. Try changing results, summary, completion, schedule and recording. | Permitted history is visible, but restricted changes are blocked. Cover-session access does not expose the whole client profile or progress. | | |
-| UAT-051 | Export a session PDF with captions and the optional summary. Verify that no recording file is attached. Clear every item and check both export buttons. | Download needs no approval. When session-PDF sharing requires approval, request it, wait for the Owner, then check and explicitly tap Share PDF; approval alone sends nothing. PDF includes only selected content. With no content selected, both export actions are disabled. Captions do not include video files or claim a WhatsApp message was sent. | | |
+| UAT-051 | With Share session PDFs and recordings enabled, open a session with three saved recordings. Share all, deselect one, inspect the ZIP, then try PDF alone and an empty selection. Repeat with the permission unchecked. Replace one recording after approval and try the old request. | One handoff contains the PDF and the selected, playable recordings in plan order. Empty selection disables export. Opening creates no request. A supervised Admin may download the PDF, but needs approval for the exact files before ZIP or sharing. A replaced clip requires fresh review. Approval never launches device sharing. | | |
 
 ## Client, Trainer and purchase lifecycle
 

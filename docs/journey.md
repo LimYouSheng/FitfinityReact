@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 20 December 2026, 15:06 SGT*
+*Last updated · 20 December 2026, 18:39 SGT*
+
+## Admin session sharing
+
+20 December 2026, 18:39 SGT
+
+The session page withheld the recording loader from Admins and the export dialog treated their selection as PDF captions only. The existing **Share session PDFs and recordings** permission keeps its stored key and current checkbox values. Existing direct access now includes the selected files in one share or ZIP. Supervised sharing requires Owner approval for the exact selection and session version. Previous caption approvals cannot authorize attachments. The demo directs supervised Admins to the staff portal for approval.
+
+Two initial export cases reproduced the missing Admin attachments. Focused checks passed locally across 106 frontend cases, 33 backend and contract cases, and 24 dark and light permission screens on phone, iPad and desktop. The reviewed label change affected two views in each theme across the three sizes. The comparison thresholds are unchanged. Full GitHub CI, deployment and physical file sharing remain unverified.
 
 ## Client intake and recording confirmation
 

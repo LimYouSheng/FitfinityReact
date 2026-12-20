@@ -223,6 +223,7 @@ export async function directory(ui) {
     await expect(danger.getByRole('checkbox', { name: /^Reset Trainer Authenticators/ })).toBeDisabled()
     await expect(danger.getByText('Edit individual permissions on Trainer profiles.', { exact: true })).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Change Trainer assignments', exact: true })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Share session PDFs and recordings', exact: true })).toBeChecked()
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(15)
     await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(6)
   }

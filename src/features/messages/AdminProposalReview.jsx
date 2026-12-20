@@ -49,7 +49,8 @@ function ReportPreview({ report }) {
 }
 export default function AdminProposalReview({ proposal, services }) {
   if (!reviewableOperation(proposal)) return null
-  return <article><h3>{OPERATIONS[proposal.operation]}</h3>
+  return <article><h3>{proposal.operation === 'report.session' && proposal.body.body.recordingVersion
+    ? 'Share session PDF and recordings' : OPERATIONS[proposal.operation]}</h3>
     {proposal.body.review.subject && <p>{proposal.body.review.subject}</p>}
     <h4>Requested change</h4><Fields value={proposal.body.review.proposed ?? proposal.body.body} />
     {proposal.operation.startsWith('report.') && <ReportPreview report={proposal.body.review.proposed} />}

@@ -13,7 +13,7 @@ export const DEFAULT_PERMISSION_GROUPS = [
     ['sessionAcknowledgement', 'Acknowledge sessions'],
   ]],
   ['Packages', [['packageCatalogue', 'Manage the package catalogue'], ['clientPackages', 'Add or manage purchased packages']]],
-  ['Sharing', [['progressReportSharing', 'Share progress reports'], ['sessionPdfSharing', 'Share session PDFs']]],
+  ['Sharing', [['progressReportSharing', 'Share progress reports'], ['sessionPdfSharing', 'Share session PDFs and recordings']]],
 ]
 
 export const LIBRARY_CONTENT_FIELDS = [['exerciseLibrary', 'Manage the Exercise Library'], ['content', 'Manage content']]

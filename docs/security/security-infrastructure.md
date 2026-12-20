@@ -1,6 +1,6 @@
 # Security infrastructure
 
-*Documentation review · 18 December 2026, 11:29 SGT*
+*Documentation review · 20 December 2026, 18:33 SGT*
 
 The owner-journey candidate retains the configured server session lifetime, revocation, role and CSRF checks. A cryptographically valid expired access token is distinguished from an invalid token so the browser can refresh a still-valid session. A busy refresh permits a later attempt; uncertain refresh failures retain the existing block. The single-job release uses the existing dedicated OIDC roles, not a merged broad role, and still requires protected-environment approval and exact-source CI/CodeQL. No new IAM, Cognito, clinical storage or email activation is included.
 
@@ -152,7 +152,7 @@ Cognito and S3 effects do not share a PostgreSQL transaction. Email-change reser
 
 [Media storage](../../backend/app/media_storage.py) serves private library assets and recordings through scoped, short-lived signed operations. Publishing metadata requires verification of stored size/type/checksum and current permission/version. Reads recheck attachment scope; cleanup respects active leases, references, fixed recording expiry and permitted package-deletion Undo holds. The library approval flow additionally keeps pending uploads out of the published catalogue, restricts review leases to the Owner/originating Admin, and checks proposal visibility again after download. Closing a proposal denies new review reads; existing signed URLs remain bounded by their original short lease. Pending review holds bytes from abandoned-upload cleanup without extending upload access. A signed URL is temporary delegated access, not proof of identity; avoid exporting it into logs or public content.
 
-The session export dialog verifies asset identity, session version, size, type, hash and expiry before offering selected recordings for native sharing. A successful browser handoff cannot establish which recipient received a copy. The device and receiving application control files after handoff. Admin authorization covers a PDF only.
+The session export dialog verifies asset identity, session version, size, type, hash and expiry before offering selected recordings for native sharing. A successful browser handoff cannot establish which recipient received a copy. The device and receiving application control files after handoff. The existing Admin session sharing permission covers the PDF and selected recordings. Approval binds the recording selection and session version. Prior caption-only approvals cannot authorize files. Playback access is independent of the export controls.
 
 Media is default-disabled until an authorized release supplies an existing private bucket, runtime IAM and reviewed CORS. Local RustFS tests prove real object IO and application controls, not AWS S3 permissions or a deployed lifecycle policy. Transcoding, captions, malware/content scanning and scheduled worker acceptance remain future work. MIME/checksum validation is not malware detection.
 
