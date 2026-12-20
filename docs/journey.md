@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 07:12 SGT*
+*Last updated · 21 December 2026, 07:33 SGT*
+
+## Trainer deactivation return after saving
+
+21 December 2026, 07:33 SGT
+
+All three browser profiles in [the first PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50693287035) stayed on the Trainer profile after deactivation. The demo navigates at the end of its successful command, before the closing dialog unmounts. [Navigation](../src/hooks/useAppNavigation.js) now distinguishes that transition from an unsolicited message shortcut or a history gesture. The [browser regression](../tests/trainer-deactivation.spec.js) taps outside after selecting the replacement, then verifies the selection, directory return, inactive account and persisted assignments. The navigation unit check verifies that a message shortcut cannot interrupt a modal holding local choices. All 65 focused unit checks and 18 browser cases passed on the correction.
 
 ## Popup draft protection and Owner save verification
 

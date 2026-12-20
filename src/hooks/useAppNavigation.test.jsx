@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../components/EditGuardProvider.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import useAppNavigation from './useAppNavigation.js'
 
 function Harness() {
@@ -175,11 +176,21 @@ it('ignores an old page state setter after navigation and keeps rapid Back click
   let navigation
   function Page() {
     navigation = useAppNavigation('owner')
-    return <output>{navigation.path}</output>
+    return <><output>{navigation.path}</output>
+      <ConfirmDialog open={navigation.path === 'trainers/t1'} explicitClose title="Reassign sessions"
+        onConfirm={() => navigation.navigate('trainers', { replace: true })} />
+    </>
   }
   render(<ActionConfirmationProvider><EditGuardProvider><Page /></EditGuardProvider></ActionConfirmationProvider>)
   const previous = navigation.pageState
-  await act(async () => { await navigation.navigate('trainers') })
+  await act(async () => { await navigation.navigate('trainers/t1') })
+  // Banner shortcuts cannot discard local choices. The explicit completion
+  // must still replace this entry before the dialog unmounts.
+  await act(async () => { expect(await navigation.navigate('messages', { messageId: 'receipt' })).toBe(false) })
+  expect(location.hash).toBe('#/trainers/t1')
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm' })) })
+  expect(location.hash).toBe('#/trainers')
+  expect(screen.queryByRole('dialog')).toBeNull()
   await act(async () => { previous.setValue('pagination', { page: 9 }) })
   expect(history.state.fitfinityPageState).toBeUndefined()
   await act(async () => { await navigation.navigate('sessions') })

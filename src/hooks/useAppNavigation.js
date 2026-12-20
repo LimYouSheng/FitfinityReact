@@ -251,10 +251,12 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
       window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: cleanPath(next), reselect: true } }))
       return Promise.resolve(false)
     }
-    // A saved banner can outlive the editor that issued it. Check the draft
-    // active at the moment of the press, including any newly started edit.
-    if (holdsDialog(live.current.activeEdit)) return Promise.resolve(false)
-    return live.current.guardNavigation(() => write(next, options))
+    // Banner links remain interactive above a modal. Protect them even when
+    // the draft is local. A completed command may navigate before React
+    // unmounts its dialog, so the mounted layer alone cannot block that write.
+    const { activeEdit, guardNavigation } = live.current
+    if ((activeEdit || options.messageId) && holdsDialog(activeEdit)) return Promise.resolve(false)
+    return guardNavigation(() => write(next, options))
   }, [write])
 
   const goBack = useCallback(fallback => {

@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 07:12 SGT*
+*Documentation review · 21 December 2026, 07:33 SGT*
 
 ## Current work
 
-[PR #246](https://github.com/LimYouSheng/FitfinityReact/pull/246) merged at `a52daea3`. [Popup draft protection and Owner save verification](docs/journey.md#popup-draft-protection-and-owner-save-verification) addresses the iPad report and the subsequent main walkthrough failure. Check [BR-051](docs/business-rules.md#br-051) for which dialogs require explicit dismissal. Verify the combined PR in GitHub, including both Oracle themes, the regression screenshots and all three master journeys. Run the [physical popup checks](docs/uat/owner.md#owner-and-trainer-walkthrough) on the deployed version. Deployment remains separate.
+[PR #246](https://github.com/LimYouSheng/FitfinityReact/pull/246) merged at `a52daea3`. [Popup draft protection and Owner save verification](docs/journey.md#popup-draft-protection-and-owner-save-verification) addresses the iPad report and the subsequent main walkthrough failure. Check [BR-051](docs/business-rules.md#br-051) for which dialogs require explicit dismissal. Verify the updated [PR #247](https://github.com/LimYouSheng/FitfinityReact/pull/247) in GitHub, including both Oracle themes, the regression screenshots and all three master journeys. Run the [physical popup checks](docs/uat/owner.md#owner-and-trainer-walkthrough) on the deployed version. Deployment remains separate.
 
 ## Developer deployment
 
