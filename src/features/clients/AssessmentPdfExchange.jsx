@@ -95,7 +95,7 @@ export default function AssessmentPdfExchange({ person, definition, services, di
       </div>
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
-    {state?.mode === 'import' && <ConfirmDialog open title={`Import forms · ${person.name}`}
+    {state?.mode === 'import' && <ConfirmDialog explicitClose open title={`Import forms · ${person.name}`}
       busyLabel={action === 'save' && 'Saving'} confirmLabel={state.uncertain ? 'Check Original Import' : 'Import'}
       confirmDisabled={busy || disabled || state.preview?.rows.some(row => row.status === 'blocked')}
       cancelDisabled={busy} onConfirm={save} onCancel={close}>

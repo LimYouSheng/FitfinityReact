@@ -114,7 +114,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       onClose()
     } finally { closing.current = false }
   }
-  useSwipeBack({ enabled: true, onBack: close, surface: '.assessment-dialog', routeKey: definition.id })
+  useSwipeBack({ enabled: Boolean(readOnly), onBack: close, surface: '.assessment-dialog', routeKey: definition.id })
   const save = (completed = true) => {
     if (pendingSave.current || blocked) return
     const validation = uncertain ? {} : assessmentErrors(definition.id, draft, { completed })
@@ -151,7 +151,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     return v!=null && String(v).trim()!==''
   }).length
   const progress=fields.length ? filled*100/fields.length : 0
-  return <ConfirmDialog open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : uncertain ? 'Check Assessment Save' : 'Complete'} confirmDisabled={saving || blocked}
+  return <ConfirmDialog explicitClose={!readOnly} open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : uncertain ? 'Check Assessment Save' : 'Complete'} confirmDisabled={saving || blocked}
     progress={<div className="form-progress" role="progressbar" aria-label="Form progress" aria-valuenow={Math.round(progress)}>
       <div style={{width:progress+'%'}} />
     </div>}
@@ -159,7 +159,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     headerActions={fileActions?.(saving || uncertain)}
     draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || uncertain || blocked} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
     cancelLabel={readOnly ? (onEditFilled ? null : 'Close') : 'Cancel'} hideConfirm={readOnly && !onEditFilled} onConfirm={onEditFilled ?? (() => save())} onCancel={close}
-    onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
+    onKeyDown={event => { if (readOnly && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">
       {errors.save && <FailureFeedback error={errors.save} />}
       {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert" tabIndex={-1}>{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}

@@ -29,7 +29,7 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
   const allAssigned = remaining.every(session => replacementOptions.get(session.id).some(item => item.id === replacements[session.id]))
 
   return (
-    <ConfirmDialog
+    <ConfirmDialog explicitClose={remaining.length > 0}
       open={deactivateOpen}
       title={`Deactivate ${trainer.name}?`}
       busyLabel={busy && 'Checking'} confirmLabel={uncertain ? 'Check Deactivation' : 'Deactivate Trainer'}

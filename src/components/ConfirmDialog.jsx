@@ -3,7 +3,7 @@ import { ConfirmationRefreshing } from '../hooks/useDialogReturn.js'
 import CreateLabel from './CreateLabel.jsx'
 import BusyLabel from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
-import ModalPortal from './ModalPortal.jsx'
+import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
 
 // Keep confirmation controls compact without losing their full accessible action names.
 const compactLabels = {
@@ -14,6 +14,12 @@ const compactLabels = {
   'Check original change': 'Check Change',
   'Check original copy': 'Check Copy',
   'Check Account Setup': 'Check Setup',
+}
+
+// Creation drafts have one exit control. Field pickers and step navigation
+// can consume Escape or Back without also requesting a discard.
+export function CreationDialog(props) {
+  return <ConfirmDialog hideConfirm cancelLabel={null} {...props} explicitClose creation />
 }
 
 export default function ConfirmDialog(props) {
@@ -44,19 +50,20 @@ function DialogContents({
   cancelDisabled = false,
   confirmForm,
   hideConfirm = false,
+  explicitClose = false,
+  creation = false,
   onConfirm,
   onCancel,
   className = '',
   onKeyDown,
 }) {
+  const dismiss = useBackdropDismiss(explicitClose || cancelDisabled || busyLabel ? null : onCancel)
   if (!open) return null
   const creating = ['Create Trainer', 'Create Client'].includes(confirmLabel)
 
   return (
     <ModalPortal blocking={blocking} committing={Boolean(busyLabel)}>
-      <div className="modal-backdrop" role="presentation" onMouseDown={event => {
-        if (!cancelDisabled && !busyLabel && event.target === event.currentTarget) onCancel?.()
-      }}>
+      <div className="modal-backdrop" role="presentation" data-explicit-close={explicitClose ? (creation ? 'creation' : 'editor') : undefined} {...dismiss}>
         <section className={`modal-card${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
           <div className="modal-head">
             {formStatus ? <div className="assessment-heading"><h2>{title}</h2>{formStatus}</div> : <h2>{title}</h2>}{headerActions}

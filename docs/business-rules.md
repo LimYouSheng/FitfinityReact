@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 20 December 2026, 22:05 SGT*
+*Documentation review · 21 December 2026, 07:02 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -290,6 +290,10 @@ Keep the selection editable during preparation. Verify each recording and its ex
 <a id="br-051"></a>
 
 **BR-051** — **Navigation, calendar and controls.** One owner manages account-scoped history, edit guards, confirmations and modals. Tabs, filters, pagination, scroll and selected charts survive Back/Forward/reload; drafts stay local and guarded. Async results cannot update another account or route. Dashboard is a standalone first navigation item for every role; the remaining categories start collapsed and allow one expanded category. Sessions initially show nearest Upcoming; All orders date/start descending with stable ID ties. Open sessions have no chronological number. Weekly is the default. It starts today and spans seven consecutive days. The arrows move seven days. By default the filter shows only the sliders. Opening it reveals the date picker and Weekly or Monthly choices. The filter shows one selected period, such as 2–8 Sept 2026 or Sept 2026, even when closed. Reset to today in the picker returns to the rolling seven-day view and clears the label. Weekly shows daily counts for operations staff and individual appointments for trainers. Both use the same monthly count grid. Selecting a booked date opens a role-scoped session list. Monthly uses actual dates with Monday alignment and blank outside cells. Empty dates have no count or focus action. Day routes preserve calendar context and role scope.
+
+**Protecting popup drafts.** In Add Client, Add Trainer, Add Admin and Add Package on a client profile, only **X** offers **Leave without saving?** for a changed draft. **Stay** preserves all steps. **Leave** discards the draft. A wizard’s Back button changes steps. A browser history gesture within the portal keeps the edited popup on its current step. A blank creation form can return without a warning. Package template setup is a separate page.
+
+Keep editable health forms, PDF import reviews, Client and Trainer signing, editable exercise video dialogs, permanent Trainer reassignment, Trainer deactivation with replacement choices and client or package reactivation open during field changes, outside taps, Escape and in-app history gestures. Use the visible close, cancel or action controls. Existing save locks and confirmation rules still apply. A picker may close independently. Read-only previews, message and calendar details and ordinary confirmations still allow deliberate outside clicks. A gesture starting inside a popup cannot dismiss it by ending outside.
 
 Each dashboard greets the signed-in person by name. Trainer Profile shows the role. The sidebar omits the persistent role label. List headings show the filtered total across pages when available. Messages shows unread counts and Renewals shows follow-ups. Creation actions sit above the list, separate from filters. Panel and popup corners are square. Pencil and bin controls use the same 32px square and grayscale treatment. Page and row checkboxes in selectable lists sit inside the row highlight. Trainer rates align with the first two columns of General Information. The Add qualification control stays above the fields, which fill two columns from left to right. Exercise Details and its add control share the same height.
 

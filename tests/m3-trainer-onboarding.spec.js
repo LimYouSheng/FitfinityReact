@@ -1,3 +1,4 @@
+import { checkCreationDraft } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
 import { expectRequiredFieldHighlights, fillClientRequiredFields, expect, test, selectDemoIdentity } from './fixtures.js'
@@ -253,10 +254,11 @@ test('M3 duplicate trainer email leaves the draft recoverable and writes nothing
   expect(await saved(page, 'marcus@fitfinity.sg')).toEqual(original)
 })
 
-test('M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trainers', async ({ page }) => {
+test('M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trainers', async ({ page, hasTouch }) => {
   await page.goto('/#/trainers')
   await page.getByRole('button', { name: 'Add Trainer', exact: true }).click()
   await page.getByLabel('Trainer name', { exact: true }).fill('Keep Trainer Draft')
+  await checkCreationDraft(page, hasTouch, page.getByLabel('Trainer name', { exact: true }), 'Keep Trainer Draft')
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })
   await expect(dialog).toBeVisible()

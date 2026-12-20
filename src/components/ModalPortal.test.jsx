@@ -57,6 +57,12 @@ it('isolates nested confirmations and restores the parent modal without releasin
   renderHarness()
   await user.click(screen.getByRole('button', { name: 'Open review' }))
   const review = screen.getByRole('dialog', { name: 'Review', exact: true })
+  const shade = review.closest('.modal-backdrop')
+  // A press can move off a control before the browser delivers the click.
+  fireEvent.pointerDown(review, { isPrimary: true, button: 0 })
+  fireEvent.mouseDown(shade)
+  fireEvent.click(shade)
+  expect(review).toBeVisible()
   const next = within(review).getByRole('button', { name: 'Next' })
   await user.click(next)
   const confirmation = screen.getByRole('dialog', { name: 'Confirm review', exact: true })

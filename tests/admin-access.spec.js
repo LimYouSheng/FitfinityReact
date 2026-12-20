@@ -1,3 +1,4 @@
+import { checkCreationDraft } from './dialog-dismissal.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { expect, test as demoTest, selectDemoIdentity, waitForPortal, expandSidebarSection } from './fixtures.js'
 import { test as apiTest, passwordSignIn, verifyAuthenticator } from './auth-api-fixture.js'
@@ -81,19 +82,23 @@ demoTest('Owner creates Admin through System and the Admin cannot open rates or 
   expect(saved.rates).toEqual(saved.defaults)
 })
 
-demoTest('Admin popup validates required fields and dirty browser Back preserves the draft when cancelled', async ({ page }) => {
+demoTest('Admin popup validates required fields and preserves the draft on browser Back until Close', async ({ page, hasTouch }) => {
   await page.goto('/')
   await waitForPortal(page)
   await openCreate(page)
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByLabel('Staff name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
   await page.getByLabel('Staff name', { exact: true }).fill('Unsaved staff')
+  await checkCreationDraft(page, hasTouch, page.getByLabel('Staff name', { exact: true }), 'Unsaved staff')
   await page.goBack()
+  await expect(page).toHaveURL(/#\/admins\/new$/)
   const guard = page.getByRole('dialog', { name: 'Leave without saving?' })
-  await expect(guard).toBeVisible()
-  await guard.getByRole('button', { name: 'Stay', exact: true }).click()
+  await expect(guard).toHaveCount(0)
   await expect(page.getByLabel('Staff name', { exact: true })).toHaveValue('Unsaved staff')
   const dialog = page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })
+  await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
+  await guard.getByRole('button', { name: 'Stay', exact: true }).click()
+  await expect(page.getByLabel('Staff name', { exact: true })).toHaveValue('Unsaved staff')
   await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await guard.getByRole('button', { name: 'Leave', exact: true }).click()
   await expect(dialog).toHaveCount(0)
@@ -188,8 +193,13 @@ apiTest('An interrupted invitation keeps the form fixed and retries the same req
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expectBackgroundReadFailure(page)
+  const path = page.url()
   await page.goBack()
+  await expect(page).toHaveURL(path)
   const leave = page.getByRole('dialog', { name: 'Leave without saving?' })
+  await expect(leave).toHaveCount(0)
+  await expect(page.getByLabel('Staff email', { exact: true })).toHaveValue('admin@example.test')
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await expect(leave).toBeVisible()
   await leave.getByRole('button', { name: 'Stay', exact: true }).click()
   staffApi.state.unavailable = false

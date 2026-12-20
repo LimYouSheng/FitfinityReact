@@ -1,3 +1,4 @@
+import { checkProtectedDialog } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { expandFilters } from './expand-filters.js'
 import { expect, test, waitForPortal, mockPhysicalOrientation } from './fixtures.js'
@@ -107,6 +108,8 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
     await expect(select).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Escape')
   }
+  await checkProtectedDialog(page, hasTouch, dialog)
+  await expect(select).toHaveValue('t3')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')

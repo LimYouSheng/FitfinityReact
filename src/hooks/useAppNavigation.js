@@ -8,6 +8,12 @@ const cleanPath = value => String(value || 'dashboard').replace(/^\/+|\/+$/g, ''
 const locationPath = () => cleanPath(location.hash.replace(/^#\/?/, ''))
 const token = entry => `${entry.depth}|${entry.path}|${entry.state?.fitfinityOverlayId ?? ''}`
 
+// A pristine creation form can return normally. Other editors can hold
+// local state (ink, a recording or selected files) outside the page draft.
+function holdsDialog(activeEdit) {
+  return Boolean(document.querySelector(activeEdit ? '[data-explicit-close]' : '[data-explicit-close="editor"]'))
+}
+
 function readEntry(fallbackDepth = 0) {
   const path = locationPath()
   const state = history.state
@@ -105,7 +111,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
     }
     const ask = async transaction => {
       transaction.phase = 'prompting'
-      const accepted = await live.current.guardNavigation(() => {})
+      const accepted = !holdsDialog(live.current.activeEdit) && await live.current.guardNavigation(() => {})
       if (!mounted.current || pending.current !== transaction) return
       transaction.phase = accepted ? 'leaving' : 'cancelling'
       const destination = accepted ? transaction.target : transaction.origin
@@ -140,7 +146,8 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
         }
         return
       }
-      if (allowedTraversal.current || !live.current.activeEdit || key === token(current.current)) {
+      const { activeEdit } = live.current
+      if (allowedTraversal.current || (!activeEdit && !holdsDialog(activeEdit)) || key === token(current.current)) {
         allowedTraversal.current = false
         accept(entry)
         return
@@ -246,6 +253,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
     }
     // A saved banner can outlive the editor that issued it. Check the draft
     // active at the moment of the press, including any newly started edit.
+    if (holdsDialog(live.current.activeEdit)) return Promise.resolve(false)
     return live.current.guardNavigation(() => write(next, options))
   }, [write])
 

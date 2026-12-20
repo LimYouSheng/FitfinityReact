@@ -1,3 +1,4 @@
+import { checkCreationDraft, checkProtectedDialog } from './dialog-dismissal.js'
 import { removeAvailability } from './availability-controls.js'
 import { expandFilters } from './expand-filters.js'
 import { test, expect, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
@@ -514,7 +515,7 @@ test('M4 deactivating a client freezes every package and retains owner-only clea
   await expect(page.getByText(/upcoming sessions deleted ·/)).toBeVisible()
 })
 
-test('M4 Add Package queues the selected trainer and weekly time without rewriting the current purchase or sessions', async ({ page }) => {
+test('M4 Add Package queues the selected trainer and weekly time without rewriting the current purchase or sessions', async ({ page, hasTouch }) => {
   await start(page)
   await page.goto('/#/clients/c1')
   await tab(page, 'Package')
@@ -524,6 +525,7 @@ test('M4 Add Package queues the selected trainer and weekly time without rewriti
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add Package · Amanda Lim', exact: true })
   await dialog.getByLabel('Available from', { exact: true }).fill('2026-12-30')
+  await checkCreationDraft(page, hasTouch, dialog.getByLabel('Available from', { exact: true }), '30/12/2026', true)
   await dialog.getByRole('button', { name: 'Continue to Client Availability' }).click()
   await removeAvailability(dialog)
   await dialog.getByRole('button', { name: 'Monday', exact: true }).click()
@@ -729,11 +731,13 @@ async function reassignableClient(page, conflict = false) {
   return page.getByRole('dialog', { name: 'Permanently Reassign Trainer', exact: true })
 }
 
-test('M4 owner reassigns only the selected current package with upcoming bookings and a timestamped history', async ({ page }) => {
+test('M4 owner reassigns only the selected current package with upcoming bookings and a timestamped history', async ({ page, hasTouch }) => {
   const dialog = await reassignableClient(page)
   const before = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)
   await expect(dialog.getByRole('option', { name: 'Priya Nair — Unavailable', exact: true })).toBeDisabled()
   await dialog.getByLabel('New trainer', { exact: true }).selectOption('t2')
+  await checkProtectedDialog(page, hasTouch, dialog)
+  await expect(dialog.getByLabel('New trainer', { exact: true })).toHaveValue('t2')
   await dialog.getByRole('button', { name: 'Review Reassignment', exact: true }).click()
   const review = page.getByRole('dialog', { name: 'Reassign trainer for Amanda Lim?', exact: true })
   await expect(review).toContainText('1 selected package')

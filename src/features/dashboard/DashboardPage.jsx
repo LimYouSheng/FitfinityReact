@@ -7,7 +7,7 @@ import ControlIcon from '../../components/ControlIcon.jsx'
 import { managesOperations, staffRoleLabel } from '../../app/permissions.js'
 import SelectField from '../../components/SelectField.jsx'
 import Panel from '../../components/Panel.jsx'
-import ModalPortal from '../../components/ModalPortal.jsx'
+import ModalPortal, { useBackdropDismiss } from '../../components/ModalPortal.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { calendarSelection, calendarDays, calendarPeriods, calendarSessions, shiftCalendarDate } from '../../app/calendar.js'
 import { sessionStatus } from '../../app/sessionRules.js'
@@ -117,6 +117,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
       <ControlIcon name="next" />
     </button>
   }
+  const dismissDay = useBackdropDismiss(onCloseDay)
   return (
     <>
       <div className="page-head dashboard-page-head" role="group" aria-label={`${staffRoleLabel(user)} Dashboard`}>
@@ -176,7 +177,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
         </Panel>
       </div>
       {selectedDay && <ModalPortal>
-        <div className="modal-backdrop" role="presentation" onClick={onCloseDay}>
+        <div className="modal-backdrop" role="presentation" {...dismissDay}>
           <section className="modal-card calendar-day-dialog" role="dialog" aria-modal="true" aria-label="Calendar sessions"
             onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onCloseDay() } }}>
             <div className="modal-head">

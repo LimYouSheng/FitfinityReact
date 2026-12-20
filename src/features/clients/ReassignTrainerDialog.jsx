@@ -48,7 +48,7 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
     } catch (failure) { setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }
-  return <ConfirmDialog open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel={uncertain ? 'Check Reassignment' : 'Review Reassignment'}
+  return <ConfirmDialog explicitClose open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel={uncertain ? 'Check Reassignment' : 'Review Reassignment'}
     confirmDisabled={opening?.pending || saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (opening?.pending) opening.cancel(); else if (!saving) guardNavigation(onClose) }}>
     {opening?.pending ? <div className="stack-gap">
       {['Package', 'Current trainer', 'New trainer', 'Eligible upcoming sessions'].map(label =>

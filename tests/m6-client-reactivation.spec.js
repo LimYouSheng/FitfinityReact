@@ -1,3 +1,4 @@
+import { checkProtectedDialog } from './dialog-dismissal.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -34,7 +35,7 @@ async function retainedClient(page, staffApi) {
   expect(staffApi.state.directory.clients[0].purchases[0].used).toBe(3)
 }
 
-test('API Owner client reactivation resolves retained conflicts and reconciles an interrupted save', async ({ page, staffApi }) => {
+test('API Owner client reactivation resolves retained conflicts and reconciles an interrupted save', async ({ page, staffApi, hasTouch }) => {
   await openClient(page, staffApi)
   staffApi.state.reactivationConflict = true
   await clientAction(page, 'Reactivate Client')
@@ -42,6 +43,7 @@ test('API Owner client reactivation resolves retained conflicts and reconciles a
   const save = dialog.getByRole('button', { name: 'Reactivate Client', exact: true })
   await expect(save).toBeDisabled()
   await dialog.getByRole('textbox', { name: /Session 1/ }).fill('2026-09-08')
+  await checkProtectedDialog(page, hasTouch, dialog)
   await expect(save).toBeEnabled()
   await expect(dialog).toContainText('All retained sessions are conflict-free.')
   staffApi.state.reactivationUnknown = true

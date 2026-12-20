@@ -64,7 +64,7 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   return <>
 
     <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{busy ? <BusyLabel>Checking {target}</BusyLabel> : uncertain ? 'Check Reactivation' : actionLabel}</button>
-    {(opening.pending || review) && <ConfirmDialog open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={uncertain ? 'Check Reactivation' : actionLabel}
+    {(opening.pending || review) && <ConfirmDialog explicitClose open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={uncertain ? 'Check Reactivation' : actionLabel}
       confirmDisabled={!review || busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
       onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) guardNavigation(close) }}>
       <div className="stack-gap">

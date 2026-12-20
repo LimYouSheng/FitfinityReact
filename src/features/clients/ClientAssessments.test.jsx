@@ -123,9 +123,11 @@ it('keeps couple records and their prefilled identities independent', () => {
   expect(card('Static Balance — Filled')).toBeVisible()
 })
 
-it('Escape offers discard confirmation; staying retains changes and discard leaves the card grey', async () => {
+it('Escape keeps the form open and explicit cancellation protects changes until discarded', async () => {
   render(<Harness />); open(); fill()
   fireEvent.keyDown(screen.getByLabelText('Eyes open — trial 1 (seconds)'), { key: 'Escape' })
+  expect(screen.queryByRole('dialog', { name: 'Discard form changes?' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   let dialog = screen.getByRole('dialog', { name: 'Discard form changes?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Discard form changes?' })).not.toBeInTheDocument())

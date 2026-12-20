@@ -1,14 +1,14 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 20 December 2026, 22:38 SGT*
+*Documentation review · 21 December 2026, 07:12 SGT*
 
 ## Current work
 
-[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. [Staff permissions](docs/journey.md#staff-permissions) aligns the 15 Admin and four Trainer controls. Use [the client and package matrix](docs/business-rules.md#br-038) for first purchases and reactivation. Permanent reassignment requires Change Package Trainer. Use Manage Health Forms independently of client edits, and Manage Sessions and Schedules for Admin sharing. Release 0071 with the matching API and portal. Check for outstanding requests before migrating. The [permission regression checks](docs/journey.md#staff-permission-regression-coverage) passed locally. Verify the new PR head in GitHub before merge. Deployment remains separate.
+[PR #246](https://github.com/LimYouSheng/FitfinityReact/pull/246) merged at `a52daea3`. [Popup draft protection and Owner save verification](docs/journey.md#popup-draft-protection-and-owner-save-verification) addresses the iPad report and the subsequent main walkthrough failure. Check [BR-051](docs/business-rules.md#br-051) for which dialogs require explicit dismissal. Verify the combined PR in GitHub, including both Oracle themes, the regression screenshots and all three master journeys. Run the [physical popup checks](docs/uat/owner.md#owner-and-trainer-walkthrough) on the deployed version. Deployment remains separate.
 
 ## Developer deployment
 
-1. The developer API reached version 28. The developer-only [image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) ends on 20 December 2026 at 23:59 SGT. Do not extend it to another image or client environment.
+1. The developer API reached version 28. The developer-only [image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) expired on 20 December 2026 at 23:59 SGT. Do not extend it to another image or client environment.
 2. The developer account reset and Owner relink are complete. Do not repeat either action. Recreate the Admin separately if still needed. Check [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification), including live SES sandbox delivery, cross-device refresh and receipt of an opted-in push on the physical device.
 3. For the next release review [migrations 0070 and 0071](docs/architecture/database-schema.md), deploy the API and UI together, then separately update the Cognito invitation template. Verify all four steps with the next authorized invitation. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), recovery and **Available from** through first-session package validity.
 

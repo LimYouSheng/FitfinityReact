@@ -1,7 +1,7 @@
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import { renewalMatchBody } from '../../services/apiClientRenewal.js'
-import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import { CreationDialog } from '../../components/ConfirmDialog.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { packageDraftForClient } from '../../app/packageRenewal.js'
 import ClientOnboardingForm from './ClientOnboardingForm.jsx'
@@ -32,7 +32,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   }, [readReview, attempt, source, today])
   const [saving, setSaving] = useState(false)
   const cancel = () => { if (!saving) guardNavigation(onClose) }
-  return <ConfirmDialog open className="add-purchase" title={`Add Package · ${client.name}`} hideConfirm cancelLabel="" onCancel={cancel}>
+  return <CreationDialog open className="add-purchase" title={`Add Package · ${client.name}`} onCancel={cancel}>
     {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading retained />}
     {<ClientOnboardingForm saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={() => { onClose(); void renewalWorkflow?.saved() }} onCreate={async draft => {
@@ -40,5 +40,5 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
         try { return await onSave(draft) ?? { id: client.id } }
         finally { setSaving(false) }
       }} />}
-  </ConfirmDialog>
+  </CreationDialog>
 }
