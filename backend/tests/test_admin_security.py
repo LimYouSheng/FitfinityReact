@@ -280,6 +280,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
         approve_weekly_schedule=True,
         can_add_client=False,
         can_manage_packages=False,
+        can_exchange_health_forms=True,
     )
 
     # Exercise the real bounded reader for both attendance rows and scalar records.
@@ -299,6 +300,7 @@ def test_actual_directory_projection_and_response_serialization_preserve_rate_bo
     assert value["trainers"][0]["awaiting_availability"] is False
     assert value["trainers"][0]["awaiting_first_sign_in"] is (role != "trainer")
     assert value["trainers"][0]["can_manage_packages"] is False
+    assert value["trainers"][0]["can_exchange_health_forms"] is True
     if role == "admin":
         assert "peak_rate_cents" not in value["trainers"][0]
         assert "off_peak_rate_cents" not in value["trainers"][0]

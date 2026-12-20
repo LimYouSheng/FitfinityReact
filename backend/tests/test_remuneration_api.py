@@ -200,7 +200,7 @@ def test_admin_pay_authority_is_opt_in_and_revocable(
     owner_cookies, owner_csrf = dict(api.cookies), api.headers["X-CSRF-Token"]
     claims, attributes = fake_cognito.claims, fake_cognito.user_changes
 
-    def change_access(*, supervise=False, **permissions):
+    def change_access(*, block_trainer_creation=False, **permissions):
         from tests.test_admin_management import change
 
         api.cookies.clear()
@@ -220,7 +220,8 @@ def test_admin_pay_authority_is_opt_in_and_revocable(
             "operation": "approvals",
             "approvalNeeded": {
                 **before["approvalNeeded"],
-                "trainerCreation": supervise,
+                "trainerCreation": block_trainer_creation,
+                "trainerDetails": block_trainer_creation,
                 "trainerAssignment": True,
             },
             "dangerZone": access,
@@ -281,11 +282,17 @@ def test_admin_pay_authority_is_opt_in_and_revocable(
     )
     assert changed.status_code == 200, changed.text
     assert api.get("/api/directory").json()["trainers"][0]["peak_rate_cents"] == 9900
+    from tests.test_admin_approvals import seed_historical_request
     from tests.test_trainer_creation import BODY, create
 
-    change_access(trainerRates=True, trainerGrants=True, supervise=True)
+    change_access(trainerRates=True, trainerGrants=True, block_trainer_creation=True)
     proposal = {**BODY, "approvalNeeded": controls}
-    assert create(api, proposal).status_code == 202
+    assert create(api, proposal).status_code == 403
+    assert api.get("/api/admin-requests").json() == []
+    assert api.get("/api/portal/approvals").json()["items"] == []
+    seed_historical_request(
+        domain_db, identity, uuid4(), "trainer.create", "trainerCreation", proposal
+    )
     request = api.get("/api/admin-requests").json()[0]
     assert request["body"]["body"]["rates"] == BODY["rates"]
     change_access(trainerGrants=True)

@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 20 December 2026, 22:04 SGT*
+*Last updated · 20 December 2026, 22:38 SGT*
+
+## Staff permission regression coverage
+
+20 December 2026, 22:38 SGT
+
+The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50635384143) exposed six outdated expectations and fixtures. The tests now distinguish a denied Admin action from a historical request, verify rate redaction after revocation, check read-only form access and grant package access for the Trainer intake case with a purchase. All 20 focused backend checks passed. The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50635384118) exposed an old demo role label. The desktop and iPad weekly and monthly screenshots now show Trainer. All three dashboard profiles passed with unchanged thresholds.
 
 ## Client and package permission checks
 

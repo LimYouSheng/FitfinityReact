@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 20 December 2026, 22:05 SGT*
+*Documentation review · 20 December 2026, 22:38 SGT*
 
 ## Current work
 
-[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. [Staff permissions](docs/journey.md#staff-permissions) aligns the 15 Admin and four Trainer controls. Use [the client and package matrix](docs/business-rules.md#br-038) for first purchases and reactivation. Permanent reassignment requires Change Package Trainer. Use Manage Health Forms independently of client edits, and Manage Sessions and Schedules for Admin sharing. Release 0071 with the matching API and portal. Check for outstanding requests before migrating. Full GitHub CI, merge and deployment remain open.
+[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. [Staff permissions](docs/journey.md#staff-permissions) aligns the 15 Admin and four Trainer controls. Use [the client and package matrix](docs/business-rules.md#br-038) for first purchases and reactivation. Permanent reassignment requires Change Package Trainer. Use Manage Health Forms independently of client edits, and Manage Sessions and Schedules for Admin sharing. Release 0071 with the matching API and portal. Check for outstanding requests before migrating. The [permission regression checks](docs/journey.md#staff-permission-regression-coverage) passed locally. Verify the new PR head in GitHub before merge. Deployment remains separate.
 
 ## Developer deployment
 

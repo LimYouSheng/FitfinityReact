@@ -59,11 +59,6 @@ def identities(api, invitations, auth_settings, auth_service, fake_cognito):
 
 def historical_request(api, domain_db, identities, key, body=None, *, package=False):
     """The current API denies the operation. Seed pre-migration evidence for replay tests."""
-    from uuid import UUID
-
-    from app.api.admin_supervision import digest, notify_proposal
-    from app.authorization import Principal
-    from app.models.people import StaffUser
     from tests.test_package_api import payload
     from tests.test_package_api import save as save_package
 
@@ -74,8 +69,19 @@ def historical_request(api, domain_db, identities, key, body=None, *, package=Fa
     response = (save_package if package else save)(api, data, key)
     assert response.status_code == 403, response.text
     assert api.get("/api/admin-requests").json() == []
+    seed_historical_request(domain_db, identities[0], key, operation, area, data)
+
+
+def seed_historical_request(domain_db, actor_id, key, operation, area, data):
+    """Insert a pre-migration request without enabling new approvals on blocked actions."""
+    from uuid import UUID
+
+    from app.api.admin_supervision import digest, notify_proposal
+    from app.authorization import Principal
+    from app.models.people import StaffUser
+
     with domain_db.transaction() as session:
-        user = session.get(StaffUser, UUID(identities[0]))
+        user = session.get(StaffUser, UUID(actor_id))
         row = AdminOperationRequest(
             actor_id=user.id,
             actor_name=user.name,

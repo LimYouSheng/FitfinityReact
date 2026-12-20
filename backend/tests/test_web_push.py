@@ -426,7 +426,9 @@ def test_owner_gets_one_private_alert_for_trainer_created_client(
     subscribe(api, device)
     declared_hours(domain_db, graph)
     with domain_db.transaction() as session:
-        session.get(Trainer, graph["trainer_id"]).can_add_client = True
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_add_client = True
+        trainer.can_manage_packages = with_package
     actor = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
     payload = body(graph)
     payload["people"][0].update(healthNotes="", assessments=[])
