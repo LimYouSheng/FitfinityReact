@@ -13,7 +13,7 @@ export function trainerApprovalApiFixture({ state, path, request, body, json, er
   const trainer = state.directory.trainers.find(t => t.id === path.split('/')[3])
   if (!key || !trainer || trainer.version !== body.expectedVersion) { error('state_conflict', 409); return true }
   trainer.version += 1
-  const columns = { availability: 'approve_availability', sessionTime: 'approve_session_time', trainerReassignment: 'approve_session_trainer', fixedWeeklySchedule: 'approve_weekly_schedule', addClient: 'can_add_client', managePackages: 'can_manage_packages' }
+  const columns = { availability: 'approve_availability', sessionTime: 'approve_session_time', trainerReassignment: 'approve_session_trainer', fixedWeeklySchedule: 'approve_weekly_schedule', addClient: 'can_add_client', managePackages: 'can_manage_packages', healthFormExchange: 'can_exchange_health_forms' }
   for (const [field, column] of Object.entries(columns)) trainer[column] = body.approvalNeeded[field]
   const result = { id: trainer.id, version: trainer.version, approvalNeeded: body.approvalNeeded }
   state.approvalSaves.set(key, result)

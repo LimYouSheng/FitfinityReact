@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { canAddClient, canEditClientGeneral, canEditClientCoachingNotes, canReadClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
+import { canAddClient, hasPackagePermission, canEditClientGeneral, canEditClientCoachingNotes, canReadClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
 
-describe('trainer autonomy checkbox semantics', () => {
-  it('checked approval-needed means direct change is not allowed', () => {
+describe('legacy inverse schedule restrictions', () => {
+  it('a stored restriction blocks a direct change', () => {
     expect(directChangeAllowed(true)).toBe(false)
   })
 
-  it('unchecked approval-needed means direct change is allowed', () => {
+  it('a cleared restriction allows a direct change', () => {
     expect(directChangeAllowed(false)).toBe(true)
   })
 
@@ -35,6 +35,12 @@ it('uses the current grant for creation and editing assigned clients, independen
   const user = { role: 'trainer', trainerId: 'self' }
   const trainer = { id: 'self', status: 'active', approvalNeeded: { addClient: true } }
   expect(canAddClient(user, [trainer])).toBe(true)
+  expect(hasPackagePermission(user, [trainer])).toBe(false)
+  expect(hasPackagePermission(user, [{ ...trainer, approvalNeeded: { managePackages: true } }])).toBe(true)
+  const admin = { role: 'admin', approvalNeeded: { clientPackages: true } }
+  expect(canAddClient(admin)).toBe(true)
+  expect(hasPackagePermission(admin)).toBe(false)
+  expect(hasPackagePermission({ ...admin, approvalNeeded: { clientCreation: true } })).toBe(true)
   const purchase = { trainerId: user.trainerId, status: 'active', startDate: '2099-01-01', total: 10, used: 0 }
   const client = { status: 'active', additionalPackages: [purchase] }
   expect(canEditClientGeneral(user, client, [trainer])).toBe(true)

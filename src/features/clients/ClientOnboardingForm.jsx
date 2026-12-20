@@ -1,3 +1,4 @@
+import { hasPackagePermission } from '../../app/permissions.js'
 import CreateLabel from '../../components/CreateLabel.jsx'
 import usePackageChoices from './usePackageChoices.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -52,7 +53,7 @@ const emptyDraft = policy => ({
   trainerId: '',
 })
 
-export default function ClientOnboardingForm({ onName, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
+export default function ClientOnboardingForm({ onName, packageAllowed, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, packageDraft, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
   const trainerCreation = user?.role === 'trainer'
   const steps = CLIENT_ONBOARDING_STEPS.filter(step=>step.key!=='assessments' && (!addingPackage || step.key!=='general'))
@@ -366,7 +367,7 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
-            {!addingPackage && user?.approvalNeeded?.clientPackages !== true && step.key === 'general' && !returningToReview && <label className="include-package">
+            {!addingPackage && (packageAllowed ?? hasPackagePermission(user, trainers)) && step.key === 'general' && !returningToReview && <label className="include-package">
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
             {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}

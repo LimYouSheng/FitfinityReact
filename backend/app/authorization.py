@@ -98,9 +98,9 @@ def require_client_management(session, principal):
         raise AuthError("forbidden", "Ask the owner to enable Add and Edit Clients.", 403)
 
 
-def require_form_exchange(session, principal):
+def can_manage_forms(session, principal):
     if principal.role == "owner":
-        return
+        return True
     if principal.role == "admin":
         rule = session.get(
             AdminApprovalRequirement,
@@ -108,11 +108,16 @@ def require_form_exchange(session, principal):
             with_for_update={"read": True},
             populate_existing=True,
         )
-        if not rule or not rule.required:
-            return
-    elif _active_trainer(session, principal).can_exchange_health_forms:
-        return
-    raise AuthError("forbidden", "Manage Health Forms is disabled.", 403)
+        return not rule or not rule.required
+    return (
+        principal.role == "trainer"
+        and _active_trainer(session, principal).can_exchange_health_forms
+    )
+
+
+def require_form_exchange(session, principal):
+    if not can_manage_forms(session, principal):
+        raise AuthError("forbidden", "Manage Health Forms is disabled.", 403)
 
 
 def require_form_read(session, principal):

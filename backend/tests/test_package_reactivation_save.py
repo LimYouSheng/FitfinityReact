@@ -14,7 +14,7 @@ from app.auth.errors import AuthError
 from app.authorization import Principal
 from app.models.api import PackageReactivationReceipt
 from app.models.communications import Message, MessageReceipt, SessionEvent
-from app.models.people import Client, LifecycleEvent
+from app.models.people import Client, LifecycleEvent, Trainer
 from app.models.training import PackagePurchase, TrainingSession
 from app.persistence import acknowledge, used_credits
 from tests.test_admin_api import create_admin, login_admin
@@ -182,7 +182,7 @@ def test_admin_can_restore_but_receipt_stays_actor_scoped(
     assert save(api, graph, body).status_code == 403
 
 
-def test_assigned_trainer_cannot_save_or_read_owner_receipt(
+def test_trainer_without_package_access_cannot_save_or_read_owner_receipt(
     api, domain_db, graph, frozen, auth_settings, auth_service, fake_cognito
 ):
     body, key = payload(api, graph), uuid4()
@@ -190,6 +190,34 @@ def test_assigned_trainer_cannot_save_or_read_owner_receipt(
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert save(api, graph, body).status_code == 403
     assert api.get(f"/api/package-reactivations/{key}").status_code == 403
+
+
+def test_trainer_package_restore_rechecks_grant_and_preserves_assignment(
+    api, domain_db, graph, frozen, auth_settings, auth_service, fake_cognito
+):
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+
+    def grant(allowed):
+        with domain_db.transaction() as session:
+            session.get(Trainer, graph["trainer_id"]).can_manage_packages = allowed
+
+    grant(True)
+    reviewed = payload(api, graph)
+    grant(False)
+    assert save(api, graph, reviewed).status_code == 403
+    with domain_db.transaction() as session:
+        assert session.get(PackagePurchase, graph["purchase_id"]).status == "inactive"
+    grant(True)
+    reviewed, key = payload(api, graph), uuid4()
+    result = save(api, graph, reviewed, key)
+    assert result.status_code == 200, result.text
+    assert save(api, graph, reviewed, key).json() == result.json()
+    assert api.get(f"/api/package-reactivations/{key}").json() == result.json()
+    with domain_db.transaction() as session:
+        purchase = session.get(PackagePurchase, graph["purchase_id"])
+        assert purchase.status == "active"
+        assert purchase.trainer_id == graph["trainer_id"]
+        assert session.get(TrainingSession, graph["session_id"]).trainer_id == graph["trainer_id"]
 
 
 def test_open_and_cancelled_sessions_are_not_scheduled_or_recreated(api, domain_db, graph):

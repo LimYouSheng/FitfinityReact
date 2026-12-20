@@ -4253,6 +4253,11 @@
             "title": "Businessdate",
             "type": "string"
           },
+          "canExchangeHealthForms": {
+            "default": false,
+            "title": "Canexchangehealthforms",
+            "type": "boolean"
+          },
           "clientAssessmentWorkflows": {
             "const": true,
             "default": true,

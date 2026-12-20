@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 21:06 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -36,7 +36,7 @@ Trainer A has Manage Schedules off. Trainer B has it on. each has a different as
 | UAT-005a | In My Profile, compare Mobile Number, Birthday and Gender with the details saved by the Owner. Check Role shows Admin. Use the email pencil with a designated second inbox. Reload while verification is pending, enter an incorrect code, then the correct code. Sign in with the new address. | The original address stays active until verification. A wrong code leaves the address unchanged. Success signs you out. The new login opens the same Admin account with the same permissions. | | |
 | UAT-006 | Look for Create Admin and try its test link supplied by the organiser. Do not use an Owner account. | Create Admin is unavailable or denied. No Admin account is created. | | |
 | UAT-007 | Open the test Trainer profile. Confirm a new email, then enter the email-change code privately supplied by the Trainer. Keep the Trainer signed out. | One code goes to the new inbox after confirmation. Old login remains until verified. The manager stays signed in and the Trainer signs in with the new address. Never request an authenticator or password-reset code. | | |
-| UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the approved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
+| UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the saved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
 | UAT-009 | Open a Trainer profile. Check the Trainer label above the name and the same first six fields as My Profile. Try editing allowed personal fields. Try restricted financial fields. | Permitted edits save; financial fields stay inaccessible. Owner-only actions are not available. | | |
 
 ## Clients, Trainers and package setup
@@ -55,6 +55,10 @@ Trainer A has Manage Schedules off. Trainer B has it on. each has a different as
 | UAT-021 | Use developer-environment purchases prepared just before and on their Singapore activation dates. Refresh twice. Repeat with an inactive client or purchase. | An eligible purchase starts once on the correct Singapore date. Inactive records do not start. Previous credits, signatures and history stay unchanged. | | |
 
 ## Health notes and assessments
+
+**Client and package permissions.** Ask the Owner to change your permissions. Apply [the four combinations](../business-rules.md#br-038) to an eligible client. When only Add and Edit Clients is on, create a Pending client and confirm **Add package now** is absent. With both on, create a client with a first package. With only Manage Client Packages on, add a package to an existing eligible client. With both off, verify permitted details remain readable. Revoke package access during a review. Confirm no change, duplicate booking or approval request after a stale Save and refresh.
+
+With **Change Package Trainer** off, reactivate an eligible purchase and confirm the assigned Trainer is unchanged. Reassign Trainer stays hidden. Enable only Change Package Trainer and transfer an eligible active purchase. Verify that no purchase lifecycle action appears. Change the Trainer on one session under **Manage Sessions and Schedules** and verify the package assignment is unchanged.
 
 Check **Manage Health Forms** separately from **Add and Edit Clients**. With form access on, import a PDF containing blanks, confirm the replacement and reopen the Draft. With form access off, open the same client again. Saved answers remain readable. Edit, Resume Draft, Complete, Import and Export are absent and no PDF is prepared. Try a previously open form after revocation. A stale save must fail without changing the record.
 
@@ -323,9 +327,9 @@ Compact-action check — on phone and iPad, compare the 22 reviewed groups, incl
 | Leave the app hidden/offline, then return; cross the daily MFA deadline | No repeated background polling or automatic full reload. Actual page structure stays mounted; required MFA blocks private interaction until verified. | | |
 | Withdraw access or switch accounts while a read is pending | Old/denied values and disallowed editors cannot reappear. Same-session transient failures retain permitted drafts. | | |
 
-With the Owner, enable one grant at a time and sign in again. Verify rate editing, pay including Approve All, and all six Trainer permissions independently. Confirm no access to Admin management or another Admin’s proposals. Revoke each grant and check the old session expires.
+With the Owner, enable one grant at a time and sign in again. Verify rate editing, pay including Approve All, and all four Trainer permissions and Reset Trainer Authenticators independently. Confirm no access to Admin management or another Admin’s proposals. Revoke each grant and check the old session expires.
 
-Without Manage Remuneration, check that no pay data is prefetched and approvals show only this Admin’s permitted proposals. Result/remarks: __________.
+Without Manage Remuneration, check that no pay data is prefetched and no pay action is available. Result/remarks: __________.
 
 
 ### Subsequent session-page preparation

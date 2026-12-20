@@ -72,6 +72,9 @@ export function directorySnapshot(value, user) {
       if (trainers.some(row => row.id !== user.trainerId) || (packages.length && !trainers.some(row => row.id === user.trainerId && row.status === 'active' && (row.approvalNeeded.addClient || row.approvalNeeded.managePackages))) || clients.some(row =>
         !((row.intakePending || row.status === 'inactive') && !clientPackages(row).length && row.trainerId === user.trainerId) && !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
     } else if (clients.some(row => row.trainerId != null && !trainers.some(t => t.id === row.trainerId))) fail()
-    return { ...directoryCapabilities(value, user), data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
+    const ownTrainer = trainers.find(row => row.id === user.trainerId && row.status === 'active')
+    return { ...directoryCapabilities(value, user),
+      ...(user.role === 'trainer' && { canManagePackages: ownTrainer?.approvalNeeded.managePackages === true }),
+      canExchangeHealthForms: value.canExchangeHealthForms === true, data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
   } catch (error) { if (error instanceof ApiError) throw error; fail() }
 }

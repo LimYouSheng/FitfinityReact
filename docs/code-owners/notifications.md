@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 20 December 2026, 15:00 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -11,8 +11,6 @@ The [direct transfer flow](#direct-booking-transfer) keeps the previous Trainer�
 | Action | Banner |
 | --- | --- |
 | Booking edit | Session updated. |
-| Time change request | Session change submitted for approval. |
-| Postponement request | Postponement submitted for approval. |
 | Postponement applied | Session postponed. |
 | Plan save | Exercise plan saved. |
 | Personal notes | Personal notes saved. |
@@ -38,37 +36,7 @@ For a previously undated session, keep the private undated notice. Keep the outg
 
 ## Trainer and Admin approvals
 
-Reject opens the existing confirmation. Confirming rejects the request immediately without a reason field or an additional step.
-
-| Event | Banner |
-| --- | --- |
-| Trainer submits | Request submitted for approval. |
-| Admin submits | Request submitted for Owner approval. |
-| Reviewer approves | Request approved. |
-| Reviewer rejects | Request rejected. |
-| Requester cancels | Request cancelled. |
-| Review is stale | This record has changed. Review the latest details. |
-
-Use the specific change and its subject in Messages. Keep the existing comparison for the authorized reviewer, with Reject and Approve. Only Owners review supervised Admin requests. Eligible Owners and Admins review Trainer requests. Keep supervised Admin decisions private to the requesting Admin and Owners.
-
-| Reader and event | Example title | Body lines |
-| --- | --- | --- |
-| Reviewer receives a Trainer request | Session time change · Amanda Lim | Requested by Marcus Tan<br>05/10/2026 · 10:00–11:00<br>→ 05/10/2026 · 14:00–15:00 |
-| Owner receives an Admin request | Client details change · Amanda Lim | Requested by Jamie Tan<br>Show the existing field comparison. |
-| Requester receives approval | Session time change approved · Amanda Lim | Approved by Chau<br>05/10/2026 · 14:00–15:00 |
-| Requester receives rejection | Session time change rejected · Amanda Lim | Rejected by Chau<br>The original booking remains unchanged. |
-| Reviewer receives cancellation | Session time change cancelled · Amanda Lim | Cancelled by Marcus Tan |
-
-Apply the same structure to availability, Trainer changes, postponements, fixed weekly schedules and supervised Admin edits. Describe the actual record that stays unchanged. Show the final approved details only after a successful decision. Keep the existing request reference available to open the correct review.
-
-| Optional push recipient | Title | Body |
-| --- | --- | --- |
-| Eligible reviewer | Approval required | A new request is awaiting your review. |
-| Requester | Request approved | Your request has been approved. |
-| Requester | Request rejected | Your request has been rejected. |
-| Requester after a conflict closes the request | Request could not be applied | Open Fitfinity to review the latest details. |
-
-Cancellation has no device push.
+All [staff permissions](../business-rules.md#br-003) use allow or block. No new approval request, reviewer banner or approval push follows a disabled action. A stale submission shows a permission error and leaves the record unchanged. An allowed save uses the event for the actual change. Older private decisions retain their original audience. Remuneration approval remains a separate event.
 
 ## Client and package management
 
@@ -354,7 +322,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Recipient | Email implemented in source | Messages today | Device push when enabled |
 | --- | --- | --- | --- |
 | Client | Welcome with first package, later purchase, day-before training reminder, acknowledgement and explicitly requested progress report | None. A client has no staff login. | None. There is no client account to bind to a device. |
-| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices and own supervised requests. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
+| Admin | Invitation, password recovery and verification at the proposed address | Ordinary shared operational notices. Rate and pay notices require their respective grants. Other Admins’ requests remain private. | Assigned reviews, own outcomes, eligible renewal follow-up, own active access changes and own sending problems |
 | Trainer | Invitation, password recovery, verification at the proposed address and account deactivation | Own requests, affected work, private email changes, pay and rate notices | Own outcomes and changes to work, active permissions, renewals, pay, rates and own sending problems |
 | Owner | Password recovery and verification at the proposed address | Operational receipts, review requests, outcomes and financial notices. No copy of private Trainer verification. | Eligible reviews, renewal follow-up and own sending problems |
 
@@ -363,7 +331,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Event | Delivery path and recipient | Exclusions and limitations |
 | --- | --- | --- |
 | [First Owner setup](../deployment/master-script/index.md#first-owner-invitation) | An authorized operator releases the shared Cognito invitation after verifying the first Owner link. | Linking alone sends no email. Never send an initial invitation to a confirmed Owner. |
-| [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A supervised request alone creates no invitation. Do not resend an uncertain invitation on retry. |
+| [Admin creation](../../backend/app/api/staff.py) or [Trainer creation](../../backend/app/api/trainer_creation.py) | Cognito setup invitation to the new staff account when invitations are enabled | A disabled action creates no invitation. Do not resend an uncertain invitation on retry. |
 | Confirmed [password change or reset](../../backend/app/auth/service.py) | Private security notice to the account address | A failed or uncertain operation does not queue success mail. |
 | Confirmed [staff login email change](../../backend/app/api/email_changes.py) or [Trainer verification](../../backend/app/api/trainer_email_verification.py) | Private security notice to the previous address | The verification code goes only to the proposed address. |
 | [Forgot password](../../backend/app/auth/routes.py) | Cognito recovery to the eligible account's verified address | Authenticator codes come from the authenticator app. Never put credentials in Messages or push. |
@@ -411,10 +379,10 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 
 | Event | Admin | Trainer | Owner |
 | --- | --- | --- | --- |
-| Supervised Admin request and outcome | Originator only | — | Active Owners |
-| Trainer request for time, Trainer, postponement, weekly schedule or availability | Shared | Requester, no proposed replacement | Active Owners |
-| Trainer withdraws request | Shared | Requester | Active Owners |
-| Decision on Trainer request | Shared, decision actor also direct | Original Trainer plus replacement only if approved | Active Owners |
+| Historical Admin request and outcome | Originator only | — | Active Owners |
+| Historical Trainer schedule request | Shared | Requester, no proposed replacement | Active Owners |
+| Historical Trainer withdrawal | Shared | Requester | Active Owners |
+| Historical Trainer decision | Shared, decision actor also direct | Original Trainer plus replacement only if approved | Active Owners |
 | Admin permissions changed | Affected Admin only | — | Private Owner receipt |
 | Trainer created | Shared | New Trainer, separate copy | Active Owners |
 | Trainer details or permissions changed | Shared | Affected Trainer | Active Owners |
@@ -453,11 +421,11 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Personal Owner profile, password, MFA or login | — | — | — |
 | Preview, upload preparation, search, read state or dismissal | — | — | — |
 
-An Admin approval request is separate from the final applied event. An acknowledgement can trigger the renewal row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
+Only applied changes trigger new operational notices. An acknowledgement can trigger the renewal row. A Trainer email notice is private even when another staff member initiates the change. Private verification, invitations, termination, client welcome, package and session emails use other channels. A report email goes to reviewed recipients. No staff push may be inferred from a client email.
 
 ### Direct booking transfer
 
-When an Owner or authorized Admin changes one session’s Trainer in Session Overview, the [booking save](../../backend/app/api/session_booking_save.py) writes two separate messages in the same transaction. A supervised Admin proposal waits for approval.
+When an Owner or authorized Admin changes one session’s Trainer in Session Overview, the [booking save](../../backend/app/api/session_booking_save.py) writes two separate messages in the same transaction.
 
 | Reader | Message | Available actions |
 | --- | --- | --- |
@@ -471,8 +439,8 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 
 | Event | Audience | Action and end state | Source |
 | --- | --- | --- | --- |
-| Admin proposal or decision | Originating Admin and active Owners | Review via Approvals. Approval, rejection or conflict follows the supervised operation. Private payload stays outside notice text. | admin_supervision.py, admin_requests.py |
-| Trainer email reservation or approved correction | Affected Trainer only | Read the private request, replacement or completion notice. Verification lives on the profile. | email_changes.py, ../email_notices.py |
+| Historical Admin proposal or decision | Originating Admin and active Owners | Retain the original private decision. Private payload stays outside notice text. | admin_supervision.py, admin_requests.py |
+| Trainer email reservation or correction | Affected Trainer only | Read the private request, replacement or completion notice. Verification lives on the profile. | email_changes.py, ../email_notices.py |
 | Trainer created | Operations and new Trainer, separate copies | Without hours both notices say Pending. Activation requires first sign-in and a saved slot. Invitations are separate. | trainer_creation.py |
 | Trainer details or permission edit | Operations and affected Trainer | View the permitted profile. | trainer_details.py, trainer_approvals.py |
 | Trainer rates | Owners, Admins with Manage Trainer Rates and affected Trainer | Review permitted rate details. | trainer_rates.py |
@@ -548,7 +516,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/remuneration/{cycle_key}/{trainer_id}/approval` | Approve pay | Owners, Admins with Manage Remuneration and the relevant Trainer | None | Optional private alert without amount | [remuneration](../../backend/app/api/remuneration.py) |
 | `/api/report-email` | Queue report email | Private final failure or unknown outcome for the initiating staff member | Explicit email queue | Flag final failure or unknown to sender | [report_email](../../backend/app/api/report_email.py), [email_delivery](../../backend/app/email_delivery.py) |
 | `/api/report-email/review` | Review report email | Preview only | None | No push | [report_email](../../backend/app/api/report_email.py) |
-| `/api/report-sharing` | Authorize PDF sharing | No delivery claim, approval when required | None | No push except separate approval workflow | [report_sharing](../../backend/app/api/report_sharing.py) |
+| `/api/report-sharing` | Authorize PDF sharing | No delivery claim. Check Manage Sessions and Schedules for Admins | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/report-sharing/review` | Review sharing | Preview only | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/requests/{request_id}/cancel` | Cancel request | Operations and cancelling Trainer | None | Withdraw stale request alert | [request_cancellation](../../backend/app/api/request_cancellation.py) |
 | `/api/requests/{request_id}/resolve` | Decide Trainer request | Operations and affected staff | None | Decision to requester, replacement only if applied | [request_resolution](../../backend/app/api/request_resolution.py) |
@@ -610,8 +578,6 @@ Flags default to off. Check the deployed policy separately. The [event registry]
 
 | Event | Admin | Trainer | Owner |
 | --- | --- | --- | --- |
-| Supervised Admin request needs approval | — | — | Eligible reviewers |
-| Trainer request needs approval | Eligible reviewers | — | Eligible reviewers |
 | Decision or conflict closes a request | Originating Admin | Requesting Trainer | — |
 | Requester withdraws a request | — | — | — |
 | Trainer adds a client with or without a package (`client_created`) | — | — | Active Owners |

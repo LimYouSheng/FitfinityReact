@@ -18,13 +18,15 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import load_only
 
+from app.api.admin_supervision import require_admin_access
 from app.api.calendar_conflicts import calendar_conflicts
 from app.api.client_deactivation import target
 from app.api.client_matching import MatchRequest
 from app.api.directory import bounded
+from app.api.package_action_review import require_purchase_scope
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import conflict, unavailable
+from app.authorization import conflict, require_package_management, unavailable
 from app.models.people import LifecycleEvent, Trainer
 from app.models.training import Acknowledgement, CreditDebit, TrainingSession
 
@@ -110,8 +112,16 @@ def review(session, principal, identity, body=None, *, write=False, package_id=N
 
 def prepare(session, principal, identity, body, *, write, package_id=None):
     """Return the same locked objects to the writer for the lifetime of this transaction."""
-    principal.operations()
+    if package_id is None:
+        principal.operations()
+    else:
+        require_admin_access(session, principal, "clientPackages")
+        require_package_management(session, principal)
     client, purchases = target(session, identity, write=write)
+    if not principal.manages_operations and not any(
+        p.id == package_id and p.trainer_id == principal.trainer_id for p in purchases
+    ):
+        raise unavailable()
     if client.status != ("active" if package_id is not None else "inactive"):
         raise conflict()
     selected = next((p for p in purchases if p.id == package_id), None)
@@ -142,6 +152,10 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
         .order_by(TrainingSession.id)
         .with_for_update(read=not write),
     )
+    if package_id is not None:
+        require_purchase_scope(
+            principal, client, selected, (b for b in bookings if b.purchase_id == package_id)
+        )
     trainers = {
         t.id: t
         for t in bounded(

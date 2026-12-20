@@ -88,8 +88,16 @@ test('API confirmed package restoration survives a failed follow-up refresh', as
   await restored(page)
   expect(staffApi.state.packageReactivationAttempts).toHaveLength(1)
 })
-test('API assigned Trainer cannot restore a package', async ({ page, staffApi }) => {
+test('API assigned Trainer can restore only after Manage Client Packages is granted', async ({ page, staffApi }) => {
   await openPackage(page, staffApi, 'trainer')
   await expect(page.getByRole('button', { name: 'Reactivate Package', exact: true })).toHaveCount(0)
   expect(staffApi.state.packageReactivationAttempts ?? []).toHaveLength(0)
+  staffApi.state.directory.trainers[0].can_manage_packages = true
+  await page.reload()
+  await packageTab(page)
+  await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
+  await confirm(page)
+  await restored(page)
+  expect(staffApi.state.packageReactivationAttempts).toHaveLength(1)
+  expect(staffApi.state.directory.clients[0].purchases[0].trainer_id).toBe(staffApi.state.user.trainerId)
 })

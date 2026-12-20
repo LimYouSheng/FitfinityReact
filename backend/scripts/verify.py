@@ -9,7 +9,7 @@ from xml.etree import ElementTree
 
 def main() -> None:
     mode = os.getenv("FITFINITY_TEST_GROUP", "all")
-    from ci_groups import GROUPS
+    from ci_groups import EXPECTED, GROUPS
 
     if mode not in ["all", "checks", *GROUPS]:
         raise RuntimeError("Unknown backend verification group")
@@ -52,10 +52,9 @@ def main() -> None:
         or suites.findall(".//error")
     ):
         raise RuntimeError("Backend receipt must contain complete passing tests without skips")
-    expected = 1725
-    if len(cases) != expected:
-        raise RuntimeError(f"Backend receipt must contain exactly {expected} passing cases")
-    print(f"\033[32mPASS — {expected}/{expected} backend tests, including real PostgreSQL.\033[0m")
+    if len(cases) != EXPECTED:
+        raise RuntimeError(f"Backend receipt must contain exactly {EXPECTED} passing cases")
+    print(f"\033[32mPASS — {EXPECTED}/{EXPECTED} backend tests, including real PostgreSQL.\033[0m")
 
 
 if __name__ == "__main__":

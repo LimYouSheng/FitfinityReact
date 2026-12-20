@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 21:06 SGT*
+*Documentation review · 20 December 2026, 22:05 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -70,7 +70,7 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-006 | Open Create Admin and cancel. Repeat using a designated test inbox, save once, then open the actual invitation and complete sign-in. Ask Admin/Trainer to check that they cannot create Admins. | Cancel creates nothing. One Admin account and intended invitation are created. Recipient can complete real sign-in. Other roles cannot create Admins. | | |
 | UAT-007 | Open the test Trainer profile. Check that only the current address and pencil appear. Use the pencil to send a code, cancel the request and confirm the address is available again. Start another change, then enter the email-change code privately supplied by the Trainer. Keep the Trainer signed out. | One code goes to the new inbox after confirmation. Old login remains until verified. The manager stays signed in and the Trainer signs in with the new address. Never request an authenticator or password-reset code. | | |
-| UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the approved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
+| UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the saved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
 | UAT-009 | Open My Profile, then a test Trainer profile. Check the shared field order and which fields can be edited. | The heading label changes from Profile to Trainer. Both start with Name, Mobile Number, Email, Birthday, Gender and Role. Owner contact details use the shared Edit/Save/Cancel form and persist after reload. Login email stays read-only in that form; its separate verification flow keeps the existing identity and old email until a valid code is confirmed. Permitted Trainer details preserve identity and old signatures. | | |
 
 ## Clients, Trainers and package setup
@@ -92,6 +92,10 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-021 | Use developer-environment purchases prepared just before and on their Singapore activation dates. Refresh twice. Repeat with an inactive client or purchase. | An eligible purchase starts once on the correct Singapore date. Inactive records do not start. Previous credits, signatures and history stay unchanged. | | |
 
 ## Health notes and assessments
+
+**Client and package permissions.** Use separate Admin and Trainer sessions and change their permissions one at a time. Apply [the four combinations](../business-rules.md#br-038) to an eligible client. When only Add and Edit Clients is on, create a Pending client and confirm **Add package now** is absent. With both on, create a client with a first package. With only Manage Client Packages on, add a package to an existing eligible client. With both off, verify permitted details remain readable. Revoke package access during a review. Confirm no change, duplicate booking or approval request after a stale Save and refresh.
+
+With **Change Package Trainer** off, reactivate an eligible purchase and confirm the assigned Trainer is unchanged. Reassign Trainer stays hidden. Enable only Change Package Trainer and transfer an eligible active purchase. Verify that no purchase lifecycle action appears. Change the Trainer on one session under **Manage Sessions and Schedules** and verify the package assignment is unchanged.
 
 Check **Manage Health Forms** separately from **Add and Edit Clients**. With form access on, import a PDF containing blanks, confirm the replacement and reopen the Draft. With form access off, open the same client again. Saved answers remain readable. Edit, Resume Draft, Complete, Import and Export are absent and no PDF is prepared. Try a previously open form after revocation. A stale save must fail without changing the record.
 

@@ -134,7 +134,7 @@ test('Owner Admin creation retains one database identity and original receipt af
   await test.info().attach('admin-grouped-approvals', { body: await page.screenshot(), contentType: 'image/png' })
   await expect(page.getByRole('checkbox', { name: 'Manage Exercise Library', exact: true })).not.toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Manage Content', exact: true })).not.toBeChecked()
-  expect(await checkboxes.evaluateAll(items => items.filter(item => item.checked).length)).toBe(15)
+  expect(await checkboxes.evaluateAll(items => items.map(item => item.checked))).toEqual([...Array(9).fill(true), ...Array(6).fill(false)])
   const policy = (await read(page, `/api/staff/admins/${result.id}`)).approvalNeeded
   expect(Object.entries(policy).filter(([, required]) => required).map(([area]) => area).sort()).toEqual(['content', 'exerciseLibrary'])
   const retry = await post(page, '/api/staff/admins', body, key)

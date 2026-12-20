@@ -402,6 +402,7 @@ def test_unsafe_or_ambiguous_pdf_content_is_rejected(tamper):
 
 def exercise_exchange(api, prefix):
     assert api.get("/api/portal/context").json()["canExchangeHealthForms"] is True
+    assert api.get("/api/directory").json()["canExchangeHealthForms"] is True
     export = api.post(
         prefix + "/export",
         json={"expectedPersonVersion": 1},
@@ -438,4 +439,5 @@ def test_admin_exchange_is_independent_and_revocable(api, person_id, identities)
     assert result.json()["approvalNeeded"]["assessments"] is True
     use("admin")
     assert api.get("/api/portal/context").json()["canExchangeHealthForms"] is False
+    assert api.get("/api/directory").json()["canExchangeHealthForms"] is False
     assert api.get(prefix + "/originals").status_code == 403

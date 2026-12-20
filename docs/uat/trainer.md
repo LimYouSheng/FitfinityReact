@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 21:06 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -22,7 +22,7 @@ Write **Pass / Fail / Blocked / Not tested** in Result. Leave it blank until che
 
 Trainer A has Manage Schedules off. Trainer B has it on. each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
 
-**Navigation check.** Trainer lists Sessions and Clients. System lists Profile and Messages. Check Remuneration separately. Confirm the Owner PDF exchange controls are absent.
+**Navigation check.** Trainer lists Sessions and Clients. System lists Profile and Messages. Check Remuneration separately. Check that Import and Export follow **Manage Health Forms** on eligible assignments.
 
 ## Sign-in and account access
 
@@ -53,9 +53,13 @@ For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-rig
 | UAT-017 | Edit your availability. Try overlapping/invalid times, then valid times. Try changing another Trainer’s availability. | Valid changes to your own availability save. Invalid times and changes to another Trainer are rejected. | | |
 | UAT-018 | Review the four permissions on your profile. Have a manager change Manage Schedules and try to change it yourself. | Your settings are read-only. The current schedule permission controls availability, weekly changes, booking changes and postponement. | | |
 | UAT-T01 | Try Add Client and contact edits with Add and Edit Clients off, then enabled by the Owner. Reopen the assigned client after saving. | Creation and eligible contact edits require the permission. Editing contact details preserves coaching notes. An unrelated client stays inaccessible. | | |
-| UAT-T02 | Ask the Owner to grant only Manage Client Packages. Add a purchase for yourself on an eligible assigned client, deactivate it and review Delete Upcoming Sessions. Repeat with a booking assigned to someone else. | Only your own eligible purchases and sessions can change. Protected history remains. You cannot reactivate a package, change the catalogue or grant yourself access. | | |
+| UAT-T02 | Ask the Owner to grant only Manage Client Packages. Add a purchase for yourself on an eligible assigned client, deactivate it and review Delete Upcoming Sessions. Repeat with a booking assigned to someone else. | Only your own eligible purchases and sessions can change. Protected history remains. Reactivate the eligible purchase without changing its Trainer. Catalogue changes and self-granted access remain unavailable. | | |
 
 ## Health notes and assessments
+
+**Client and package permissions.** Ask the Owner to change your permissions. Apply [the four combinations](../business-rules.md#br-038) to an eligible client. When only Add and Edit Clients is on, create a Pending client and confirm **Add package now** is absent. With both on, create a client with a first package. With only Manage Client Packages on, add a package to an existing eligible client. With both off, verify permitted details remain readable. Revoke package access during a review. Confirm no change, duplicate booking or approval request after a stale Save and refresh.
+
+For an eligible assigned client, restore your own package and check that the Trainer stays the same. Try a purchase with unfinished cover assigned to another Trainer. The package action stays unavailable. Manage Schedules may allow one session to change Trainer. Permanent reassignment is unavailable.
 
 Check **Manage Health Forms** separately from **Add and Edit Clients**. With form access on, import a PDF containing blanks, confirm the replacement and reopen the Draft. With form access off, open the same client again. Saved answers remain readable. Edit, Resume Draft, Complete, Import and Export are absent and no PDF is prepared. Try a previously open form after revocation. A stale save must fail without changing the record.
 
@@ -76,7 +80,7 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-032 | Preview and confirm postponement. Try the same action on a started or completed session. | An eligible session becomes Open without a date/time or session number. Other bookings stay in place. Started/completed sessions cannot be postponed. | | |
 | UAT-033 | Open a future session as a Trainer with Manage Schedules off. Have the Owner enable it and reopen the same session. Change its time and save. | Edit and Postpone are absent while blocked. Once allowed, the booking changes once and no approval request appears. | | |
 | UAT-034 | Change a future booking to a different Trainer. Try an overlapping booking and a valid replacement. | A conflict leaves the original booking unchanged. A valid change saves directly and updates both Trainers’ views. | | |
-| UAT-035 | Make time and Trainer changes that do not require approval. Also try a past/current start and an unavailable replacement. | Valid changes save directly. Permission to act without approval does not allow past times, conflicts or another Trainer’s records. | | |
+| UAT-035 | With Manage Schedules on, change the time and Trainer for one booking. Also try a past/current start and an unavailable replacement. | Valid changes save directly. Manage Schedules does not allow past times, conflicts or another Trainer’s records. | | |
 | UAT-036 | Work with the designated test manager. Cancel A’s pending request as A. Try as B and after a decision. In two browsers, cancel and decide at nearly the same time. | Only the requesting Trainer can cancel a pending request. Only one competing action succeeds; the change and notices are not duplicated. | | |
 | UAT-038 | Work with the designated test manager. Manually move a future booking. Change its fixed weekday and times on the client profile. Check Cancel and Save on phone, tablet browser in both orientations and desktop. Verify the enabled and disabled schedule controls. Inspect a separately scheduled additional purchase. | Every eligible upcoming booking follows the new weekday and times, including the manually moved booking. IDs and Trainers stay the same. Separate purchase schedules remain unchanged. Blocked staff have no schedule editor. | | |
 | UAT-040 | Have the Owner change the Trainer and time together. Read Messages as both Trainers. Repeat with an authorized Admin and verify the change immediately. After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Repeat after permitted Undo. | The outgoing Trainer gets one private removal showing only the old slot, with no links or Undo. The incoming Trainer gets the new booking only after the change commits. Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |

@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 20 December 2026, 21:06 SGT*
+*Last updated · 20 December 2026, 22:04 SGT*
+
+## Client and package permission checks
+
+20 December 2026, 22:04 SGT
+
+[PR 246](https://github.com/LimYouSheng/FitfinityReact/pull/246) aligns the first-package and reactivation checks in the portal, demo and API. A client can be added without a purchase. Even the first purchase requires Manage Client Packages. A Trainer restoring their own eligible purchase keeps the original assignment. See [BR-038](business-rules.md#br-038) and the [Trainer walkthrough](uat/trainer.md). The previous CI run exposed stale test counts, screenshots, fixture file types and authorization expectations. The full rerun is pending.
 
 ## Staff permissions
 

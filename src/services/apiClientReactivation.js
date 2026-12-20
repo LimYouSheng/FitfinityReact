@@ -33,7 +33,9 @@ function reactivationCommands(http, actionSession, packageMode) {
       }) || JSON.stringify(value.purchaseIds) !== JSON.stringify(input.reviewed.purchaseIds)) throw new ApiError('API_RESPONSE', 'The retained calendar could not be verified.')
     return value
   }
+  const roles = packageMode ? ['owner', 'admin', 'trainer'] : ['owner', 'admin']
   const save = reconciledCommand(http, actionSession, {
+    roles,
     label, path: input => `${targetPath(input)}/reactivation`, receiptPath: packageMode ? '/api/package-reactivations' : '/api/client-reactivations',
     bodyFor: ({ reviewed, dates }) => ({ expected: reviewed.expected, dates }),
     validate(value, input) {
@@ -43,7 +45,7 @@ function reactivationCommands(http, actionSession, packageMode) {
   })
   const sessionFor = async generation => {
     const session = await actionSession(generation)
-    if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Client reactivation is unavailable for this account.', 403)
+    if (!roles.includes(session.user.role)) throw new ApiError('forbidden', 'Client reactivation is unavailable for this account.', 403)
     return session.sessionGeneration
   }
   const inputFor = input => {

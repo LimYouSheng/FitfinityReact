@@ -1,3 +1,4 @@
+import { clientPackages, packageForRecord } from './purchaseLookup.js'
 import { businessClock } from './clock.js'
 
 export const managesOperations = user => ['owner', 'admin'].includes(user?.role)
@@ -26,7 +27,7 @@ export function editsClientDetails(patch) {
 
 function assignedPurchase(user, client, startedBy) {
   if (!startedBy && (client.intakePending || client.requiresIntake) && !client.package && client.trainerId === user.trainerId) return true
-  return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].some(purchase =>
+  return clientPackages(client).some(purchase =>
     purchase && purchase.trainerId === user.trainerId && (purchase.status ?? 'active') === 'active' &&
     purchase.used < purchase.total && (!startedBy || purchase.startDate <= startedBy))
 }
@@ -48,11 +49,20 @@ export function canEditClientGeneral(user, client, trainers) {
     canAddClient(user, trainers) && assignedPurchase(user, client)
 }
 
-export function canManageClientPackage(user, client, trainers = [], purchase) {
+export function hasPackagePermission(user, trainers = []) {
   if (managesOperations(user)) return adminAllows(user, 'clientPackages')
-  return user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' &&
-    trainers.some(row => row.id === user.trainerId && row.status === 'active' && row.approvalNeeded?.managePackages === true) &&
-    (purchase ? purchase.trainerId === user.trainerId : assignedPurchase(user, client))
+  return user?.role === 'trainer' && Boolean(user.trainerId) && trainers.some(row =>
+    row.id === user.trainerId && row.status === 'active' && row.approvalNeeded?.managePackages === true)
+}
+
+export function canManageClientPackage(user, client, trainers = [], purchase, sessions = []) {
+  if (!hasPackagePermission(user, trainers)) return false
+  if (managesOperations(user)) return true
+  return client?.status === 'active' &&
+    (purchase ? purchase.trainerId === user.trainerId && !sessions.some(row =>
+      row.clientId === client.id && !['completed', 'cancelled'].includes(row.status) &&
+      row.trainerId !== user.trainerId && packageForRecord(client, row)?.id === purchase.id)
+      : assignedPurchase(user, client))
 }
 
 export function canEditClientCoachingNotes(user, client) {

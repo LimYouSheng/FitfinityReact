@@ -334,6 +334,7 @@ function StaffPortal({ navigation }) {
   } else if (creatingClient && (apiMode ? clientCreationEnabled : canAddClient(user, trainers))) {
     page = (
       <AddClientPage onName={setCreationName}
+        packageAllowed={apiMode && user.role === 'trainer' ? snapshot.canManagePackages === true : undefined}
         today={today}
         user={user}
         clients={clients}

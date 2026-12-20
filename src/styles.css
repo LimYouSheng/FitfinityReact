@@ -3015,7 +3015,6 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   }
   .profile-identity-main{gap:10px}
   .profile-card-statuses{margin-left:auto}
-  .profile-autonomy-badge{display:none}
   .stats-grid,.stats-grid.four{grid-template-columns:1fr 1fr}
   .panel{--panel-inset:13px;padding:var(--panel-inset)}
 
@@ -4374,7 +4373,7 @@ body main .panel.detail-surface>.section-head button.security-status{display:gri
 body .approval-grid .approval-setting{align-items:stretch;gap:4px;min-height:44px}
 body .detail-surface .approval-grid .approval-setting{min-height:44px;padding-block:0}
 .approval-setting .permission-choice{display:flex;flex:1;min-width:0;align-items:center;gap:10px;padding-block:8px;color:inherit;font:inherit}
-body .approval-setting button.permission-info{align-self:center;display:grid;place-items:center;width:40px;min-width:40px;height:42px;padding:0;color:light-dark(#555e82,#b8bce1);background:transparent;box-shadow:none;border:0;-webkit-tap-highlight-color:transparent;margin:0 -7px 0 0;flex:none}
+body .approval-setting button.permission-info{align-self:center;display:grid;place-items:center;width:40px;min-width:40px;height:42px;padding:0;color:light-dark(#555e82,#b8bce1);background:transparent;box-shadow:none;border:0;-webkit-tap-highlight-color:transparent;margin:0;padding-inline-start:14px;flex:none}
 body .approval-setting .permission-info:is(:hover,:focus-visible){color:light-dark(#4523b7,#ece8ff)}
 body .approval-setting .permission-info:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}
 .approval-setting .info-anchor{align-self:center;display:flex;flex:none}

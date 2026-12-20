@@ -261,7 +261,7 @@ test('client deactivation retains read-only client and session access for the tr
   await clickProfileTab(page, 'Upcoming Sessions')
   await page.getByLabel('Upcoming Sessions').getByRole('button', { name: 'View', exact: true }).first().click()
   await expect(page.getByText('Client inactive', { exact: true })).toBeVisible()
-  await expect(page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
+  await expect(page.locator('.session-overview-panel').getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Client Sign', exact: true })).toHaveCount(0)
 })
 

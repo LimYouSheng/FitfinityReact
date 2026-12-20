@@ -11,9 +11,9 @@ export const permissionHelp = {
     'Import replaces every answer, including blanks. Each imported form returns to Draft.',
   ],
   'Manage Client Packages': [
-    ['Add or renew a client’s package.', 'Manage eligible package sessions and change the package’s active status.'],
+    ['Add a first package or renew one.', 'Deactivate or reactivate a package and delete eligible upcoming sessions.'],
     'The staff member can manage client packages.', 'The staff member cannot change client packages.',
-    'The package catalogue has a separate permission.',
+    'Changing the assigned Trainer is separate.',
   ],
   'Deactivate and Reactivate Clients': [
     ['Deactivate a client or reactivate an eligible inactive client.', 'Review affected packages and sessions before confirming.'],

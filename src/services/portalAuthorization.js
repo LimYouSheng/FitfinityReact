@@ -33,7 +33,7 @@ const policies = {
   clientPackage(input, actor, db) {
     const client = db.clients.find(row => row.id === input.id)
     const purchase = input.options && client && clientPackages(client).find(row => row.id === input.options.packageId)
-    if ((!managesOperations(actor) && input.options && !purchase) || !canManageClientPackage(actor, client, db.trainers, purchase)) deny('Ask the owner to enable Manage Client Packages for your assigned clients.')
+    if ((!managesOperations(actor) && input.options && !purchase) || !canManageClientPackage(actor, client, db.trainers, purchase, db.sessions)) deny('Ask the owner to enable Manage Client Packages for your assigned clients.')
   },
   clientCreate(input, actor, db) { if (!canAddClient(actor, db.trainers)) deny('Client creation is not enabled for your account.') },
   trainerCreate(input, actor) { operations(actor); rates(input.draft, actor) },

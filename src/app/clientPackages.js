@@ -1,8 +1,8 @@
 import { businessClock } from './clock.js'
 import { isOpenSession } from './sessionRules.js'
-export function clientPackages(client) {
-  return [client.package, ...(client.additionalPackages ?? []), ...(client.packageHistory ?? [])].filter(Boolean)
-}
+import { clientPackages, packageForRecord } from './purchaseLookup.js'
+
+export { clientPackages, packageForRecord }
 
 /** Display distinct assignments on usable purchases, independent of legacy stage/defaults. */
 export function clientPackageTrainers(client, trainers = []) {
@@ -40,14 +40,6 @@ export function groupPurchases(purchases, today, transactions) {
     else current.push(purchase)
   }
   return { current, past }
-}
-
-export function packageForRecord(client, record) {
-  if (!client) return null
-  const packages = clientPackages(client)
-  if (Object.hasOwn(record, 'packageId')) return packages.find(item => item.id === record.packageId) ?? null
-  const candidates = packages.filter(item => record.date >= item.startDate && record.date <= item.endDate)
-  return candidates.length === 1 ? candidates[0] : null
 }
 
 // A missing legacy link may be recovered from one purchase; never guess across overlaps.

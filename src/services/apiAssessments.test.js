@@ -89,15 +89,21 @@ it('uses explicit paginated occasion and revision history with verified form ide
   expect(fetch.mock.calls.some(([url]) => url.endsWith(`/assessments/${directoryId(20)}/revisions?limit=25&offset=0`))).toBe(true)
 })
 
-it('denies Trainer reads, histories and writes before any assessment request', async () => {
-  const fetch = vi.fn(async () => jsonResponse({ ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } }))
+it('allows Trainer reads and history but blocks saves without a verified form grant', async () => {
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: directoryId(1) } })
+    if (url.endsWith('/assessment-records')) return jsonResponse(assessmentSnapshot(client, [assessmentRevision()]))
+    if (options.method !== 'GET') throw new Error('Unexpected write without a form grant')
+    return jsonResponse({ items: [assessmentRevision()], offset: 0, limit: 25, hasMore: false })
+  })
   const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
-  await expect(services.readClientAssessments(client)).rejects.toMatchObject({ code: 'forbidden' })
-  await expect(services.readAssessmentHistory({ personId: assessment.personId, formId: 'balance' })).rejects.toMatchObject({ code: 'forbidden' })
-  await expect(services.clientService.saveAssessment(input)).rejects.toMatchObject({ code: 'forbidden' })
-  expect(fetch.mock.calls.every(([url]) => url.endsWith('/me'))).toBe(true)
+  const records = await services.readClientAssessments(client)
+  expect(records.people[0].assessments.balance.answers).toEqual({ eyes_open_1: 0 })
+  const history = await services.readAssessmentHistory({ personId: assessment.personId, formId: 'balance' })
+  expect(history.items).toHaveLength(1)
+  await expect(services.clientService.saveAssessment(input)).rejects.toMatchObject({ code: 'forbidden', status: 403 })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(0)
 })
-
 
 it('shares concurrent assessment reads and reuses records and both history page kinds without identity IO', async () => {
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : url.endsWith('/assessment-records')

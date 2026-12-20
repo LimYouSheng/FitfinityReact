@@ -95,6 +95,7 @@ from app.api.schemas import (
     TrainerSummary,
 )
 from app.authorization import (
+    can_manage_forms,
     client_record,
     client_scope,
     limited_session_client,
@@ -369,11 +370,13 @@ def staff_directory(request: Request):
     Exceeding a collection bound fails explicitly rather than returning a partial directory.
     """
     with authorized_transaction(request) as (session, principal):
-        return directory.snapshot(
+        grant = can_manage_forms(session, principal)
+        result = directory.snapshot(
             session,
             principal,
             email_corrections=request.app.state.auth_settings.staff_email_corrections_enabled,
         )
+        return result.model_copy(update={"canExchangeHealthForms": grant})
 
 
 @router.get(

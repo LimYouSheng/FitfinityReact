@@ -19,7 +19,7 @@ from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
 from app.auth.errors import AuthError
-from app.authorization import require_client_management, unavailable
+from app.authorization import require_client_management, require_package_management, unavailable
 from app.email_events import client_welcome
 from app.models.api import ClientCreateReceipt
 from app.models.communications import Message, MessageReceipt
@@ -170,6 +170,7 @@ def create(session, principal, key, body):
         require_admin_access(session, principal, "assessments")
     if body.packageId is not None:
         require_admin_access(session, principal, "clientPackages")
+        require_package_management(session, principal)
     prepared = prepare_purchase(session, body) if body.packageId is not None else None
     trainer = prepared.trainer if prepared else None
     people = [

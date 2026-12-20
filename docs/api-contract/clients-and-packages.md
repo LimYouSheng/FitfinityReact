@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 20 December 2026, 21:06 SGT*
+*Documentation review · 20 December 2026, 22:08 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -31,11 +31,11 @@ Calendar and detail responses use the same intake rule as the directory. A sessi
 <!-- operations client-activity-and-attendance -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/directory`](../../backend/contracts/openapi.json#L41268) · `staffDirectory` | — | — | 200 [DirectorySnapshot](../../backend/contracts/openapi.json#L4248) | StaffSession |
-| [`GET /api/portal/directory`](../../backend/contracts/openapi.json#L59433) · `readPortalDirectoryPage` | query `resource`*, query `page`, query `subject`, query `revision`, query `query`, query `status`, query `kind`, query `gender`, query `trainer`, query `assigned`, query `frequency`, query `prepare` | — | 200 [DirectoryResponse](../../backend/contracts/openapi.json#L4001) | SessionCSRF + StaffSession |
-| [`GET /api/clients`](../../backend/contracts/openapi.json#L25778) · `listClients` | query `limit`, query `offset` | — | 200 [Page_ClientSummary_](../../backend/contracts/openapi.json#L7646) | StaffSession |
-| [`POST /api/clients`](../../backend/contracts/openapi.json#L26246) · `createClient` | header `Idempotency-Key`*, header `Origin`* | [CreateClient](../../backend/contracts/openapi.json#L2955) | 200 [CreatedClient](../../backend/contracts/openapi.json#L3084)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/clients/{client_id}`](../../backend/contracts/openapi.json#L26749) · `getClient` | path `client_id`* | — | 200 [ClientDetail](../../backend/contracts/openapi.json#L2087) | StaffSession |
+| [`GET /api/directory`](../../backend/contracts/openapi.json#L41273) · `staffDirectory` | — | — | 200 [DirectorySnapshot](../../backend/contracts/openapi.json#L4248) | StaffSession |
+| [`GET /api/portal/directory`](../../backend/contracts/openapi.json#L59438) · `readPortalDirectoryPage` | query `resource`*, query `page`, query `subject`, query `revision`, query `query`, query `status`, query `kind`, query `gender`, query `trainer`, query `assigned`, query `frequency`, query `prepare` | — | 200 [DirectoryResponse](../../backend/contracts/openapi.json#L4001) | SessionCSRF + StaffSession |
+| [`GET /api/clients`](../../backend/contracts/openapi.json#L25783) · `listClients` | query `limit`, query `offset` | — | 200 [Page_ClientSummary_](../../backend/contracts/openapi.json#L7651) | StaffSession |
+| [`POST /api/clients`](../../backend/contracts/openapi.json#L26251) · `createClient` | header `Idempotency-Key`*, header `Origin`* | [CreateClient](../../backend/contracts/openapi.json#L2955) | 200 [CreatedClient](../../backend/contracts/openapi.json#L3084)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/clients/{client_id}`](../../backend/contracts/openapi.json#L26754) · `getClient` | path `client_id`* | — | 200 [ClientDetail](../../backend/contracts/openapi.json#L2087) | StaffSession |
 <!-- /operations client-activity-and-attendance -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -44,28 +44,30 @@ Calendar and detail responses use the same intake rule as the directory. A sessi
 
 Trainer `/api/directory` clients follow current purchase assignments, regardless of purchase start, inactivity or credit exhaustion. This basic projection does not grant private coaching-note or write authority. Directory remarks are redacted unless an active started purchase with remaining credits grants coaching scope. Health notes remain outside the projection. The profile requests private notes only when that scope is present. Session-specific authority remains independently enforced.
 
-For active clients, `scope.personalWrite` also permits an active Trainer with the Owner’s `addClient` grant and an assigned active purchase with remaining credits, including a future start. The existing client detail save, retry and receipt lookup check current permission and assignment. Trainer contact requests send empty `remarks` and omit per-person `healthNotes`. The server preserves the stored values and rejects attempts to include private edits. Revocation changes the directory authority and blocks further saves or receipt reads.
+For active clients, `scope.personalWrite` also permits an active Trainer with the `addClient` grant and an assigned active purchase with remaining credits, including a future start. The existing client detail save, retry and receipt lookup check current permission and assignment. Trainer contact requests send empty `remarks` and omit per-person `healthNotes`. The server preserves the stored values and rejects attempts to include private edits. Revocation changes the directory authority and blocks further saves or receipt reads.
 
 **Browser operations**
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `clientService.update` | Connected: contacts, optional fields, general health notes and remarks | Owner/Admin and explicitly permitted assigned Trainers can edit contacts. Coaching notes use separate assignment rules. Assessment forms remain Owner/Admin. | [`test_client_details.py`](../../backend/tests/test_client_details.py); [`test_client_notes.py`](../../backend/tests/test_client_notes.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.update` | Connected: contacts, optional fields, general health notes and remarks | Owner or staff with Add and Edit Clients can edit in-scope contacts. Coaching notes use separate assignment rules. Assessment forms remain Owner/Admin. | [`test_client_details.py`](../../backend/tests/test_client_details.py); [`test_client_notes.py`](../../backend/tests/test_client_notes.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 
 <!-- routes clients/personal-details client-detail-saves clients/notes client-note-saves -->
 <!-- operations directory-visibility-and-private-notes -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`POST /api/clients/{client_id}/personal-details`](../../backend/contracts/openapi.json#L31595) · `saveClientPersonalDetails` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientDetails](../../backend/contracts/openapi.json#L11870) | 200 [ClientDetailState](../../backend/contracts/openapi.json#L2151)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-detail-saves/{request_key}`](../../backend/contracts/openapi.json#L22409) · `reconcileClientPersonalDetails` | path `request_key`* | — | 200 [ClientDetailState](../../backend/contracts/openapi.json#L2151)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
-| [`GET /api/clients/{client_id}/notes`](../../backend/contracts/openapi.json#L28629) · `getClientNotes` | path `client_id`* | — | 200 [NoteView](../../backend/contracts/openapi.json#L6772) | StaffSession |
-| [`POST /api/clients/{client_id}/notes`](../../backend/contracts/openapi.json#L29083) · `saveClientNotes` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveNotes](../../backend/contracts/openapi.json#L12076) | 200 [NoteState](../../backend/contracts/openapi.json#L6752)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-note-saves/{request_key}`](../../backend/contracts/openapi.json#L22889) · `reconcileClientNotes` | path `request_key`* | — | 200 [NoteState](../../backend/contracts/openapi.json#L6752)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`POST /api/clients/{client_id}/personal-details`](../../backend/contracts/openapi.json#L31600) · `saveClientPersonalDetails` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientDetails](../../backend/contracts/openapi.json#L11875) | 200 [ClientDetailState](../../backend/contracts/openapi.json#L2151)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-detail-saves/{request_key}`](../../backend/contracts/openapi.json#L22414) · `reconcileClientPersonalDetails` | path `request_key`* | — | 200 [ClientDetailState](../../backend/contracts/openapi.json#L2151)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/notes`](../../backend/contracts/openapi.json#L28634) · `getClientNotes` | path `client_id`* | — | 200 [NoteView](../../backend/contracts/openapi.json#L6777) | StaffSession |
+| [`POST /api/clients/{client_id}/notes`](../../backend/contracts/openapi.json#L29088) · `saveClientNotes` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveNotes](../../backend/contracts/openapi.json#L12081) | 200 [NoteState](../../backend/contracts/openapi.json#L6757)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-note-saves/{request_key}`](../../backend/contracts/openapi.json#L22894) · `reconcileClientNotes` | path `request_key`* | — | 200 [NoteState](../../backend/contracts/openapi.json#L6757)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations directory-visibility-and-private-notes -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Client onboarding and renewal
+
+Check [the permission combinations](../business-rules.md#br-038) before showing **Add package now**. Creating a client without a purchase requires **Add and Edit Clients**. Matching and submitting a first purchase at signup also require **Manage Client Packages**. Omitting the package leaves the client Pending. A subsequent purchase on an eligible existing client requires only the package grant. A disabled control returns HTTP 403 before the write. Refresh permissions on rejection and preserve the unsaved personal details.
 
 Client creation accepts an omitted or empty `NewPerson.email` (default empty string). A supplied address still requires validation. Trainer/staff email remains mandatory. Blank-recipient welcome events are not queued, and adding an email later does not replay historical emails. Date display uses DD/MM/YYYY while API dates retain ISO YYYY-MM-DD. See [client creation](#client-activity-and-attendance) for the POST route.
 
@@ -79,19 +81,19 @@ Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 wh
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `clientService.create` | Connected | Owner/Admin or Trainer with Add and Edit Clients | [`test_client_creation.py`](../../backend/tests/test_client_creation.py); [`test_client_matching.py`](../../backend/tests/test_client_matching.py); [`records.spec.js`](../../tests-api/records.spec.js) |
-| `clientService.renewPackage` | Connected | Owner/Admin or eligible Trainer managing their own purchase under BR-038 | [`test_client_renewal_review.py`](../../backend/tests/test_client_renewal_review.py); [`test_client_renewal_save.py`](../../backend/tests/test_client_renewal_save.py); [`test_purchase_activation.py`](../../backend/tests/test_purchase_activation.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.create` | Connected | Owner or Add and Edit Clients, plus Manage Client Packages for an initial purchase | [`test_client_creation.py`](../../backend/tests/test_client_creation.py); [`test_client_matching.py`](../../backend/tests/test_client_matching.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.renewPackage` | Connected | Owner or Manage Client Packages within BR-038 scope | [`test_client_renewal_review.py`](../../backend/tests/test_client_renewal_review.py); [`test_client_renewal_save.py`](../../backend/tests/test_client_renewal_save.py); [`test_purchase_activation.py`](../../backend/tests/test_purchase_activation.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 
 <!-- routes client-onboarding/matches client-creations clients/renewal-review clients/renewal-matches clients/packages client-renewals -->
 <!-- operations client-onboarding-and-renewal -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`POST /api/client-onboarding/matches`](../../backend/contracts/openapi.json#L23369) · `previewClientTrainerMatches` | query `include_trainer_names`, header `Idempotency-Key`*, header `Origin`* | [MatchRequest](../../backend/contracts/openapi.json#L5813) | 200 [MatchResult](../../backend/contracts/openapi.json#L5879) | SessionCSRF + StaffSession |
-| [`GET /api/client-creations/{request_key}`](../../backend/contracts/openapi.json#L21449) · `reconcileClientCreation` | path `request_key`* | — | 200 [CreatedClient](../../backend/contracts/openapi.json#L3084)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
-| [`GET /api/clients/{client_id}/renewal-review`](../../backend/contracts/openapi.json#L35531) · `reviewClientPackageRenewal` | path `client_id`* | — | 200 [RenewalReview](../../backend/contracts/openapi.json#L11049) | StaffSession |
-| [`POST /api/clients/{client_id}/renewal-matches`](../../backend/contracts/openapi.json#L35032) · `previewClientRenewalMatches` | path `client_id`*, query `include_trainer_names`, header `Idempotency-Key`*, header `Origin`* | [RenewalMatchRequest](../../backend/contracts/openapi.json#L10896) | 200 [MatchResult](../../backend/contracts/openapi.json#L5879) | SessionCSRF + StaffSession |
-| [`POST /api/clients/{client_id}/packages`](../../backend/contracts/openapi.json#L29596) · `renewClientPackage` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [RenewPackage](../../backend/contracts/openapi.json#L10814) | 200 [ClientRenewalState](../../backend/contracts/openapi.json#L2378)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-renewals/{request_key}`](../../backend/contracts/openapi.json#L24338) · `reconcileClientRenewal` | path `request_key`* | — | 200 [ClientRenewalState](../../backend/contracts/openapi.json#L2378)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`POST /api/client-onboarding/matches`](../../backend/contracts/openapi.json#L23374) · `previewClientTrainerMatches` | query `include_trainer_names`, header `Idempotency-Key`*, header `Origin`* | [MatchRequest](../../backend/contracts/openapi.json#L5818) | 200 [MatchResult](../../backend/contracts/openapi.json#L5884) | SessionCSRF + StaffSession |
+| [`GET /api/client-creations/{request_key}`](../../backend/contracts/openapi.json#L21454) · `reconcileClientCreation` | path `request_key`* | — | 200 [CreatedClient](../../backend/contracts/openapi.json#L3084)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/renewal-review`](../../backend/contracts/openapi.json#L35536) · `reviewClientPackageRenewal` | path `client_id`* | — | 200 [RenewalReview](../../backend/contracts/openapi.json#L11054) | StaffSession |
+| [`POST /api/clients/{client_id}/renewal-matches`](../../backend/contracts/openapi.json#L35037) · `previewClientRenewalMatches` | path `client_id`*, query `include_trainer_names`, header `Idempotency-Key`*, header `Origin`* | [RenewalMatchRequest](../../backend/contracts/openapi.json#L10901) | 200 [MatchResult](../../backend/contracts/openapi.json#L5884) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/packages`](../../backend/contracts/openapi.json#L29601) · `renewClientPackage` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [RenewPackage](../../backend/contracts/openapi.json#L10819) | 200 [ClientRenewalState](../../backend/contracts/openapi.json#L2378)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-renewals/{request_key}`](../../backend/contracts/openapi.json#L24343) · `reconcileClientRenewal` | path `request_key`* | — | 200 [ClientRenewalState](../../backend/contracts/openapi.json#L2378)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations client-onboarding-and-renewal -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -110,14 +112,14 @@ Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 wh
 <!-- operations assessment-exchange -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/assessment-forms`](../../backend/contracts/openapi.json#L18133) · `listAssessmentForms` | query `limit`, query `offset` | — | 200 [Page_FormDefinition_](../../backend/contracts/openapi.json#L7678) | StaffSession |
-| [`GET /api/clients/{client_id}/assessment-records`](../../backend/contracts/openapi.json#L27205) · `getClientAssessmentRecords` | path `client_id`* | — | 200 [ClientAssessmentRecords](../../backend/contracts/openapi.json#L2053) | StaffSession |
-| [`GET /api/people/{person_id}/assessments`](../../backend/contracts/openapi.json#L54544) · `listPersonAssessments` | path `person_id`*, query `limit`, query `offset`, query `formId` | — | 200 [Page_AssessmentRevision_](../../backend/contracts/openapi.json#L7614) | StaffSession |
-| [`POST /api/people/{person_id}/assessments`](../../backend/contracts/openapi.json#L55041) · `createPersonAssessment` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [NewAssessment](../../backend/contracts/openapi.json#L6469) | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/assessments/{assessment_id}`](../../backend/contracts/openapi.json#L19999) · `getAssessment` | path `assessment_id`* | — | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709) | StaffSession |
-| [`GET /api/assessments/{assessment_id}/revisions`](../../backend/contracts/openapi.json#L20456) · `listAssessmentHistory` | path `assessment_id`*, query `limit`, query `offset` | — | 200 [Page_AssessmentRevision_](../../backend/contracts/openapi.json#L7614) | StaffSession |
-| [`POST /api/assessments/{assessment_id}/revisions`](../../backend/contracts/openapi.json#L20935) · `saveAssessmentRevision` | path `assessment_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveAssessment](../../backend/contracts/openapi.json#L11732) | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/assessment-saves/{request_key}`](../../backend/contracts/openapi.json#L19518) · `reconcileAssessmentSave` | path `request_key`* | — | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/assessment-forms`](../../backend/contracts/openapi.json#L18138) · `listAssessmentForms` | query `limit`, query `offset` | — | 200 [Page_FormDefinition_](../../backend/contracts/openapi.json#L7683) | StaffSession |
+| [`GET /api/clients/{client_id}/assessment-records`](../../backend/contracts/openapi.json#L27210) · `getClientAssessmentRecords` | path `client_id`* | — | 200 [ClientAssessmentRecords](../../backend/contracts/openapi.json#L2053) | StaffSession |
+| [`GET /api/people/{person_id}/assessments`](../../backend/contracts/openapi.json#L54549) · `listPersonAssessments` | path `person_id`*, query `limit`, query `offset`, query `formId` | — | 200 [Page_AssessmentRevision_](../../backend/contracts/openapi.json#L7619) | StaffSession |
+| [`POST /api/people/{person_id}/assessments`](../../backend/contracts/openapi.json#L55046) · `createPersonAssessment` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [NewAssessment](../../backend/contracts/openapi.json#L6474) | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/assessments/{assessment_id}`](../../backend/contracts/openapi.json#L20004) · `getAssessment` | path `assessment_id`* | — | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709) | StaffSession |
+| [`GET /api/assessments/{assessment_id}/revisions`](../../backend/contracts/openapi.json#L20461) · `listAssessmentHistory` | path `assessment_id`*, query `limit`, query `offset` | — | 200 [Page_AssessmentRevision_](../../backend/contracts/openapi.json#L7619) | StaffSession |
+| [`POST /api/assessments/{assessment_id}/revisions`](../../backend/contracts/openapi.json#L20940) · `saveAssessmentRevision` | path `assessment_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveAssessment](../../backend/contracts/openapi.json#L11737) | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/assessment-saves/{request_key}`](../../backend/contracts/openapi.json#L19523) · `reconcileAssessmentSave` | path `request_key`* | — | 200 [AssessmentRevision](../../backend/contracts/openapi.json#L709)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations assessment-exchange -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -136,7 +138,7 @@ Import Forms accepts 1–11 individual PDFs for a single person, one per form. E
 
 **Confirmation**
 
-On confirmation, every selected form becomes Draft, even if the answers are unchanged. Blanks erase earlier answers. An existing draft receives a new revision. A completed form gets a new draft occasion and keeps its original completion in history. Save all drafts and original files in one transaction. The server rejects stale review hashes. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess. Active content, flattened forms and foreign field identities are rejected. Original downloads remain Owner-only and audited.
+On confirmation, every selected form becomes Draft, even if the answers are unchanged. Blanks erase earlier answers. An existing draft receives a new revision. A completed form gets a new draft occasion and keeps its original completion in history. Save all drafts and original files in one transaction. The server rejects stale review hashes. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess. Active content, flattened forms and foreign field identities are rejected. Original downloads require Manage Health Forms within the same client scope. The server audits each download.
 
 Authorize form access, check the person version, snapshot the answers and record preparation together. Release the connection before rendering. Retry with the original key after reauthorization. Review and confirmed import each parse the submission in one [isolated worker](../../backend/app/assessment_pdf_worker.py) with per-document checks. Reparse the actual bytes and verify the review hash before committing all changes together.
 
@@ -144,12 +146,12 @@ Authorize form access, check the person version, snapshot the answers and record
 <!-- operations assessment-pdfs -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`POST /api/people/{person_id}/assessment-pdfs/export`](../../backend/contracts/openapi.json#L52618) · `exportAssessmentPdfs` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [PdfExportBody](../../backend/contracts/openapi.json#L8313) | 200 [PdfExportResult](../../backend/contracts/openapi.json#L8328) | SessionCSRF + StaffSession |
-| [`POST /api/people/{person_id}/assessment-pdfs/review`](../../backend/contracts/openapi.json#L54066) · `reviewAssessmentPdfs` | path `person_id`*, header `Origin`* | [PdfReviewBody](../../backend/contracts/openapi.json#L8484) | 200 [PdfReviewResult](../../backend/contracts/openapi.json#L8503) | SessionCSRF + StaffSession |
-| [`POST /api/people/{person_id}/assessment-pdfs/import`](../../backend/contracts/openapi.json#L53108) · `importAssessmentPdfs` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [PdfImportBody](../../backend/contracts/openapi.json#L8375) | 200 [PdfImportResult](../../backend/contracts/openapi.json#L8400) | SessionCSRF + StaffSession |
-| [`GET /api/assessment-pdf-imports/{key}`](../../backend/contracts/openapi.json#L18604) · `recoverAssessmentPdfImport` | path `key`* | — | 200 [PdfImportResult](../../backend/contracts/openapi.json#L8400) | StaffSession |
-| [`GET /api/people/{person_id}/assessment-pdfs/originals`](../../backend/contracts/openapi.json#L53598) · `listOriginalAssessmentPdfs` | path `person_id`*, query `offset` | — | 200 [PdfOriginalPage](../../backend/contracts/openapi.json#L8431) | StaffSession |
-| [`GET /api/assessment-pdf-originals/{identity}`](../../backend/contracts/openapi.json#L19061) · `readOriginalAssessmentPdf` | path `identity`* | — | 200 [PdfFile](../../backend/contracts/openapi.json#L8351) | StaffSession |
+| [`POST /api/people/{person_id}/assessment-pdfs/export`](../../backend/contracts/openapi.json#L52623) · `exportAssessmentPdfs` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [PdfExportBody](../../backend/contracts/openapi.json#L8318) | 200 [PdfExportResult](../../backend/contracts/openapi.json#L8333) | SessionCSRF + StaffSession |
+| [`POST /api/people/{person_id}/assessment-pdfs/review`](../../backend/contracts/openapi.json#L54071) · `reviewAssessmentPdfs` | path `person_id`*, header `Origin`* | [PdfReviewBody](../../backend/contracts/openapi.json#L8489) | 200 [PdfReviewResult](../../backend/contracts/openapi.json#L8508) | SessionCSRF + StaffSession |
+| [`POST /api/people/{person_id}/assessment-pdfs/import`](../../backend/contracts/openapi.json#L53113) · `importAssessmentPdfs` | path `person_id`*, header `Idempotency-Key`*, header `Origin`* | [PdfImportBody](../../backend/contracts/openapi.json#L8380) | 200 [PdfImportResult](../../backend/contracts/openapi.json#L8405) | SessionCSRF + StaffSession |
+| [`GET /api/assessment-pdf-imports/{key}`](../../backend/contracts/openapi.json#L18609) · `recoverAssessmentPdfImport` | path `key`* | — | 200 [PdfImportResult](../../backend/contracts/openapi.json#L8405) | StaffSession |
+| [`GET /api/people/{person_id}/assessment-pdfs/originals`](../../backend/contracts/openapi.json#L53603) · `listOriginalAssessmentPdfs` | path `person_id`*, query `offset` | — | 200 [PdfOriginalPage](../../backend/contracts/openapi.json#L8436) | StaffSession |
+| [`GET /api/assessment-pdf-originals/{identity}`](../../backend/contracts/openapi.json#L19066) · `readOriginalAssessmentPdf` | path `identity`* | — | 200 [PdfFile](../../backend/contracts/openapi.json#L8356) | StaffSession |
 <!-- /operations assessment-pdfs -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -182,8 +184,8 @@ Package drafts accept an explicit `validityDays` from 1 to 3650. Omitting it pre
 <!-- operations package-command-examples -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`POST /api/packages`](../../backend/contracts/openapi.json#L51635) · `savePackage` | header `Idempotency-Key`*, header `Origin`* | [SavePackage](../../backend/contracts/openapi.json#L12125) | 200 [DirectoryPackage](../../backend/contracts/openapi.json#L3579)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/packages/saves/{request_key}`](../../backend/contracts/openapi.json#L52138) · `reconcilePackageSave` | path `request_key`* | — | 200 [DirectoryPackage](../../backend/contracts/openapi.json#L3579)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`POST /api/packages`](../../backend/contracts/openapi.json#L51640) · `savePackage` | header `Idempotency-Key`*, header `Origin`* | [SavePackage](../../backend/contracts/openapi.json#L12130) | 200 [DirectoryPackage](../../backend/contracts/openapi.json#L3579)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/packages/saves/{request_key}`](../../backend/contracts/openapi.json#L52143) · `reconcilePackageSave` | path `request_key`* | — | 200 [DirectoryPackage](../../backend/contracts/openapi.json#L3579)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations package-command-examples -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -198,27 +200,27 @@ Read the purchase and reversible event by key. [Delete eligible bookings](../../
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `clientService.deactivatePackage` | Connected | Owner/Admin or eligible Trainer managing their own purchase under BR-038 | [backend](../../backend/tests/test_package_actions.py); [media](../../backend/tests/test_package_media.py); [browser](../../tests-api/package-actions.spec.js) |
-| `clientService.reactivatePackage` | Connected | Owner/Admin | [`test_package_reactivation_review.py`](../../backend/tests/test_package_reactivation_review.py); [`test_package_reactivation_save.py`](../../backend/tests/test_package_reactivation_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
-| `clientService.deletePackageSessions` | Connected | Owner/Admin or eligible Trainer managing their own purchase under BR-038 | [backend](../../backend/tests/test_package_actions.py); [media](../../backend/tests/test_package_media.py); [browser](../../tests-api/package-actions.spec.js) |
+| `clientService.deactivatePackage` | Connected | Owner or Manage Client Packages within BR-038 scope | [backend](../../backend/tests/test_package_actions.py); [media](../../backend/tests/test_package_media.py); [browser](../../tests-api/package-actions.spec.js) |
+| `clientService.reactivatePackage` | Connected | Owner or Manage Client Packages within BR-038 scope | [`test_package_reactivation_review.py`](../../backend/tests/test_package_reactivation_review.py); [`test_package_reactivation_save.py`](../../backend/tests/test_package_reactivation_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.deletePackageSessions` | Connected | Owner or Manage Client Packages within BR-038 scope | [backend](../../backend/tests/test_package_actions.py); [media](../../backend/tests/test_package_media.py); [browser](../../tests-api/package-actions.spec.js) |
 
 <!-- routes clients/purchases/action-review clients/purchases/actions package-actions package-actions/undo-review package-actions/undo package-undos -->
 <!-- operations package-changes-and-undo -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/clients/{client_id}/purchases/{purchase_id}/action-review`](../../backend/contracts/openapi.json#L32574) · `reviewPackageAction` | path `client_id`*, path `purchase_id`*, query `operation`* | — | 200 [PackageActionReview](../../backend/contracts/openapi.json#L7218) | StaffSession |
-| [`POST /api/clients/{client_id}/purchases/{purchase_id}/actions`](../../backend/contracts/openapi.json#L33053) · `savePackageAction` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [SavePackageAction](../../backend/contracts/openapi.json#L12162) | 200 [PackageActionState](../../backend/contracts/openapi.json#L7285)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/package-actions/{key}`](../../backend/contracts/openapi.json#L50195) · `reconcilePackageAction` | path `key`* | — | 200 [PackageActionState](../../backend/contracts/openapi.json#L7285)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
-| [`GET /api/package-actions/{identity}/undo-review`](../../backend/contracts/openapi.json#L49739) · `undo_review_api_package_actions__identity__undo_review_get` | path `identity`* | — | 200 [PackageUndoReview](../../backend/contracts/openapi.json#L7535) | StaffSession |
-| [`POST /api/package-actions/{identity}/undo`](../../backend/contracts/openapi.json#L49226) · `undo_api_package_actions__identity__undo_post` | path `identity`*, header `Idempotency-Key`*, header `Origin`* | [UndoPackageDeletion](../../backend/contracts/openapi.json#L14553) | 200 [PackageUndoState](../../backend/contracts/openapi.json#L7587)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/package-undos/{key}`](../../backend/contracts/openapi.json#L51155) · `undo_reconcile_api_package_undos__key__get` | path `key`* | — | 200 [PackageUndoState](../../backend/contracts/openapi.json#L7587)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/purchases/{purchase_id}/action-review`](../../backend/contracts/openapi.json#L32579) · `reviewPackageAction` | path `client_id`*, path `purchase_id`*, query `operation`* | — | 200 [PackageActionReview](../../backend/contracts/openapi.json#L7223) | StaffSession |
+| [`POST /api/clients/{client_id}/purchases/{purchase_id}/actions`](../../backend/contracts/openapi.json#L33058) · `savePackageAction` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [SavePackageAction](../../backend/contracts/openapi.json#L12167) | 200 [PackageActionState](../../backend/contracts/openapi.json#L7290)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/package-actions/{key}`](../../backend/contracts/openapi.json#L50200) · `reconcilePackageAction` | path `key`* | — | 200 [PackageActionState](../../backend/contracts/openapi.json#L7290)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/package-actions/{identity}/undo-review`](../../backend/contracts/openapi.json#L49744) · `undo_review_api_package_actions__identity__undo_review_get` | path `identity`* | — | 200 [PackageUndoReview](../../backend/contracts/openapi.json#L7540) | StaffSession |
+| [`POST /api/package-actions/{identity}/undo`](../../backend/contracts/openapi.json#L49231) · `undo_api_package_actions__identity__undo_post` | path `identity`*, header `Idempotency-Key`*, header `Origin`* | [UndoPackageDeletion](../../backend/contracts/openapi.json#L14558) | 200 [PackageUndoState](../../backend/contracts/openapi.json#L7592)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/package-undos/{key}`](../../backend/contracts/openapi.json#L51160) · `undo_reconcile_api_package_undos__key__get` | path `key`* | — | 200 [PackageUndoState](../../backend/contracts/openapi.json#L7592)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations package-changes-and-undo -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Reactivation
 
-Use the client routes for account deactivation and reactivation. Use the purchase routes to restore one package.
+Use **Deactivate and Reactivate Clients** for the whole client. Use **Manage Client Packages** to restore one inactive purchase on an active client. For a Trainer, require their own purchase and no remaining non-cancelled, unfinished booking assigned to someone else. Review and save recheck access. The saved receipt belongs to the original actor. Restoring a purchase preserves its Trainer. It grants no authority to transfer a package.
 
 Read acknowledgements, debits and occupancy together for the locked bookings. Restore only records belonging to the selected deactivation. Recheck conflicts and calendar versions when applying the reviewed dates.
 
@@ -226,29 +228,31 @@ Read acknowledgements, debits and occupancy together for the locked bookings. Re
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `clientService.deactivate` | Connected | Owner/Admin | [`test_client_deactivation_api.py`](../../backend/tests/test_client_deactivation_api.py); [`records.spec.js`](../../tests-api/records.spec.js) |
-| `clientService.reactivate` | Connected; open-session retention | Owner/Admin | [`test_client_reactivation_review.py`](../../backend/tests/test_client_reactivation_review.py); [`test_client_reactivation_save.py`](../../backend/tests/test_client_reactivation_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.deactivate` | Connected | Owner or Admin with Deactivate and Reactivate Clients | [`test_client_deactivation_api.py`](../../backend/tests/test_client_deactivation_api.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.reactivate` | Connected; open-session retention | Owner or Admin with Deactivate and Reactivate Clients | [`test_client_reactivation_review.py`](../../backend/tests/test_client_reactivation_review.py); [`test_client_reactivation_save.py`](../../backend/tests/test_client_reactivation_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 
 <!-- routes clients/deactivation client-deactivations clients/reactivation-review clients/reactivation client-reactivations clients/packages/reactivation-review clients/packages/reactivation package-reactivations -->
 <!-- operations reactivation -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/clients/{client_id}/deactivation`](../../backend/contracts/openapi.json#L27662) · `reviewClientDeactivation` | path `client_id`* | — | 200 [DeactivationReview](../../backend/contracts/openapi.json#L3338) | StaffSession |
-| [`POST /api/clients/{client_id}/deactivation`](../../backend/contracts/openapi.json#L28116) · `deactivateClient` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [DeactivateClient](../../backend/contracts/openapi.json#L3301) | 200 [DeactivationState](../../backend/contracts/openapi.json#L3386)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-deactivations/{request_key}`](../../backend/contracts/openapi.json#L21929) · `reconcileClientDeactivation` | path `request_key`* | — | 200 [DeactivationState](../../backend/contracts/openapi.json#L3386)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
-| [`GET /api/clients/{client_id}/reactivation-review`](../../backend/contracts/openapi.json#L34089) · `reviewClientReactivation` | path `client_id`* | — | 200 [ClientReactivationReview](../../backend/contracts/openapi.json#L2292) | StaffSession |
-| [`POST /api/clients/{client_id}/reactivation-review`](../../backend/contracts/openapi.json#L34543) · `previewClientReactivationDates` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10355) | 200 [ClientReactivationReview](../../backend/contracts/openapi.json#L2292) | SessionCSRF + StaffSession |
-| [`POST /api/clients/{client_id}/reactivation`](../../backend/contracts/openapi.json#L33576) · `reactivateClient` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10355) | 200 [ClientReactivationState](../../backend/contracts/openapi.json#L2351)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-reactivations/{request_key}`](../../backend/contracts/openapi.json#L23858) · `reconcileClientReactivation` | path `request_key`* | — | 200 [ClientReactivationState](../../backend/contracts/openapi.json#L2351)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
-| [`GET /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../../backend/contracts/openapi.json#L30632) · `reviewPackageReactivation` | path `client_id`*, path `purchase_id`* | — | 200 [PackageReactivationReview](../../backend/contracts/openapi.json#L7437) | StaffSession |
-| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../../backend/contracts/openapi.json#L31096) · `previewPackageReactivationDates` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10355) | 200 [PackageReactivationReview](../../backend/contracts/openapi.json#L7437) | SessionCSRF + StaffSession |
-| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation`](../../backend/contracts/openapi.json#L30109) · `reactivatePackage` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10355) | 200 [PackageReactivationState](../../backend/contracts/openapi.json#L7502)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/package-reactivations/{request_key}`](../../backend/contracts/openapi.json#L50675) · `reconcilePackageReactivation` | path `request_key`* | — | 200 [PackageReactivationState](../../backend/contracts/openapi.json#L7502)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/deactivation`](../../backend/contracts/openapi.json#L27667) · `reviewClientDeactivation` | path `client_id`* | — | 200 [DeactivationReview](../../backend/contracts/openapi.json#L3338) | StaffSession |
+| [`POST /api/clients/{client_id}/deactivation`](../../backend/contracts/openapi.json#L28121) · `deactivateClient` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [DeactivateClient](../../backend/contracts/openapi.json#L3301) | 200 [DeactivationState](../../backend/contracts/openapi.json#L3386)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-deactivations/{request_key}`](../../backend/contracts/openapi.json#L21934) · `reconcileClientDeactivation` | path `request_key`* | — | 200 [DeactivationState](../../backend/contracts/openapi.json#L3386)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/reactivation-review`](../../backend/contracts/openapi.json#L34094) · `reviewClientReactivation` | path `client_id`* | — | 200 [ClientReactivationReview](../../backend/contracts/openapi.json#L2292) | StaffSession |
+| [`POST /api/clients/{client_id}/reactivation-review`](../../backend/contracts/openapi.json#L34548) · `previewClientReactivationDates` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10360) | 200 [ClientReactivationReview](../../backend/contracts/openapi.json#L2292) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/reactivation`](../../backend/contracts/openapi.json#L33581) · `reactivateClient` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10360) | 200 [ClientReactivationState](../../backend/contracts/openapi.json#L2351)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-reactivations/{request_key}`](../../backend/contracts/openapi.json#L23863) · `reconcileClientReactivation` | path `request_key`* | — | 200 [ClientReactivationState](../../backend/contracts/openapi.json#L2351)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../../backend/contracts/openapi.json#L30637) · `reviewPackageReactivation` | path `client_id`*, path `purchase_id`* | — | 200 [PackageReactivationReview](../../backend/contracts/openapi.json#L7442) | StaffSession |
+| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation-review`](../../backend/contracts/openapi.json#L31101) · `previewPackageReactivationDates` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10360) | 200 [PackageReactivationReview](../../backend/contracts/openapi.json#L7442) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/packages/{purchase_id}/reactivation`](../../backend/contracts/openapi.json#L30114) · `reactivatePackage` | path `client_id`*, path `purchase_id`*, header `Idempotency-Key`*, header `Origin`* | [ReactivationDates](../../backend/contracts/openapi.json#L10360) | 200 [PackageReactivationState](../../backend/contracts/openapi.json#L7507)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/package-reactivations/{request_key}`](../../backend/contracts/openapi.json#L50680) · `reconcilePackageReactivation` | path `request_key`* | — | 200 [PackageReactivationState](../../backend/contracts/openapi.json#L7507)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations reactivation -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Client assignment
+
+The Owner or an Admin with **Change Package Trainer** can transfer the selected active purchase. **Manage Client Packages** alone cannot transfer it. Cover for one booking uses the [session schedule](sessions-and-media.md) and leaves the purchase assignment intact.
 
 Group lifecycle events by purchase and deduplicate weekly requirements. Limit [conflict reads](../../backend/app/api/client_assignment.py) to eligible Trainers and overlapping intervals. Preserve historical responsibility and compare the locked scope with the preview.
 
@@ -256,15 +260,15 @@ Group lifecycle events by purchase and deduplicate weekly requirements. Limit [c
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `clientService.reassignTrainer` | Connected | Owner/Admin only; active client and replacement | [`test_client_assignment_review.py`](../../backend/tests/test_client_assignment_review.py); [`test_client_assignment_save.py`](../../backend/tests/test_client_assignment_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.reassignTrainer` | Connected | Owner or Admin with Change Package Trainer on an eligible active purchase | [`test_client_assignment_review.py`](../../backend/tests/test_client_assignment_review.py); [`test_client_assignment_save.py`](../../backend/tests/test_client_assignment_save.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 
 <!-- routes clients/trainer-assignment-review clients/trainer-assignment client-trainer-assignments -->
 <!-- operations client-assignment -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/clients/{client_id}/trainer-assignment-review`](../../backend/contracts/openapi.json#L37466) · `reviewClientTrainerAssignment` | path `client_id`*, query `purchaseId` | — | 200 [AssignmentReview](../../backend/contracts/openapi.json#L1020) | StaffSession |
-| [`POST /api/clients/{client_id}/trainer-assignment`](../../backend/contracts/openapi.json#L36953) · `saveClientTrainerAssignment` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveAssignment](../../backend/contracts/openapi.json#L11813) | 200 [AssignmentState](../../backend/contracts/openapi.json#L1165)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-trainer-assignments/{request_key}`](../../backend/contracts/openapi.json#L24818) · `reconcileClientTrainerAssignment` | path `request_key`* | — | 200 [AssignmentState](../../backend/contracts/openapi.json#L1165)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/trainer-assignment-review`](../../backend/contracts/openapi.json#L37471) · `reviewClientTrainerAssignment` | path `client_id`*, query `purchaseId` | — | 200 [AssignmentReview](../../backend/contracts/openapi.json#L1020) | StaffSession |
+| [`POST /api/clients/{client_id}/trainer-assignment`](../../backend/contracts/openapi.json#L36958) · `saveClientTrainerAssignment` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveAssignment](../../backend/contracts/openapi.json#L11818) | 200 [AssignmentState](../../backend/contracts/openapi.json#L1165)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-trainer-assignments/{request_key}`](../../backend/contracts/openapi.json#L24823) · `reconcileClientTrainerAssignment` | path `request_key`* | — | 200 [AssignmentState](../../backend/contracts/openapi.json#L1165)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations client-assignment -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -273,22 +277,22 @@ Group lifecycle events by purchase and deduplicate weekly requirements. Limit [c
 
 Review the existing slots and future bookings, then preview the same slot IDs with distinct weekdays and valid start and end times. A weekday or time change replaces manual overrides on all eligible upcoming bookings for that schedule. The preview reports the affected count. Blocked changes return HTTP 403. Recheck the original schedule and booking versions before applying. Record both dates and times for Undo and renumber in date order. See [BR-041](../business-rules.md#br-041).
 
-Project only required booking and Trainer columns on preview. Share [conflict checks](../../backend/app/api/calendar_conflicts.py) and exclude only bookings being moved. Save locks full rows, rechecks supervision and updates both endpoints together.
+Project only required booking and Trainer columns on preview. Share [conflict checks](../../backend/app/api/calendar_conflicts.py) and exclude only bookings being moved. Save locks full rows, rechecks schedule permission and updates both endpoints together.
 
 **Browser operations**
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
 | --- | --- | --- | --- |
-| `clientService.saveFixedWeeklySchedule` | Connected | Owner/Admin or the current purchase’s assigned active Trainer, including before its start date; private-note eligibility is separate; Trainer approval control enforced server-side | [`test_client_weekly_schedule.py`](../../backend/tests/test_client_weekly_schedule.py); [`records.spec.js`](../../tests-api/records.spec.js) |
+| `clientService.saveFixedWeeklySchedule` | Connected | Owner, Admin with Manage Sessions and Schedules or the assigned active Trainer with Manage Schedules, including before the purchase start date. Private-note eligibility is separate; Trainer approval control enforced server-side | [`test_client_weekly_schedule.py`](../../backend/tests/test_client_weekly_schedule.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 
 <!-- routes clients/weekly-schedule-review clients/weekly-schedule client-weekly-schedules -->
 <!-- operations weekly-schedules -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/clients/{client_id}/weekly-schedule-review`](../../backend/contracts/openapi.json#L38452) · `reviewClientWeeklySchedule` | path `client_id`* | — | 200 [ClientWeeklyReview](../../backend/contracts/openapi.json#L2489) | StaffSession |
-| [`POST /api/clients/{client_id}/weekly-schedule-review`](../../backend/contracts/openapi.json#L38906) · `previewClientWeeklySchedule` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientWeeklySchedule](../../backend/contracts/openapi.json#L11911) | 200 [ClientWeeklyPreview](../../backend/contracts/openapi.json#L2461) | SessionCSRF + StaffSession |
-| [`POST /api/clients/{client_id}/weekly-schedule`](../../backend/contracts/openapi.json#L37939) · `saveClientWeeklySchedule` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientWeeklySchedule](../../backend/contracts/openapi.json#L11911) | 200 [ClientWeeklyState](../../backend/contracts/openapi.json#L2656)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
-| [`GET /api/client-weekly-schedules/{request_key}`](../../backend/contracts/openapi.json#L25298) · `reconcileClientWeeklySchedule` | path `request_key`* | — | 200 [ClientWeeklyState](../../backend/contracts/openapi.json#L2656)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
+| [`GET /api/clients/{client_id}/weekly-schedule-review`](../../backend/contracts/openapi.json#L38457) · `reviewClientWeeklySchedule` | path `client_id`* | — | 200 [ClientWeeklyReview](../../backend/contracts/openapi.json#L2489) | StaffSession |
+| [`POST /api/clients/{client_id}/weekly-schedule-review`](../../backend/contracts/openapi.json#L38911) · `previewClientWeeklySchedule` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientWeeklySchedule](../../backend/contracts/openapi.json#L11916) | 200 [ClientWeeklyPreview](../../backend/contracts/openapi.json#L2461) | SessionCSRF + StaffSession |
+| [`POST /api/clients/{client_id}/weekly-schedule`](../../backend/contracts/openapi.json#L37944) · `saveClientWeeklySchedule` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [SaveClientWeeklySchedule](../../backend/contracts/openapi.json#L11916) | 200 [ClientWeeklyState](../../backend/contracts/openapi.json#L2656)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
+| [`GET /api/client-weekly-schedules/{request_key}`](../../backend/contracts/openapi.json#L25303) · `reconcileClientWeeklySchedule` | path `request_key`* | — | 200 [ClientWeeklyState](../../backend/contracts/openapi.json#L2656)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | StaffSession |
 <!-- /operations weekly-schedules -->
 
 [API menu](index.md) · [Category workflows](#http-operations)
@@ -308,10 +312,10 @@ Read progress and prior actions for the selected client. Recover a report action
 <!-- operations progress-and-report-history -->
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
-| [`GET /api/clients/{client_id}/progress`](../../backend/contracts/openapi.json#L32108) · `read_client_progress_api_clients__client_id__progress_get` | path `client_id`*, query `include_counts` | — | 200 [ClientProgress](../../backend/contracts/openapi.json#L2252) | StaffSession |
-| [`GET /api/clients/{client_id}/report-history`](../../backend/contracts/openapi.json#L36476) · `read_progress_report_history_api_clients__client_id__report_history_get` | path `client_id`*, query `purchase_id` | — | 200 List of [ReportEvent](../../backend/contracts/openapi.json#L11252) | StaffSession |
-| [`POST /api/clients/{client_id}/report-actions`](../../backend/contracts/openapi.json#L35987) · `record_progress_report_api_clients__client_id__report_actions_post` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReportAction](../../backend/contracts/openapi.json#L11207) | 200 [ReportEvent](../../backend/contracts/openapi.json#L11252) | SessionCSRF + StaffSession |
-| [`GET /api/report-actions/{request_key}`](../../backend/contracts/openapi.json#L67329) · `recover_progress_report_api_report_actions__request_key__get` | path `request_key`* | — | 200 [ReportEvent](../../backend/contracts/openapi.json#L11252) | StaffSession |
+| [`GET /api/clients/{client_id}/progress`](../../backend/contracts/openapi.json#L32113) · `read_client_progress_api_clients__client_id__progress_get` | path `client_id`*, query `include_counts` | — | 200 [ClientProgress](../../backend/contracts/openapi.json#L2252) | StaffSession |
+| [`GET /api/clients/{client_id}/report-history`](../../backend/contracts/openapi.json#L36481) · `read_progress_report_history_api_clients__client_id__report_history_get` | path `client_id`*, query `purchase_id` | — | 200 List of [ReportEvent](../../backend/contracts/openapi.json#L11257) | StaffSession |
+| [`POST /api/clients/{client_id}/report-actions`](../../backend/contracts/openapi.json#L35992) · `record_progress_report_api_clients__client_id__report_actions_post` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReportAction](../../backend/contracts/openapi.json#L11212) | 200 [ReportEvent](../../backend/contracts/openapi.json#L11257) | SessionCSRF + StaffSession |
+| [`GET /api/report-actions/{request_key}`](../../backend/contracts/openapi.json#L67334) · `recover_progress_report_api_report_actions__request_key__get` | path `request_key`* | — | 200 [ReportEvent](../../backend/contracts/openapi.json#L11257) | StaffSession |
 <!-- /operations progress-and-report-history -->
 
 [API menu](index.md) · [Category workflows](#http-operations)

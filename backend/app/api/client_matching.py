@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, StrictBool, StrictInt, StrictStr, field_validator, model_validator
 from sqlalchemy import func, or_, select
 
+from app.api.admin_supervision import require_admin_access
 from app.api.directory import MAX_RECORDS, bounded
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
@@ -155,8 +156,9 @@ def preview(
 ):
     if client_id is None:
         require_client_management(session, principal)
-    else:
-        require_package_management(session, principal)
+        require_admin_access(session, principal, "clientCreation")
+    require_package_management(session, principal)
+    require_admin_access(session, principal, "clientPackages")
     require_future_start(session, body.startDate)
     terms = package_terms(session, body)
     try:

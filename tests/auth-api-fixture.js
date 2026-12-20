@@ -32,7 +32,7 @@ import { test as base, expect } from './fixtures.js'
 import { authPolicy, challenge, csrfToken, sessionInfo } from '../src/test/api.js'
 
 export { expect }
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' }
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' }
 export const test = base.extend({
   demoSignedIn: false,
   staffApi: async ({}, use) => {

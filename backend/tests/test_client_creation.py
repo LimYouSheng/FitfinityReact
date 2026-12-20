@@ -305,12 +305,17 @@ def test_owner_enabled_trainer_creation_preserves_clinical_and_assignment_scope(
     assert denied.value.status == 403
     with domain_db.transaction() as session:
         session.get(Trainer, graph["trainer_id"]).can_add_client = True
+    with pytest.raises(AuthError) as denied, domain_db.transaction() as session:
+        command(session, actor, uuid4(), CreateClient.model_validate(payload))
+    assert denied.value.status == 403
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).can_manage_packages = True
     for changed in (body(graph), {**payload, "trainerId": str(uuid4())}):
         with pytest.raises(AuthError) as denied, domain_db.transaction() as session:
             command(session, actor, uuid4(), CreateClient.model_validate(changed))
         assert denied.value.status == 403
     key = uuid4()
-    payload["trainerVersion"] = 2
+    payload["trainerVersion"] = 3
     with domain_db.transaction() as session:
         created = command(session, actor, key, CreateClient.model_validate(payload))
     with domain_db.transaction() as session:

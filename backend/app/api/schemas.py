@@ -489,6 +489,7 @@ class PortalCapabilities(Contract):
 
 
 class DirectorySnapshot(PortalCapabilities, ServerClock):
+    canExchangeHealthForms: bool = False
     schemaVersion: Literal[1]
     viewerId: UUID
     clients: list[DirectoryClient]
