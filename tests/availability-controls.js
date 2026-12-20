@@ -17,8 +17,22 @@ export async function checkTimeRow(page) {
   await waitForDialogLayout(add)
   const plus = await add.boundingBox()
   expect([plus.width, plus.height]).toEqual([36, 36])
+  const row = page.locator('.onboarding-time-row')
+  const hitInset = await add.evaluate(el => -parseFloat(getComputedStyle(el, '::after').right))
+  const width = await row.evaluate(el => el.clientWidth - parseFloat(getComputedStyle(el).columnGap) * 2)
+  expect(await row.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   for (const label of ['Availability from', 'Availability to']) {
     const field = await page.getByLabel(label, { exact: true }).boundingBox()
+    const input = page.getByLabel(label, { exact: true })
+    expect(Math.abs(field.width - (width - plus.width - hitInset) / 2)).toBeLessThan(1)
+    expect(await input.evaluate(el => el.clientWidth === el.scrollWidth)).toBe(true)
+    // Test the blank space away from both the digits and the clock icon.
+    await input.evaluate(el => {
+      el.showPicker = () => { el.dataset.pickerOpened = 'true' }
+    })
+    await input.click({ position: { x: field.width * .7, y: 22 } })
+    await expect(input).toHaveAttribute('data-picker-opened', 'true')
+    await input.evaluate(el => { delete el.showPicker })
     expect(field.height).toBe(44)
     expect(field.width).toBeGreaterThan(plus.width)
     expect(Math.abs(field.y + field.height / 2 - plus.y - plus.height / 2)).toBeLessThanOrEqual(1)

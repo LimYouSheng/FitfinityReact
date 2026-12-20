@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 20 December 2026, 13:48 SGT*
+*Last updated · 20 December 2026, 15:06 SGT*
+
+## Client intake and recording confirmation
+
+20 December 2026, 15:06 SGT
+
+On `fix/trainer-first-sign-in`, Trainer-created clients now generate one Owner notice even when the package is pending. Package creation already generated a notice. Both paths can send the new generic `client_created` alert to opted-in Owners. Existing Admin inbox sharing continues. The live switch remains separate from the other 20 alerts. No new client email is triggered.
+
+Restored the eleven original in-app worksheets from the 1 December layout under the current header controls. Retained all 303 answer IDs and standardized visible dates. New matching shows free ranges by compatible weekday combination and checks a chosen start against the full cadence. Saved schedules keep their exact times. A four-pixel touch-target overflow surfaced in the onboarding checks. The time fields now split the remaining row evenly, and input errors use the shared accessible field state. The [recording trace](code-owners/technical-behavior.md#recording-preparation-automatic-save-and-playback) records the delayed confirmation and retry behaviour.
+
+Focused local evidence includes 109 PostgreSQL scheduling, purchase and assessment checks and a subsequent overlapping 34-case client and Web Push run with a local receiver. A zero-lifetime alert failed the receiver's delivery-window check. The Owner event now uses the existing five-minute window. The session and assessment component and media checks passed 60 cases. The browser checks passed eight availability layouts, four matching journeys, ten assessment flows and five related scheduling and package cases.
+
+The initial visual capture exhausted temporary storage alongside PostgreSQL. After separating the runs, 33 form checks passed. After reviewing the changed hint text rendering, 33 dark and 33 light Oracle checks passed across the three viewports without changing the pixel tolerance. No full CI, live policy change, physical-device validation or deployment was performed for this change.
 
 ## Trainer first sign-in and device notifications
 

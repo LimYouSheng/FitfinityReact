@@ -5809,6 +5809,11 @@
             "title": "Genderpreference",
             "type": "string"
           },
+          "includeWindows": {
+            "default": false,
+            "title": "Includewindows",
+            "type": "boolean"
+          },
           "packageId": {
             "format": "uuid",
             "title": "Packageid",
@@ -10880,6 +10885,11 @@
             "title": "Genderpreference",
             "type": "string"
           },
+          "includeWindows": {
+            "default": false,
+            "title": "Includewindows",
+            "type": "boolean"
+          },
           "packageId": {
             "format": "uuid",
             "title": "Packageid",
@@ -14216,6 +14226,23 @@
           "trainerVersion": {
             "title": "Trainerversion",
             "type": "integer"
+          },
+          "windows": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "$ref": "#/components/schemas/MatchedSlot"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Windows"
           }
         },
         "required": [

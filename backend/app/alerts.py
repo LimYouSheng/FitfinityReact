@@ -24,6 +24,11 @@ EVENTS = {
     "assigned": (TRAINER, "New session assigned", "Open Fitfinity to view your updated schedule."),
     "removed": (TRAINER, "Session reassigned", "A session has been removed from your schedule."),
     "schedule": (TRAINER, "Schedule updated", "Your upcoming sessions have changed."),
+    "client_created": (
+        ("owner",),
+        "New client",
+        "A trainer added a client. Open Fitfinity to review.",
+    ),
     "client": (TRAINER, "New client assigned", "Open Fitfinity to view your new client."),
     "unassigned": (
         TRAINER,

@@ -53,18 +53,60 @@ export function sharedWindows(trainer, block, day, duration) {
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
 }
 
-/** Search for one interval that is free on all dates in the weekly cadence. */
-export function firstFreeSession(windows, occupied, duration) {
+export function offsetTime(value, delta) {
+  const result = minutes(value) + delta
+  return result >= 0 && result < 1440 ? clockTime(result) : ''
+}
+
+/** Keep every common free interval without bridging separate shifts or preferences. */
+export function freeWindows(windows, occupied, duration) {
   const busy = occupied.slice().sort((a, b) => a.from.localeCompare(b.from))
+  const gaps = []
   for (const window of windows) {
     let start = minutes(window.from)
     const limit = minutes(window.to)
     for (const booking of busy) {
-      if (minutes(booking.from) >= start + duration) break
+      const stop = minutes(booking.from)
+      if (stop >= limit) break
+      if (stop - start >= duration) gaps.push({ ...window, from: clockTime(start), to: booking.from })
       start = Math.max(start, minutes(booking.to))
       if (start + duration > limit) break
     }
-    if (start + duration <= limit) return { day: window.day, from: clockTime(start), to: clockTime(start + duration) }
+    if (start + duration <= limit) gaps.push({ ...window, from: clockTime(start) })
   }
-  return null
+  let latest = ''
+  return gaps.sort((a, b) => a.from.localeCompare(b.from) || b.to.localeCompare(a.to)).filter(gap => {
+    if (gap.to <= latest) return false
+    latest = gap.to
+    return true
+  })
+}
+
+export function firstFreeSession(windows, occupied, duration) {
+  const first = freeWindows(windows, occupied, duration)[0]
+  return first ? { ...first, to: offsetTime(first.from, duration) } : null
+}
+
+/** A weekday combination determines the purchased dates. Never mix windows from different combinations. */
+export function matchingChoice(match, choice, duration) {
+  if (!match?.windows) return { schedule: match?.schedule ?? [] }
+  const groups = match.windows
+  const days = group => [...new Set(group.map(slot => slot.day))]
+  const current = groups.find(group => days(group).join() === choice?.days) ?? groups[0]
+  const weekdays = days(current)
+  const options = weekdays.map(day => {
+    const windows = weekdays.length === 1 ? groups.flat() : current.filter(w => w.day === day)
+    const selected = choice?.slots.find(s => weekdays.length === 1 || s.day === day)
+    const index = selected ? windows.findIndex(w => w.day === selected.day && w.from === selected.from && w.to === selected.to) : 0
+    const window = windows[Math.max(index, 0)]
+    const from = selected?.start ?? window.from
+    const to = offsetTime(from, duration)
+    const valid = index >= 0 && TIME.test(from) && from >= window.from && to && to <= window.to
+    return { windows, index, window, from, to, valid }
+  })
+  const valid = options.every(option => option.valid) && (!choice || choice.days === weekdays.join())
+  return {
+    groups, weekdays, options,
+    schedule: valid ? options.map(({ window, from, to }, i) => ({ id: `new-slot-${i + 1}`, day: window.day, from, to })) : [],
+  }
 }

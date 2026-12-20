@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 13:47 SGT*
+*Documentation review · 20 December 2026, 15:02 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -75,6 +75,9 @@ For a second pass, create a Trainer without availability and a client without a 
 
 ## Clients, Trainers and package setup
 
+- [ ] Pair an Owner with a Trainer allowed to add clients. The Trainer creates a client without a package and another with a package. Verify one **New client** inbox entry for each on the Owner account. Check the foreground banner and, with Owner alerts enabled, the generic alert on an opted-in locked device. The pending client gets no welcome email.
+- [ ] Check both time fields on a phone, portrait and landscape iPad, and desktop. Tap away from the clock icon. With both parties free from 09:00 to 12:00, select a 60-minute session at 10:15. Check 11:15 as the end. Try 11:01 as the start and verify it cannot continue. Verify that Back preserves a valid choice and a booking made by another user before confirmation prevents a conflicting purchase.
+
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-010 | Add an individual client. Try blank required fields and invalid details. Use Back/Edit, then confirm valid details. Enter a three-hour availability window. Preview the default, then change the session length to 45 minutes and review again. | Required fields are checked. Back/Edit keeps entered details. Only final confirmation creates the client, purchase and reviewed sessions, once. The first preview shows a one-hour booking. The second shows 45 minutes inside the shared window, and the saved bookings retain those times after reload. | | |
@@ -89,6 +92,8 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-021 | Use developer-environment purchases prepared just before and on their Singapore activation dates. Refresh twice. Repeat with an inactive client or purchase. | An eligible purchase starts once on the correct Singapore date. Inactive records do not start. Previous credits, signatures and history stay unchanged. | | |
 
 ## Health notes and assessments
+
+- [ ] Open all 11 forms. Check the original page layouts, current controls and DD/MM/YYYY dates on their printed lines. Pan the page on a narrow screen, reach both edges, save a draft and reopen it. Check that a completed record is read-only and the two people in a couple retain separate answers.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
@@ -156,6 +161,8 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-066 | Complete the last eligible session while the cycle is still open. Approve one trainer. Review the remaining group and confirm Approve All. Repeat with a stale review, a duplicate and a lost response. | Counts match expanded rows. Ready appears immediately. Only the Owner can approve. A stale batch writes nothing. Recovery confirms the original approvals once. Later changes appear separately from approved amounts. |
 
 ## Reports, Exercise Library and recordings
+
+- [ ] Run the [55-second recording check](../runbook.md#recording-save-and-playback-checks). Verify immediate playback from the saved camera without leaving the session.
 
 **Library and package layout check.** On a phone and iPad, view a short name and a long name. The status follows the last visible word or ellipsis within two lines. Edit stays at top right. Select two exercises, cancel, then confirm. Check the inactive filter after reload and reactivate both. Check a previously saved plan and attached media. In Client → Package, check that the plus and bin each occupy a 32 × 32 square, with the bin level with Trainer and the full completion bar underneath. Cancel the deactivation and verify the package is unchanged.
 

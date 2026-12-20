@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
+from pydantic import Field, StrictBool, StrictInt, StrictStr, field_validator, model_validator
 from sqlalchemy import func, or_, select
 
 from app.api.directory import MAX_RECORDS, bounded
@@ -33,8 +33,9 @@ from app.purchase_schedule import (
     DatedSlot,
     WeeklySlot,
     covered,
+    default_schedule,
     generated_dates,
-    matching_schedule,
+    matching_windows,
     overlaps,
     shared_windows,
 )
@@ -80,6 +81,7 @@ class PurchaseRequest(Contract):
 
 
 class MatchRequest(PurchaseRequest):
+    includeWindows: StrictBool = False
     sessionMinutes: StrictInt = Field(default=DEFAULT_SESSION_MINUTES, ge=1, lt=1440)
 
 
@@ -96,6 +98,16 @@ class TrainerMatch(Contract):
     matches: int
     total: int
     schedule: list[MatchedSlot]
+    windows: list[list[MatchedSlot]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
+def displayed(slot):
+    return MatchedSlot(
+        day=DAYS[slot.weekday],
+        **{"from": slot.starts_at.strftime("%H:%M"), "to": slot.ends_at.strftime("%H:%M")},
+    )
 
 
 class MatchResult(Contract):
@@ -202,6 +214,7 @@ def preview(
 
     for trainer in trainers:
         hours = availability[trainer.id]
+        choices = None
         try:
             occupied_dates = [*occupied[trainer.id], *client_occupied]
             if retained_slots is not None and trainer.id == retained_trainer:
@@ -222,7 +235,7 @@ def preview(
                     except CadenceUnavailable:
                         schedule = []
             else:
-                schedule = matching_schedule(
+                candidates = matching_windows(
                     body.startDate,
                     terms.total_sessions,
                     terms.validity_days,
@@ -232,6 +245,10 @@ def preview(
                     occupied_dates,
                     body.sessionMinutes,
                 )
+                first = next(candidates, [])
+                schedule = default_schedule(first, body.sessionMinutes)
+                if first and body.includeWindows:
+                    choices = [[displayed(s) for s in group] for group in [first, *candidates]]
         except ValueError:
             raise AuthError("invalid_request", "Review the package schedule.", 422) from None
         if schedule:
@@ -246,16 +263,8 @@ def preview(
                         for block in body.clientPreferences
                     ),
                     total=len(body.clientPreferences),
-                    schedule=[
-                        MatchedSlot(
-                            day=DAYS[s.weekday],
-                            **{
-                                "from": s.starts_at.strftime("%H:%M"),
-                                "to": s.ends_at.strftime("%H:%M"),
-                            },
-                        )
-                        for s in schedule
-                    ],
+                    schedule=[displayed(s) for s in schedule],
+                    windows=choices,
                 )
             )
     # Stable sorting keeps database name/id order within the same coverage score.

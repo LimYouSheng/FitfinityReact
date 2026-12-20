@@ -12,7 +12,8 @@ import { directoryId } from '../../test/directory.js'
 import { sessionDetail } from '../../services/apiSessionReads.js'
 import ApiSessionDetailsRoute from './ApiSessionDetailsRoute.jsx'
 import ApiSessionEntry from './ApiSessionEntry.jsx'
-afterEach(() => { cleanup(); vi.useRealTimers() })
+import * as recording from './liveRecording.js'
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 function show(services, patch = {}, onChangeSaved) {
   const snapshot = { user: staff, policy: { timeZone: 'Asia/Singapore' }, sessionGeneration: 0, serverAt: '2026-10-13T06:00:00Z', data: { clients: [], trainers: [], messages: [] }, ...patch }
   const node = selectedSession => <PortalData.Provider value={{ snapshot, services, refresh: services.refresh ?? (async () => snapshot), today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider>{patch.conditional ? <ApiSessionEntry id={selectedSession.id} onChangeSaved={onChangeSaved} navigate={vi.fn()} openClient={vi.fn()} /> : <ApiSessionDetailsRoute onChangeSaved={onChangeSaved} selectedSession={selectedSession} navigate={vi.fn()} openClient={vi.fn()} />}</EditGuardProvider></ActionConfirmationProvider></PortalData.Provider>
@@ -656,4 +657,68 @@ it('rechecks one visible session without polling hidden tabs, overlapping reads 
     await tick()
     expect(readPortalView).toHaveBeenCalledTimes(2)
   } finally { hidden.mockRestore() }
+})
+
+it.each(['slow', 'failed', 'stale', 'conditional'])('holds a 55 second recording until a %s detail read confirms the tick', async outcome => {
+  vi.spyOn(recording, 'openCamera').mockImplementation(({ status, complete }) => {
+    status('ready')
+    return {
+      release() {},
+      start() { status('recording', 55) },
+      finish() {
+        const blob = new Blob(['clip'], { type: 'video/webm' })
+        complete({ blob, duration: 55, processed: true, source: 'recorded', audioIncluded: false, name: 'recording.webm' })
+      },
+    }
+  })
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview')
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-13T06:00:00Z'))
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const item = value.session.exercisePlan[0]
+  item.videoAttached = false
+  let releaseWrite, releaseRead
+  const newer = structuredClone(value)
+  newer.session.version++
+  newer.session.exercisePlan[0].videoAttached = true
+  const saveVideo = vi.fn(() => new Promise(resolve => { releaseWrite = resolve }))
+  const conditional = outcome === 'conditional'
+  const result = data => conditional ? { data, scope: conditionalScope } : data
+  const read = vi.fn().mockResolvedValue(result(value))
+  const services = {
+    [conditional ? 'readPortalView' : 'readSessionDetails']: read,
+    reviewSessionMedia: vi.fn().mockResolvedValue({ reviewed: { media: null } }),
+    sessionService: { saveVideo },
+    refresh: vi.fn(),
+  }
+  show(services, { conditional, capabilities: { sessionMediaWorkflows: true } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Manage video for ' + item.name }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Record new video for ' + item.name }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Start', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop', exact: true }))
+  await waitFor(() => expect(saveVideo).toHaveBeenCalledTimes(1))
+  expect(saveVideo.mock.calls[0][0].metadata.duration).toBe(55)
+  expect(screen.getByRole('dialog').querySelector('.saving-spinner')).toBeVisible()
+
+  const retryNeeded = outcome === 'failed' || outcome === 'stale'
+  if (outcome === 'failed') read.mockRejectedValueOnce(new Error('offline'))
+  if (outcome === 'stale') read.mockResolvedValueOnce(value)
+  read.mockImplementationOnce(() => new Promise(resolve => { releaseRead = resolve }))
+  await act(async () => releaseWrite({ sessionId: value.session.id, exerciseId: item.id, version: newer.session.version, media: { id: directoryId(909) } }))
+  if (retryNeeded) {
+    const retry = await screen.findByRole('button', { name: 'Check Original Request' })
+    fireEvent.click(retry)
+  }
+  await waitFor(() => expect(releaseRead).toBeTypeOf('function'))
+  expect(screen.getByRole('dialog').querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelector('.exercise-video-saved-badge')).toBeNull()
+  await act(async () => releaseRead(result(newer)))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const camera = screen.getByRole('button', { name: 'Manage video for ' + item.name })
+  expect(camera).toBeEnabled()
+  expect(camera.querySelector('.exercise-video-saved-badge')).toBeVisible()
+  expect(saveVideo).toHaveBeenCalledTimes(1)
+  expect(services.refresh).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledTimes(retryNeeded ? 3 : 2)
 })

@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 13:47 SGT*
+*Documentation review · 20 December 2026, 15:02 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -42,6 +42,9 @@ For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-rig
 
 ## Clients, Trainers and package setup
 
+- [ ] Pair an Owner with a Trainer allowed to add clients. The Trainer creates a client without a package and another with a package. Verify one **New client** inbox entry for each on the Owner account. Check the foreground banner and, with Owner alerts enabled, the generic alert on an opted-in locked device. The pending client gets no welcome email.
+- [ ] Check both time fields on a phone, portrait and landscape iPad, and desktop. Tap away from the clock icon. With both parties free from 09:00 to 12:00, select a 60-minute session at 10:15. Check 11:15 as the end. Try 11:01 as the start and verify it cannot continue. Verify that Back preserves a valid choice and a booking made by another user before confirmation prevents a conflicting purchase.
+
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-012 | Browse the client and Trainer lists available to you; open a permitted profile and refresh. | Only permitted information appears. Inactive Trainers are not offered as eligible replacements; missing details are not invented. | | |
@@ -53,6 +56,8 @@ For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-rig
 | UAT-T02 | Ask the Owner to grant only Manage Client Packages. Add a purchase for yourself on an eligible assigned client, deactivate it and review Delete Upcoming Sessions. Repeat with a booking assigned to someone else. | Only your own eligible purchases and sessions can change. Protected history remains. You cannot reactivate a package, change the catalogue or grant yourself access. | | |
 
 ## Health notes and assessments
+
+- [ ] Open all 11 forms. Check the original page layouts, current controls and DD/MM/YYYY dates on their printed lines. Pan the page on a narrow screen, reach both edges, save a draft and reopen it. Check that a completed record is read-only and the two people in a couple retain separate answers.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
@@ -107,6 +112,8 @@ For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-rig
 | UAT-064 | Filter your cycles by end year, end month and status. Open a cycle and check your own breakdown. Try another Trainer’s detail and the approval action. | Only your permitted own records are visible. Other Trainers’ finances and pay approval are unavailable or denied. | | |
 
 ## Reports, Exercise Library and recordings
+
+- [ ] Run the [55-second recording check](../runbook.md#recording-save-and-playback-checks). Verify immediate playback from the saved camera without leaving the session.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |

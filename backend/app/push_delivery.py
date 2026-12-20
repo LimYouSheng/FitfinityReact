@@ -202,6 +202,7 @@ def dispatch(database, batch, deadline):
                 if target.event
                 in {
                     "permissions",
+                    "client_created",
                     "review_admin",
                     "review_trainer",
                     "approved",

@@ -5,7 +5,7 @@ import { ASSESSMENT_FORMS, saveAssessment } from '../app/assessmentForms.js'
 import { encodeFormFiles, formFiles } from '../utils/formPdfFiles.js'
 
 const fail = () => { throw new Error('Choose the original digital PDFs for this client with unchanged filenames.') }
-const date = value => value?.split('-').reverse().join(' ') ?? ''
+const date = value => value?.split('-').reverse().join('/') ?? ''
 const identity = (person, form) => JSON.stringify(['fitfinity-demo', person.id, form.id, form.version])
 
 function fields(form) {

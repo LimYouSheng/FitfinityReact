@@ -1,6 +1,6 @@
 import { normaliseAssessments } from './assessmentForms.js'
 import { freeGymEligible } from './packages.js'
-import { DAYS, DEFAULT_SESSION_MINUTES, availabilityBlockError, firstFreeSession, preferenceContains, sharedWindows, validSessionMinutes } from './availability.js'
+import { DAYS, DEFAULT_SESSION_MINUTES, availabilityBlockError, firstFreeSession, freeWindows, offsetTime, preferenceContains, sharedWindows, validSessionMinutes } from './availability.js'
 import { GENDERS, COUNTRY_CODES, RELATIONSHIPS, phoneDraft, validPhoneNumber } from './contact.js'
 import { sessionBookingConflict, sessionOccupiesTime } from './bookingAvailability.js'
 export { DAYS } from './availability.js'
@@ -62,7 +62,7 @@ export function matchTrainers(trainers, blocks, calendar) {
       return { trainer, matches, total: preferences.length }
     })
     .filter(result => result.matches > 0)
-    .map(result => calendar ? { ...result, schedule: bookableWeeklySchedule(result.trainer, preferences, calendar) } : result)
+    .map(result => calendar ? { ...result, ...bookableWeeklySchedule(result.trainer, preferences, calendar) } : result)
     .filter(result => !calendar || result.schedule.length === Number(calendar.sessionsPerWeek))
     .sort((a, b) => b.matches - a.matches || a.trainer.name.localeCompare(b.trainer.name))
 }
@@ -91,7 +91,7 @@ export function firstSessionDate(availableFrom, schedule) {
 function bookableWeeklySchedule(trainer, blocks, calendar) {
   const { startDate, definition, sessionsPerWeek, clientId, fixedWeeklySchedule, trainerId } = calendar
   const needed = Number(sessionsPerWeek)
-  if (!definition || !startDate || !Number.isInteger(needed) || needed < 1 || needed > DAYS.length) return []
+  if (!definition || !startDate || !Number.isInteger(needed) || needed < 1 || needed > DAYS.length) return { schedule: [] }
   const build = schedule => buildClientSessions({ id: clientId, trainerId: trainer.id, fixedWeeklySchedule: schedule,
     package: { id: 'matching-preview', startDate: firstSessionDate(startDate, schedule), total: definition.total, validityDays: definition.validityDays } })
   const fits = schedule => {
@@ -100,14 +100,15 @@ function bookableWeeklySchedule(trainer, blocks, calendar) {
   }
   // A saved package schedule must never be silently replaced by another cadence.
   if (fixedWeeklySchedule && trainerId === trainer.id) {
-    return scheduleFitsWindows(trainer, blocks, fixedWeeklySchedule, needed) && fits(fixedWeeklySchedule)
-      ? fixedWeeklySchedule : []
+    return { schedule: scheduleFitsWindows(trainer, blocks, fixedWeeklySchedule, needed) && fits(fixedWeeklySchedule)
+      ? fixedWeeklySchedule : [] }
   }
   const duration = calendar.sessionMinutes ?? DEFAULT_SESSION_MINUTES
   const days = matchingWindows(trainer, blocks, duration)
   const occupied = (calendar.sessions ?? []).filter(booking =>
     (booking.trainerId === trainer.id || (clientId && booking.clientId === clientId)) &&
     sessionOccupiesTime(booking, calendar.clients ?? []))
+  const windows = []
   const select = (chosen, offset) => {
     if (chosen.length === needed) {
       const schedule = chosen.map((slots, index) => ({ id: `new-slot-${index + 1}`, ...slots[0] }))
@@ -115,21 +116,24 @@ function bookableWeeklySchedule(trainer, blocks, calendar) {
       if (bookings.length !== definition.total) return null
       // Dates depend on the selected days, not their times. Avoid a Cartesian search
       // through time ranges: at most seven day groups need to be combined.
-      const selected = schedule.map((slot, index) => {
-        const dates = new Set(bookings.filter(booking => booking.weeklySlotId === slot.id).map(booking => booking.date))
-        const available = firstFreeSession(chosen[index], occupied.filter(booking => dates.has(booking.date)), duration)
-        return available ? { ...slot, ...available } : null
+      const group = chosen.map((slots, index) => {
+        const dates = new Set(bookings.filter(booking => booking.weeklySlotId === schedule[index].id).map(booking => booking.date))
+        return freeWindows(slots, occupied.filter(booking => dates.has(booking.date)), duration)
       })
-      return selected.every(Boolean) ? selected : null
+      if (group.every(day => day.length)) windows.push(group.flat())
+      return
     }
-    if (days.length - offset < needed - chosen.length) return null
-    for (let index = offset; index < days.length; index++) {
-      const found = select([...chosen, days[index]], index + 1)
-      if (found) return found
+    for (let index = offset; days.length - index >= needed - chosen.length; index++) {
+      select([...chosen, days[index]], index + 1)
     }
-    return null
   }
-  return select([], 0) ?? []
+  select([], 0)
+  const first = new Map()
+  for (const window of windows[0] ?? []) if (!first.has(window.day)) first.set(window.day, window)
+  const schedule = [...first.values()].map((window, i) => ({
+    ...window, id: `new-slot-${i + 1}`, to: offsetTime(window.from, duration),
+  }))
+  return { schedule, windows }
 }
 
 /** Keep a valid choice; otherwise prefer a trainer covering the complete cadence. */

@@ -237,3 +237,17 @@ it('does not invent report activity from legacy renewal records or expose anothe
   expect(await clientService.recordProgressReportAction('c1', { id: legacy.id, kind: legacy.kind }, owner)).toEqual(legacy)
   expect(await clientService.progressReportHistory('c1', owner)).toEqual([legacy])
 })
+
+it('sends one Owner message for a Trainer-created client awaiting a package', async () => {
+  mockDb.mutate(db => { db.trainers.find(t => t.id === 't1').approvalNeeded.addClient = true })
+  const actor = mockDb.read().users.find(user => user.trainerId === 't1')
+  const created = await clientService.create({
+    pendingOnly: true, trainerId: 't1', type: 'Individual',
+    people: [{ name: 'New intake', birthday: '1990-01-02', gender: 'Female', phone: { countryCode: '+65', number: '91234567' },
+      emergencyContact: { name: 'Emergency Contact', relationship: 'Spouse', countryCode: '+65', number: '98765432' } }],
+  }, actor)
+  const notices = mockDb.read().messages.filter(m => m.clientId === created.id)
+  expect(notices).toHaveLength(1)
+  expect(notices[0]).toMatchObject({ recipientRole: 'owner', kind: 'client_created', readBy: {},
+    title: 'New client · New intake', body: `Package pending\nCreated by ${actor.name}` })
+})

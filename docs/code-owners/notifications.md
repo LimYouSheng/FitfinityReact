@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 20 December 2026, 13:47 SGT*
+*Documentation review · 20 December 2026, 15:00 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -93,6 +93,7 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 
 | Event or reader | Message title | Body lines |
 | --- | --- | --- |
+| Trainer creates a client without a package | New client · Amanda Lim | Package pending<br>Created by Marcus Tan |
 | Owner or Admin sees a new client with a package | New client · Amanda Lim | Trainer · Marcus Tan<br>12 sessions · 90 days<br>Created by Jamie Tan |
 | Assigned Trainer | New client assigned · Amanda Lim | 12 sessions · 90 days<br>Assigned by Jamie Tan |
 | Package added | Package added · Amanda Lim | 12 sessions · 90 days<br>05/10/2026 – 02/01/2027<br>Added by Jamie Tan |
@@ -103,6 +104,7 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 
 | Optional push event | Title | Body |
 | --- | --- | --- |
+| Trainer creates a client, with or without a package | New client | A trainer added a client. Open Fitfinity to review. |
 | New assignment | New client assigned | Open Fitfinity to view your new client. |
 | Assignment removed | Client reassigned | A client has been removed from your assignments. |
 | Package added | New package added | Open Fitfinity to view your updated schedule. |
@@ -422,7 +424,8 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | Trainer email change | No private copy | Affected Trainer only | No private copy |
 | Trainer rates changed | Shared with Manage Trainer Rates only | Affected Trainer | Active Owners |
 | Remuneration approved, individually or in bulk | Shared with Manage Remuneration only | Each approved Trainer sees their own result | Active Owners |
-| Client created without a package | — | — | — |
+| Trainer creates client without a package | Shared | — | Active Owners |
+| Owner or Admin creates client without a package | — | — | — |
 | Client created with a package | Shared | Assigned Trainer, separate copy | Active Owners |
 | Client contact, details or coaching notes edited | Shared | All current package Trainers | Active Owners |
 | Client moved between Trainers | Shared | Previous, incoming and affected purchase or booking Trainers | Active Owners |
@@ -495,7 +498,7 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 
 Each managed Trainer email reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner and Admin address changes use My Profile without a Trainer inbox notice.
 
-Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push and background polling remain disabled.
+Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push requires an enabled policy and device consent. Incoming messages use WebSocket wakeups while connected.
 
 ## Operation inventory
 
@@ -509,7 +512,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/admin-requests/{identity}/decision` | Admin decision | Originating Admin and Owners | None | Decision to requester | [admin_requests](../../backend/app/api/admin_requests.py), [admin_supervision](../../backend/app/api/admin_supervision.py) |
 | `/api/assessments/{assessment_id}/revisions` | Assessment creation or revision | No dedicated notice | None | Keep draft and answers private | [assessments](../../backend/app/api/assessments.py) |
 | `/api/client-onboarding/matches` | Match trainers | Preview only | None | No push | [client_matching](../../backend/app/api/client_matching.py) |
-| `/api/clients` | Create client | With a package, operations and assigned Trainer, plus conditional renewal | Welcome only with an initial purchase | Notify assigned Trainer of new work | [client_creation](../../backend/app/api/client_creation.py) |
+| `/api/clients` | Create client | Operations for Trainer-created clients. With a package, operations and assigned Trainer, plus conditional renewal | Welcome only with an initial purchase | Owner for Trainer creation, assigned Trainer for new work | [client_creation](../../backend/app/api/client_creation.py) |
 | `/api/clients/{client_id}/deactivation` | Deactivate client | Operations and assigned Trainer | None | Assignment removed, no detail link after lost access | [client_deactivation](../../backend/app/api/client_deactivation.py) |
 | `/api/clients/{client_id}/notes` | Edit coaching notes | Operations and assigned Trainer get generic notice | None | No push and never include note text | [client_notes](../../backend/app/api/client_notes.py), [client_details](../../backend/app/api/client_details.py) |
 | `/api/clients/{client_id}/packages` | Add client package | Operations and the purchase Trainer | Client package notice | Check assignment if different from purchasing Trainer | [client_renewal_save](../../backend/app/api/client_renewal_save.py) |
@@ -603,7 +606,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 
 ## Device alerts
 
-All flags remain off. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. A dash means leave the role off. Each cell describes only users with access to that event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. Keep routine saves and Undo receipts in Messages.
+Flags default to off. Check the deployed policy separately. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. A dash means leave the role off. Each cell describes only users with access to that event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. Keep routine saves and Undo receipts in Messages.
 
 | Event | Admin | Trainer | Owner |
 | --- | --- | --- | --- |
@@ -611,6 +614,7 @@ All flags remain off. The [event registry](../../backend/app/alerts.py) defines 
 | Trainer request needs approval | Eligible reviewers | — | Eligible reviewers |
 | Decision or conflict closes a request | Originating Admin | Requesting Trainer | — |
 | Requester withdraws a request | — | — | — |
+| Trainer adds a client with or without a package (`client_created`) | — | — | Active Owners |
 | Client assigned, transferred, removed or restored | — | Affected Trainers | — |
 | Booking, time, assignment, weekly schedule, postponement, cancellation or Undo changes work | — | Trainers gaining or losing sessions | — |
 | New or renewed package | — | Purchase Trainer | — |

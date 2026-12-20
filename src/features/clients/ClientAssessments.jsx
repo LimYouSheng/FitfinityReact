@@ -3,7 +3,7 @@ import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from "../../components/LoadingIndicator.jsx"
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useCallback, useRef, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { businessClock } from '../../app/clock.js'
@@ -11,38 +11,77 @@ import SelectField from '../../components/SelectField.jsx'
 import { formatDate } from '../../utils/date.js'
 import paperLayouts from '../../app/assessmentPaperLayouts.json'
 import useSwipeBack from '../../hooks/useSwipeBack.js'
-import { ASSESSMENT_FORMS, assessmentErrors, saveAssessment } from '../../app/assessmentForms.js'
+import { ASSESSMENT_FORMS, assessmentErrors, assessmentFields, saveAssessment } from '../../app/assessmentForms.js'
 
-/** Entry uses the immutable paper field IDs; the original PDF remains the reference. */
-function formLayout(definition) {
-  const placements = paperLayouts[definition.id].flatMap(page => page.fields)
-  const paperFields = new Map(placements.filter(field => !field.id.startsWith('$')).map(field => [field.id, field]))
-  const sections = definition.sections.map(section => ({ ...section, fields: section.fields.filter(field => paperFields.has(field.id)) }))
-  return { sections, paperFields }
-}
-function AssessmentAnswers({ definition, draft, errors, onChange, readOnly }) {
-  const {sections,paperFields} = formLayout(definition)
-  return <div className="assessment-answers">
-    {sections.filter(section => section.fields.length).map(section => <fieldset key={section.title} className="assessment-answer-section">
-      <legend>{section.title}</legend>
-      {section.fields.map(field => {
-        const value = draft.answers[field.id] ?? ''
-        const placement = paperFields.get(field.id)
-        const props = { 'aria-label': field.label, 'aria-invalid': errors[field.id] ? 'true' : undefined, disabled: readOnly }
-        if (readOnly) return <p className="assessment-answer" key={field.id}><strong>{field.label}</strong><span aria-label={field.label}>{value === '' ? '—' : value}</span></p>
-        if (field.type === 'checkbox') return <label className="assessment-checkbox" key={field.id}>
-          <input {...props} type="checkbox" checked={value === placement.value} onChange={event => onChange(field.id, event.target.checked ? placement.value : '')} />{field.label}
-        </label>
-        return <label className="onboarding-field" key={field.id}><span className="onboarding-label">{field.label}</span>
-          {field.type === 'select' ? <SelectField {...props} value={value} onChange={event => onChange(field.id, event.target.value)}>
-            <option value="">Not recorded</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}
-          </SelectField> : ['textarea'].includes(field.type) || ['area', 'cell'].includes(placement.kind)
-            ? <textarea {...props} autoComplete="off" value={value} onChange={event => onChange(field.id, event.target.value)} />
-            : <input {...props} autoComplete="off" type={field.type === 'number' ? 'number' : 'text'} min={field.min} max={field.max} step={field.type === 'number' ? 'any' : undefined} value={value} onChange={event => onChange(field.id, event.target.value)} />}
-          {errors[field.id] && <span className="onboarding-field-error">{errors[field.id]}</span>}
-        </label>
-      })}
-    </fieldset>)}
+const HEADER_FIELDS = { $name: { label: 'Client name' }, $birthday: { label: 'Date of birth' }, $date: { label: 'Assessment date' } }
+const FORM_FIELDS = Object.fromEntries(ASSESSMENT_FORMS.map(form => {
+  const placements = paperLayouts[form.id].flatMap(page => page.fields)
+  const fields = assessmentFields(form).filter(field => placements.some(p => p.id === field.id))
+  return [form.id, Object.fromEntries(fields.map(field => [field.id, field]))]
+}))
+
+// The page artwork uses the PDF's exact geometry. Controls occupy its original answer spaces.
+const PaperField = memo(function PaperField({ placement, page, field, value, onChange, readOnly, error }) {
+  const [x, y, width, height] = placement.rect
+  const style = { left: `${x / page.width * 100}%`, top: `${y / page.height * 100}%`,
+    width: `${width / page.width * 100}%`, height: `${height / page.height * 100}%` }
+  const label = placement.kind === 'check' && field.type !== 'checkbox' ? `${field.label} — ${placement.value}` : field.label
+  const props = { 'aria-label': label, 'aria-invalid': error ? 'true' : undefined, title: error || label }
+  let control
+  if (HEADER_FIELDS[placement.id]) {
+    // The printed baselines use 79.6% of the field height on each original worksheet.
+    control = <svg {...props} role="img" aria-label={label + (value ? ` ${value}` : '')} viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" style={{display:'block'}}>
+      <text x="1.5" y={height * .796} fill="currentColor" fontSize={height * .75} fontFamily="Arial,sans-serif">{value}</text>
+    </svg>
+  } else if (placement.kind === 'check') {
+    control = readOnly ? <span {...props} role="checkbox" aria-readonly="true" aria-checked={value === placement.value}>{value === placement.value ? '✓' : ''}</span>
+      : <input {...props} autoComplete="off" type="checkbox" checked={value === placement.value}
+        onChange={event => onChange(field.id, event.target.checked ? placement.value : '')} />
+  } else if (readOnly) control = <span {...props} tabIndex={value !== undefined && value !== '' ? 0 : undefined}>{value ?? ''}</span>
+  else {
+    const input = { ...props, value: value ?? '', onChange: event => onChange(field.id, event.target.value) }
+    control = field.type === 'textarea' || ['area', 'cell'].includes(placement.kind) ? <textarea autoComplete="off" {...input} />
+        : <input autoComplete="off" {...input} type={field.type === 'number' ? 'number' : 'text'} min={field.min} max={field.max}
+          step={field.type === 'number' ? 'any' : undefined} />
+  }
+  return <div className={`assessment-paper-field is-${placement.kind}${HEADER_FIELDS[placement.id] ? ' is-metadata' : ''}`} style={style}>{control}</div>
+})
+
+function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly, failedPages, setFailedPages }) {
+  const [pageRevisions, setPageRevisions] = useState({})
+  const fields = FORM_FIELDS[definition.id]
+  const pages = paperLayouts[definition.id]
+  const headerValues = { $name: person.name, $birthday: person.birthday && formatDate(person.birthday), $date: formatDate(draft.date) }
+  // Earlier versions accepted options such as Unknown without a printed box.
+  const retained = Object.values(fields).filter(field => field.type === 'select' && draft.answers[field.id] &&
+    !pages.some(page => page.fields.some(p => p.id === field.id && p.value === draft.answers[field.id])))
+  return <div className="assessment-paper-pages">
+    {retained.map(field => <label key={field.id} className="onboarding-field">{field.label}
+      <SelectField disabled={readOnly} value={draft.answers[field.id]} onChange={event => onChange(field.id, event.target.value)}>
+        <option value="">Not recorded</option>{field.options.map(option => <option key={option}>{option}</option>)}
+      </SelectField>
+    </label>)}
+    {pages.map((page, index) => <section key={page.asset} aria-label={`${definition.paperTitle} — page ${index + 1}`}>
+      <p className="assessment-page-number"><span>Page {index + 1} of {pages.length}</span><span>Swipe across ↔</span></p>
+      {failedPages.includes(index) && <div role="alert">Page {index + 1} could not load. <button type="button" className="secondary-button"
+        onClick={() => setPageRevisions(current => ({ ...current, [index]: (current[index] ?? 0) + 1 }))}>Retry</button></div>}
+      <div className="assessment-paper-scroll" hidden={failedPages.includes(index)} data-no-swipe role="region" aria-label={`Paper page ${index + 1}`} tabIndex={0}>
+        <div className="assessment-paper-page" style={{ aspectRatio: `${page.width} / ${page.height}` }}>
+          <img key={pageRevisions[index] ?? 0} className="assessment-paper-art" src={`${import.meta.env.BASE_URL}assessment-forms/pages/${page.asset}${pageRevisions[index] ? `?retry=${pageRevisions[index]}` : ''}`} alt=""
+            width={page.width} height={page.height} decoding="async" onLoad={() => setFailedPages(current => current.includes(index) ? current.filter(i => i !== index) : current)}
+            onError={() => setFailedPages(current => current.includes(index) ? current : [...current, index])} />
+          <p className="visually-hidden">{page.text}</p>
+          {page.fields.map(placement => {
+            const metadata = HEADER_FIELDS[placement.id]
+            const field = metadata ?? fields[placement.id]
+            return <PaperField key={`${placement.id}-${placement.value ?? ''}`} placement={placement} page={page} field={field}
+              value={metadata ? headerValues[placement.id] : draft.answers[field.id]} error={errors[placement.id === '$date' ? 'date' : field.id]}
+              readOnly={readOnly || Boolean(metadata)}
+              onChange={onChange} />
+          })}
+        </div>
+      </div>
+    </section>)}
   </div>
 }
 
@@ -51,6 +90,8 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   const confirmAction = useActionConfirmation()
   const [initial] = useState(() => record ?? { date: businessClock(new Date(), timeZone).date, assessor: assessor ?? '', answers: {} })
   const [draft, setDraft] = useState(initial)
+  const [failedPages, setFailedPages] = useState([])
+  const blocked = saveDisabled || failedPages.length > 0
   const [errors, setErrors] = useState({})
   const [savingAction, setSavingAction] = useState(null)
   const saving = savingAction !== null
@@ -75,7 +116,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   }
   useSwipeBack({ enabled: true, onBack: close, surface: '.assessment-dialog', routeKey: definition.id })
   const save = (completed = true) => {
-    if (pendingSave.current || saveDisabled) return
+    if (pendingSave.current || blocked) return
     const validation = uncertain ? {} : assessmentErrors(definition.id, draft, { completed })
     setErrors(validation)
     if (Object.keys(validation).length) {
@@ -103,21 +144,20 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     setDraft(current => ({ ...current, answers: { ...current.answers, [id]: value } }))
     setErrors(current => Object.keys(current).length ? {} : current)
   }, [])
-  const {sections,paperFields}=formLayout(definition)
-  const fields=sections.flatMap(section=>section.fields)
+  const fields = Object.values(FORM_FIELDS[definition.id])
   const filled=fields.filter(field=>{
     const v=draft.answers[field.id]
-    if(field.type==='checkbox') return v!=null && v===paperFields.get(field.id).value
+    if(field.type==='checkbox') return v === 'Yes'
     return v!=null && String(v).trim()!==''
   }).length
   const progress=fields.length ? filled*100/fields.length : 0
-  return <ConfirmDialog open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : uncertain ? 'Check Assessment Save' : 'Complete'} confirmDisabled={saving || saveDisabled}
+  return <ConfirmDialog open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : uncertain ? 'Check Assessment Save' : 'Complete'} confirmDisabled={saving || blocked}
     progress={<div className="form-progress" role="progressbar" aria-label="Form progress" aria-valuenow={Math.round(progress)}>
       <div style={{width:progress+'%'}} />
     </div>}
     formStatus={readOnly && record?.status==='filled' && <StatusBadge tone="green">Completed</StatusBadge>}
     headerActions={fileActions?.(saving || uncertain)}
-    draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || uncertain || saveDisabled} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
+    draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || uncertain || blocked} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
     cancelLabel={readOnly ? (onEditFilled ? null : 'Close') : 'Cancel'} hideConfirm={readOnly && !onEditFilled} onConfirm={onEditFilled ?? (() => save())} onCancel={close}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">
@@ -129,7 +169,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
         <p className="assessment-answer"><strong>Name</strong><span>{person.name}</span></p>
         <p className="assessment-answer"><strong>Assessment date</strong><span>{formatDate(draft.date)}</span></p>
       </div>
-      <AssessmentAnswers definition={definition} draft={draft} errors={errors} onChange={changeAnswer} readOnly={readOnly || saving || uncertain} />
+      <AssessmentPaper failedPages={failedPages} setFailedPages={setFailedPages} person={person} definition={definition} draft={draft} errors={errors} onChange={changeAnswer} readOnly={readOnly || saving || uncertain} />
     </div>
   </ConfirmDialog>
 }

@@ -117,8 +117,8 @@ def prepare_export(session, principal, person_id, key, body):
                 "personVersion": person.version,
                 "headers": {
                     "$name": person.name,
-                    "$birthday": person.birthday.strftime("%d %m %Y") if person.birthday else "",
-                    "$date": day.strftime("%d %m %Y"),
+                    "$birthday": person.birthday.strftime("%d/%m/%Y") if person.birthday else "",
+                    "$date": day.strftime("%d/%m/%Y"),
                 },
                 "forms": {
                     f.form_id: {

@@ -112,24 +112,31 @@ def shared_windows(preferences, availability, duration):
                 yield WeeklySlot(preference.weekday, start, end)
 
 
-def first_free_session(windows, busy, duration):
-    """Find a contiguous gap shared by every purchased date for this weekday."""
+def free_windows(windows, busy, duration):
+    """Return gaps shared by every purchased occurrence of a particular weekday."""
+    gaps = set()
     for window in windows:
         start, limit = minutes(window.starts_at), minutes(window.ends_at)
         for occupied in busy:
-            if minutes(occupied.starts_at) >= start + duration:
+            if minutes(occupied.starts_at) >= limit:
                 break
+            stop = minutes(occupied.starts_at)
+            if stop - start >= duration:
+                gaps.add((start, stop, window.weekday))
             start = max(start, minutes(occupied.ends_at))
             if start + duration > limit:
                 break
         if start + duration <= limit:
-            return WeeklySlot(
-                window.weekday, time(*divmod(start, 60)), time(*divmod(start + duration, 60))
-            )
-    return None
+            gaps.add((start, limit, window.weekday))
+    # Drop contained duplicates without bridging distinct preferences or work shifts.
+    latest = -1
+    for start, end, day in sorted(gaps, key=lambda pair: (pair[0], -pair[1])):
+        if end > latest:
+            yield WeeklySlot(day, time(*divmod(start, 60)), time(*divmod(end, 60)))
+            latest = end
 
 
-def matching_schedule(
+def matching_windows(
     start,
     total,
     validity_days,
@@ -139,7 +146,7 @@ def matching_schedule(
     occupied,
     duration=DEFAULT_SESSION_MINUTES,
 ):
-    """Select a weekly interval of the requested length on every purchased date."""
+    """Group free windows by compatible weekday combination, without multiplying times."""
     if type(frequency) is not int or not 1 <= frequency <= 7:
         raise ValueError("Choose between one and seven sessions per week")
     if type(duration) is not int or not 1 <= duration < 1440:
@@ -159,12 +166,37 @@ def matching_schedule(
         busy = defaultdict(list)
         for booking in dated:
             busy[booking.slot.weekday].extend(by_date[booking.training_date])
-        chosen = []
+        windows = []
         for day in selected_days:
-            available = first_free_session(options[day], sorted(busy[day]), duration)
-            if available is None:
+            available = list(free_windows(options[day], sorted(busy[day]), duration))
+            if not available:
                 break
-            chosen.append(available)
-        if len(chosen) == frequency:
-            return chosen
-    return []
+            windows.extend(available)
+        else:
+            yield windows
+
+
+def default_schedule(windows, duration):
+    chosen = {}
+    for window in windows:
+        if window.weekday not in chosen:
+            end = time(*divmod(minutes(window.starts_at) + duration, 60))
+            chosen[window.weekday] = WeeklySlot(window.weekday, window.starts_at, end)
+    return list(chosen.values())
+
+
+def matching_schedule(
+    start,
+    total,
+    validity_days,
+    frequency,
+    preferences,
+    availability,
+    occupied,
+    duration=DEFAULT_SESSION_MINUTES,
+):
+    """Keep the original single-schedule preview for callers that do not need alternatives."""
+    choices = matching_windows(
+        start, total, validity_days, frequency, preferences, availability, occupied, duration
+    )
+    return default_schedule(next(choices, []), duration)

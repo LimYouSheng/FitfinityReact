@@ -1,6 +1,6 @@
 # Fitfinity operations runbook
 
-*Documentation review · 18 December 2026, 11:57 SGT*
+*Documentation review · 20 December 2026, 15:02 SGT*
 
 For authorised operators of the developer AWS environment and future production releases. This Runbook owns routine operations, monitoring, incidents and dependency maintenance; [Deployment](deployment/index.md) owns setup, release, recovery, configuration and infrastructure inventory. Treat draft operational proposals as unapproved. [Security infrastructure](security/security-infrastructure.md) maps controls and remaining layers. This document does not claim that current source is deployed or planned monitoring is active. Confirm the target account, environment and deployed revision before acting. [Progress](../PROGRESS.md) owns current evidence and pending work, [Business rules](business-rules.md) owns rules, and [Development](development.md) owns local setup and verification commands.
 
@@ -174,7 +174,7 @@ Deployment setup, configuration, workflow explanations, rollback and infrastruct
 
 ### Recording save and playback checks
 
-Record/attach a short synthetic clip. Successful preparation saves automatically and closes only after the original save is confirmed. Reopen and tap Play; a blank frame before playback is not proof that the upload failed. Check fresh-login playback and the stored attachment before declaring persistence accepted. Record the device/browser and installed-app mode for physical acceptance.
+Record a short synthetic clip, then a 55-second clip. After preparation, watch the saving indicator until the session confirms the attachment. The dialog should close onto the enabled camera with its green tick. Interrupt the confirmation read after a successful upload. Restore connectivity and choose **Check Original Request**. Verify one upload, one attachment and no page reload. Reopen and tap Play. A blank frame before playback is not proof that the upload failed. Check fresh-login playback and the stored attachment before declaring persistence accepted. Record the device/browser and installed-app mode for physical acceptance.
 
 For an Owner or assigned Trainer, Export Summary prepares the PDF and selected recordings while open. Download PDF always saves only the PDF. Share files requires device support for the complete combination. If preparation fails, check the named exercise, recording expiry, assignment and session version. Retry or deselect the affected clip. A device transfer error does not confirm delivery. A cancelled share leaves selections intact. Admin sharing is PDF-only and keeps the configured approval step.
 

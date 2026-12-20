@@ -66,6 +66,17 @@ function deleteUpcomingForPackage(db, client, purchased, staff) {
 
 const packageTerms = item => `${item.total} session${item.total === 1 ? '' : 's'} · ${item.validityDays} days`
 
+function notifyOwner(db, client, staff, trainer) {
+  const terms = client.package ? `Trainer · ${trainer.name}\n${packageTerms(client.package)}` : 'Package pending'
+  db.messages ??= []
+  db.messages.push({
+    id: messageId('client-created-owner'), createdAt: new Date().toISOString(),
+    recipientRole: 'owner', clientId: client.id, trainerId: client.trainerId,
+    title: `New client · ${client.name}`, body: `${terms}\nCreated by ${staff.name}`,
+    kind: 'client_created', readBy: {},
+  })
+}
+
 export const clientService = {
   async getAll() {
     await delay()
@@ -94,6 +105,7 @@ export const clientService = {
           type: draft.type, requiresIntake: true, trainerId: actor.role === 'trainer' ? actor.trainerId : null,
           remarks: draft.remarks?.trim() ?? '', clientPreferences: [], fixedWeeklySchedule: [], package: null,
           additionalPackages: [], packageHistory: [] })
+        if (staff.role === 'trainer') notifyOwner(db, db.clients.at(-1), staff)
         return
       }
       const trainer = db.trainers.find(item =>
@@ -116,17 +128,7 @@ export const clientService = {
       db.sessions.push(...sessions)
       db.messages ??= []
       const terms = packageTerms(client.package)
-      db.messages.push({
-        id: messageId('client-created-owner'),
-        createdAt: new Date().toISOString(),
-        recipientRole: 'owner',
-        clientId: client.id,
-        trainerId: trainer.id,
-        title: `New client · ${client.name}`,
-        body: `Trainer · ${trainer.name}\n${terms}\nCreated by ${staff.name}`,
-        kind: 'client_created',
-        readBy: {},
-      })
+      notifyOwner(db, client, staff, trainer)
 
       db.messages.push({
         id: messageId('client-assigned-trainer'),

@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 20 December 2026, 13:48 SGT*
+*Documentation review · 20 December 2026, 15:06 SGT*
 
 ## Current work
 
-[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. Focused local checks cover the change. Full GitHub CI, merge and deployment remain open.
+[Trainer onboarding](docs/journey.md#trainer-first-sign-in-and-device-notifications) adds first sign-in to the Pending filter and profile, clarifies Authenticator setup and adds device opt-in to the shared invitation. [Client intake and recording confirmation](docs/journey.md#client-intake-and-recording-confirmation) adds matching ranges, full-width availability inputs, restored paper forms, media confirmation and Owner notices when a Trainer adds a client. Focused local checks passed on the task branch. Full GitHub CI, merge and deployment remain open.
 
 ## Developer deployment
 
@@ -22,7 +22,7 @@ Reconcile the [first-install scripts and GitHub credentials](docs/deployment/mas
 
 1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch does not change orientation handling. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Include direct and approval-required Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
 2. Check delivery of three recordings and a PDF on installed phones and tablets. Inspect the received PDF and play each video. See [UAT-051](docs/uat/owner.md).
-3. Verify the 20 approved [device events by role](docs/code-owners/notifications.md#device-alerts) on opted-in devices. Do not replay inbox history. Check the five-minute provider window for eligible events.
+3. After release, review and enable the [new Owner alert](docs/deployment/workflows/index.md#owner-alert-when-a-trainer-creates-a-client) separately. Verify it alongside the 20 previously approved [device events by role](docs/code-owners/notifications.md#device-alerts) on opted-in devices. Do not replay inbox history. Check the five-minute provider window for eligible events.
 4. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 
 ### Deferred: app-wide click safety and idempotency audit

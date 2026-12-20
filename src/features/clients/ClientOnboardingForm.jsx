@@ -17,8 +17,9 @@ import OnboardingReview from '../../components/OnboardingReview.jsx'
 import { ONBOARDING_REVIEW_STEP, clientReviewSections, firstIncompleteSection } from '../../app/onboardingReview.js'
 import Field from '../../components/OnboardingField.jsx'
 import ClientGeneralFields from './ClientGeneralFields.jsx'
+import MatchingTimes from './MatchingTimes.jsx'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
-import { availabilityBlockError, DEFAULT_SESSION_MINUTES } from '../../app/availability.js'
+import { availabilityBlockError, DEFAULT_SESSION_MINUTES, matchingChoice } from '../../app/availability.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import {
@@ -135,7 +136,8 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
   const visibleMatches = previewMatches ? remoteMatches.matches : localMatches
   const selectedMatch = visibleMatches.find(result => result.trainer.id === draft.trainerId)
   const selectedTrainer = submitted ? { id: submitted.trainerId, name: submitted.trainerName } : selectedMatch?.trainer ?? null
-  const fixedWeeklySchedule = submitted?.fixedWeeklySchedule ?? selectedMatch?.schedule ?? []
+  const choice = matchingChoice(selectedMatch, draft.matchChoice, draft.sessionMinutes)
+  const fixedWeeklySchedule = submitted?.fixedWeeklySchedule ?? choice.schedule
   const completeDraft = submitted ?? { ...draft, packageVersion: selectedPack?.version, packageName: selectedPack?.name, packageDefinition: selectedPack, trainerId: selectedTrainer?.id ?? '', trainerName: selectedTrainer?.name, trainerVersion: selectedMatch?.trainerVersion ?? selectedTrainer?.version, fixedWeeklySchedule }
 
   useEffect(() => {
@@ -144,12 +146,13 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
       // Matching may finish just before a user chooses. Recheck the live draft
       // inside the update so an older effect cannot overwrite that selection.
       updateCreation(current => visibleMatches.some(match => match.trainer.id === current.draft.trainerId)
-        ? {} : { draft: { ...current.draft, trainerId: visibleMatches[0].trainer.id, fixedWeeklySchedule: undefined } })
+        ? {} : { draft: { ...current.draft, trainerId: visibleMatches[0].trainer.id, fixedWeeklySchedule: undefined, matchChoice: undefined } })
     }
   }, [previewMatches, remoteMatches.loading, remoteMatches.error, submitted, step.key, visibleMatches, draft.trainerId, updateCreation])
 
   const update = (patch, invalidateMatching = false) => {
-    setDraft(current => ({ ...current, ...patch, ...(invalidateMatching ? { trainerId: '', fixedWeeklySchedule: undefined } : {}) }))
+    if (Object.hasOwn(patch, 'packageId') || Object.hasOwn(patch, 'startDate')) patch = { ...patch, matchChoice: undefined }
+    setDraft(current => ({ ...current, ...patch, ...(invalidateMatching ? { trainerId: '', fixedWeeklySchedule: undefined, matchChoice: undefined } : {}) }))
     setErrors({})
   }
 
@@ -160,7 +163,7 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
       setDraft(current => {
         const trainerId = defaultMatchingTrainer(visibleMatches, current.clientPreferences, current.sessionsPerWeek, current.trainerId)
         if (!trainerId || trainerId === current.trainerId) return current
-        return { ...current, trainerId, fixedWeeklySchedule: undefined }
+        return { ...current, trainerId, fixedWeeklySchedule: undefined, matchChoice: undefined }
       })
     }
     setErrors({})
@@ -340,7 +343,7 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
               <div className="onboarding-matching">
                 <Field label="Matched trainer" required error={errors.trainerId}>
                   <SelectField aria-label="Matched trainer" value={selectedTrainer?.id ?? ''}
-                    disabled={!visibleMatches.length} onChange={event => update({ trainerId: event.target.value, fixedWeeklySchedule: undefined })}>
+                    disabled={!visibleMatches.length} onChange={event => update({ trainerId: event.target.value, fixedWeeklySchedule: undefined, matchChoice: undefined })}>
                     <option value="">{visibleMatches.length ? 'Choose a trainer' : 'No matching trainers'}</option>
                     {visibleMatches.map(result => <option key={result.trainer.id} value={result.trainer.id}>{result.trainer.name}</option>)}
                   </SelectField>
@@ -350,11 +353,8 @@ export default function ClientOnboardingForm({ onName, loading = false, saveDisa
                 {!visibleMatches.length && !remoteMatches.loading && !remoteMatches.error && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the availability date, session length, or times.</p>}
                 {visibleMatches.length > 0 && (
                   <>
-                    <div className="onboarding-schedule-preview" aria-label="Fixed Weekly Schedule">
-                      <strong>Fixed Weekly Schedule</strong>
-                      {fixedWeeklySchedule.map(slot => <div key={slot.id}><span>{slot.day}</span><b>{slot.from}–{slot.to}</b></div>)}
-                      {fixedWeeklySchedule.length < draft.sessionsPerWeek && <p className="onboarding-hint">This trainer needs {draft.sessionsPerWeek} matching weekly {draft.sessionsPerWeek === 1 ? 'day' : 'days'}. Choose another trainer or adjust availability.</p>}
-                    </div>
+                    {selectedMatch && <MatchingTimes choice={choice} duration={draft.sessionMinutes}
+                      onChange={matchChoice => update({ matchChoice })} />}
                     <p className="onboarding-hint">{selectedPack?.total} sessions · {selectedPack?.validityDays}-day validity</p>
                   </>
                 )}

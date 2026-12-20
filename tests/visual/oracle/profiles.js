@@ -280,7 +280,17 @@ export async function onboarding(ui) {
   await click('Monday')
   await click('Add Time')
   if (id === 59) return
+  if (id === 60) {
+    await click('Tuesday')
+    await click('Friday')
+    await click('Add Time')
+  }
   await click('Continue to Trainer Matching')
   await expect(button('Continue to Review & Confirm')).toBeEnabled()
+  if (id === 60) {
+    await expect(page.getByRole('radio', { name: /Tuesday/ })).toBeVisible()
+    await expect(field('Start time')).toHaveValue('18:00')
+    await expect(field('End time')).toHaveValue('19:00')
+  }
   if (id === 61) await click('Continue to Review & Confirm')
 }

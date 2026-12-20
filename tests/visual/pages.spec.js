@@ -284,7 +284,19 @@ for (let index = 0; index < 11; index += 1) test(`health form ${index + 1}`, asy
   const dialog = page.locator('.assessment-dialog')
   await expect(dialog).toBeVisible()
   await assertPopupHeader(page)
-  const sections = dialog.locator('.assessment-answer-section')
+  const sections = dialog.locator('.assessment-paper-pages > section')
+  await dialog.locator('.assessment-paper-art').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  for (const sheet of await dialog.locator('.assessment-paper-scroll').all()) {
+    const overflow = await sheet.evaluate(el => {
+      const width = el.scrollWidth - el.clientWidth
+      el.scrollLeft = width
+      const reached = el.scrollLeft
+      el.scrollLeft = 0
+      return { width, reached }
+    })
+    expect(overflow.reached).toBe(overflow.width)
+    if (page.viewportSize().width < 816) expect(overflow.width).toBeGreaterThan(0)
+  }
   expect(await sections.count()).toBeGreaterThan(0)
   for (const section of await sections.all()) expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
   const body = dialog.locator('.modal-body')
