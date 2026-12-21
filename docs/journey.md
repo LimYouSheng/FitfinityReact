@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 17:57 SGT*
+*Last updated · 21 December 2026, 18:20 SGT*
+
+## Progress report screenshot readiness
+
+*21 December 2026, 18:20 SGT · PR #250*
+
+The [desktop regression trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50777107812/job/156694094084) on `b5f19629` showed the progress table while its PDF was still preparing. The spinner shifted the rows until the file was ready. Use the same readiness check as the profile and Oracle before capturing the loaded page. Require the report action to be enabled, the exercise rows to be present and all loading and error indicators to be clear. Keep the original layout, screenshots and comparison settings.
 
 ## Per-user receipts and invitation queries
 
