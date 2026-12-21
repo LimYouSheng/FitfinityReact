@@ -1009,6 +1009,80 @@ class ArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Distinct"):
             continuation_sources("11", "11", DEVELOPER, "c" * 40, read=read)
 
+    def test_preparation_excludes_checkout_and_dependencies_even_on_interruption(self):
+        from release_inline_stages import prepare_frontend
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / "evidence/prepare/release-frontend"
+            dest.parent.mkdir(parents=True)
+            deps = root / "dependencies"
+            deps.mkdir()
+            (deps / "library").write_text("keep")
+
+            def build(repo, folder, report, source):
+                folder.mkdir()
+                (folder / "node_modules").symlink_to(deps, target_is_directory=True)
+                (folder / "test.js").write_text("test")
+                site = folder / "dist-api-test"
+                site.mkdir()
+                (site / "index.html").write_text("app")
+                if source == "failed":
+                    raise RuntimeError("interrupted build")
+                return site, {"index.html": "verified"}
+
+            with patch("release_inline_stages.build", side_effect=build):
+                with self.assertRaisesRegex(RuntimeError, "interrupted build"):
+                    prepare_frontend(root, dest, {}, "failed")
+                self.assertFalse(dest.exists())
+                manifest = prepare_frontend(root, dest, {}, "success")
+            self.assertEqual(manifest, {"index.html": "verified"})
+            self.assertEqual((dest / "dist-api-test/index.html").read_text(), "app")
+            self.assertEqual(list(dest.iterdir()), [dest / "dist-api-test"])
+            self.assertEqual((deps / "library").read_text(), "keep")
+            self.assertEqual(set(root.iterdir()), {deps, root / "evidence"})
+
+    def test_only_matching_legacy_workspaces_get_a_bounded_transport_allowance(self):
+        import inline_recovery_artifacts as artifacts
+
+        def recover(second, extra=b"", *, expired=False, size=None):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                for prefix, dependency in [
+                    (artifacts.PREPARE_ROOT, b"a"),
+                    (artifacts.ROLLOUT_ROOT, second),
+                ]:
+                    archive.writestr(prefix + "dist-api-test/index.html", b"original")
+                    archive.writestr(prefix + "node_modules/lib", dependency * 3000)
+                archive.writestr("unrelated", extra)
+            body = stream.getvalue()
+            row = {
+                "id": 44,
+                "expired": expired,
+                "size_in_bytes": size or len(body),
+                "name": "fitfinity-release-coordination-11-1",
+                "digest": "sha256:" + hashlib.sha256(body).hexdigest(),
+            }
+            return artifacts.retained_archive(
+                self.context,
+                read=lambda _: {"total_count": 1, "artifacts": [row]},
+                fetch_bytes=lambda _: body,
+            )
+
+        with patch.object(artifacts, "MAX_ARCHIVE", 4800), tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "site"
+            frontend(self.context, dest, retained=recover(b"a"))
+            self.assertEqual(list(dest.iterdir()), [dest / "index.html"])
+            self.assertEqual((dest / "index.html").read_bytes(), b"original")
+            for second, extra in [(b"b", b""), (b"a", b"x" * 1300)]:
+                with self.assertRaisesRegex(RuntimeError, "matching legacy"):
+                    recover(second, extra)
+            with self.assertRaisesRegex(RuntimeError, "digest differs"):
+                recover(b"a", size=9000)
+            for options in [{"expired": True}, {"size": 9601}]:
+                with self.assertRaisesRegex(RuntimeError, "expired or oversized"):
+                    recover(b"a", **options)
+
     def test_authenticated_archive_extracts_only_frontend_and_rejects_changed_digest(self):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, "w") as archive:

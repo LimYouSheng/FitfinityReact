@@ -19,7 +19,7 @@ SUITES = {
     "verify-release-tail-recovery.py": 21,
     "verify-image-recovery.py": 17,
     "verify-probe-diagnostic.py": 6,
-    "verify-inline-recovery.py": 33,
+    "verify-inline-recovery.py": 35,
     "verify-release-completion.py": 23,
     "verify-email.py": 15,
     "verify-backup-handover.py": 5,

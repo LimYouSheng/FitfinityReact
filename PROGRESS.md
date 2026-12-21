@@ -1,18 +1,16 @@
 # Fitfinity current progress and handover
 
-*Last updated · 21 December 2026, 17:57 SGT*
+*Last updated · 21 December 2026, 20:39 SGT*
 
 ## Current work
 
-[PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250) includes the [notification policy](docs/code-owners/notifications.md#approved-message-policy), [receipt and invitation checks](docs/journey.md#per-user-receipts-and-invitation-queries) and [session, PDF and popup fixes](docs/journey.md#session-order-pdf-pages-and-popup-regression). Check actor receipts, current grants, package assignment, silent session refresh and the **First Sign-in** profile pill. Full GitHub CI, release and verification on opted-in devices remain separate.
+[PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250) merged as `3b3b97c5`. Main verification passed. The developer [release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50793461295) installed the new frontend and API version 31 with unchanged schema `20261221_0072`. Treat the API as paused until recovery verifies positive capacity, public health, finalization and cleanup. See the [recovery evidence](docs/journey.md#developer-capacity-recovery-after-pr-250) and [operator steps](docs/deployment/workflows/manual.md#restore-an-available-capacity-change). Check the six post-release items below after recovery.
 
-[PR #249](https://github.com/LimYouSheng/FitfinityReact/pull/249) is live on the developer site at `adc2c6e8`, schema `20261221_0072`. See the [deployment receipt](docs/journey.md#developer-release-of-pr-249). Complete the six follow-up checks below before Client UAT.
-
-### Next release
+### Release verification
 
 - All periods keeps Open first, then unfinished sessions earliest first and closed sessions latest first. The session page and PDF distinguish plans, completions and no-shows. Check the [export rules](docs/api-contract/reporting-and-operations.md#session-export) when testing corrections and saved summaries.
 - The main Clients list omits row badges. Status filters, Assigned Clients and profile indicators remain available.
-- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. The local branch includes the approved white progress and session summary PDFs, numbered MP4 files, visible fillable health-form fields and branded emails. Confirm on physical devices after rollout.
+- Approved Admin and Trainer permission help and the saved recording expiry row are in the Oracle. The release also adds attendance notices and updates client PDF wording. The release includes the approved white progress and session summary PDFs, numbered MP4 files, visible fillable health-form fields and branded emails. Confirm on physical devices after rollout.
 - Confirm silent refresh on physical devices when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.
 - Verify duration and seeking in the prepared media and the shared file. Test old and new clips separately. The reported Android bar starts full. The iPad played a clip after reopening the app but showed an invalid remaining time. Test native playback on both devices and check the original and prepared timelines before attributing either symptom to a codec. Android WhatsApp rejected an MP4 while WebM opened. The iPad failed to play WebM. Compare the downloaded ZIP copy, shared attachment and original for the same synthetic recording.
 

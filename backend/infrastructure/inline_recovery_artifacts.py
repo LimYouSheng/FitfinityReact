@@ -6,6 +6,7 @@ import json
 import re
 import stat
 import subprocess
+import tempfile
 import zipfile
 from pathlib import PurePosixPath
 
@@ -15,6 +16,9 @@ from operator_checks import require
 from release_verification import api
 
 MAX_ARCHIVE = 256 * 1024 * 1024
+PREPARE_ROOT = "prepare/release-frontend/"
+ROLLOUT_ROOT = "rollout-artifacts/frontend/release-frontend/"
+PREPARED = PREPARE_ROOT + "dist-api-test/"
 
 
 def producer(run_id, profile, current, *, read=api, compatible=same_application):
@@ -47,16 +51,44 @@ def producer(run_id, profile, current, *, read=api, compatible=same_application)
 
 def download(path):
     """Fetch one bounded trusted artifact without executing its contents."""
-    result = subprocess.run(
-        ["gh", "api", "--hostname", "github.com", path],
-        capture_output=True,
-        timeout=120,
-    )
-    require(
-        result.returncode == 0 and len(result.stdout) <= MAX_ARCHIVE,
-        "Recovery artifact unavailable",
-    )
-    return result.stdout
+    with tempfile.TemporaryFile() as stream:
+        result = subprocess.run(
+            ["gh", "api", "--hostname", "github.com", path],
+            stdout=stream,
+            stderr=subprocess.PIPE,
+            timeout=120,
+        )
+        require(
+            result.returncode == 0 and 0 < stream.tell() <= 2 * MAX_ARCHIVE,
+            "Recovery artifact unavailable",
+        )
+        stream.seek(0)
+        return stream.read()
+
+
+def verify_legacy_layout(body):
+    """Allow one duplicated build workspace in older, digest-verified coordinator ZIPs."""
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        entries = archive.infolist()
+        require(len(entries) == len(set(archive.namelist())), "Duplicate recovery archive member")
+
+        def workspace(prefix):
+            return {
+                entry.filename.removeprefix(prefix): (entry.file_size, entry.CRC)
+                for entry in entries
+                if entry.filename.startswith(prefix)
+            }
+
+        original = workspace(PREPARE_ROOT)
+        duplicate_size = sum(
+            entry.compress_size for entry in entries if entry.filename.startswith(PREPARE_ROOT)
+        )
+        require(
+            "dist-api-test/index.html" in original
+            and original == workspace(ROLLOUT_ROOT)
+            and len(body) - duplicate_size <= MAX_ARCHIVE,
+            "Oversized archive without matching legacy workspaces",
+        )
 
 
 def retained_archive(context, *, read=api, fetch_bytes=download):
@@ -74,16 +106,18 @@ def retained_archive(context, *, read=api, fetch_bytes=download):
         and type(artifact.get("id")) is int
         and artifact["id"] > 0
         and type(artifact.get("size_in_bytes")) is int
-        and 0 < artifact["size_in_bytes"] <= MAX_ARCHIVE,
+        and 0 < artifact["size_in_bytes"] <= 2 * MAX_ARCHIVE,
         "Recovery artifact expired or oversized",
     )
     body = fetch_bytes(f"repos/{repository}/actions/artifacts/{artifact['id']}/zip")
     require(
         isinstance(body, bytes)
-        and len(body) <= MAX_ARCHIVE
+        and len(body) == artifact["size_in_bytes"]
         and artifact.get("digest") == "sha256:" + hashlib.sha256(body).hexdigest(),
         "Recovery archive digest differs",
     )
+    if len(body) > MAX_ARCHIVE:
+        verify_legacy_layout(body)
     return body, {"artifact_id": artifact["id"], "digest": artifact["digest"]}
 
 
@@ -105,14 +139,13 @@ def image_candidate(context, *, read=api, fetch_bytes=download, retained=None):
     return {"artifact": proof, "candidate": candidate, "result": result}
 
 
-PREPARED = "prepare/release-frontend/dist-api-test/"
 BOUNDARY_HOLD = "Install the prepared email boundary before rollout"
 
 
 def frontend(context, destination, *, read=api, fetch_bytes=download, retained=None):
     """Extract only original frontend bytes after authenticating the complete archive digest."""
     body, proof = retained or retained_archive(context, read=read, fetch_bytes=fetch_bytes)
-    prefix = "rollout-artifacts/frontend/release-frontend/dist-api-test/"
+    prefix = ROLLOUT_ROOT + "dist-api-test/"
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         entries = archive.infolist()
         names = [entry.filename for entry in entries]
