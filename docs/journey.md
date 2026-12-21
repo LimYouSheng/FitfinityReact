@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 14:20 SGT*
+*Last updated · 21 December 2026, 15:21 SGT*
+
+## Shared client PDF layout
+
+*21 December 2026, 15:21 SGT · Local branch after PR 249*
+
+The progress export still used a dark template. It now shares the session summary page and exercise title formatting. The chart keeps its point geometry with print colours and larger labels. An extreme name length test exposed records below the footer, so long names now use a compact layout. All 68 focused tests passed. Chromium and WebKit generated the sample reports, including a three-page progress history. The sample session summary rendered identically in Chromium.
 
 ## Attendance, recording and permission follow-up
 

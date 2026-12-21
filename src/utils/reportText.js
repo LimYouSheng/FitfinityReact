@@ -14,3 +14,14 @@ export function wrapText(value, limit) {
   if (line) lines.push(line)
   return lines.length ? lines : ['']
 }
+
+/** Preserve acronyms and brand spelling while formatting exercise titles for clients. */
+export function exerciseTitle(name) {
+  return name.replace(/[A-Za-z0-9]+/g, (word, index) => {
+    if (/\d/.test(word)) return word
+    if (/^(db|kb|dl|rdl|lpd|trx)$/i.test(word)) return word.toUpperCase()
+    if (/^vipr$/i.test(word)) return 'ViPR'
+    if (index && /^(and|or|to|with|a|an|of|on|the|for|in)$/i.test(word)) return word.toLowerCase()
+    return word.charAt(0).toUpperCase() + word.slice(1)
+  })
+}

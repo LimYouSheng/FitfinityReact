@@ -1,37 +1,11 @@
-import { renderToStaticMarkup } from 'react-dom/server'
+import { divider, ink, muted, panel, purple, reportHeader, reportPage, text } from '../../utils/reportPage.jsx'
 import { packageForRecord } from '../../app/clientPackages.js'
 import { isOpenSession, sessionSequence } from '../../app/sessionRules.js'
 import { formatDayMonth, weekday } from '../../utils/date.js'
-import { wrapText } from '../../utils/reportText.js'
+import { exerciseTitle, wrapText } from '../../utils/reportText.js'
 import { renderReportPdf } from '../../utils/reportPdf.js'
-import { exerciseTitle } from './recordingFormat.js'
 
-const ink = '#202438', purple = '#502698', muted = '#535974', line = '#dfe2ef'
-const text = (x, y, value, size = 24, fill = ink, bold = false, anchor = 'start') =>
-  <text x={x} y={y} fontSize={size} fill={fill} fontWeight={bold ? 700 : 400} textAnchor={anchor}>{value}</text>
 const date = value => value ? formatDayMonth(value) + ' ' + value.slice(0, 4) : '—'
-const divider = y => <path d={`M64 ${y}H936`} stroke={line} strokeWidth="2" />
-
-function sheet(rows, page, total) {
-  return { width: 1000, height: 1414, svg: renderToStaticMarkup(
-    <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1414" viewBox="0 0 1000 1414" fontFamily="Arial, sans-serif">
-      <defs><linearGradient id="brand"><stop stopColor="#ec086d" /><stop offset="1" stopColor="#4b2cc1" /></linearGradient></defs>
-      <rect width="1000" height="1414" fill="white" />
-      <rect width="1000" height="10" fill="url(#brand)" />
-      <g transform="translate(64 48) scale(1.4)" fill="none" strokeWidth="3" strokeLinecap="round">
-        <path d="M3 13v10M9 7v22M39 7v22M45 13v10" stroke="#e61072" />
-        <path d="M15 4v6a9 9 0 0 0 18 0V4M15 32v-4a9 9 0 0 1 18 0v4" stroke="#6449ac" />
-        <circle cx="24" cy="8" r="3.7" fill="#6449ac" />
-      </g>
-      {text(146, 84, 'OneFitfinity', 32, ink, true)}
-      {text(64, 170, 'Session summary', 54, ink, true)}
-      {rows.map((row, i) => <g key={i}>{row}</g>)}
-      {divider(1320)}
-      {text(64, 1366, 'OneFitfinity', 20, muted)}
-      {text(936, 1366, `${page} of ${total}`, 20, muted, false, 'end')}
-    </svg>,
-  ) }
-}
 
 const columns = [116, 576, 680, 813, 936]
 function cells(lines, y, headings = false) {
@@ -55,13 +29,10 @@ export function sessionSummaryPages({ client, session, summary, videos = [] }) {
   const pages = []
   let rows, y
   function start() {
-    rows = [text(936, 224, sequence, 25, purple, true, 'end')]
+    const header = reportHeader(client.name, sequence)
+    rows = header.rows
+    y = header.y
     pages.push(rows)
-    y = 224
-    for (const name of wrapText(client.name, 32)) {
-      rows.push(text(64, y, name, 32, purple, true))
-      y += 40
-    }
   }
   start()
   const fields = [
@@ -81,7 +52,7 @@ export function sessionSummaryPages({ client, session, summary, videos = [] }) {
     })
     y += Math.max(...pair.map(([, lines]) => lines.length)) * 30 + 58
   }
-  rows.push(<rect x="64" y={panelTop} width="872" height={y - panelTop + 16} fill="#f1f2fb" />, ...metadata)
+  rows.push(panel(panelTop, y - panelTop + 16), ...metadata)
   y += 76
 
   if (summary?.trim()) {
@@ -132,7 +103,7 @@ export function sessionSummaryPages({ client, session, summary, videos = [] }) {
     rows.push(divider(y - 5))
     y += 36
   })
-  return pages.map((page, i) => sheet(page, i + 1, pages.length))
+  return pages.map((page, i) => reportPage('Session summary', page, i + 1, pages.length))
 }
 
 export function sessionSummaryPdf(input) {

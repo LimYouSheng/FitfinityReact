@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 14:55 SGT*
+*Documentation review · 21 December 2026, 15:21 SGT*
 
 ## Current work
 
@@ -9,7 +9,7 @@
 ### Next release
 
 - The main Clients list omits row badges. Status filters, Assigned Clients and profile indicators remain available.
-- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. Review the new session summary, numbered MP4 files, health-form fields and branded email previews. Verify actual receipt independently.
+- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. Review the matching progress and session summary PDFs, numbered MP4 files, health-form fields and branded email previews. Verify actual receipt independently.
 - Confirm silent refresh on physical devices when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.
 - Verify duration and seeking in the prepared media and the shared file. Test old and new clips separately. The reported Android bar starts full. The iPad played a clip after reopening the app but showed an invalid remaining time. Test native playback on both devices and check the original and prepared timelines before attributing either symptom to a codec. Android WhatsApp rejected an MP4 while WebM opened. The iPad failed to play WebM. Compare the downloaded ZIP copy, shared attachment and original for the same synthetic recording.
 

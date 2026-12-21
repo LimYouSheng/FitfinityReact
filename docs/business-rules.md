@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 21 December 2026, 15:12 SGT*
+*Documentation review · 21 December 2026, 15:21 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -265,7 +265,7 @@ The main Clients list keeps its status filter and omits row badges. Assigned Cli
 
 <a id="br-046"></a>
 
-**BR-046** — **Reports and sharing.** Every session, debit, result and new report audit carries its purchase identity. Resolve legacy links only from reliable provenance or one unambiguous purchase; retain unresolved evidence outside visible progress, never guess an exported purchase. Reports and history are purchase-scoped with independent ten-row pagination and retained Back/filter/selected-exercise state. Only one exercise chart expands; exports include all recorded exercises. Owner/Admin history remains out of Trainer snapshots. Reports use the canonical chart/PDF renderer, with serial rendering to bound memory.
+**BR-046** — **Reports and sharing.** Every session, debit, result and new report audit carries its purchase identity. Resolve legacy links only from reliable provenance or one unambiguous purchase; retain unresolved evidence outside visible progress, never guess an exported purchase. Reports and history are purchase-scoped with independent ten-row pagination and retained Back/filter/selected-exercise state. Only one exercise chart expands; exports include all recorded exercises. Owner/Admin history remains out of Trainer snapshots. Progress and session PDFs share the OneFitfinity page layout, exercise title casing, table styling and numbered footer. Progress reports use the app chart with print colours and larger labels. Each exercise starts on a new page. Overflows repeat the chart and headings and continue the records in order. The PDF renderer bounds memory while preparing pages.
 
 <a id="br-047"></a>
 
