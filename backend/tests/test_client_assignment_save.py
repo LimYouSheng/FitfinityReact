@@ -262,7 +262,7 @@ def test_permanent_assignment_changes_only_the_selected_purchase(
 def test_queued_assignment_batches_only_selected_future_sessions(
     api, domain_db, graph, replacement, future_purchase, fake_cognito
 ):
-    from tests.test_session_undo_api import latest, undo, undo_review
+    from tests.test_session_undo_api import assert_retired, latest
 
     purchase, bookings = future_purchase
     path = f"/api/clients/{graph['client_id']}/trainer-assignment-review"
@@ -289,10 +289,8 @@ def test_queued_assignment_batches_only_selected_future_sessions(
 
     check(replacement)
     if len(bookings) == 12:
-        mutation = latest(domain_db)
-        restored = undo(api, mutation, undo_review(api, mutation))
-        assert restored.status_code == 200, restored.text
-        check(graph["trainer_id"])
+        assert_retired(api, latest(domain_db))
+        check(replacement)
 
 
 @pytest.mark.parametrize("operation", ["assignment", "deactivate", "preview"])

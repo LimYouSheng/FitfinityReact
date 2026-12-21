@@ -3,21 +3,19 @@
 import hashlib
 import json
 from datetime import datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import Field, StrictStr
 from sqlalchemy import func, select, text
 
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal, remember_locked
 from app.api.session_summaries import inspect as summary_scope
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionHandoffReceipt
-from app.models.communications import Message, MessageReceipt, SessionEvent
-from app.models.people import StaffUser
+from app.models.communications import SessionEvent
 
 
 class MarkHandoff(Contract):
@@ -76,7 +74,6 @@ def reconcile(session, principal, key):
     return HandoffSaved.model_validate(found.result)
 
 
-@journal("session.handoff")
 def save(session, principal, identity, key, body):
     """Commit one opening and its receipt, without delivery, completion or credit effects."""
     found = receipt(session, principal, key)
@@ -94,7 +91,6 @@ def save(session, principal, identity, key, body):
     viewed, booking = inspect(session, principal, identity)
     if body.expected != viewed.expected:
         raise conflict()
-    remember_locked(session, [booking])
     booking.whatsapp_opened_at = session.scalar(select(func.clock_timestamp()))
     booking.whatsapp_open_count += 1
     booking.version += 1
@@ -114,29 +110,8 @@ def save(session, principal, identity, key, body):
         whatsappOpenedAt=booking.whatsapp_opened_at,
         whatsappOpenCount=booking.whatsapp_open_count,
     )
-    notice = Message(
-        id=uuid4(),
-        kind="session_update",
-        title="Session opening recorded",
-        body="Legacy WhatsApp opening recorded; delivery is not verified.",
-        session_id=identity,
-        client_id=booking.client_id,
-        trainer_id=booking.trainer_id,
-        actor_id=principal.user_id,
-        actor_name=principal.name,
-    )
-    session.add(notice)
-    session.flush()
-    for user_id in session.scalars(
-        select(StaffUser.id).where(
-            StaffUser.status == "active",
-            (StaffUser.role == "owner") | (StaffUser.id == principal.user_id),
-        )
-    ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
     session.add(
         SessionHandoffReceipt(
-            message_id=notice.id,
             request_key=key,
             request_sha256=digest,
             session_id=identity,

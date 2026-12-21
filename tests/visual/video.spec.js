@@ -60,8 +60,12 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
   if(state==='playback-error') { await page.locator('video').evaluate(video => video.dispatchEvent(new Event('error')));await page.getByRole('alert').waitFor() }
   if(state==='complete') await dialog.waitFor({state:'hidden'})
   if (['loading','unavailable'].includes(state)) {
-   const bars=await page.locator('.exercise-video-placeholder .resource-loading-bar').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width))
-   if(bars.length!==1 || bars.some(width=>width<40)) throw new Error('Collapsed video shimmer: '+JSON.stringify(bars))
+    const preview = dialog.locator('.exercise-video-placeholder')
+    const spinner = preview.locator('.resource-spinner .saving-spinner')
+    await expect(spinner).toBeVisible()
+    await expect(preview.locator('.resource-loading-bar')).toHaveCount(0)
+    await expect(preview.getByRole('status')).toHaveText(state === 'loading' ? 'Loading saved video…' : 'Waiting for content…')
+    expect(await spinner.boundingBox()).toMatchObject({ width: 30, height: 30 })
   }
   await expect(page.getByRole('button', { name: /export trace/i })).toHaveCount(0)
   if (['uncertain', 'save-error', 'remove-error', 'resumable'].includes(state)) {

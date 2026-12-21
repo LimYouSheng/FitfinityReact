@@ -145,7 +145,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
         }}>
         <p>{deactivateOpen?.name ?? `${deactivateOpen?.total} Sessions`} · {formatDate(deactivateOpen?.startDate)} – {formatDate(deactivateOpen?.endDate)}</p>
         <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={deleteUpcoming} disabled={deactivating}
-          onChange={event => setDeleteUpcoming(event.target.checked)} />Delete unacknowledged upcoming sessions</label>
+          onChange={event => setDeleteUpcoming(event.target.checked)} />Delete upcoming sessions too (24-hour Undo restores both)</label>
         {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
     </div>

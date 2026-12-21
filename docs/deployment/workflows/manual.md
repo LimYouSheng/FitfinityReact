@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 20 December 2026, 13:47 SGT*
+*Documentation review · 21 December 2026, 11:27 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -261,6 +261,8 @@ python3 backend/infrastructure/delivery_activation.py policy-sql "$APPROVED_EVEN
 8. Run the coordinated refresh after checks. Verify the live alias, blue banner, authorized refresh, preserved draft, unrelated user exclusion and reconnection. Test opt-in and one closed-app permission alert, then opt-out and sign-out. Keep each result open until verified. See [activation and reversal](index.md#live-inbox-and-device-alerts). For an interrupted reset or invite preserve the original ID and verify delivery before acting.
 
 ## Verify the result and hand over
+
+For the developer target, open the [six outstanding post-deployment checks](../../../PROGRESS.md#outstanding-after-the-next-developer-deployment) after step 1. Track each result separately. A successful coordinator run leaves these checks open.
 
 1. Open **Summary → Artifacts → fitfinity-release-coordination-<run>-<attempt>**. Compare the retained stages with the private release journal. Check initial catalog, backup, required migration and grants, rollout, alias, resumed capacity, public frontend, live and ready probes, and both worker cleanup checks where applicable. Investigate every unexplained skip or outstanding resource before declaring success.
 2. Follow the separate [Cognito and authenticator checks](index.md#staff-authenticator-recovery), [email checks](../email.md#developer-walkthrough-mail-preflight) and [live inbox and push checks](index.md#live-inbox-and-device-alerts) for the features in scope. Respect their setup order and separate approvals. Use the [first Owner instructions](../master-script/index.md#first-owner-invitation) only for authorized first setup. Verify installed devices with the [Owner walkthrough](../../uat/owner.md).

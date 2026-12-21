@@ -41,7 +41,7 @@ function ReportPreview({ report }) {
   const service = useReportService()
   const prepared = usePreparedReport(report.kind === 'progress' ? service.progressFile : service.sessionFile, report.inputs)
   return <div>
-    {prepared.preparing && <LoadingIndicator label="Preparing reviewed PDF…" />}
+    {prepared.preparing && <LoadingIndicator variant="spinner" label="Preparing reviewed PDF…" />}
     {prepared.error && <FailureFeedback error={prepared.error} />}
     <button data-action-size="message" type="button" className="secondary-button" disabled={!prepared.file} onClick={() => service.download(prepared.file)} aria-label="Download Reviewed PDF">Download PDF</button>
     <p>Approval permits the requesting Admin to share this report. It does not send the report.</p>

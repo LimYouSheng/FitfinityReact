@@ -193,7 +193,7 @@ export const clientService = {
       deactivatePurchase(purchased, staff, new Date().toISOString(), 'package')
       const removed = deleteUpcomingSessions ? deleteUpcomingForPackage(db, client, purchased, staff) : 0
       appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
-        title: `Package deactivated · ${client.name}`, body: `${removed} upcoming session${removed === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeactivated by ${staff.name}` })
+        title: `Package deactivated · ${client.name}`, body: `${removed} upcoming session${removed === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeactivated by ${staff.name}${removed ? "\nUndo restores the package and all deleted sessions together within 24 hours." : ""}` })
     })
     await flushExerciseVideoDeletions()
     return state.clients.find(client => client.id === id)

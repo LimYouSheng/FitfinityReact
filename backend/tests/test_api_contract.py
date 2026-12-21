@@ -21,8 +21,8 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
     monkeypatch.setattr(socket, "create_connection", blocked)
     schema = generate_contract()
     check_contract(schema)
-    assert len(schema["paths"]) == 198
-    assert sum(len(methods) for methods in schema["paths"].values()) == 213
+    assert len(schema["paths"]) == 195
+    assert sum(len(methods) for methods in schema["paths"].values()) == 210
     assert schema["paths"]["/auth/authenticator/reset"]["post"]["security"] == [
         {"StaffSession": [], "SessionCSRF": []}
     ]
@@ -67,8 +67,6 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
         ("/api/exercise-library/save-intents/{key}", "get"),
         ("/api/trainers/{trainer_id}/email-change", "post"),
         ("/api/trainer-email-requests/{key}", "get"),
-        ("/api/session-changes/{identity}/undo", "post"),
-        ("/api/session-undos/{key}", "get"),
         ("/api/package-actions/{identity}/undo", "post"),
         ("/api/package-undos/{key}", "get"),
     ]:

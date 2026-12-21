@@ -311,9 +311,6 @@ def image_fixture(source, pinned_contract):
         "migrations/versions/20261024_0045_session_undo.py",
         "app/models/session_mutations.py",
         "app/api/session_mutation_journal.py",
-        "app/api/session_undo_review.py",
-        "app/api/session_undo_save.py",
-        "app/api/session_undo_routes.py",
     ):
         contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
     contract["revisions"].append("20261024_0045")
@@ -427,6 +424,7 @@ def image_fixture(source, pinned_contract):
             "20261218_0069",
             "20261220_0070",
             "20261220_0071",
+            "20261221_0072",
         ]
     )
     contract["tables"]["auth_daily_factors"] = ["SELECT", "INSERT", "UPDATE"]
@@ -448,12 +446,18 @@ def image_fixture(source, pinned_contract):
         "migrations/versions/20261218_0069_device_alerts.py",
         "migrations/versions/20261220_0070_first_sign_in.py",
         "migrations/versions/20261220_0071_health_form_exchange.py",
+        "migrations/versions/20261221_0072_quiet_session_content.py",
         "app/models/push.py",
         "app/auth/daily_mfa.py",
         "app/auth/daily_totp.py",
         "app/models/authentication.py",
     ):
         contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
+    # Fail at fixture construction if a migration was added to just one inventory.
+    versions = sorted((source / "migrations/versions").glob("[0-9]*.py"))
+    paths = [path.relative_to(source).as_posix() for path in versions]
+    assert paths == sorted(p for p in contract["files"] if p.startswith("migrations/versions/"))
+    assert [path.stem[:13] for path in versions] == contract["revisions"]
     with TemporaryDirectory(prefix="fitfinity-offline-image-") as directory:
         root = Path(directory)
         files = set(contract["files"]) | {"app/certificates/ap-southeast-1-bundle.pem"}

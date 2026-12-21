@@ -1,4 +1,3 @@
-import { clientIsActive } from '../../app/clientActivity.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -237,7 +236,7 @@ export default function SessionDetailsPage({
   return (
     <>
       <SessionOverview scheduleAllowed={scheduleAllowed} requestEditable={scheduleAllowed && (!readOnly ? sessionEditable : requestEditable && !recordInactive && assignedTrainer && !['completed', 'cancelled'].includes(session.status))} session={session} client={client} trainer={trainer} trainers={trainers}
-        purchased={purchased} clientInactive={!clientIsActive(client)} packageInactive={packageInactive}
+        purchased={purchased} packageInactive={packageInactive}
         status={status} pendingChanges={pendingChanges} isOwner={isOwner} sessionEditable={scheduleAllowed && sessionEditable}
         postponementEditable={scheduleAllowed && (isOwner || assignedTrainer) && (sessionEditable || postponementEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)}
         bookingEditable={scheduleAllowed && (sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}
@@ -300,7 +299,7 @@ export default function SessionDetailsPage({
         onCancel={() => { if (signing.pending) return signing.cancel(); if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}
         onConfirm={confirmAcknowledgement}
       >
-        {signing.pending && <LoadingIndicator label="Loading signature details…" />}
+        {signing.pending && <LoadingIndicator variant="spinner" label="Loading signature details…" />}
         {completionReview && !signing.pending && <>
           <p>{currentSignoffs.some(row => row.kind === 'client') ? 'Completing this session saves your signature and deducts one package credit.' : 'Save the client signature first, or select late / no-show below.'}</p>
           {!session.acknowledgement && !currentSignoffs.some(row => row.kind === 'client') && <label className="acknowledgement-method-switch">

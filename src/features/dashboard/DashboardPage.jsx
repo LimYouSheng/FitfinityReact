@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
-import { clientIsActive, clientPending } from '../../app/clientActivity.js'
+import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -109,10 +109,11 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
     if (!session) return <button type="button" className="calendar-event" disabled aria-label="Loading session"><strong><LoadingIndicator label="Loading time…" /></strong><span className="calendar-event-client"><LoadingIndicator label="Loading client…" /></span><StatusBadge className="calendar-event-status"><LoadingIndicator label="Loading status…" /></StatusBadge><ControlIcon name="next" /></button>
     const clientRecord = clientById.get(session.clientId)
     const client = clientRecord?.name ?? 'Client unavailable'
+    const label = sessionClientLabel(clientRecord)
     const status = sessionStatus(session.status)
-    return <button type="button" className="calendar-event" key={session.id} aria-label={`${session.from}–${session.to}, ${client}, ${status.label}`} onClick={() => onOpenSession(session.id)}>
+    return <button type="button" className="calendar-event" key={session.id} aria-label={`${session.from}–${session.to}, ${client}${label ? ', ' + label : ''}, ${status.label}`} onClick={() => onOpenSession(session.id)}>
       <strong>{session.from}–{session.to}</strong>
-      <span className="calendar-event-client">{client}{clientRecord && !clientIsActive(clientRecord) && <small className="inline-inactive">{clientPending(clientRecord) ? 'Client pending' : 'Client inactive'}</small>}</span>
+      <span className="calendar-event-client">{client}<SessionClientBadge label={label} /></span>
       <StatusBadge tone={status.tone} className="calendar-event-status">{status.label}</StatusBadge>
       <ControlIcon name="next" />
     </button>

@@ -4,6 +4,10 @@ import { recordReturnEvent } from '../app/returnDiagnostics.js'
 /** Resource placeholders stay local; only authentication uses the full brand mark. */
 export default function LoadingIndicator({ label = 'Loading…', variant = 'resource', caption = 'Lifting the weights...' }) {
   if (variant === 'page') return <LoadingMark label={label} caption={caption} />
+  if (variant === 'spinner') return <span className="resource-spinner" role="status">
+    <span className="saving-spinner" aria-hidden="true" />
+    <span className="loading-status-text">{label}</span>
+  </span>
   return <span className="resource-loading" role="status">
     <span className="resource-loading-bar" aria-hidden="true" />
     <span className="loading-status-text">{label}</span>

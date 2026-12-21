@@ -1,4 +1,4 @@
-import { clientIsActive, clientPending } from '../../app/clientActivity.js'
+import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -143,8 +143,10 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
                 </div>
 
                 <div className="session-client-cell">
-                  <strong className="compact-primary">{clientName(session.clientId)}</strong>
-                  {pageClients.some(client => client.id === session.clientId && !clientIsActive(client)) && <span className="inline-inactive">{clientPending(pageClients.find(client => client.id === session.clientId)) ? 'Client pending' : 'Client inactive'}</span>}
+                  <div className="session-client-name">
+                    <strong className="compact-primary">{clientName(session.clientId)}</strong>
+                    <SessionClientBadge label={sessionClientLabel(pageClients.find(client => client.id === session.clientId))} />
+                  </div>
                   {showTrainer && <span className="compact-secondary">Trainer: {trainerName(session.trainerId)}</span>}
                 </div>
 

@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import select
 
 from app.api import session_reads
-from app.models.people import ClientPerson
+from app.models.people import ClientPerson, Trainer
+from app.models.staff import StaffInvitation
 from app.models.training import ExercisePlanItem, ExerciseResult, TrainingSession
 from app.persistence import acknowledge
 from tests.test_admin_api import create_admin, login_admin
@@ -23,6 +24,38 @@ def read(api, graph):
     response = api.get(f"/api/sessions/{graph['session_id']}/details")
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def test_detail_and_prepared_page_show_only_trainer_pending_flag(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        user_id = trainer.user_id
+        session.add(
+            StaffInvitation(
+                first_sign_in_pending=True,
+                user_id=user_id,
+                request_key=uuid4(),
+                request_sha256="a" * 64,
+                actor_id=graph["owner_id"],
+                actor_name="Owner",
+            )
+        )
+    detail = read(api, graph)
+    assert detail["trainer"]["onboardingPending"] is True
+    assert set(detail["trainer"]) == {"id", "name", "status", "onboardingPending"}
+    result = api.get("/api/portal/sessions", params={"period": "all", "prepare": True})
+    assert result.status_code == 200, result.text
+    page = result.json()
+    assert "onboardingPending" not in page["value"]["trainers"][0]
+    assert page["details"]
+    for item in page["details"]:
+        assert item["value"]["trainer"] == detail["trainer"]
+    with domain_db.transaction() as session:
+        invitation = session.scalar(
+            select(StaffInvitation).where(StaffInvitation.user_id == user_id)
+        )
+        invitation.first_sign_in_pending = False
+    assert "onboardingPending" not in read(api, graph)["trainer"]
 
 
 def test_owner_calendar_is_persisted_scoped_labels_and_read_only(api, domain_db, graph):

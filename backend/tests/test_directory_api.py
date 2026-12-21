@@ -243,7 +243,7 @@ def test_directory_does_not_load_assessment_answers_or_manufacture_other_domains
         if cycle_month == 13:
             cycle_year, cycle_month = cycle_year + 1, 1
     assert data["currentPayCycle"] == f"{cycle_year:04d}-{cycle_month:02d}"
-    assert data["sessionUndoWrites"] is True
+    assert data["sessionUndoWrites"] is False
     assert data["sessionMediaWorkflows"] is True
     assert data["packageActionWrites"] is True
     assert data["sessionChangeWrites"] is True

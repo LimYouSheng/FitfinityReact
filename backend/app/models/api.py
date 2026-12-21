@@ -121,7 +121,7 @@ class SessionHandoffReceipt(ActorEvidence, Record, Base):
     request_key: Mapped[UUID]
     request_sha256: Mapped[str] = mapped_column(String(64))
     session_id: Mapped[UUID] = mapped_column(ForeignKey("session_identities.id"))
-    message_id: Mapped[UUID] = mapped_column(ForeignKey("messages.id"))
+    message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id"))
     previous: Mapped[dict] = mapped_column(JSONB)
     result: Mapped[dict] = mapped_column(JSONB)
 

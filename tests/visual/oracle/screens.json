@@ -160,5 +160,18 @@
   {"state":289,"title":"Admin • Verify reset with own code","dark":{"page":289,"code":"SEC-015"},"light":{"page":290,"code":"L-134"}},
   {"state":291,"title":"Admin • Trainer setup pending after reset","dark":{"page":291,"code":"SEC-016"},"light":{"page":292,"code":"L-135"}},
   {"state":293,"title":"Admin permissions • All categories collapsed","dark":{"page":293,"code":"SEC-017"},"light":{"page":294,"code":"L-136"}},
-  {"state":295,"title":"Admin permissions • Default expanded","dark":{"page":295,"code":"SEC-018"},"light":{"page":296,"code":"L-137"}}
+  {"state":295,"title":"Admin permissions • Default expanded","dark":{"page":295,"code":"SEC-018"},"light":{"page":296,"code":"L-137"}},
+  {"state":297,"title":"Session overview • Client pending","dark":{"page":297,"code":"SES-011"},"light":{"page":298,"code":"L-138"}},
+  {"state":299,"title":"Session overview • Trainer pending","dark":{"page":299,"code":"SES-012"},"light":{"page":300,"code":"L-139"}},
+  {"state":301,"title":"Session overview • Both pending","dark":{"page":301,"code":"SES-013"},"light":{"page":302,"code":"L-140"}},
+  {"state":303,"title":"Sessions • Long client name","dark":{"page":303,"code":"SES-014"},"light":{"page":304,"code":"L-141"}},
+  {"state":305,"title":"Calendar • Wrapped booking and aligned statuses","dark":{"page":305,"code":"SES-015"},"light":{"page":306,"code":"L-142"}},
+  {"state":307,"title":"Assigned clients • Pending intake","dark":{"page":307,"code":"SES-016"},"light":{"page":308,"code":"L-143"}},
+  {"state":309,"title":"Deactivate package and delete upcoming sessions","dark":{"page":309,"code":"SES-017"},"light":{"page":310,"code":"L-144"}},
+  {"state":311,"title":"Combined deletion • One inbox message","dark":{"page":311,"code":"SES-018"},"light":{"page":312,"code":"L-145"}},
+  {"state":313,"title":"Combined deletion • Restore package and sessions","dark":{"page":313,"code":"SES-019"},"light":{"page":314,"code":"L-146"}},
+  {"state":315,"title":"Recording • Loading saved video","dark":{"page":315,"code":"SES-020"},"light":{"page":316,"code":"L-147"}},
+  {"state":317,"title":"Recording • Saved WebM playback error","dark":{"page":317,"code":"SES-021"},"light":{"page":318,"code":"L-148"}},
+  {"state":319,"title":"Maintenance in progress","dark":{"page":319,"code":"SES-022"},"light":{"page":320,"code":"L-149"}},
+  {"state":321,"title":"Temporarily unavailable","dark":{"page":321,"code":"SES-023"},"light":{"page":322,"code":"L-150"}}
 ]

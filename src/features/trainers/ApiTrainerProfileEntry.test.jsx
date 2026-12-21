@@ -69,6 +69,7 @@ it('shows verified permissions immediately and starts the next edit from the sav
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(updateAutonomy).toHaveBeenLastCalledWith(expect.objectContaining({ id: trainer.id, expectedVersion: version }))
     expect(grant().checked).toBe(version === 8)
+    expect(screen.getByLabelText('Trainer status').textContent).toMatch(/^(Active|Pending|Inactive)$/)
     if (version === 7) rerender(view('second'))
   }
 })

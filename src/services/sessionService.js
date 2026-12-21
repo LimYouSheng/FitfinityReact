@@ -216,7 +216,6 @@ export const sessionService = {
         if (current.videoAttached) queueExerciseVideoDeletion(db, sessionId, exerciseId, current.video?.id)
         current.videoAttached = true
         current.video = { ...metadata, id: mediaId, type: file.type, size: file.size, attachedAt, expiresAt }
-        appendSessionEdit(db, currentSession, 'Exercise video saved', current.name)
       })
     } catch (error) {
       await removeExerciseVideoBlob(sessionId, exerciseId, mediaId).catch(() => {})
@@ -233,7 +232,6 @@ export const sessionService = {
       if (!exercise) throw new Error('Exercise not found.')
       if (exercise.videoAttached) queueExerciseVideoDeletion(db, sessionId, exerciseId, exercise.video?.id)
       exercise.videoAttached = false; exercise.video = null
-      appendSessionEdit(db, session, 'Exercise video removed', exercise.name)
     })
     await flushExerciseVideoDeletions()
   },
@@ -420,7 +418,6 @@ export const sessionService = {
       }
       if (outcome.exerciseResults) session.exerciseResults = validateExerciseResults(outcome.exerciseResults)
       updateClientProgress(db, session.clientId)
-      appendSessionEdit(db, session, 'Session outcome saved', `${session.outcome.durationMinutes} minutes recorded.`)
     })
 
     return state.sessions.find(session => session.id === sessionId)
@@ -434,7 +431,6 @@ export const sessionService = {
       requireSessionActor(db, session, actor)
       requireActiveSessionClient(db.clients.find(item => item.id === session.clientId), session)
       session.clientSummary = summary.trim()
-      appendSessionEdit(db, session, 'Client-facing summary saved', 'The client-facing session summary was updated.')
     })
 
     return state.sessions.find(session => session.id === sessionId)

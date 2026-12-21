@@ -60,11 +60,12 @@ test('Trainer recording UI persists real bytes after fresh login and removal rem
     try {
       // The immediate details placeholder is replaced before the saved file arrives.
       const preview = fresh.locator('.exercise-video-placeholder').filter({ hasText: 'Loading saved video…' })
-      const shimmer = preview.locator('.resource-loading-bar')
-      await expect(shimmer).toHaveCount(1)
-      await expect(shimmer).toBeVisible()
-      await waitForDialogLayout(shimmer)
-      expect((await shimmer.boundingBox()).width).toBeGreaterThan(40)
+      const spinner = preview.locator('.resource-spinner .saving-spinner')
+      await expect(spinner).toHaveCount(1)
+      await expect(spinner).toBeVisible()
+      await waitForDialogLayout(preview)
+      expect(await spinner.evaluate(node => [node.offsetWidth, node.offsetHeight])).toEqual([30, 30])
+      await expect(preview.locator('.resource-loading-bar')).toHaveCount(0)
     } finally { releasePreview() }
     await expect(fresh.locator('video')).toHaveAttribute('src', /^blob:/)
     await fresh.unroute(`**${original.path}`)

@@ -722,7 +722,7 @@ def seed(db, settings):
                     "changetrainer",
                     "changeloss",
                     "changestale",
-                }:
+                } or purpose.startswith("summaryundo"):
                     cohort_trainer.approve_availability = False
                     cohort_trainer.approve_weekly_schedule = False
                     cohort_trainer.approve_session_time = False
@@ -785,6 +785,8 @@ def seed(db, settings):
                     graph,
                     (start.replace(day=1) - timedelta(days=45)).replace(day=16)
                     if purpose.startswith("pay")
+                    else start - timedelta(days=8)
+                    if purpose.startswith("summaryundo")
                     else start - timedelta(days=14)
                     if (
                         purpose.startswith(("outcome", "summary", "ack", "report"))

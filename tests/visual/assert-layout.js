@@ -14,7 +14,7 @@ export async function assertProgressReady(page) {
   // A failed PDF also enables Share for another attempt. Verify preparation
   // finished without an error before capturing the loaded report.
   await expect(page.getByRole('button', { name: 'Share Progress Report PDF' })).toBeEnabled()
-  await expect(page.locator('.strength-progress .resource-loading')).toHaveCount(0)
+  await expect(page.locator('.strength-progress :is(.resource-loading, .resource-spinner)')).toHaveCount(0)
   await expect(page.locator('.notification-error')).toHaveCount(0)
 }
 
@@ -23,7 +23,13 @@ async function assertSessionHeadings(page) {
     const tops = await grid.locator('.session-fact-label').evaluateAll(labels =>
       labels.map(label => label.getBoundingClientRect().top))
     expect(tops).toHaveLength(4)
-    expect(tops[0], 'Client and Trainer headings').toBe(tops[1])
+    if (page.viewportSize().width <= 550) {
+      expect(tops[1]).toBeGreaterThan(tops[0])
+      expect(tops[2]).toBeGreaterThan(tops[1])
+      const widths = await grid.locator('.session-overview-item').evaluateAll(items => items.map(item => item.clientWidth))
+      expect(widths[0]).toBe(widths[1])
+      expect(widths[0]).toBeGreaterThan(widths[2] * 1.8)
+    } else expect(tops[0], 'Client and Trainer headings').toBe(tops[1])
     expect(tops[2], 'Date & time and Package details headings').toBe(tops[3])
   }
 }

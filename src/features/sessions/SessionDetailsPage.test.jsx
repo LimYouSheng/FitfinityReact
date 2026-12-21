@@ -90,6 +90,43 @@ function renderDetails(overrides = {}) {
   return props
 }
 
+it.each([
+  [true, {}, 'Client pending'],
+  [false, { awaitingFirstSignIn: true }, 'Trainer pending'],
+  [false, { onboardingPending: true }, 'Trainer pending'],
+  [true, { onboardingPending: true }, 'Client & trainer pending'],
+  [true, { awaitingFirstSignIn: true }, 'Client & trainer pending'],
+])('shows one onboarding badge for intake %s, trainer %o and retains signing authority', (intakePending, flags, label) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
+  renderDetails({ user: { id: 'u-owner', role: 'owner' }, client: { ...client, intakePending }, trainer: { ...trainer, ...flags } })
+  expect(screen.getByText(label)).toHaveClass('status-badge', 'amber')
+  expect(screen.getAllByText(/pending/i)).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Client Sign' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Trainer Sign' })).toBeDisabled()
+})
+
+it('moves one combined onboarding badge into the overview header when the tablet turns landscape', () => {
+  const originalMatch = window.matchMedia
+  const layout = new EventTarget()
+  layout.matches = false
+  vi.spyOn(window, 'matchMedia').mockImplementation(query =>
+    query.includes('orientation: landscape') ? layout : originalMatch(query))
+  renderDetails({ client: { ...client, intakePending: true }, trainer: { ...trainer, onboardingPending: true } })
+  const heading = screen.getByRole('heading', { name: 'Session Overview' }).closest('.section-head')
+  const badge = () => screen.getByText('Client & trainer pending')
+  expect(heading).not.toContainElement(badge())
+  for (const wide of [true, false]) {
+    act(() => {
+      layout.matches = wide
+      layout.dispatchEvent(new Event('change'))
+    })
+    expect(heading.contains(badge())).toBe(wide)
+    expect(document.querySelector('.session-overview-panel')).toContainElement(badge())
+    expect(screen.getAllByText(/pending/i)).toHaveLength(1)
+  }
+})
+
 it('keeps inactive client sessions viewable while blocking edit, signature, requests and summary export for both roles', () => {
   for (const role of ['owner', 'trainer']) {
     const props = renderDetails({ user: { id: `u-${role}`, role, trainerId: 't1' }, client: { ...client, status: 'inactive' } })
@@ -209,8 +246,8 @@ describe('session detail confirmations', () => {
     expect(overview.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
-  it('saves the client first and confirms trainer signature with completion without requiring duration or WhatsApp', async () => {
-    const props = renderDetails({ session: { ...session, outcome: { durationMinutes: 0 }, whatsappOpenedAt: null } })
+  it.each([false, true])('saves client then trainer signatures with completion when intakePending is %s, without requiring duration or WhatsApp', async intakePending => {
+    const props = renderDetails({ client: { ...client, intakePending }, session: { ...session, outcome: { durationMinutes: 0 }, whatsappOpenedAt: null } })
     expect([...document.querySelectorAll('.panel h2')].map(heading => heading.textContent)).toEqual(['Session Overview', 'Exercise Plan', 'Personal Notes', 'Client-Facing Summary', 'Acknowledgement'])
     fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
     await signWhenReady('Draw client signature')

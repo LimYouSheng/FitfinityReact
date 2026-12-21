@@ -295,7 +295,7 @@ def test_reactivation_keeps_date_batches_bounded_and_reversible(
     from tests.test_package_reactivation_review import freeze, preview
     from tests.test_package_reactivation_review import read as package_read
     from tests.test_package_reactivation_save import save as package_save
-    from tests.test_session_undo_api import latest, undo, undo_review
+    from tests.test_session_undo_api import assert_retired, latest
 
     purchase, bookings = future_purchase
     with domain_db.transaction() as session:
@@ -339,14 +339,5 @@ def test_reactivation_keeps_date_batches_bounded_and_reversible(
 
     assert calendar() == payload["dates"]
     if len(bookings) == 12:
-        mutation = latest(domain_db)
-        if already_started:
-            blocked = api.get(f"/api/session-changes/{mutation}/undo-review")
-            assert blocked.status_code == 409
-            assert blocked.json()["error"]["code"] == "undo_started"
-            assert calendar() == payload["dates"]
-            return
-        restored = undo(api, mutation, undo_review(api, mutation))
-        assert restored.status_code == 200, restored.text
-        assert calendar() == original
-        assert set(read(api, graph)["purchaseIds"]) == {str(purchase), str(graph["purchase_id"])}
+        assert_retired(api, latest(domain_db))
+        assert calendar() == payload["dates"]

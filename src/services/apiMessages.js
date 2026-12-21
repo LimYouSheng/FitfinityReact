@@ -80,7 +80,8 @@ export function personalMessage(value, user) {
   if (value.reversedAt != null && (!timestamp(value.reversedAt) || !value.requestId)) fail()
   if (value.undo != null && (!uuid(value.undo.id) || !['package_deletion', 'session_change'].includes(value.undo.kind) || !Number.isSafeInteger(value.undo.count) || value.undo.count < (value.undo.kind === 'package_deletion' ? 1 : 0) || !timestamp(value.undo.expiresAt) || !['available', 'undone', 'expired'].includes(value.undo.status) || value.undo.kind === 'package_deletion' && !['owner', 'admin'].includes(user.role))) fail()
   if (value.requestId ? value.request?.id !== value.requestId : value.request !== null) fail()
-  return { ...value, ...state, ...(value.request ? { request: proposal(value.request), status: value.reversedAt ? 'reversed' : value.request.status, requestVersion: value.request.version, ...(value.request.status === 'cancelled' && value.request.resolved_by ? { cancelledAt: value.request.resolved_at, cancelledBy: value.request.resolved_by } : {}) } : {}) }
+  const undo = value.undo?.kind === 'package_deletion' && !user.approvalNeeded?.clientPackages ? value.undo : null
+  return { ...value, ...state, ...(value.undo && { undo }), ...(value.request ? { request: proposal(value.request), status: value.reversedAt ? 'reversed' : value.request.status, requestVersion: value.request.version, ...(value.request.status === 'cancelled' && value.request.resolved_by ? { cancelledAt: value.request.resolved_at, cancelledBy: value.request.resolved_by } : {}) } : {}) }
 }
 
 const validActor = value => value && uuid(value.id) && typeof value.name === 'string' && value.name.trim() && Object.keys(value).every(key => ['id', 'name'].includes(key))

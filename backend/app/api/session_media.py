@@ -16,13 +16,11 @@ from app.api.session_media_schemas import (
     RecordingReview,
     RecordingSaved,
 )
-from app.api.session_mutation_journal import journal, remember_locked
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_record, unavailable
 from app.media_storage import ObjectEvidence
-from app.models.communications import Message, MessageReceipt, SessionEvent
+from app.models.communications import SessionEvent
 from app.models.media import MediaAsset, MediaDeletion
-from app.models.people import StaffUser, Trainer
 from app.models.session_media import SessionMediaIntent
 from app.models.training import ExercisePlanItem
 
@@ -217,12 +215,12 @@ def prepared_context(session, principal, key):
 
 
 def retire(session, asset, now, reason):
-    """Deny new reads immediately, retaining original bytes through the permitted Undo hold."""
+    """Deny new reads immediately, allowing cleanup after any signed upload lease."""
     asset.session_id = None
     work = session.scalar(
         select(MediaDeletion).where(MediaDeletion.media_id == asset.id).with_for_update()
     )
-    due = min(now + timedelta(hours=24), asset.expires_at)
+    due = now
     original = session.scalar(
         select(SessionMediaIntent).where(SessionMediaIntent.upload_id == asset.id)
     )
@@ -234,7 +232,6 @@ def retire(session, asset, now, reason):
         work.next_attempt_at = max(work.next_attempt_at, due)
 
 
-@journal("session.recording")
 def commit(session, principal, key, checked):
     require_admin_access(session, principal, "sessionContent")
     """Publish verified bytes and one receipt atomically, after the second authority check."""
@@ -247,7 +244,6 @@ def commit(session, principal, key, checked):
     if (previous.id if previous else None) != row.previous_media_id:
         raise conflict()
     now = clock(session)
-    remember_locked(session, [booking, item] + [a for a in (previous, asset) if a is not None])
     if previous:
         retire(session, previous, now, "removed" if row.remove_media else "replaced")
     if asset:
@@ -266,30 +262,6 @@ def commit(session, principal, key, checked):
             actor_name=principal.name,
         )
     )
-    notice = Message(
-        kind="session_updated",
-        title="Session recording removed" if row.remove_media else "Session recording saved",
-        body="The exercise plan remains unchanged.",
-        client_id=booking.client_id,
-        purchase_id=booking.purchase_id,
-        session_id=booking.id,
-        trainer_id=booking.trainer_id,
-        actor_id=principal.user_id,
-        actor_name=principal.name,
-    )
-    session.add(notice)
-    session.flush()
-    trainer_user = select(Trainer.user_id).where(Trainer.id == booking.trainer_id).scalar_subquery()
-    recipients = session.scalars(
-        select(StaffUser.id).where(
-            StaffUser.status == "active",
-            (StaffUser.role == "owner")
-            | (StaffUser.id == principal.user_id)
-            | (StaffUser.id == trainer_user),
-        )
-    ).all()
-    for identity in set(recipients):
-        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
     media = (
         RecordingMedia(
             id=asset.id,

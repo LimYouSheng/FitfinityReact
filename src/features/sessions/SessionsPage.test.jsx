@@ -53,3 +53,14 @@ it.each(['trainer', 'owner', 'admin'])('shows the right session column and names
   expect(cell.textContent).toBe(clientOnly ? 'API Client' : 'API ClientTrainer: API Trainer')
   expect(screen.getByLabelText('Search sessions')).toHaveAttribute('placeholder', clientOnly ? 'Search clients' : 'Search client or trainer')
 })
+
+it.each(['owner', 'trainer', 'admin'])('keeps onboarding badges off the session list for %s', role => {
+  const { clients, trainers, sessions } = calendarData()
+  const user = { ...staff, role, trainerId: role === 'trainer' ? trainers[0].id : undefined }
+  const client = { ...clients[0], intakePending: true }
+  render(<SessionsPage user={user} clients={[client]} trainers={trainers} sessions={[sessions[0]]} today="2026-10-01" onOpen={vi.fn()} />)
+  const cell = document.querySelector('.session-client-cell')
+  expect(cell).toHaveTextContent(client.name)
+  expect(cell).not.toHaveTextContent(/pending|inactive/i)
+  expect(cell.querySelector('.status-badge')).toBeNull()
+})

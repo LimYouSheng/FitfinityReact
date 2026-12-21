@@ -1,0 +1,118 @@
+import { expect } from '@playwright/test'
+
+const longName = 'Alexandra Elizabeth Tan Wei Ling'
+
+async function reviewBooking({ id, page, data, session, open, tab, click, time }) {
+  await time('13:00')
+  const client = data.clients.find(row => row.id === session.clientId)
+  const trainer = data.trainers.find(row => row.id === session.trainerId)
+  Object.assign(client, { name: longName, intakePending: id !== 299 })
+  Object.assign(trainer, { awaitingFirstSignIn: id !== 297, awaitingAvailability: false })
+  if (id === 307) {
+    await open('trainers/' + trainer.id)
+    await tab('Assigned Clients')
+    const row = page.locator('.client-compact-grid').filter({ hasText: longName }).last()
+    await expect(row.getByText('Pending', { exact: true })).toBeVisible()
+    return
+  }
+  if (id === 303 || id === 305) {
+    const clients = [client, ...data.clients.filter(row => row.id !== client.id).slice(0, 2)]
+    data.sessions = clients.map((person, i) => ({
+      ...session, id: 's' + (i + 1), clientId: person.id, packageId: person.package?.id,
+      from: (14 + i) + ':00', to: (15 + i) + ':00', status: ['planned', 'not_planned', 'completed'][i],
+      exercisePlan: i === 1 ? [] : session.exercisePlan,
+    }))
+    await open(id === 303 ? 'sessions' : 'dashboard')
+    if (id === 305) await click('Show sessions for 2026-09-02')
+    const rows = page.locator(id === 303 ? '.session-list-row' : '.calendar-event')
+    // Upcoming sessions exclude the completed booking. The calendar shows all three.
+    await expect(rows).toHaveCount(id === 303 ? 2 : 3)
+    await expect(rows.first()).toContainText(longName)
+    await expect(rows.getByText(/pending/i)).toHaveCount(0)
+    if (id === 305) {
+      await expect(rows.locator('.calendar-event-status')).toHaveText(['Planned', 'Not planned', 'Completed'])
+      for (const row of await rows.all()) {
+        const badge = await row.locator('.calendar-event-status').boundingBox()
+        const arrow = await row.locator('.control-icon').boundingBox()
+        expect(Math.abs(badge.y + badge.height / 2 - arrow.y - arrow.height / 2)).toBeLessThanOrEqual(1)
+      }
+    } else if (page.viewportSize().width === 390) {
+      const name = await rows.first().locator('.session-client-cell').boundingBox()
+      const date = await rows.first().locator('.session-date-cell').boundingBox()
+      expect(name.y + name.height).toBeLessThanOrEqual(date.y)
+      expect(name.width).toBe(date.width)
+    }
+    return
+  }
+  await open('sessions/s1')
+  const panel = page.locator('.session-overview-panel')
+  const badge = panel.locator('.status-badge').filter({ hasText: /pending/i })
+  const expected = { 297: 'Client pending', 299: 'Trainer pending', 301: 'Client & trainer pending' }[id]
+  await expect(badge).toHaveText([expected])
+  await expect(panel.locator('.session-overview-grid')).toContainText(longName)
+  for (const item of await panel.locator('.status-badge').all()) await expect(item).toHaveCSS('font-size', '12px')
+  const checkPosition = async wide => {
+    const container = wide ? '.section-head' : '.session-onboarding-status'
+    await expect(panel.locator(container).getByText(expected, { exact: true })).toBeVisible()
+  }
+  const size = page.viewportSize()
+  await checkPosition(size.width >= 1024)
+  if (size.width === 1024) {
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await checkPosition(false)
+    await page.setViewportSize(size)
+    await checkPosition(true)
+  }
+}
+
+async function reviewUndo({ id, data, session, page, open, tab, click }) {
+  const client = data.clients.find(row => row.id === session.clientId)
+  data.messages = []
+  data.sessions = [7, 14, 21].map((day, index) => ({
+    ...session, id: 'batch-' + day, date: '2026-09-' + String(day).padStart(2, '0'),
+    sessionNumber: index + 1, status: 'planned', acknowledgement: null, exercisePlan: [],
+  }))
+  await open('clients/' + client.id)
+  await tab('Package')
+  await click('Deactivate Package')
+  const modal = page.getByRole('dialog', { name: 'Deactivate Package?' })
+  await modal.getByRole('checkbox', { name: /Delete upcoming sessions too/ }).check()
+  if (id === 309) return
+  await modal.getByRole('button', { name: 'Deactivate Package' }).click()
+  await expect(modal).toHaveCount(0)
+  await page.evaluate(() => { location.hash = '/messages' })
+  await click('Open Package deactivated · ' + client.name)
+  const message = page.locator('.message-detail-modal')
+  await expect(message).toContainText('3 upcoming sessions deleted')
+  const undo = message.getByRole('button', { name: /^Undo / })
+  await expect(undo).toHaveCount(1)
+  if (id === 311) return
+  await undo.click()
+  const confirmation = page.getByRole('dialog', { name: 'Undo session change?' })
+  await expect(confirmation).toContainText('all 3 affected sessions')
+  await expect(confirmation).toContainText('package will also be reactivated')
+}
+
+export async function sessionReview(ui) {
+  const { id, page, fixture } = ui
+  if (id <= 307) return reviewBooking(ui)
+  if (id <= 313) return reviewUndo(ui)
+  if (id === 315 || id === 317) {
+    await fixture('video', id === 315 ? 'loading' : 'playback-error')
+    if (id === 315) {
+      await expect(page.locator('.exercise-video-placeholder .resource-spinner')).toBeVisible()
+      await expect(page.locator('.resource-loading')).toHaveCount(0)
+      return
+    }
+    await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
+    await page.locator('video').evaluate(video => video.dispatchEvent(new Event('error')))
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('This device could not play the saved WebM video')
+    await alert.hover()
+    return
+  }
+  await page.goto('/tests/visual/oracle/portal.html?state=' + id)
+  await expect(page.getByRole('heading')).toHaveText(id === 319 ? 'Maintenance in progress' : 'Temporarily unavailable')
+  await expect(page.getByRole('status')).toContainText('reconnect automatically')
+  await expect(page.locator('.resource-loading, .loading-mark-layers')).toHaveCount(0)
+}

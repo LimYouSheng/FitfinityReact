@@ -87,7 +87,7 @@ function Help({ label }) {
 export default function ApprovalSetting({ loading = false, label, description, checked, disabled = false, onChange }) {
   return <div className="approval-setting">
     <label className="permission-choice">
-      {loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()} requirement…`}/> : <input autoComplete="off" type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange?.(event.target.checked)}/>}
+      {loading ? <LoadingIndicator variant="spinner" label={`Loading ${label.toLowerCase()} requirement…`}/> : <input autoComplete="off" type="checkbox" checked={checked} disabled={disabled} onChange={event => onChange?.(event.target.checked)}/>}
       <span>{label}{description && <small>{description}</small>}</span>
     </label>
     {!loading && <Help label={label}/>}

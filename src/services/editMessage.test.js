@@ -66,10 +66,9 @@ describe('saved edit messages', () => {
     expect(messages.map(message => message.title)).toEqual(expect.arrayContaining([
       'Session details saved: Amanda Lim',
       'Exercise plan saved: Amanda Lim',
-      'Session outcome saved: Amanda Lim',
-      'Client-facing summary saved: Amanda Lim',
       'Session acknowledgement saved: Amanda Lim',
     ]))
+    expect(messages.some(message => /outcome|client-facing summary/i.test(message.title))).toBe(false)
     expect(messages.every(message => message.clientId === 'c1' && message.recipientTrainerId === 't1')).toBe(true)
   })
 })

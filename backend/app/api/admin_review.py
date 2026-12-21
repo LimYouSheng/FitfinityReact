@@ -47,10 +47,6 @@ def review_snapshot(session, principal, operation, values):
             "subject": "Restore deleted package sessions",
             "proposed": view.model_dump(mode="json"),
         }
-    if operation.startswith("undo."):
-        from app.api.session_undo_approval import snapshot
-
-        return jsonable_encoder(snapshot(session, principal, values["identity"]))
     identity = values.get("identity") or values.get("client_id") or values.get("trainer_id")
     body = values["body"]
     before = None

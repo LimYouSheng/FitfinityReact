@@ -199,9 +199,8 @@ def decision_transaction(request, identity, decision, key):
                 _, evidence = library.preparation(
                     session, Principal.from_staff(actor), proposal.request_key
                 )
-        elif proposal.operation.startswith("undo."):
+        elif proposal.operation == "undo.clientPackages":
             from app.api.request_cancellation import DECISION_LOCK
-            from app.api.session_undo_review import inspect
 
             lock = DECISION_LOCK
             if decision == "approved" and proposal.status == "pending":
@@ -210,15 +209,12 @@ def decision_transaction(request, identity, decision, key):
                     raise conflict()
                 original_actor = Principal.from_staff(actor)
                 target_id = UUID(proposal.body["identity"])
-                if proposal.operation == "undo.clientPackages":
-                    from app.api.package_action_undo import inspect as inspect_package
+                from app.api.package_action_undo import inspect as inspect_package
 
-                    undo_originals = [
-                        library.evidence(row)
-                        for row in inspect_package(session, original_actor, target_id).media
-                    ]
-                else:
-                    undo_originals = inspect(session, original_actor, target_id)[3]
+                undo_originals = [
+                    library.evidence(row)
+                    for row in inspect_package(session, original_actor, target_id).media
+                ]
 
         else:
             # No external verification. Keep the supervision barrier and use the

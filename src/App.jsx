@@ -101,14 +101,27 @@ function PortalRoot() {
 
 function PortalUnavailable({ recovery = 'admin' }) {
   const { error, errorCode, refresh, adminCreation, clientCreation, trainerCreation } = usePortalData()
-  const unavailable = errorCode === 'MAINTENANCE'
+  const unavailable = ['MAINTENANCE', 'SERVICE_UNAVAILABLE', 'service_unavailable'].includes(errorCode)
   const checkingConnection = errorCode === 'NETWORK_ERROR' || navigator.onLine === false
   useEffect(() => {
     if (!unavailable) return
-    const timer = setInterval(() => { if (!document.hidden) void refresh().catch(() => {}) }, 15000)
+    let checking = false
+    const timer = setInterval(async () => {
+      if (checking || document.hidden || navigator.onLine === false) return
+      checking = true
+      try { await refresh() } catch { /* The current failure still owns the screen. */ }
+      finally { checking = false }
+    }, 15000)
     return () => clearInterval(timer)
   }, [unavailable, refresh])
-  if (unavailable) return <main className="account-entry"><span className="maintenance-gear" aria-hidden="true">⚙</span><h1>Maintenance in progress</h1><p role="status">We’ll reconnect automatically.</p>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
+  if (unavailable) return <main className="account-loading"><section className="maintenance-state" role="status">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 6.5 17.5 10l4-4a6 6 0 0 1-7.8 7.7L6 21.4a2.4 2.4 0 0 1-3.4-3.4l7.7-7.7A6 6 0 0 1 18 2.5Z"/>
+      <path d="m5 19 .1-.1"/>
+    </svg>
+    <h1>{errorCode === 'MAINTENANCE' ? 'Maintenance in progress' : 'Temporarily unavailable'}</h1>
+    <p>{errorCode === 'MAINTENANCE' ? 'We’re updating Fitfinity.' : 'Fitfinity may be undergoing maintenance.'} We’ll reconnect automatically.</p>
+  </section>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
   return <main className={checkingConnection ? 'account-loading' : 'account-entry'}><FailureFeedback error={{ message: error, code: errorCode }} reading retained={checkingConnection} />{checkingConnection && <LoadingIndicator variant="page" label="Checking your connection…" caption="Checking your connection…" />}{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
 }
 
@@ -300,7 +313,7 @@ function StaffPortal({ navigation }) {
       await reload()
     },
     onUndo: async (id, receiptOnly = false) => {
-      const result = await runAction(() => messageService.undo(receiptOnly ? { id, receiptOnly } : { id }), { message: 'Session change undone.' })
+      const result = await runAction(() => messageService.undo(receiptOnly ? { id, receiptOnly } : { id }), { message: 'Upcoming sessions restored.' })
       await reload()
       return result
     },
@@ -447,7 +460,7 @@ function StaffPortal({ navigation }) {
         unreadCount={snapshot.capabilities?.readCaching ? snapshot.unreadCount ?? snapshot.homeSummary?.unread : undefined}
         adminApprovalServices={apiMode && managesOperations(user) ? services : undefined}
         {...messageInboxProps}
-        {...(apiMode ? { ...(!snapshot.capabilities.requestResolutionWrites ? { onResolveRequest: undefined } : {}), ...(!snapshot.capabilities.requestCancellationWrites ? { onCancelRequest: undefined } : {}), ...(!snapshot.capabilities.packageActionWrites && !snapshot.capabilities.sessionUndoWrites ? { onUndo: undefined } : {}), ...(!snapshot.capabilities.renewalDismissalWrites ? { onDismissRenewal: undefined } : {}) } : {})}
+        {...(apiMode ? { ...(!snapshot.capabilities.requestResolutionWrites ? { onResolveRequest: undefined } : {}), ...(!snapshot.capabilities.requestCancellationWrites ? { onCancelRequest: undefined } : {}), ...(!snapshot.capabilities.packageActionWrites ? { onUndo: undefined } : {}), ...(!snapshot.capabilities.renewalDismissalWrites ? { onDismissRenewal: undefined } : {}) } : {})}
         category={MESSAGE_CATEGORIES.some(item => item.key === detailId && (item.key !== 'remuneration' || canViewRemuneration(user))) ? detailId : 'all'}
         onCategoryChange={category => navigate(category === 'all' ? 'messages' : `messages/${category}`, { preserveView: true })}
       />

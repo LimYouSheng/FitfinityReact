@@ -14,7 +14,9 @@ const fail = () => { throw new ApiError('API_RESPONSE', 'Session records could n
 const client = c => keys(c, ['id', 'name', 'kind', 'status', 'inactiveFromPackages', 'intakePending']) &&
   (c.intakePending === undefined || typeof c.intakePending === 'boolean') &&
   (c.inactiveFromPackages === undefined || typeof c.inactiveFromPackages === 'boolean') && uuid(c.id) && text(c.name) && ['individual', 'couple'].includes(c.kind) && status(c.status)
-const trainer = t => keys(t, ['id', 'name', 'status']) && uuid(t.id) && text(t.name) && status(t.status)
+const trainer = t => keys(t, ['id', 'name', 'status', 'onboardingPending']) &&
+  (t.onboardingPending === undefined || typeof t.onboardingPending === 'boolean') &&
+  uuid(t.id) && text(t.name) && status(t.status)
 const purchase = p => keys(p, ['id', 'clientId', 'trainerId', 'name', 'status', 'stage', 'total', 'used', 'validityDays', 'startDate', 'endDate']) && uuid(p.id) && uuid(p.clientId) && uuid(p.trainerId) && text(p.name) && status(p.status) && ['current', 'queued', 'archived'].includes(p.stage) && integer(p.total, 1) && integer(p.used) && p.used <= p.total && integer(p.validityDays, 1) && validSessionDate(p.startDate) && validSessionDate(p.endDate) && p.startDate <= p.endDate
 function sessionRow(s) {
   return keys(s, ['readAccess', 'id', 'version', 'clientId', 'purchaseId', 'trainerId', 'scheduleState', 'sessionNumber', 'date', 'startsAt', 'endsAt', 'status']) && ['operations', 'assigned', 'historical'].includes(s.readAccess) && uuid(s.id) && integer(s.version, 1) && uuid(s.clientId) && uuid(s.purchaseId) && uuid(s.trainerId) && ['scheduled', 'planned', 'completed', 'cancelled'].includes(s.status)

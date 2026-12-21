@@ -19,7 +19,15 @@ const signed = { method: 'signature', signerName: 'Amanda', signature: signature
 const login = (id = 'u-owner') => localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: id, expiresAt: Date.now() + 30 * day }))
 const session = (id = 's1') => mockDb.read().sessions.find(item => item.id === id)
 const client = () => mockDb.read().clients.find(item => item.id === 'c1')
-const latestMessage = () => mockDb.read().messages.findLast(item => item.mutationId)
+const latestMessage = () => mockDb.read().messages.at(-1)
+const deleteBatch = () => api.clientService.deactivatePackage({ id: 'c1', options: { packageId: client().package.id, deleteUpcomingSessions: true } })
+async function expectFinal(message = latestMessage()) {
+  const projected = (await api.load()).data.messages.find(row => row.id === message.id)
+  const before = mockDb.read()
+  expect(projected?.undo ?? null).toBeNull()
+  await expect(undo(message)).rejects.toThrow(/unavailable|no recoverable|Only deleted/)
+  expect(mockDb.read()).toEqual(before)
+}
 const undo = message => api.messageService.undo({ id: (message ?? latestMessage()).id })
 const defer = () => { let release; const promise = new Promise(resolve => { release = resolve }); return { promise, release } }
 
@@ -74,7 +82,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); localStorage.clear() })
 
-it.each([false, true].flatMap(twice => ['u-owner', 'undo-admin', 'u-marcus'].map(actor => ({ twice, actor }))))('postpones and restores only the selected session ($actor / twice=$twice)', async ({ twice, actor }) => {
+it.each([false, true].flatMap(twice => ['u-owner', 'undo-admin', 'u-marcus'].map(actor => ({ twice, actor }))))('postpones only the selected session ($actor / twice=$twice)', async ({ twice, actor }) => {
   schedule(twice); login(actor)
   const before = mockDb.read()
   expect((await postpone()).outcome).toBe('applied')
@@ -83,8 +91,8 @@ it.each([false, true].flatMap(twice => ['u-owner', 'undo-admin', 'u-marcus'].map
   expect(mockDb.read().sessions.slice(1).map(({ sessionNumber, ...rest }) => rest)).toEqual(before.sessions.slice(1).map(({ sessionNumber, ...rest }) => rest))
   expect(mockDb.read().clients).toEqual(before.clients)
   expect(mockDb.read().packageCreditTransactions).toEqual(before.packageCreditTransactions)
-  await undo()
-  expect(mockDb.reload().sessions).toEqual(before.sessions)
+  await expectFinal()
+  expect(mockDb.reload().sessions[0].scheduleState).toBe('open')
   expect(client().package.used).toBe(0)
 })
 it('preserves other bookings and isolates chronological numbering to the current package', async () => {
@@ -100,13 +108,11 @@ it('preserves other bookings and isolates chronological numbering to the current
 })
 it.each(['trainer', 'client'])('rejects scheduling an open session into another %s booking atomically', async subject => {
   mockDb.mutate(db => { db.sessions.push({ ...db.sessions[0], id: 'conflict', clientId: subject === 'client' ? 'c1' : 'c2', trainerId: subject === 'client' ? 't2' : 't1', packageId: subject === 'client' ? 'outside' : db.clients.find(item => item.id === 'c2').package.id, date: '2026-10-26' }) })
-  const before = mockDb.read()
   await postpone()
   const open = mockDb.read()
   await expect(api.sessionService.updateDetails({ sessionId: 's1', patch: { date: '2026-10-26', from: '10:00', to: '11:00', trainerId: 't1' } })).rejects.toThrow('conflicts')
   expect(mockDb.read()).toEqual(open)
-  await undo()
-  expect(mockDb.read().sessions).toEqual(before.sessions)
+  await expectFinal()
 })
 it.each(['completed', 'cancelled', 'started', 'acknowledged', 'inactive client', 'inactive package', 'inactive trainer', 'invalid interval'])('rejects ineligible postponement: %s', async kind => {
   mockDb.mutate(db => {
@@ -124,14 +130,13 @@ it.each(['completed', 'cancelled', 'started', 'acknowledged', 'inactive client',
 })
 it('postponement preserves individually rescheduled sessions', async () => {
   mockDb.mutate(db => { Object.assign(db.sessions[1], { date: '2026-10-13', from: '13:00', to: '14:00' }) })
-  const before = mockDb.read().sessions
   await postpone()
   expect(mockDb.read().sessions.map(({ date, from, to }) => ({ date, from, to }))).toEqual([
     { date: null, from: null, to: null },
     { date: '2026-10-13', from: '13:00', to: '14:00' },
     { date: '2026-10-19', from: '10:00', to: '11:00' },
   ])
-  await undo(); expect(mockDb.read().sessions).toEqual(before)
+  await expectFinal()
 })
 it('postponement previews an explicit undated state without writing or needing a free replacement slot', async () => {
   mockDb.mutate(db => { db.sessions.push({ ...db.sessions[0], id: 'conflict', clientId: 'c2', packageId: db.clients[1].package.id, date: '2026-10-26' }) })
@@ -162,7 +167,7 @@ async function historicalPostponement() {
   historicalSchedule('session_postpone', { expected, changes }, 's1')
 }
 
-it('preserves a historical postponement through approval and reverses it without reviving the request', async () => {
+it('preserves a historical postponement through approval without offering Undo', async () => {
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true })
   const before = mockDb.read().sessions; login('u-marcus')
   await expect(postpone()).rejects.toThrow('Manage Schedules')
@@ -173,16 +178,15 @@ it('preserves a historical postponement through approval and reverses it without
   await expect(postpone('s1', 'duplicate')).rejects.toThrow('pending')
   login(); await api.requestService.resolve({ id: request.id, decision: 'approved' })
   expect(session()).toMatchObject({ date: null, scheduleState: 'open' })
-  await undo(mockDb.read().messages.find(item => item.id === request.id))
-  expect(mockDb.read().sessions).toEqual(before)
-  expect(mockDb.read().messages.find(item => item.id === request.id).status).toBe('reversed')
+  await expectFinal()
+  expect(mockDb.read().messages.find(item => item.id === request.id).status).toBe('approved')
 })
-it('Undo of a pending postponement cancels only the proposal', async () => {
+it('pending postponements have no Undo', async () => {
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
   const before = mockDb.read().sessions
-  await historicalPostponement(); await undo()
+  await historicalPostponement(); await expectFinal()
   expect(mockDb.read().sessions).toEqual(before)
-  expect(mockDb.read().messages.find(item => item.request?.type === 'session_postpone').status).toBe('cancelled')
+  expect(mockDb.read().messages.find(item => item.request?.type === 'session_postpone').status).toBe('pending')
 })
 it('rechecks changed calendar when a postponement is approved', async () => {
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus'); await historicalPostponement()
@@ -195,14 +199,22 @@ it('rechecks changed calendar when a postponement is approved', async () => {
 it.each([
   ['saveClientSummary', { summary: 'Changed summary' }],
   ['saveOutcome', { outcome: { trainerComments: 'Changed comments', exerciseResults: [{ id: 'row', name: 'Row', loadKg: 30, reps: 10, sets: 3 }] } }],
+])('saves %s without creating a message or Undo', async (operation, input) => {
+  const before = mockDb.read()
+  await api.sessionService[operation]({ sessionId: 's1', ...input })
+  expect(session()).not.toEqual(before.sessions[0])
+  expect(mockDb.read().messages).toEqual(before.messages)
+  expect(mockDb.read().sessionMutations).toEqual(before.sessionMutations)
+})
+it.each([
   ['updateDetails', { patch: { date: '2026-10-06', from: '11:00', to: '12:00', trainerId: 't2' } }],
   ['requestTimeChange', { patch: { date: '2026-10-06', from: '11:00', to: '12:00' } }],
-])('reverses %s through its Message', async (operation, input) => {
+])('keeps %s final after opening its message', async (operation, input) => {
   if (operation.startsWith('request')) login('u-marcus')
   const before = session()
   await api.sessionService[operation]({ sessionId: 's1', ...input })
-  await undo()
-  expect(session()).toEqual(before)
+  await expectFinal()
+  expect(session()).not.toEqual(before)
 })
 it.each(['signature', 'late_no_show'])('acknowledgement finality keeps %s completion and its credit permanent for new and old Messages', async method => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03' })
@@ -217,7 +229,7 @@ it.each(['signature', 'late_no_show'])('acknowledgement finality keeps %s comple
   expect(mockDb.read()).toEqual(completed)
   const legacy = legacyAcknowledgement(before), stored = mockDb.read()
   expect((await api.load()).data.messages.find(item => item.id === legacy.id).undo).toBeNull()
-  await expect(undo(legacy)).rejects.toThrow('Acknowledgements cannot be undone')
+  await expect(undo(legacy)).rejects.toThrow(/Only deleted|unavailable/)
   expect(mockDb.read()).toEqual(stored)
   expect(hasSessionDebit(stored.packageCreditTransactions, 's1')).toBe(true)
 })
@@ -234,7 +246,7 @@ it('acknowledgement finality permits no-show-to-signature correction without ano
   expect(client().package.used).toBe(1); expect(mockDb.read().packageCreditTransactions).toHaveLength(1)
   const legacy = legacyAcknowledgement(before), stored = mockDb.read()
   expect((await api.load()).data.messages.find(item => item.id === legacy.id).undo).toBeNull()
-  await expect(undo(legacy)).rejects.toThrow('Acknowledgements cannot be undone')
+  await expect(undo(legacy)).rejects.toThrow(/Only deleted|unavailable/)
   await expect(api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: { method: 'late_no_show' } })).rejects.toThrow('permanent')
   expect(mockDb.read()).toEqual(stored)
 })
@@ -247,24 +259,27 @@ it.each(['u-owner', 'undo-admin', 'u-marcus'])('acknowledgement finality refuses
   login(actor); mockDb.reload()
   const stored = mockDb.read()
   expect((await api.load()).data.messages.find(item => item.id === legacy.id).undo).toBeNull()
-  await expect(undo(legacy)).rejects.toThrow('Acknowledgements cannot be undone')
+  await expect(undo(legacy)).rejects.toThrow(/Only deleted|unavailable/)
   expect(mockDb.read()).toEqual(stored)
 })
+function moveBooking(date = '2026-10-06') {
+  return api.sessionService.updateDetails({ sessionId: 's1', patch: { date, from: '11:00', to: '12:00', trainerId: 't1' } })
+}
 it.each([-1, 0, 1])('enforces the exact 24-hour boundary (%s ms)', async offset => {
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' })
+  await deleteBatch()
   const message = latestMessage(); vi.setSystemTime(baseTime + day + offset)
-  if (offset < 0) { await undo(message); expect(session().clientSummary).not.toBe('Changed') }
+  if (offset < 0) { await undo(message); expect(session().date).toBe('2026-10-05') }
   else { const before = mockDb.read(); await expect(undo(message)).rejects.toThrow('expired'); expect(mockDb.read()).toEqual(before) }
 })
 it('returns an already committed reversal after expiry without a second write', async () => {
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' })
+  await deleteBatch()
   const message = latestMessage(), result = await undo(message)
   const before = mockDb.read(); vi.setSystemTime(baseTime + 2 * day)
   expect(await undo(message)).toEqual(result); expect(mockDb.read()).toEqual(before)
 })
 it('does not reset the expiry when read, reloaded or refreshed across midnight', async () => {
   vi.setSystemTime(Date.parse('2026-10-03T15:59:00Z'))
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' })
+  await deleteBatch()
   const message = latestMessage(), expiresAt = mockDb.read().sessionMutations.at(-1).expiresAt
   vi.setSystemTime(Date.parse('2026-10-03T16:01:00Z'))
   await api.messageService.markRead({ id: message.id }); mockDb.reload()
@@ -273,83 +288,78 @@ it('does not reset the expiry when read, reloaded or refreshed across midnight',
   expect(expiresAt).toBe('2026-10-04T15:59:00.000Z')
   expect(loaded.data).not.toHaveProperty('sessionMutations')
 })
-it('refuses an older Undo after a later edit, then permits reversing in order', async () => {
-  const original = session()
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'First' }); const first = latestMessage()
-  await api.sessionService.saveOutcome({ sessionId: 's1', outcome: { trainerComments: 'Second' } }); const second = latestMessage()
-  const before = mockDb.read(); await expect(undo(first)).rejects.toThrow('changed again'); expect(mockDb.read()).toEqual(before)
-  await undo(second); await undo(first); expect(session()).toEqual(original)
+it('keeps sequential booking changes final', async () => {
+  await moveBooking(); const first = latestMessage()
+  await moveBooking('2026-10-07')
+  await expectFinal(first); await expectFinal()
+  expect(session().date).toBe('2026-10-07')
 })
 it('preserves unrelated session edits and per-user Message read receipts', async () => {
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'First' }); const first = latestMessage()
+  await moveBooking(); const first = latestMessage()
   await api.messageService.markRead({ id: first.id })
   await api.sessionService.saveClientSummary({ sessionId: 's2', summary: 'Other session' })
-  await undo(first)
+  await expectFinal(first)
   expect(session('s2').clientSummary).toBe('Other session')
   expect(mockDb.read().messages.find(item => item.id === first.id).readBy['u-owner']).toBeTruthy()
 })
 it('blocks restoring a now occupied slot without partial changes', async () => {
-  await postpone(); const message = latestMessage()
-  mockDb.mutate(db => { db.sessions.push({ ...db.sessions[0], id: 'occupied', date: '2026-10-05', from: '10:00', to: '11:00', scheduleState: 'scheduled', clientId: 'c2', packageId: db.clients[1].package.id }) })
+  const original = session()
+  await deleteBatch(); const message = latestMessage()
+  mockDb.mutate(db => { db.sessions.push({ ...original, id: 'occupied', date: '2026-10-05', from: '10:00', to: '11:00', scheduleState: 'scheduled', clientId: 'c2', packageId: db.clients[1].package.id }) })
   const before = mockDb.read(); await expect(undo(message)).rejects.toThrow('conflicts'); expect(mockDb.read()).toEqual(before)
 })
 it('blocks a reversal affecting an approved pay cycle without altering pay or credits', async () => {
-  await api.sessionService.updateDetails({ sessionId: 's1', patch: { date: '2026-10-06', from: '11:00', to: '12:00', trainerId: 't1' } })
+  await deleteBatch()
   const message = latestMessage()
   mockDb.mutate(db => { db.remunerationApprovals = [{ trainerId: 't1', cycle: { key: '2026-10' }, amountCents: 9000 }] })
   const before = mockDb.read(); await expect(undo(message)).rejects.toThrow('approved remuneration'); expect(mockDb.read()).toEqual(before)
 })
-it.each(['disabled', 'reassigned', 'replacement login'])('rejects a pending Undo after %s', async reason => {
-  login('u-marcus'); await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' }); const message = latestMessage()
+it.each(['disabled', 'permission revoked', 'replacement login'])('rejects a pending Undo after %s', async reason => {
+  login('undo-admin'); await deleteBatch(); const message = latestMessage()
   const waiting = defer(); database.delay.mockImplementationOnce(() => waiting.promise)
   const pending = undo(message)
   await Promise.resolve()
-  if (reason === 'disabled') mockDb.mutate(db => { db.users.find(item => item.id === 'u-marcus').status = 'inactive' })
-  if (reason === 'reassigned') mockDb.mutate(db => { db.sessions[0].trainerId = 't2' })
-  if (reason === 'replacement login') localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-marcus', generation: 'replacement', expiresAt: Date.now() + day }))
+  if (reason === 'disabled') mockDb.mutate(db => { db.users.find(item => item.id === 'undo-admin').status = 'inactive' })
+  if (reason === 'permission revoked') mockDb.mutate(db => { db.users.find(item => item.id === 'undo-admin').approvalNeeded = { clientPackages: true } })
+  if (reason === 'replacement login') localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'undo-admin', generation: 'replacement', expiresAt: Date.now() + day }))
   const before = mockDb.read(); waiting.release()
-  await expect(pending).rejects.toThrow(/active|assigned|session changed/); expect(mockDb.read()).toEqual(before)
+  await expect(pending).rejects.toThrow(/active|unavailable|session changed/); expect(mockDb.read()).toEqual(before)
 })
 it('rejects another trainer and does not expose a private inverse payload', async () => {
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' }); const message = latestMessage()
+  await deleteBatch(); const message = latestMessage()
   login('u-daniel'); await expect(undo(message)).rejects.toThrow(/unavailable|original trainer/)
   login('undo-admin'); const loaded = await api.load()
   expect(loaded.data).not.toHaveProperty('sessionMutations')
   expect(JSON.stringify(loaded.data.messages.find(item => item.id === message.id).undo)).not.toContain('before')
 })
 it('does not publish a partial Undo when storage fails and allows an explicit retry', async () => {
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' }); const message = latestMessage(), before = mockDb.read()
+  await deleteBatch(); const message = latestMessage(), before = mockDb.read()
   const failure = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('Quota') })
   await expect(undo(message)).rejects.toThrow('Quota'); expect(mockDb.read()).toEqual(before)
-  failure.mockRestore(); await undo(message); expect(session().clientSummary).not.toBe('Changed')
+  failure.mockRestore(); await undo(message); expect(session().date).toBe('2026-10-05')
 })
-it('retains removed video bytes for Undo, restores the video and respects the original expiry', async () => {
-  mockDb.mutate(db => { db.sessions[0].exercisePlan[0] = { id: 'row', name: 'Row', videoAttached: true, video: { id: 'old-video', attachedAt: new Date(baseTime).toISOString(), expiresAt: new Date(baseTime + 7 * day).toISOString() } } })
-  await api.sessionService.removeVideo({ sessionId: 's1', exerciseId: 'row' }); const message = latestMessage()
-  expect(media.removeExerciseVideoBlob).not.toHaveBeenCalled()
-  await undo(message)
-  expect(session().exercisePlan[0].video.id).toBe('old-video')
-  await flushExerciseVideoDeletions(); expect(media.removeExerciseVideoBlob).not.toHaveBeenCalled()
-})
-it.each(['missing', 'expired'])('cannot restore %s media and leaves all other state unchanged', async kind => {
-  mockDb.mutate(db => { db.sessions[0].exercisePlan[0] = { id: 'row', name: 'Row', videoAttached: true, video: { id: 'old-video', attachedAt: new Date(baseTime - 6.5 * day).toISOString(), expiresAt: new Date(baseTime + day / 2).toISOString() } } })
-  await api.sessionService.removeVideo({ sessionId: 's1', exerciseId: 'row' }); const message = latestMessage()
-  if (kind === 'missing') media.loadExerciseVideoBlob.mockResolvedValue(null)
-  else vi.setSystemTime(baseTime + day / 2)
-  const before = mockDb.read(); await expect(undo(message)).rejects.toThrow(/no longer available|expired/); expect(mockDb.read()).toEqual(before)
-})
-it('releases removed media once the one-day Undo window ends', async () => {
-  mockDb.mutate(db => { db.sessions[0].exercisePlan[0] = { id: 'row', name: 'Row', videoAttached: true, video: { id: 'old-video', attachedAt: new Date(baseTime).toISOString(), expiresAt: new Date(baseTime + 7 * day).toISOString() } } })
-  await api.sessionService.removeVideo({ sessionId: 's1', exerciseId: 'row' }); expect(media.removeExerciseVideoBlob).not.toHaveBeenCalled()
-  vi.setSystemTime(baseTime + day); await flushExerciseVideoDeletions()
-  expect(media.removeExerciseVideoBlob).toHaveBeenCalledExactlyOnceWith('s1', 'row', 'old-video')
-})
-it('reverses weekly schedule edits and client deactivation as complete operations', async () => {
+it.each(['saveVideo', 'removeVideo', 'saveClientSummary', 'saveOutcome', 'markWhatsAppOpened'])('refuses legacy %s Undo without rewriting history', async operation => {
+  await deleteBatch()
+  const message = latestMessage()
+  mockDb.mutate(db => { db.sessionMutations.at(-1).operation = 'session.' + operation })
   const before = mockDb.read()
-  await api.clientService.saveFixedWeeklySchedule({ id: 'c1', slots: [{ id: 'mon', day: 'Monday', from: '12:00', to: '13:00' }] }); await undo()
-  expect(mockDb.read().sessions).toEqual(before.sessions); expect(client().fixedWeeklySchedule).toEqual(before.clients.find(item => item.id === 'c1').fixedWeeklySchedule)
-  await api.clientService.deactivate({ id: 'c1' }); await undo()
-  expect(client().status).toBe('active'); expect(client().package.status).toBe('active')
+  expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeNull()
+  await expect(undo(message)).rejects.toThrow('Only deleted upcoming sessions can be restored')
+  expect(mockDb.read()).toEqual(before)
+})
+it('releases removed media without waiting for an Undo window', async () => {
+  mockDb.mutate(db => { db.sessions[0].exercisePlan[0] = { id: 'row', name: 'Row', videoAttached: true, video: { id: 'old-video', attachedAt: new Date(baseTime).toISOString(), expiresAt: new Date(baseTime + 7 * day).toISOString() } } })
+  const before = mockDb.read()
+  await api.sessionService.removeVideo({ sessionId: 's1', exerciseId: 'row' })
+  await flushExerciseVideoDeletions()
+  expect(media.removeExerciseVideoBlob).toHaveBeenCalledExactlyOnceWith('s1', 'row', 'old-video')
+  expect(mockDb.read().messages).toEqual(before.messages)
+})
+it('keeps weekly schedule edits and client deactivation as complete operations', async () => {
+  await api.clientService.saveFixedWeeklySchedule({ id: 'c1', slots: [{ id: 'mon', day: 'Monday', from: '12:00', to: '13:00' }] }); await expectFinal()
+  expect(client().fixedWeeklySchedule[0].from).toBe('12:00')
+  await api.clientService.deactivate({ id: 'c1' }); await expectFinal()
+  expect(client().status).toBe('inactive'); expect(client().package.status).toBe('inactive')
 })
 it('acknowledgement finality preserves already-reopened legacy history and requires fresh completion', async () => {
   mockDb.mutate(db => { db.sessions[0].date = '2026-10-03' })
@@ -366,7 +376,7 @@ it('acknowledgement finality preserves already-reopened legacy history and requi
     db.sessionMutations.find(item => item.id === legacy.mutationId).status = 'undone'
   })
   mockDb.reload(); const reopened = mockDb.read()
-  await expect(undo(legacy)).rejects.toThrow('Acknowledgements cannot be undone')
+  await expect(undo(legacy)).rejects.toThrow(/Only deleted|unavailable/)
   await expect(api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })).rejects.toThrow('reopened')
   expect(mockDb.read()).toEqual(reopened)
   const acknowledgement = { ...signed, reversalId: legacy.mutationId }
@@ -402,13 +412,12 @@ it('acknowledgement finality preserves credits consumed by both sessions when Un
   await expect(api.sessionService.acknowledge({ sessionId: 'exhausted-booking', acknowledgement: { method: 'late_no_show' } })).rejects.toThrow('No remaining package credits')
   expect(mockDb.read()).toEqual(exhausted)
 })
-it('rechecks expiry after asynchronous media recovery and commits nothing late', async () => {
-  mockDb.mutate(db => { db.sessions[0].exercisePlan[0] = { id: 'row', name: 'Row', videoAttached: true, video: { id: 'old-video', attachedAt: new Date(baseTime).toISOString(), expiresAt: new Date(baseTime + 7 * day).toISOString() } } })
-  await api.sessionService.removeVideo({ sessionId: 's1', exerciseId: 'row' })
-  const waiting = defer(), entered = defer(); media.loadExerciseVideoBlob.mockImplementation(() => { entered.release(); return waiting.promise })
-  const pending = undo(); await entered.promise
-  vi.setSystemTime(baseTime + day); const before = mockDb.read(); waiting.release(new Blob(['original']))
-  await expect(pending).rejects.toThrow('expired'); expect(mockDb.read()).toEqual(before)
+it('keeps a later quiet edit and the earlier booking', async () => {
+  await moveBooking()
+  const message = latestMessage()
+  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Keep this' })
+  await expectFinal(message)
+  expect(session().clientSummary).toBe('Keep this')
 })
 it('saves exercise plans without creating Undo entries', async () => {
   const before = mockDb.read().sessionMutations
@@ -416,7 +425,7 @@ it('saves exercise plans without creating Undo entries', async () => {
   expect(session().exercisePlan[0].name).toBe('Squat')
   expect(mockDb.read().sessionMutations).toEqual(before)
 })
-it('keeps copied plans while reversing trainer changes with current-assignment authority', async () => {
+it('keeps copied plans after trainer changes with current-assignment authority', async () => {
   mockDb.mutate(db => { db.sessions.push({ ...db.sessions[0], id: 'prior', date: '2026-09-28', exercisePlan: [{ id: 'prior-row', name: 'Prior exercise' }] }) })
   const before = mockDb.read().sessionMutations
   await api.sessionService.copyPreviousPlan({ sessionId: 's1' })
@@ -424,8 +433,8 @@ it('keeps copied plans while reversing trainer changes with current-assignment a
   expect(original.exercisePlan[0].name).toBe('Prior exercise')
   expect(mockDb.read().sessionMutations).toEqual(before)
   login('u-marcus'); await api.sessionService.requestTrainerChange({ sessionId: 's1', replacementTrainerId: 't2' }); const message = latestMessage()
-  await expect(undo(message)).rejects.toThrow('assigned')
-  login(); await undo(message); expect(session()).toEqual(original)
+  await expectFinal()
+  login(); await expectFinal(message); expect(session().exercisePlan).toEqual(original.exercisePlan)
 })
 it('reverses deletion of an inactive package’s sessions without restoring media placeholders', async () => {
   mockDb.mutate(db => { db.clients.find(item => item.id === 'c1').package.status = 'inactive' })
@@ -435,24 +444,23 @@ it('reverses deletion of an inactive package’s sessions without restoring medi
   await undo(); expect(mockDb.read().sessions).toEqual(before)
   expect(client().package.status).toBe('inactive')
 })
-it('reverses trainer deactivation and all its cover assignments atomically', async () => {
-  const before = mockDb.read()
-  await api.trainerService.deactivate({ id: 't1', replacements: { s1: 't2', s2: 't2', s3: 't2' } }); await undo()
-  expect(mockDb.read().sessions).toEqual(before.sessions)
-  expect(mockDb.read().trainers.find(item => item.id === 't1').status).toBe('active')
-  expect(mockDb.read().users.find(item => item.id === 'u-marcus').status).toBe('active')
+it('retains trainer deactivation and all its cover assignments atomically', async () => {
+  await api.trainerService.deactivate({ id: 't1', replacements: { s1: 't2', s2: 't2', s3: 't2' } }); await expectFinal()
+  expect(mockDb.read().sessions.every(item => item.trainerId === "t2")).toBe(true)
+  expect(mockDb.read().trainers.find(item => item.id === 't1').status).toBe('inactive')
+  expect(mockDb.read().users.find(item => item.id === 'u-marcus').status).toBe('inactive')
 })
-it('starts the applied postponement window when approved, not when requested', async () => {
+it('keeps a previously approved postponement final', async () => {
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus'); await historicalPostponement(); const request = latestMessage()
   vi.setSystemTime(baseTime + day); login(); await api.requestService.resolve({ id: request.id, decision: 'approved' })
-  expect(mockDb.read().sessionMutations.at(-1).expiresAt).toBe(new Date(baseTime + 2 * day).toISOString())
-  await undo(mockDb.read().messages.find(item => item.id === request.id)); expect(session().date).toBe('2026-10-05')
+  await expectFinal()
+  expect(session().scheduleState).toBe('open')
 })
 it('does not reverse a session underneath a newly pending change request', async () => {
-  await api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Changed' }); const message = latestMessage()
+  await deleteBatch(); const message = latestMessage()
   mockDb.mutate(db => { db.trainers[0].approvalNeeded.sessionTime = true }); login('u-marcus')
-  historicalSchedule('session_time', { next: { date: '2026-10-06', from: '10:00', to: '11:00' } }, 's1'); login()
-  const before = mockDb.read(); await expect(undo(message)).rejects.toThrow('pending request'); expect(mockDb.read()).toEqual(before)
+  historicalSchedule('fixed_weekly_schedule', { clientId: 'c1' }); login()
+  await expect(undo(message)).rejects.toThrow('pending request')
 })
 it.each(['additionalPackages', 'packageHistory'])('acknowledgement finality preserves the debit in %s when Undo is attempted', async field => {
   mockDb.mutate(db => {
@@ -468,28 +476,30 @@ it.each(['additionalPackages', 'packageHistory'])('acknowledgement finality pres
   expect(mockDb.read()).toEqual(completed)
   expect(client()[field][0].used).toBe(3); expect(client().package.used).toBe(0)
 })
-it.each([false, true])('package finality keeps deactivation and its history without Undo (delete sessions=%s)', async deleteUpcomingSessions => {
+it.each([false, true])('package deactivation is reversible only with a deletion (delete sessions=%s)', async deleteUpcomingSessions => {
   const original = mockDb.read()
   await api.clientService.deactivatePackage({ id: 'c1', options: { packageId: client().package.id, deleteUpcomingSessions } })
   const message = mockDb.read().messages.findLast(item => item.title.startsWith('Package deactivated · '))
-  expect(message.mutationId).toBeUndefined()
-  expect(message.body).not.toContain('Undo')
-  expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeUndefined()
-  mockDb.reload(); const saved = mockDb.read()
-  await expect(undo(message)).rejects.toThrow('no recoverable session change')
-  expect(mockDb.read()).toEqual(saved)
+  const inbox = (await api.load()).data.messages.filter(item => item.undo)
+  expect(inbox).toHaveLength(deleteUpcomingSessions ? 1 : 0)
   expect(client().package.status).toBe('inactive')
-  expect(client().package.statusHistory.map(item => item.status)).toEqual(['inactive'])
-  expect(saved.sessions).toEqual(deleteUpcomingSessions ? [] : original.sessions)
-  expect(saved.packageCreditTransactions).toEqual(original.packageCreditTransactions)
+  expect(mockDb.read().sessions).toEqual(deleteUpcomingSessions ? [] : original.sessions)
+  if (deleteUpcomingSessions) {
+    expect(inbox[0].undo).toMatchObject({ kind: 'package_deletion', count: original.sessions.length })
+    mockDb.reload()
+    await undo(message)
+    expect(client().package.status).toBe('active')
+    expect(client().package.statusHistory.map(item => item.status)).toEqual(['inactive','active'])
+    expect(mockDb.read().sessions).toEqual(original.sessions)
+  } else await expectFinal(message)
+  expect(mockDb.read().packageCreditTransactions).toEqual(original.packageCreditTransactions)
 })
-it('does not replay an undone reactivation from retained Messages on reload', async () => {
+it('preserves reactivation from retained Messages on reload', async () => {
   await api.clientService.deactivate({ id: 'c1' })
-  const frozen = client().package.status
-  await api.clientService.reactivate({ id: 'c1' }); await undo()
-  mockDb.reload(); expect(client().status).toBe('inactive'); expect(client().package.status).toBe(frozen)
+  await api.clientService.reactivate({ id: 'c1' }); await expectFinal()
+  mockDb.reload(); expect(client().status).toBe('active'); expect(client().package.status).toBe('active')
   const notice = mockDb.read().messages.find(item => item.id.startsWith('client-on-'))
-  expect(notice.reversedAt).toBeTruthy()
+  expect(notice.reversedAt).toBeUndefined()
 })
 
 it.each([false, true])('package finality preserves Add Package after normalized purchase selection (activated=%s)', async activated => {
@@ -531,11 +541,11 @@ it.each(['client.renewPackage', 'client.deactivatePackage', 'client.reactivatePa
     mockDb.mutate(db => { db.sessionMutations.find(item => item.id === message.mutationId).status = status })
     mockDb.reload(); const saved = mockDb.read()
     expect((await api.load()).data.messages.find(item => item.id === message.id).undo).toBeNull()
-    await expect(undo(message)).rejects.toThrow(/Package actions cannot be undone|original trainer/)
+    await expect(undo(message)).rejects.toThrow(/Only deleted|unavailable/)
     expect(mockDb.read()).toEqual(saved)
   }
 })
-it('reverses permanent trainer reassignment while retaining assignment history', async () => {
+it('keeps permanent trainer reassignment while retaining assignment history', async () => {
   const { trainerReassignmentSnapshot } = await import('../app/trainerReassignment.js')
   const { businessClock } = await import('../app/clock.js')
   mockDb.mutate(db => {
@@ -545,11 +555,9 @@ it('reverses permanent trainer reassignment while retaining assignment history',
   const draft = { requestId: 'undo-reassign', trainerId: 't2', expected: trainerReassignmentSnapshot(client(), before.sessions, before.packageCreditTransactions, businessClock(new Date(), before.settings.timeZone)) }
   await api.clientService.reassignTrainer({ id: 'c1', draft })
   expect(client().trainerId).toBe('t2')
-  await undo(mockDb.read().messages.findLast(item => item.mutationId && item.recipientRole === 'owner'))
-  expect(mockDb.reload().sessions).toEqual(before.sessions)
-  expect(client().trainerId).toBe('t1')
-  expect(client().trainerAssignmentHistory).toHaveLength((before.clients[0].trainerAssignmentHistory?.length ?? 0) + 2)
-  expect(client().trainerAssignmentHistory.at(-1).reversalOf).toBeTruthy()
+  await expectFinal()
+  mockDb.reload(); expect(client().trainerId).toBe('t2')
+  expect(client().trainerAssignmentHistory).toHaveLength((before.clients[0].trainerAssignmentHistory?.length ?? 0) + 1)
 })
 
 it('postponement removes only the selected booking despite individually changed dates and a cancelled tail', async () => {
@@ -563,7 +571,7 @@ it('postponement removes only the selected booking despite individually changed 
   expect(session()).toMatchObject({ date: null, from: null, to: null, scheduleState: 'open', weeklySlotId: null, sessionNumber: null })
   expect(mockDb.read().sessions.slice(1).map(({ sessionNumber, ...rest }) => rest)).toEqual(before.sessions.slice(1).map(({ sessionNumber, ...rest }) => rest))
   expect(mockDb.read().clients).toEqual(before.clients)
-  await undo(); expect(mockDb.read().sessions).toEqual(before.sessions)
+  await expectFinal()
 })
 it.each(['s3', 'only'])('postponement permits the last or only current-package session: %s', async id => {
   if (id === 'only') mockDb.mutate(db => { db.sessions = [db.sessions[0]] })
@@ -580,14 +588,14 @@ it('postponement rejects an additional purchase even when it is active', async (
   await expect(postpone()).rejects.toThrow('current package')
   expect(mockDb.read()).toEqual(before)
 })
-it('schedules an open session and undoes scheduling before undoing postponement', async () => {
-  const before = mockDb.read(); await postpone(); const open = mockDb.read()
+it('schedules an open session without Undo for either action', async () => {
+  await postpone()
   await api.sessionService.updateDetails({ sessionId: 's1', patch: { date: '2026-10-13', from: '13:00', to: '14:00', trainerId: 't1' } })
   expect(session()).toMatchObject({ scheduleState: 'scheduled', date: '2026-10-13', sessionNumber: 2 })
   expect(session('s2').sessionNumber).toBe(1)
   expect(session('s3').sessionNumber).toBe(3)
-  await undo(); expect(mockDb.read().sessions).toEqual(open.sessions)
-  await undo(open.messages.findLast(item => item.mutationId)); expect(mockDb.read().sessions).toEqual(before.sessions)
+  await expectFinal()
+  expect(mockDb.reload().sessions[0].date).toBe('2026-10-13')
 })
 it.each([
   { date: '2026-10-18', from: '10:00', to: '11:00' },
@@ -652,7 +660,6 @@ it.each(['postpone-and-schedule', 'bring-last-forward'])('keeps 12/2/10 credits 
     expect(session(selected)).toMatchObject({ scheduleState: 'open', date: null, sessionNumber: null })
     expect(mockDb.read().sessions.slice(3).map(item => item.sessionNumber)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11])
   }
-  const beforeScheduling = mockDb.read()
   // After postponement, current positions 5 and 6 are original IDs 6 and 7.
   const targetDate = scenario === 'bring-last-forward' ? '2026-10-06' : '2026-10-07'
   await api.sessionService.updateDetails({ sessionId: selected, patch: { date: targetDate, from: '13:00', to: '14:00', trainerId: 't1' } })
@@ -667,9 +674,9 @@ it.each(['postpone-and-schedule', 'bring-last-forward'])('keeps 12/2/10 credits 
     if (item.id !== selected) expect([item.date, item.from, item.to]).toEqual([original.date, original.from, original.to])
   }
   if (scenario === 'bring-last-forward') expect(after.sessions.slice(5, 11).map(item => item.sessionNumber)).toEqual([7, 8, 9, 10, 11, 12])
-  if (postponementMessage) await expect(undo(postponementMessage)).rejects.toThrow('changed')
-  await undo(); expect(mockDb.read().sessions).toEqual(beforeScheduling.sessions)
-  if (postponementMessage) { await undo(postponementMessage); expect(mockDb.read().sessions).toEqual(before.sessions) }
+  await expectFinal()
+  if (postponementMessage) await expectFinal(postponementMessage)
+  expect(session(selected).date).toBe(targetDate)
 })
 
 it('retains multiple open sessions after reload without making them completable', async () => {
@@ -690,10 +697,10 @@ it('deduplicates pending and applied open-session scheduling submissions', async
   await api.sessionService.requestTimeChange(input); expect(mockDb.read()).toEqual(applied)
 })
 
-it('keeps numbering-only effects on another trainer session reversible by the original trainer', async () => {
+it('keeps numbering-only effects on another trainer session final for the original trainer', async () => {
   mockDb.mutate(db => { db.sessions[1].trainerId = 't2' }); login('u-marcus')
-  const before = mockDb.read(); await postpone(); await undo()
-  expect(mockDb.read().sessions).toEqual(before.sessions)
+  await postpone(); await expectFinal()
+  expect(session('s2')).toMatchObject({trainerId:'t2',sessionNumber:1})
 })
 
 
@@ -707,7 +714,7 @@ it('retains undated sessions through client deactivation and reactivation withou
   expect(mockDb.reload().packageCreditTransactions).toEqual(credits)
 })
 
-it('permanently reassigns open sessions without dates and reverses the assignment atomically', async () => {
+it('permanently reassigns open sessions without dates without Undo', async () => {
   const { trainerReassignmentSnapshot } = await import('../app/trainerReassignment.js')
   const { businessClock } = await import('../app/clock.js')
   await postpone()
@@ -715,8 +722,8 @@ it('permanently reassigns open sessions without dates and reverses the assignmen
   const before = mockDb.read()
   await api.clientService.reassignTrainer({ id: 'c1', draft: { requestId: 'open-reassign', trainerId: 't2', expected: trainerReassignmentSnapshot(client(), before.sessions, before.packageCreditTransactions, businessClock(new Date(), before.settings.timeZone)) } })
   expect(session()).toMatchObject({ scheduleState: 'open', trainerId: 't2', date: null, from: null, to: null, sessionNumber: null })
-  await undo(mockDb.read().messages.findLast(item => item.mutationId && item.recipientRole === 'owner'))
-  expect(mockDb.reload().sessions).toEqual(before.sessions)
+  await expectFinal()
+  mockDb.reload(); expect(session().trainerId).toBe('t2')
   expect(mockDb.read().packageCreditTransactions).toEqual(before.packageCreditTransactions)
 })
 

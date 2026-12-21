@@ -26,7 +26,7 @@ export default function ExerciseLibraryMedia({ media, file, onLoad }) {
   }, [file, mediaId, revision])
   if (!media && !file) return null
   if (error) return <FailureFeedback error={error} reading={!file} onRecover={() => setRevision(value => value + 1)} />
-  if (!url) return <LoadingIndicator label="Loading attachment…" />
+  if (!url) return <LoadingIndicator variant="spinner" label="Loading attachment…" />
   const type = file?.type || media.type
   const unavailable = () => setError('This browser cannot preview this video format.')
   const checkVideoMetadata = event => {

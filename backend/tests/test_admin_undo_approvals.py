@@ -1,6 +1,6 @@
 """Owner review cannot be bypassed by compensating an earlier session change."""
 
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -12,7 +12,8 @@ from tests.test_admin_approvals import identities as identities
 from tests.test_admin_domain_approvals import enable, set_blocked
 from tests.test_package_actions import future as future
 from tests.test_session_summaries_api import review, save
-from tests.test_session_undo_api import change_summary, undo, undo_review
+from tests.test_session_undo_api import assert_retired, change_booking, undo
+from tests.test_session_undo_api import future_booking as future_booking
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
@@ -20,46 +21,36 @@ pytestmark = pytest.mark.database
 
 @pytest.mark.parametrize("outcome", ["approved", "rejected", "stale"])
 def test_admin_undo_requires_session_permission_and_preserves_history(
-    api, graph, domain_db, identities, outcome
+    api, graph, domain_db, future_booking, identities, outcome
 ):
     use = identities[1]
     use("admin")
-    identity, mutation, version = change_summary(api, graph, domain_db)
-    use = enable(api, identities, "sessionContent")
-    viewed, key = undo_review(api, mutation), uuid4()
-    assert undo(api, mutation, viewed, key).status_code == 403
+    identity, mutation, version = change_booking(api, graph, domain_db)
+    use = enable(api, identities, "sessionScheduling")
+    assert_retired(api, mutation)
+    viewed, key = {"expected": "1" * 64}, uuid4()
+    assert undo(api, mutation, viewed, key).status_code == 404
     assert api.get("/api/admin-requests").json() == []
     assert api.get(f"/api/session-undos/{key}").status_code == 404
     with domain_db.transaction() as session:
-        assert session.get(TrainingSession, identity).client_summary == "A new reviewed summary"
+        assert session.get(TrainingSession, identity).starts_at.hour == 12
         assert session.get(TrainingSession, identity).version == version
         assert session.scalar(select(func.count()).select_from(SessionMutationUndo)) == 0
     if outcome != "rejected":
-        set_blocked(api, identities, "sessionContent", False)
+        set_blocked(api, identities, "sessionScheduling", False)
     if outcome == "stale":
         use("owner")
         assert save(api, identity, review(api, identity), "Later Owner summary").status_code == 200
         use("admin")
     recovered = undo(api, mutation, viewed, key)
-    assert recovered.status_code == {"approved": 200, "rejected": 403, "stale": 409}[outcome], (
-        recovered.text
-    )
+    assert recovered.status_code == 404
     with domain_db.transaction() as session:
-        assert (
-            session.get(TrainingSession, identity).client_summary
-            == {
-                "approved": "",
-                "rejected": "A new reviewed summary",
-                "stale": "Later Owner summary",
-            }[outcome]
-        )
-        assert session.get(SessionMutation, mutation).operation == "session.summary"
+        row = session.get(TrainingSession, identity)
+        assert row.starts_at.hour == 12
+        assert row.client_summary == ("Later Owner summary" if outcome == "stale" else "")
+        assert session.get(SessionMutation, mutation).operation == "session.details"
         rows = list(session.scalars(select(SessionMutationUndo)))
-        assert len(rows) == int(outcome == "approved")
-        if rows:
-            assert rows[0].actor_id == UUID(identities[0])
-    if outcome == "approved":
-        assert undo(api, mutation, viewed, key).json() == recovered.json()
+        assert rows == []
 
 
 @pytest.mark.parametrize("outcome", ["approved", "rejected"])

@@ -114,7 +114,7 @@ export default function TrainerProfilePage({
   }, [activeEditor, trainer, policy])
 
   useEffect(() => {
-    const label = ({ general: 'Trainer information', email: 'Trainer email', rates: 'Trainer rates', autonomy: 'Autonomy controls', availability: 'Trainer availability' })[activeEditor] ?? null
+    const label = ({ general: 'Trainer information', email: 'Trainer email', rates: 'Trainer rates', autonomy: 'Trainer permissions', availability: 'Trainer availability' })[activeEditor] ?? null
     setActiveEdit(label)
     return () => setActiveEdit(null)
   }, [activeEditor, setActiveEdit])
