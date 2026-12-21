@@ -3,9 +3,12 @@ export function automaticClientSummary(session, outcome) {
     return 'Late / no-show. No exercises recorded as completed.'
   }
   const items = session.exercisePlan ?? []
+  const completed = session.status === 'completed'
+  const heading = completed ? 'Exercises completed' : 'Planned exercises'
+  const empty = completed ? 'No exercises recorded as completed.' : 'No exercises planned.'
   const lines = [
     `Session duration: ${outcome.durationMinutes} minutes`,
-    `Exercises completed (${items.length}).`,
+    items.length ? `${heading} (${items.length}).` : empty,
   ]
 
   items.forEach(item => {

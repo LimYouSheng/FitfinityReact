@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reportFilename } from '../../services/reportService.js'
+import { sessionSummaryPages } from '../sessions/sessionExport.jsx'
 import { progressReportPages } from './progressReportPdf.jsx'
 import { renderReportPdf, reportPdfDocument } from '../../utils/reportPdf.js'
 import StrengthProgressChart from './StrengthProgressChart.jsx'
@@ -99,6 +100,19 @@ function rasterizer({ offscreen = true, failure, controlled = false } = {}) {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('progress report export', () => {
+  it('shares the session summary page design and keeps progress metrics in the printed report', () => {
+    const [summary] = sessionSummaryPages({ client, session: { date: '2026-07-20', sessionNumber: 1 }, summary: 'Well done' })
+    const [report] = progressReportPages(client, options)
+    const page = parse(report.svg)
+    const reference = parse(summary.svg)
+    for (const selector of [':root > defs', ':root > rect', ':root > g:first-of-type', ':root > path:last-of-type', ':root > text:last-of-type']) {
+      expect(page.querySelector(selector).outerHTML).toBe(reference.querySelector(selector).outerHTML)
+    }
+    const labels = [...page.querySelectorAll('text')].map(node => node.textContent)
+    expect(labels).toEqual(expect.arrayContaining(['Progress report', client.name, 'Smith Back Squat', 'Latest load', '25 kg', 'Change', '+5 kg', '1 of 1']))
+    expect(page.querySelector('.strength-chart text').getAttribute('fill')).toBe('#535974')
+  })
+
   it('exports every exercise and its recorded loads, dates, sets and reps in a PDF visual', () => {
     const input = { ...client, strengthProgress: [...client.strengthProgress, {
       id: 'row', name: 'Cable row', points: [{ id: 'r1', date: '2026-08-10', load: 35, reps: 12, sets: 4 }],
@@ -107,23 +121,25 @@ describe('progress report export', () => {
     expect(reportFilename(client.name, 'progress-report')).toBe('amanda-lim-progress-report.pdf')
     expect(pages).toHaveLength(2)
     const texts = pages.map(page => parse(page.svg).documentElement.textContent)
-    expect(texts[0]).toContain('Smith back squat')
+    expect(texts[0]).toContain('Smith Back Squat')
     expect(texts[0]).toContain('10/07/20262038')
     expect(texts[0]).toContain('20/07/202625310')
     expect(texts[0]).toContain('12:00')
-    expect(texts[1]).toContain('Cable row')
+    expect(texts[1]).toContain('Cable Row')
     expect(texts[1]).toContain('10/08/202635412')
   })
 
-  it('uses exactly the app chart for each exercise, including one point and decreasing loads', () => {
+  it('uses the app chart geometry and point values for each exercise, including one point and decreasing loads', () => {
     for (const points of [client.strengthProgress[0].points, [client.strengthProgress[0].points[0]], [
       { id: 'high', date: '2026-07-10', load: 25 }, { id: 'low', date: '2026-07-20', load: 20 },
     ]]) {
       const exercise = { ...client.strengthProgress[0], points }
       const app = parse(renderToStaticMarkup(createElement(StrengthProgressChart, { exercise }))).documentElement
       const report = parse(progressReportPages({ ...client, strengthProgress: [exercise] }, options)[0].svg).querySelector('.strength-chart')
-      const normalize = element => element.innerHTML.replace(/strength-(line|area)-[a-zA-Z0-9_-]+/g, 'strength-$1')
-      expect(normalize(report)).toBe(normalize(app))
+      const geometry = chart => [...chart.querySelectorAll('line, polygon, polyline, circle, title')].map(node =>
+        [node.tagName, node.textContent, ...['points', 'cx', 'cy', 'r', 'x1', 'x2', 'y1', 'y2'].map(attr => node.getAttribute(attr))])
+      expect(geometry(report)).toEqual(geometry(app))
+      expect([...report.querySelectorAll('text')].map(label => label.textContent)).toEqual([...app.querySelectorAll('text')].map(label => label.textContent))
       expect(report.getAttribute('viewBox')).toBe(app.getAttribute('viewBox'))
       expect(report.getAttribute('font-family')).toBe(app.getAttribute('font-family'))
       expect(app.querySelectorAll('circle')).toHaveLength(points.length)
@@ -140,19 +156,38 @@ describe('progress report export', () => {
     const pages = progressReportPages({ ...client, name: '陈 & Amanda 😀', strengthProgress: [exercise] }, options)
     expect(pages.length).toBeGreaterThan(1)
     const documents = pages.map(page => parse(page.svg))
-    const rows = documents.flatMap(document => Array.from(document.querySelectorAll('g')).filter(group => group.querySelectorAll(':scope > text').length === 4))
+    const rows = documents.flatMap(document => Array.from(document.querySelectorAll('g')).filter(group => group.querySelectorAll(':scope > text').length === 4 && group.firstElementChild.textContent !== 'Date'))
     expect(rows).toHaveLength(80)
     expect(rows.map(row => row.querySelectorAll('text')[1].textContent)).toEqual(Array.from({ length: 80 }, (_, index) => String(index)))
-    for (const document of documents) {
+    for (const [i, document] of documents.entries()) {
       expect(document.querySelector('script, parsererror')).toBeNull()
+      expect(document.querySelector('text').textContent).toBe('OneFitfinity')
+      expect(document.documentElement.textContent).toContain('Progress report')
+      expect(document.documentElement.textContent).toContain(i ? 'Recorded loads (continued)' : 'Recorded loads')
+      expect(document.documentElement.textContent).toContain(`${i + 1} of ${documents.length}`)
       const chart = document.querySelector('.strength-chart')
       expect(chart.querySelectorAll('circle')).toHaveLength(80)
       expect(chart.querySelectorAll('g > title')).toHaveLength(80)
-      expect(chart.querySelectorAll('text[y="258"]').length).toBeLessThanOrEqual(13)
+      expect(chart.querySelectorAll('text[y="258"]').length).toBeLessThanOrEqual(7)
       expect(chart.querySelector('g:first-of-type title').textContent).toContain('0 kg')
       expect(chart.querySelector('g:last-of-type title').textContent).toContain('79 kg')
-      const tableTexts = Array.from(document.querySelectorAll('g > text')).filter(text => Number(text.getAttribute('x')) === 440)
-      expect(tableTexts.every(text => Number(text.getAttribute('y')) < 1340)).toBe(true)
+      const tableTexts = Array.from(document.querySelectorAll('g > text')).filter(text => Number(text.getAttribute('x')) === 506)
+      expect(tableTexts.length).toBeGreaterThan(1)
+      expect(tableTexts.every(text => Number(text.getAttribute('y')) < 1320)).toBe(true)
+    }
+  })
+
+  it('keeps maximum length client and exercise names above the table and footer', () => {
+    const name = '陈'.repeat(400)
+    const exercise = { ...client.strengthProgress[0], name: '练习'.repeat(100) }
+    const pages = progressReportPages({ name, strengthProgress: [exercise] }, options)
+    for (const { svg } of pages) {
+      const doc = parse(svg)
+      expect(doc.documentElement.textContent).toContain(name)
+      expect(doc.documentElement.textContent).toContain(exercise.name)
+      const cells = [...doc.querySelectorAll('g > text[x="506"]')]
+      expect(cells.length).toBeGreaterThan(1)
+      expect(Number(cells.at(-1).getAttribute('y'))).toBeLessThan(1290)
     }
   })
 

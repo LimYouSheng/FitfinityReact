@@ -88,7 +88,7 @@ def provision(
     email,
     *,
     authorize,
-    active_target,
+    lock_target,
     project,
     transaction=staff_transaction,
 ):
@@ -97,9 +97,8 @@ def provision(
         remote = provider.ensure(user_id, name, email)
         with transaction(request) as (session, principal):
             authorize(principal)
-            invitation = locked(session, key, principal.user_id, digest)
+            invitation, user = lock_target(session, key, principal.user_id, digest)
             lease_check(invitation, lease)
-            user = active_target(session, invitation)
             identity = session.scalar(
                 select(StaffIdentity).where(
                     StaffIdentity.user_id == user.id,
@@ -139,9 +138,8 @@ def provision(
         sent = provider.send(user_id, email)
         with transaction(request) as (session, principal):
             authorize(principal)
-            invitation = locked(session, key, principal.user_id, digest)
+            invitation, user = lock_target(session, key, principal.user_id, digest)
             lease_check(invitation, lease)
-            user = active_target(session, invitation)
             invitation.status = "sent" if sent else "unknown"
             invitation.sent_at = datetime.now(UTC) if sent else None
             invitation.lease_id = invitation.lease_until = None

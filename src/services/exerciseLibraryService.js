@@ -54,8 +54,9 @@ export const exerciseLibraryService = {
             : options.removeMedia ? null : current?.media ?? null }
         db.exerciseLibrary = current ? catalog.map(item => item.id === id ? saved : item) : [saved, ...catalog]
         const action = !current ? 'created' : current.status !== status ? status === 'active' ? 'reactivated' : 'deactivated' : 'updated'
-        appendSavedEditMessage(db, { exerciseId: id, title: `Exercise ${action}: ${saved.name}`,
-          body: `${saved.category}. ${saved.status === 'active' ? 'Available in the session exercise picker.' : 'Unavailable for new selections.'} Existing saved session plans are preserved.`, kind: 'exercise_library_update' })
+        const fields = ['name', 'category', 'description', 'status', 'media'].filter(key => JSON.stringify(current?.[key]) !== JSON.stringify(saved[key]))
+        if (fields.length) appendSavedEditMessage(db, { actor, exerciseId: id, title: `Exercise ${action}: ${saved.name}`,
+          body: `Changed · ${fields.join(', ')}\nUpdated by ${requireActiveActor(db, actor).name}`, kind: 'exercise_library_update' })
       })
     } catch (error) {
       if (newMediaId) await exerciseLibraryMedia.remove(newMediaId).catch(() => {})

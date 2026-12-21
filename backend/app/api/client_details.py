@@ -11,11 +11,12 @@ from pydantic import Field, StrictInt, StrictStr, field_validator, model_validat
 from sqlalchemy import func, or_, select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.notice_delivery import changed_labels, copy_for
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import client_write, conflict, require_client_management, unavailable
 from app.models.api import ClientDetailReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import ClientPerson, StaffUser, Trainer
 from app.models.training import CreditDebit, PackagePurchase
 
@@ -191,6 +192,19 @@ def save(session, principal, client_id, key, body):
         raise AuthError("invalid_request", "The combined client name is too long.", 422)
     if principal.manages_operations:
         client.remarks = body.remarks
+    labels = {
+        key: "Emergency contact"
+        for key in (
+            "emergency_name",
+            "emergency_number",
+            "emergency_relationship",
+            "emergency_country_code",
+        )
+    }
+    labels.update(
+        {"phone_number": "Phone", "phone_country_code": "Phone", "health_notes": "Health notes"}
+    )
+    changes = {name for row in [client, *people] for name in changed_labels(row, labels)}
     client.version += 1
     session.flush()
     result = ClientDetailState(
@@ -208,22 +222,18 @@ def save(session, principal, client_id, key, body):
             actor_name=principal.name,
         )
     )
-    notify_saved(
-        session,
-        principal,
-        client,
-        "Updated personal information and remarks."
-        if principal.manages_operations
-        else "Updated personal information.",
-    )
+    if changes:
+        notify_saved(session, principal, client, "Changed · " + ", ".join(sorted(changes)))
     return result
 
 
-def notify_saved(session, principal, client, body):
+def notify_saved(session, principal, client, body, *, kind="client_details", management=True):
     notice = Message(
-        kind="saved_edit",
-        title=f"Client details saved: {client.name}",
-        body=body,
+        kind=kind,
+        title=f"Client details saved: {client.name}"
+        if kind == "client_details"
+        else f"{body} · {client.name}",
+        body=(body + "\n" if kind == "client_details" else "") + f"Updated by {principal.name}",
         client_id=client.id,
         trainer_id=client.trainer_id,
         actor_id=principal.user_id,
@@ -235,10 +245,18 @@ def notify_saved(session, principal, client, body):
     for user_id in session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            or_(StaffUser.role == "owner", StaffUser.id.in_(trainer_users)),
+            or_(
+                StaffUser.id.in_(trainer_users),
+                (
+                    (StaffUser.role == "owner")
+                    | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+                )
+                if management
+                else False,
+            ),
         )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))
 
 
 def client_trainer_users(client, frozen_ids=None):

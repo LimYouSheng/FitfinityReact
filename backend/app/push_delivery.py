@@ -9,11 +9,11 @@ from uuid import UUID
 
 from sqlalchemy import and_, delete, func, literal_column, select
 
-from app.alerts import EVENTS
+from app.alerts import ATTENDANCE, EVENTS
 from app.auth.security import TokenVault
 from app.models.admin_requests import AdminOperationRequest
 from app.models.authentication import AuthAccount, AuthSession
-from app.models.communications import ChangeRequest, Message, MessageReceipt
+from app.models.communications import ChangeRequest, Message
 from app.models.people import StaffIdentity, StaffUser, Trainer
 from app.models.push import PushDevice, PushPolicy
 from app.models.training import PackagePurchase, TrainingSession
@@ -71,6 +71,9 @@ def devices(hours):
 def audience(session, notice, event, proposal, user, trainer):
     if notice.actor_id == user.id and event not in {"email_failed", "email_unknown"}:
         return None
+    # The same permission receipt has two different lock-screen audiences.
+    if event == "permissions" and notice.kind == "trainer_permissions" and not trainer:
+        return None
     if proposal:
         request = session.get(AdminOperationRequest, proposal)
         if not request or request.status != ("pending" if event == "review_admin" else event):
@@ -93,6 +96,10 @@ def audience(session, notice, event, proposal, user, trainer):
         ):
             return None
         if trainer and session.get(PackagePurchase, notice.purchase_id).trainer_id != trainer:
+            return None
+    if trainer and event == "package" and notice.purchase_id:
+        purchase = session.get(PackagePurchase, notice.purchase_id)
+        if not purchase or purchase.trainer_id != trainer:
             return None
     if trainer and event == "client" and trainer != notice.trainer_id:
         return "unassigned"
@@ -132,22 +139,26 @@ def targets(session, alerts, hours, binding=None):
         notice = session.get(Message, identity)
         if not notice:
             continue
-        recipients = set(
-            session.scalars(
-                select(MessageReceipt.user_id).where(MessageReceipt.message_id == identity)
-            )
-        )
-        if event in {"renewal", "review_trainer"}:
-            # These two categories inherit operations visibility from a real Owner receipt.
-            shared = session.scalar(
-                select(StaffUser.id)
-                .where(StaffUser.role == "owner", StaffUser.id.in_(recipients))
-                .limit(1)
-            )
-        else:
-            shared = None
+        from app.api.messages import recipient_scope
+
+        allowed = {}
         for device, user, trainer in rows:
-            if user.id not in recipients and not (user.role == "admin" and shared):
+            if user.role not in EVENTS[event][0]:
+                continue
+            if user.id not in allowed:
+                allowed[user.id] = session.scalar(
+                    select(Message.id).where(
+                        Message.id == identity,
+                        recipient_scope(
+                            user.id,
+                            user.role == "admin",
+                            user.manage_remuneration,
+                            user.manage_trainer_rates,
+                            user.manage_trainer_grants,
+                        ),
+                    )
+                )
+            if not allowed[user.id]:
                 continue
             selected = audience(session, notice, event, proposal, user, trainer)
             if selected and enabled(flags, selected, user.role):
@@ -203,6 +214,18 @@ def dispatch(database, batch, deadline):
                 in {
                     "permissions",
                     "client_created",
+                    "package_added",
+                    "trainer_created",
+                    "trainer_profile",
+                    "availability_initial",
+                    "availability_changed",
+                    "trainer_permissions",
+                    "trainer_rates",
+                    "trainer_deactivated",
+                    "trainer_reactivated",
+                    "trainer_reset",
+                    "replacement",
+                    *ATTENDANCE,
                     "review_admin",
                     "review_trainer",
                     "approved",

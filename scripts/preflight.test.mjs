@@ -50,7 +50,7 @@ test('live workflow and release inventories agree and stale or duplicate partiti
 })
 
 test('unit discovery rejects missing test and file drift before publication', () => {
-  const rows = Array.from({ length: 2118 }, (_, i) => ({ name: 'case ' + i, file: 'unit' + i % 203 }))
+  const rows = Array.from({ length: 2123 }, (_, i) => ({ name: 'case ' + i, file: 'unit' + i % 203 }))
   checkUnitInventory(rows)
   assert.throws(() => checkUnitInventory(rows.slice(1)), /Unit totals/)
   rows[0].file = 'extra'

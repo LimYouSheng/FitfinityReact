@@ -1,9 +1,10 @@
 import { clientProfileDraft } from '../app/clientOnboarding.js'
 import { canReadForms, canExchangeForms } from '../app/permissions.js'
-import { requireActiveClient } from '../app/clientPackages.js'
+import { appendSavedEditMessage } from './editMessage.js'
+import { clientPackageTrainers, clientPackages, requireActiveClient } from '../app/clientPackages.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
 import { businessClock } from '../app/clock.js'
-import { assessmentForm, saveAssessment } from '../app/assessmentForms.js'
+import { ASSESSMENT_FORMS, assessmentForm, saveAssessment } from '../app/assessmentForms.js'
 import { authService } from './authService.js'
 import AssessmentPdfWorker from './mockAssessmentPdf.worker.js?worker'
 import { mockDb } from './mockDb.js'
@@ -41,6 +42,13 @@ function store(context, index, formId, answers, event) {
   client.people = people.map(({ id: _id, version: _version, ...details }) => details)
 }
 
+function healthNotice(db, { client, staff }, title, management = false) {
+  const trainerIds = clientPackages(client).length
+    ? clientPackageTrainers(client, db.trainers).map(row => row.id) : [client.trainerId].filter(Boolean)
+  appendSavedEditMessage(db, { management, actor: management || trainerIds.includes(staff.trainerId) ? staff : undefined, trainerIds, clientId: client.id, kind: 'health_update',
+    title: `${title} · ${client.name}`, body: `Updated by ${staff.name}` })
+}
+
 export async function saveClientAssessment(id, input, actor) {
   const { personId, expectedPersonVersion, formId, formVersion, event, record } = input
   let index
@@ -59,6 +67,12 @@ export async function saveClientAssessment(id, input, actor) {
     }
     if (current?.status === 'filled' ? event !== 'correction' || !input.reason : !['completed', 'draft'].includes(event)) stale()
     store(context, index, formId, record.answers, event)
+    if (event !== 'draft') {
+      const all = event === 'completed' && context.people.every(person =>
+        ASSESSMENT_FORMS.every(form => person.assessments[form.id]?.status === 'filled'))
+      const text = event === 'completed' ? 'Health form completed' : 'Assessment recorded'
+      healthNotice(db, context, all ? 'All required health forms completed' : `${text} · ${assessmentForm(formId).title}`, all)
+    }
   })
   return state.clients.find(client => client.id === id).people[index].assessments[formId]
 }
@@ -114,6 +128,8 @@ export const mockAssessments = {
       const context = exchangeRead(personId, db)
       if (approved.actor !== context.staff.id || approved.person !== JSON.stringify(context.person)) stale()
       for (const row of approved.rows) store(context, context.index, row.formId, row.changes, 'draft')
+      const count = approved.rows.length
+      healthNotice(db, context, `${count} health form${count === 1 ? '' : 's'} imported as draft`)
     })
     reviews.delete(files)
     return { saved: approved.rows.map(row => row.formId), retained: [] }

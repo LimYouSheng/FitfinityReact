@@ -25,6 +25,39 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks() })
 
+it.each([true, false])('opens saved media without flashing creation actions while checking details (editable %s)', async mediaEditable => {
+  const expiresAt = '2026-12-28T05:52:00Z'
+  const review = Promise.withResolvers()
+  const { props } = show({ mediaEditable, onBeginVideo: () => review.promise, onLoadVideo: () => new Promise(() => {}) })
+  fireEvent.click(screen.getByRole('button', { name: /video for Squat/i }))
+  const dialog = screen.getByRole('dialog')
+  const bin = () => within(dialog).queryByRole('button', { name: 'Remove saved video' })
+  expect(dialog.querySelector('.exercise-video-choices')).toBeNull()
+  expect(dialog.querySelector('.exercise-video-placeholder .resource-spinner')).toBeVisible()
+  expect(dialog.querySelector('.until .resource-loading-bar')).toBeVisible()
+  if (mediaEditable) {
+    expect(bin()).toBeDisabled()
+    fireEvent.click(bin())
+    expect(props.onRemoveVideo).not.toHaveBeenCalled()
+  } else expect(bin()).toBeNull()
+  review.resolve({ media: { expiresAt } })
+  await waitFor(() => expect(dialog.querySelector('time')).toHaveAttribute('datetime', expiresAt))
+  expect(dialog.querySelector('.exercise-video-choices,.until .resource-loading-bar')).toBeNull()
+  expect(within(dialog).getByText('Loading saved video…')).toBeInTheDocument()
+  if (mediaEditable) expect(bin()).toBeEnabled()
+  else expect(bin()).toBeNull()
+})
+
+it('uses a known expiry immediately and waits for review before allowing removal', () => {
+  const expiresAt = '2026-12-28T05:52:00Z'
+  show({ mediaEditable: true, items: [{ ...exercise, video: { expiresAt } }], onBeginVideo: () => new Promise(() => {}) })
+  fireEvent.click(screen.getByRole('button', { name: 'Manage video for Squat' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog.querySelector('time')).toHaveAttribute('datetime', expiresAt)
+  expect(dialog.querySelector('.until .resource-loading-bar,.exercise-video-choices')).toBeNull()
+  expect(within(dialog).getByRole('button', { name: 'Remove saved video' })).toBeDisabled()
+})
+
 it('keeps the read-only heading free of counts and shows one empty message', () => {
   show({ items: [] })
   expect(document.querySelector('.exercise-plan-head').textContent).toBe('Exercise Plan')

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { assertLoadingLayout, assertPopupHeader } from './assert-layout.js'
+import { assertLoadingLayout, assertPopupHeader, assertProgressReady } from './assert-layout.js'
 import { directory } from './oracle/profiles.js'
 import { scenario } from './oracle/scenario.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
@@ -75,6 +75,7 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
         expect(overflow, 'Each shimmer fits inside its own value container').toEqual([])
       } else {
         await expect(page.locator('.resource-loading')).toHaveCount(0)
+        if (state === 'progress-packages') await assertProgressReady(page)
         if (state === 'package-form') expect(await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))).toEqual(pendingFieldSizes)
       }
       await expect(page).toHaveScreenshot(`${state}-${phase}.png`, { fullPage: true })

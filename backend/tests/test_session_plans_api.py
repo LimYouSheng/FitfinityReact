@@ -71,6 +71,17 @@ def test_create_edit_reorder_retire_preserves_results_and_receipt(api, domain_db
         ),
     )
     assert first.status_code == 200, first.text
+    from app.models.communications import Message, MessageReceipt
+
+    with domain_db.transaction() as session:
+        plan, receipt = session.execute(
+            select(Message, MessageReceipt)
+            .join(MessageReceipt, MessageReceipt.message_id == Message.id)
+            .where(Message.kind == "session_plan")
+        ).one()
+        assert receipt.user_id == graph["user_id"] and receipt.read_at is None
+        assert "Squat" in plan.body and "Keep heels down" not in plan.body
+    assert all(row["kind"] != "session_plan" for row in api.get("/api/messages").json())
     a, b = first.json()["items"]
     with domain_db.transaction() as session:
         session.add(

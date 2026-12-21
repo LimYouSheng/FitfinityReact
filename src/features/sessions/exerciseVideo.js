@@ -1,3 +1,4 @@
+import { exerciseTitle } from './recordingFormat.js'
 import { MAX_PREPARED_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS } from '../../app/video.js'
 export { MAX_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoFileValidation, exerciseVideoValidation } from '../../app/video.js'
 
@@ -14,7 +15,7 @@ function restCaption(rest) {
 
 export function exerciseVideoCaptionLines(exercise) {
   return [
-    exercise.name,
+    exerciseTitle(exercise.name),
     exercise.weight,
     exercise.reps && `${exercise.reps} reps`,
     exercise.rounds && `${exercise.rounds} rounds`,
@@ -24,7 +25,8 @@ export function exerciseVideoCaptionLines(exercise) {
 }
 
 export function exerciseVideoCaption(exercise) {
-  const [name, ...details] = exerciseVideoCaptionLines(exercise)
+  const name = exercise.name
+  const [, ...details] = exerciseVideoCaptionLines(exercise)
   return `${name}${details.length ? ` — ${details.join(' · ')}` : ''}`
 }
 

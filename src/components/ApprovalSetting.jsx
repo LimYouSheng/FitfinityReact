@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useState, useRef, useId, useLayoutEffect } from 'react'
 import LoadingIndicator from './LoadingIndicator.jsx'
 
@@ -17,16 +18,22 @@ function Help({ label }) {
     const panel = popup.current, target = anchor.current
     const dismiss = () => setMode('')
     const place = () => {
-      const rect = target.getBoundingClientRect()
+      // Match the visible icon, which is off-centre inside its padded touch target.
+      const rect = target.querySelector('svg').getBoundingClientRect()
+      // A temporarily collapsed viewport cannot establish whether the icon
+      // scrolled away. Recompute placement on the next usable resize.
+      if (innerHeight < rect.height || innerWidth < rect.width) return
+      const center = rect.left + rect.width / 2
       if (rect.bottom < 0 || rect.top > innerHeight) return dismiss()
       const { width, height } = panel.getBoundingClientRect()
+      const gap = 12
       const below = innerHeight - rect.bottom
-      const down = below > height + 10 || below > rect.top
-      const left = Math.max(10, Math.min(innerWidth - width - 10, rect.right - width + 8))
-      const top = Math.max(10, Math.min(innerHeight - height - 10, down ? rect.bottom - 1 : rect.top - height + 1))
+      const down = below >= height + gap + 10 || below > rect.top
+      const left = Math.max(10, Math.min(innerWidth - width - 10, center - width + 22))
+      const top = Math.max(10, Math.min(innerHeight - height - 10, down ? rect.bottom + gap : rect.top - height - gap))
       panel.style.left = left + 'px'
       panel.style.top = top + 'px'
-      panel.style.setProperty('--tip-x', Math.max(14, Math.min(width - 14, rect.left + rect.width / 2 - left)) + 'px')
+      panel.style.setProperty('--tip-x', Math.max(14, Math.min(width - 14, center - left)) + 'px')
       panel.dataset.direction = down ? 'down' : 'up'
     }
     const outside = event => {
@@ -76,11 +83,11 @@ function Help({ label }) {
         <circle cx="10" cy="10" r="8.1"/><path d="M10 9.3v4.3"/><circle cx="10" cy="6.2" r="1" fill="currentColor" stroke="none"/>
       </svg>
     </button>
-    {mode && <div ref={popup} role="tooltip" id={key} className="permission-details">
+    {mode && createPortal(<div ref={popup} role="tooltip" id={key} className="permission-details">
       <ul>{actions.map(action => <li key={action}>{action}</li>)}</ul>
       <dl><dt>Checked</dt><dd>{on}</dd><dt>Unchecked</dt><dd>{off}</dd></dl>
       {note && <p>{note}</p>}
-    </div>}
+    </div>, document.body)}
   </div>
 }
 

@@ -1,13 +1,14 @@
 """Package commands preserve history and unrelated purchases in isolated PostgreSQL."""
 
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import event, select
 from sqlalchemy.exc import DBAPIError
 
 from app.auth.errors import AuthError
+from app.models.admin_management import AdminApprovalRequirement
 from app.models.communications import Message, MessageReceipt
 from app.models.package_actions import PackageActionReceipt, SessionArchive
 from app.models.people import Trainer
@@ -19,6 +20,8 @@ from app.models.training import (
 )
 from tests.domain_fixtures import future_purchase
 from tests.request_budget import request_budget
+from tests.test_admin_api import create_admin, login_admin
+from tests.test_admin_api import invitations as invitations
 from tests.test_request_resolution import replacement as replacement
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
@@ -257,7 +260,8 @@ def test_undo_restores_same_ids_increasing_versions_and_retained_plan(
             ).all()
             assert len(receipts) == 2
             assert {r.user_id for r in receipts} == {graph["owner_id"], graph["user_id"]}
-            assert all(r.version == 1 and r.read_at is None for r in receipts)
+            assert all(r.version == 1 for r in receipts)
+            assert {r.user_id for r in receipts if r.read_at} == {graph["owner_id"]}
         restored_rows = session.execute(
             select(TrainingSession, SessionArchive, SessionTrainerAttribution)
             .join(SessionArchive, SessionArchive.session_id == TrainingSession.id)
@@ -547,7 +551,7 @@ def test_trainer_package_grant_rechecked_before_deactivation_and_deletion(
 
 
 def test_combined_deletion_has_one_message_and_restores_every_booking_and_status(
-    api, domain_db, graph, future
+    api, domain_db, graph, future, invitations, auth_service, auth_settings, fake_cognito
 ):
     identity, bookings = future
     before = {row["id"] for row in api.get("/api/messages").json()}
@@ -568,6 +572,28 @@ def test_combined_deletion_has_one_message_and_restores_every_booking_and_status
             headers={"Idempotency-Key": str(key)},
         )
 
+    # The shared Message stays readable. Authority to restore it can change.
+    admin_id = create_admin(api).json()["id"]
+    login_admin(api, auth_service, auth_settings, fake_cognito, admin_id)
+
+    def package_access(allowed):
+        with domain_db.transaction() as session:
+            session.merge(
+                AdminApprovalRequirement(
+                    user_id=UUID(admin_id), area="clientPackages", required=not allowed
+                )
+            )
+
+    def shared_message():
+        return next(row for row in api.get("/api/messages").json() if row["id"] == fresh[0]["id"])
+
+    package_access(False)
+    assert not shared_message().get("undo")
+    assert api.get(path + "/undo-review").status_code == 403
+    assert restore().status_code == 403
+    package_access(True)
+    assert shared_message()["undo"]["id"] == action["id"]
+    assert api.get(path + "/undo-review").status_code == 200
     result = restore()
     assert result.status_code == 200, result.text
     assert restore().json() == result.json()

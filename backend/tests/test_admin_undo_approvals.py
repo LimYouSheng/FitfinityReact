@@ -68,12 +68,15 @@ def test_package_deletion_undo_requires_purchase_permission(
     deleted = package_save(
         api, graph, package_review(api, graph, purchase_id, "delete_sessions")
     ).json()
-    use = enable(api, identities, "clientPackages")
+    set_blocked(api, identities, "clientPackages", False)
     path = f"/api/package-actions/{deleted['id']}"
     viewed = api.get(path + "/undo-review")
     assert viewed.status_code == 200, viewed.text
     key = uuid4()
     body = {"expected": viewed.json()["expected"]}
+    # Revoking access blocks both a fresh review and submission of the old one.
+    set_blocked(api, identities, "clientPackages", True)
+    assert api.get(path + "/undo-review").status_code == 403
     assert (
         api.post(path + "/undo", json=body, headers={"Idempotency-Key": str(key)}).status_code
         == 403

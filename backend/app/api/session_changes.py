@@ -10,7 +10,6 @@ from zoneinfo import ZoneInfo
 from pydantic import Field, StrictStr, model_validator
 from sqlalchemy import func, select
 
-from app.alerts import stage
 from app.api import session_booking_review as booking_review
 from app.api import session_booking_save as booking_save
 from app.api.request_cancellation import DECISION_LOCK
@@ -20,8 +19,6 @@ from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionChangeReceipt
-from app.models.communications import Message, MessageReceipt
-from app.models.people import StaffUser
 
 ChangeKind = Literal["time", "trainer"]
 
@@ -118,38 +115,6 @@ def reconcile(session, principal, key):
     return SessionChangeState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, original, replacement, kind):
-    affected = {principal.user_id, original.user_id, replacement.user_id}
-    affected.discard(None)
-    recipients = set(
-        session.scalars(
-            select(StaffUser.id).where(
-                StaffUser.status == "active",
-                (StaffUser.role == "owner") | StaffUser.id.in_(affected),
-            )
-        )
-    )
-    subject = "Session time" if kind == "time" else "Trainer"
-    notice = Message(
-        kind="session_update",
-        title=f"{subject} updated · {client.name}",
-        body=f"Updated by {principal.name}",
-        client_id=client.id,
-        purchase_id=booking.purchase_id,
-        session_id=booking.id,
-        trainer_id=original.id,
-        request_id=None,
-        actor_id=principal.user_id,
-        actor_name=principal.name,
-    )
-    session.add(notice)
-    stage(session, notice, "schedule")
-    session.flush()
-    for identity in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
-    return notice.id
-
-
 @journal("session.change")
 def save(session, principal, identity, key, kind, body):
     """Commit proposal/application, history, notices and original retry receipt atomically."""
@@ -200,15 +165,7 @@ def save(session, principal, identity, key, kind, body):
                 session, principal, booking, client, purchase, bookings, trainers, booking_body
             )
     if changed and message_id is None:
-        message_id = notify(
-            session,
-            principal,
-            booking,
-            client,
-            original,
-            replacement,
-            kind,
-        )
+        message_id = booking_save.notify(session, principal, booking, client, replacement, original)
     session.flush()
     result = SessionChangeState(
         kind=kind,

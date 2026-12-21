@@ -5,13 +5,20 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.orm import aliased
 
 from app.api import trainer_creation
 from app.api.admin_supervision import ApprovalPending
+from app.api.notice_delivery import account_notice
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
-from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
+from app.api.staff_provisioning import (
+    provision,
+    reserve_invitation,
+    staff_transaction,
+    verify_invitation,
+)
 from app.api.staff_schemas import AdminCreated, NewAdmin
 from app.auth.errors import AuthError
 from app.models.admin_management import DEFAULT_APPROVAL_AREAS, AdminApprovalRequirement
@@ -27,8 +34,24 @@ def result(user, invitation):
     )
 
 
-def active_admin(session, invitation):
-    user = session.get(StaffUser, invitation.user_id, with_for_update={"read": True})
+def locked_admin(session, key, actor_id, digest):
+    """Lock the invitation first, then read-lock its target in the same round trip."""
+    reserved = (
+        select(StaffInvitation)
+        .where(StaffInvitation.request_key == key)
+        .with_for_update()
+        .cte("reserved")
+    )
+    invitation, user = session.execute(
+        select(aliased(StaffInvitation, reserved), StaffUser)
+        .select_from(reserved)
+        .join(StaffUser, StaffUser.id == reserved.c.user_id)
+        .with_for_update(of=StaffUser, read=True)
+    ).one()
+    return verify_invitation(invitation, actor_id, digest), active_admin(user)
+
+
+def active_admin(user):
     if user is None or user.role != "admin" or user.status != "active":
         raise AuthError("STAFF_INACTIVE", "This account is unavailable for invitation.", 409)
     return user
@@ -85,10 +108,15 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
                 actor_id=principal.user_id,
                 actor_name=principal.name,
                 status="pending",
+                lease_id=lease,
+                lease_until=now + timedelta(seconds=60),
             )
             session.add(invitation)
+            account_notice(session, principal, user, "created")
         else:
-            user = active_admin(session, invitation)
+            user = active_admin(
+                session.get(StaffUser, invitation.user_id, with_for_update={"read": True})
+            )
             if invitation.status == "sending" and invitation.lease_until <= now:
                 invitation.status = "unknown"
                 invitation.lease_id = invitation.lease_until = None
@@ -98,7 +126,7 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
                 raise AuthError(
                     "INVITATION_BUSY", "Account setup is in progress. Try again shortly.", 409
                 )
-        invitation.lease_id, invitation.lease_until = lease, now + timedelta(seconds=60)
+            invitation.lease_id, invitation.lease_until = lease, now + timedelta(seconds=60)
         user_id = user.id
     return provision(
         request,
@@ -109,7 +137,7 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
         body.name,
         body.email,
         authorize=lambda principal: principal.owner(),
-        active_target=active_admin,
+        lock_target=locked_admin,
         project=lambda session, user, invitation: result(user, invitation),
     )
 

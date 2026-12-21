@@ -199,7 +199,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertNotIn(API, report)
 
     def test_one_invitation_body_only_and_no_replacement(self):
-        from delivery_setup import invitation
+        from delivery_setup import branded_email_templates, invitation
 
         origin = "https://portal.example"
         current = {
@@ -227,6 +227,15 @@ class DeliveryTests(unittest.TestCase):
             invitation(original, "https://another.example")
         current["EmailMessage"] = actual
         self.assertEqual(original, candidate)
+        branded = branded_email_templates(candidate)
+        self.assertEqual(branded_email_templates(branded), branded)
+        settings = branded["Resources"]["StaffPool"]["Properties"]
+        code = settings.pop("VerificationMessageTemplate")
+        self.assertEqual(code["EmailMessage"].count("{####}"), 1)
+        self.assertEqual(original, branded)
+        settings["VerificationMessageTemplate"] = {"DefaultEmailOption": "CONFIRM_WITH_LINK"}
+        with self.assertRaisesRegex(RuntimeError, "link"):
+            branded_email_templates(branded)
 
     def test_bind_live_outputs_and_region(self):
         from delivery_setup import socket_binding

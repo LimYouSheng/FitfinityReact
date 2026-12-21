@@ -2,10 +2,12 @@
 
 from sqlalchemy import select, update
 
+from app.alerts import stage
 from app.auth.daily_mfa import DailyMfa
 from app.auth.errors import AuthError, busy, expired
 from app.email_delivery import enqueue
 from app.models.authentication import AuthDailyFactor, AuthenticatorReset, AuthFlow
+from app.models.communications import Message, MessageReceipt
 from app.models.email_changes import StaffEmailChange
 from app.models.people import StaffIdentity, StaffUser, Trainer
 
@@ -247,7 +249,39 @@ def reset_authenticator(auth, provider, handle, body):
                 raise _uncertain()
             identity.status = "active"
             receipt.completed_at = auth.clock()
+            reset_notice(
+                session, verified.user_id, identity.user_id, body.role, receipt.completed_at
+            )
             return {"completedAt": receipt.completed_at}
     except Exception:
         # Even lost database acknowledgements must never trigger another provider deletion.
         raise _uncertain() from None
+
+
+def reset_notice(session, actor_id, target_id, role, now):
+    """Only publish after both the provider and local reset succeed."""
+    actor = session.get(StaffUser, actor_id)
+    target = session.get(StaffUser, target_id)
+    recipients = set(
+        session.scalars(
+            select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
+        )
+    )
+    recipients.update([actor_id, target_id])
+    notice = Message(
+        kind="authenticator_reset",
+        title=f"Authenticator reset · {target.name}",
+        body=f"Reset by {actor.name}. Set up an authenticator at the next sign-in.",
+        actor_id=actor_id,
+        actor_name=actor.name,
+    )
+    session.add(notice)
+    session.flush()
+    for uid in recipients:
+        session.add(
+            MessageReceipt(
+                message_id=notice.id, user_id=uid, read_at=now if uid == actor_id else None
+            )
+        )
+    if role == "trainer":
+        stage(session, notice, "trainer_reset")

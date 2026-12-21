@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { assertLayout, assertPopupHeader, assertProgressReady, dismissInboxAlert } from './assert-layout.js'
+import { assertLayout, assertPopupHeader, assertProgressReady, dismissInboxAlert, assertAttendanceReceipt, dismissOwnConfirmation } from './assert-layout.js'
 import { mockPhysicalOrientation } from '../fixtures.js'
 import { drawSignature } from '../drawSignature.js'
 import { seed } from '../../src/data/seed.js'
@@ -247,16 +247,16 @@ test('session detail and signing controls', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Record late / no-show instead' }).check()
   await button('Complete Session').click()
   await expect(page.getByLabel('Session status summary')).toHaveText('CompletedNo-show')
-  await button('Dismiss notification').click()
-  await dismissInboxAlert(page)
+  await assertAttendanceReceipt(page, 'session_no_show')
+  await dismissOwnConfirmation(page)
   await expect(panel).toHaveScreenshot('signing-no-show.png')
   await page.clock.setFixedTime(new Date('2026-09-02T10:15:00Z'))
   await button('Correct').click()
   await drawSignature(page)
   await button('Save Signature').click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')
-  await button('Dismiss notification').click()
-  await dismissInboxAlert(page)
+  await assertAttendanceReceipt(page, 'session_corrected')
+  await dismissOwnConfirmation(page)
   await expect(panel.locator('.exercise-video-saved-badge')).toHaveCount(2)
   await expect(panel.locator('.status-badge')).toHaveCount(0)
   await expect(panel).toHaveScreenshot('signing-corrected.png')

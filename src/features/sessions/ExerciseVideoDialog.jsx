@@ -1,3 +1,4 @@
+import { prepareCapture, shareableRecording } from './recordingFormat.js'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import ExerciseCamera from './ExerciseCamera.jsx'
 import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
@@ -66,11 +67,18 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     setCompressionProgress(0)
 
     if (exercise.videoAttached) {
-      loadVideo().then(blob => {
+      loadVideo().then(async blob => {
         if (request.signal.aborted) return
         if (blob) {
-          savedType.current = blob.type.split(';')[0]
-          setPreviewUrl(URL.createObjectURL(blob))
+          const type = blob.type.split(';')[0]
+          // Leave seekable native WebM previews alone. Untimed legacy clips need an index.
+          const timed = type === 'video/webm' && document.createElement('video').canPlayType(type)
+            && await readVideoDuration(blob, { signal: request.signal }).catch(() => 0)
+          const preview = timed > 0 && timed <= MAX_EXERCISE_VIDEO_SECONDS + 1
+            ? blob : await shareableRecording(blob, request.signal).catch(() => blob)
+          if (request.signal.aborted) return
+          savedType.current = preview.type.split(';')[0]
+          setPreviewUrl(URL.createObjectURL(preview))
         }
         else { setPreviewUnavailable(true); setError('The saved video is no longer available.') }
       }).catch(failure => { if (!request.signal.aborted) { setPreviewUnavailable(true); setError(failure.message || 'The stored video could not be loaded.') } })
@@ -89,13 +97,21 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   }, [previewUrl])
 
   if (!open || !exercise) return null
+  const expiresAt = exercise.video?.expiresAt
+  const savedInfo = exercise.videoAttached && <div className="until">
+    {(expiresAt || loading) && <span>Available until {expiresAt
+      ? <time dateTime={expiresAt}>{formatTimestamp(expiresAt, timeZone)}</time>
+      : <LoadingIndicator label="Loading expiry time…" />}</span>}
+    {editable && !uncertain && <button type="button" className="secondary-button exercise-video-remove"
+      disabled={loading} onClick={() => setMode('remove')} aria-label="Remove saved video"><ControlIcon name="bin" /></button>}
+  </div>
   if (loading) return <ConfirmDialog open className="review-clip" title={exercise.name} hideConfirm cancelLabel={null} onCancel={onCancel}>
     <div className="exercise-video-dialog">
       <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator variant="spinner" label="Loading video details…" /></div>
-      {editable && <div className="exercise-video-choices">
+      {savedInfo || (editable && !uncertain && <div className="exercise-video-choices">
         <button type="button" data-action-size="video" className="primary-button" disabled>Record</button>
         <button type="button" data-action-size="video" className="secondary-button" disabled>Attach</button>
-      </div>}
+      </div>)}
     </div>
   </ConfirmDialog>
 
@@ -227,6 +243,14 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     committing.current = true
     setSaving(true)
     try {
+      const operation = processing.current ??= new AbortController()
+      const portable = await prepareCapture(prepared, operation.signal)
+      if (operation.signal.aborted || !access.current.editable || access.current.uncertain) return
+      if (portable !== prepared) {
+        prepared = portable
+        setCandidate(prepared)
+        setPreviewUrl(URL.createObjectURL(prepared.blob))
+      }
       await onSaved(prepared.blob, {
         name: prepared.name,
         type: prepared.blob.type,
@@ -362,10 +386,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
           {candidate && !candidate.processed && <p role="status">{candidate.preparationIssue} This is the original file: captions and your audio option have not been applied. Save Video uploads this original unchanged; it will not be converted later. Use Prepare Video to apply captions and your audio option, or cancel to choose another clip.</p>}
           {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
 
-          {!candidate && exercise.videoAttached && <div className="until">
-            {exercise.video?.expiresAt && <span>Available until <time dateTime={exercise.video.expiresAt}>{formatTimestamp(exercise.video.expiresAt, timeZone)}</time></span>}
-            {editable && !uncertain && <button type="button" className="secondary-button exercise-video-remove" onClick={() => setMode('remove')} aria-label="Remove saved video"><ControlIcon name="bin" /></button>}
-          </div>}
+          {!candidate && savedInfo}
         </div>
       )}
     </ConfirmDialog>

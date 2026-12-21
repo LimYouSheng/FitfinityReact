@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from sqlalchemy import func, insert, select, true
+from sqlalchemy import case, func, insert, select, true
 
 from app.alerts import stage
 from app.models.communications import Message, MessageReceipt
@@ -19,11 +19,16 @@ def package_notice(session, recipients, *, event=None, **fields):
     )
     users = recipients.subquery()
     # A Python default on INSERT FROM SELECT would reuse one UUID for every receipt.
-    rows = select(func.gen_random_uuid(), created.c.id, users.c[0]).select_from(
-        created.join(users, true())
-    )
+    rows = select(
+        func.gen_random_uuid(),
+        created.c.id,
+        users.c[0],
+        case((users.c[0] == fields["actor_id"], func.now())),
+    ).select_from(created.join(users, true()))
     session.execute(
-        insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], rows)
+        insert(MessageReceipt.__table__).from_select(
+            ["id", "message_id", "user_id", "read_at"], rows
+        )
     )
     session.info.setdefault("socket_messages", set()).add(identity)
     stage(session, identity, event)

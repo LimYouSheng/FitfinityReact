@@ -22,7 +22,11 @@ it('records one unfilled profile form with canonical metadata and preserves unre
   expect(saved).toMatchObject({ status: 'filled', date: '2026-09-21', assessor: owner().name, answers: { eyes_open_1: 0 } })
   const after = mockDb.reload()
   expect(after.clients.find(item => item.id === 'c1').people[0].assessments.balance).toEqual(saved)
-  for (const key of ['sessions', 'messages', 'trainers', 'packageCreditTransactions']) expect(after[key]).toEqual(before[key])
+  expect(after.messages).toHaveLength(before.messages.length + 1)
+  expect(after.messages.at(-1)).toMatchObject({ kind: 'health_update', recipientTrainerIds: ['t1'], readBy: {} })
+  expect(after.messages.at(-1)).not.toHaveProperty('recipientRole')
+  expect(JSON.stringify(after.messages.at(-1))).not.toContain('eyes_open_1')
+  for (const key of ['sessions', 'trainers', 'packageCreditTransactions']) expect(after[key]).toEqual(before[key])
   expect(await save()).toEqual(saved)
   await expect(save({ ...request(), record: { answers: { eyes_open_1: 9 } } })).rejects.toThrow('Client details changed')
   const corrected = await save({ ...request(), assessmentId: saved.assessmentId, expectedVersion: saved.revision,

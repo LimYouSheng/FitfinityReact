@@ -45,17 +45,22 @@ export async function editBooking(page, path, change) {
   const { messageId } = await saved.json()
   const receipt = async () => (await read(page, '/api/messages')).find(item => item.id === messageId)
   const message = await receipt()
-  expect(message).toMatchObject({ id: messageId, read: false })
+  // The booking actor gets one read copy. Opening it cannot replace the original receipt.
+  expect(message).toMatchObject({ id: messageId, read: true, readAt: expect.any(String) })
+  const checkReceipt = async () => {
+    expect(await receipt()).toMatchObject({ id: messageId, read: true, readAt: message.readAt })
+  }
   await button(page, 'View message').click()
   await expect(page.getByRole('dialog', { name: message.title, exact: true })).toBeVisible()
-  expect((await receipt()).read).toBe(false)
+  await checkReceipt()
   await page.goBack()
   await expect(panel).toContainText(change.startsAt + '–' + change.endsAt)
-  await expect.poll(async () => (await receipt()).read).toBe(true)
+  await checkReceipt()
   await page.goForward()
   await expect(page.getByRole('dialog', { name: message.title, exact: true })).toBeVisible()
   await button(page, 'Close message').click()
   await expect(panel).toContainText(change.startsAt + '–' + change.endsAt)
+  await checkReceipt()
   return saved
 }
 

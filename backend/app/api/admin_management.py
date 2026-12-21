@@ -12,6 +12,7 @@ from sqlalchemy import select, text
 from app.alerts import stage
 from app.api.dependencies import authorized_transaction
 from app.api.directory import bounded
+from app.api.notice_delivery import access_changes, account_notice, copy_for
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract, DangerZone
 from app.api.staff_schemas import NewAdmin
@@ -25,7 +26,7 @@ from app.models.admin_management import (
     grouped_restrictions,
 )
 from app.models.authentication import AuthAccount
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import StaffUser
 from app.models.staff import AdminProfile
 
@@ -195,9 +196,19 @@ def save(session, principal, identity, key, body):
         user.status = "inactive" if body.operation == "deactivate" else "active"
     session.flush()
     result = project(session, user, profile)
-    if body.operation == "approvals" and (
-        result.dangerZone != before.dangerZone or result.approvalNeeded != before.approvalNeeded
-    ):
+    details = access_changes(before, result)
+    if body.operation == "details" and result.details != before.details:
+        fields = {
+            ("Phone" if k.startswith("phone") else k.title())
+            for k, v in result.details.model_dump().items()
+            if v != getattr(before.details, k)
+        }
+        account_notice(
+            session, principal, user, "profile updated", "Changed · " + ", ".join(sorted(fields))
+        )
+    elif body.operation in ("deactivate", "reactivate"):
+        account_notice(session, principal, user, body.operation + "d")
+    elif body.operation == "approvals" and details:
         for recipient, title, prefix in [
             (user.id, "Permissions updated", "Your permissions have changed.\n"),
             (principal.user_id, f"Permissions updated · {user.name}", ""),
@@ -205,14 +216,14 @@ def save(session, principal, identity, key, body):
             notice = Message(
                 kind="admin_permissions",
                 title=title,
-                body=f"{prefix}Updated by {principal.name}",
+                body=f"{prefix}{details}\nUpdated by {principal.name}",
                 actor_id=principal.user_id,
                 actor_name=principal.name,
             )
             session.add(notice)
             stage(session, notice, "permissions")
             session.flush()
-            session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+            session.add(copy_for(notice, recipient))
     session.add(
         AdminManagementReceipt(
             actor_id=principal.user_id,

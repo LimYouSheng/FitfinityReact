@@ -143,9 +143,9 @@ it('accepts arbitrary whole session counts and keeps each created client package
     const sessions = mockDb.read().sessions.filter(item => item.clientId === created.id)
     const notice = mockDb.read().messages.find(item => item.clientId === created.id && item.kind === 'client_assignment')
     expect(notice).toMatchObject({
-      title: `New client assigned · Custom ${total} client`,
+      title: `New client and package · Custom ${total} client`,
       recipientTrainerId: 't1',
-      body: `${total} session${total === 1 ? '' : 's'} · ${definition.validityDays} days\nAssigned by ${owner.name}`,
+      body: `${total} session${total === 1 ? '' : 's'} · ${definition.validityDays} days\n07/06/2027 – ${created.package.endDate.split('-').reverse().join('/')}\nAdded by ${owner.name} (Owner)`,
     })
     expect(sessions).toHaveLength(total)
     expect(sessions.every(item => item.date <= created.package.endDate)).toBe(true)
@@ -211,7 +211,7 @@ it('keeps report history and messages unchanged if storage fails and permits one
   storage.mockRestore()
   await clientService.recordProgressReportAction('c1', action, owner)
   expect((await clientService.progressReportHistory('c1', owner))).toHaveLength(1)
-  expect(mockDb.read().messages.length).toBe(before.messages.length + 1)
+  expect(mockDb.read().messages).toEqual(before.messages)
 })
 
 it('exposes report history only through the owner operation and ignores a forged owner argument', async () => {
@@ -248,6 +248,7 @@ it('sends one Owner message for a Trainer-created client awaiting a package', as
   }, actor)
   const notices = mockDb.read().messages.filter(m => m.clientId === created.id)
   expect(notices).toHaveLength(1)
-  expect(notices[0]).toMatchObject({ recipientRole: 'owner', kind: 'client_created', readBy: {},
-    title: 'New client · New intake', body: `Package pending\nCreated by ${actor.name}` })
+  expect(notices[0]).toMatchObject({ recipientRole: 'owner', kind: 'client_created',
+    title: 'New client · New intake', body: `Package pending\nCreated by ${actor.name} (Trainer)` })
+  expect(notices[0].readBy).toEqual({ [actor.id]: { readAt: notices[0].createdAt } })
 })

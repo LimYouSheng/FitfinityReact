@@ -10,9 +10,7 @@ from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import client_record, unavailable
-from app.models.communications import Message, MessageReceipt
 from app.models.evidence import ReportAudit
-from app.models.people import StaffUser, Trainer
 from app.models.training import PackagePurchase
 from app.persistence import PersistenceConflict, report_action
 
@@ -74,7 +72,7 @@ def record(session, principal, identity, key, body):
                 "idempotency_conflict", "This key belongs to another report action.", 409
             )
         return project(previous)
-    client = client_record(session, principal, identity)
+    client_record(session, principal, identity)
     if (
         session.scalar(
             select(PackagePurchase.id).where(
@@ -90,31 +88,6 @@ def record(session, principal, identity, key, body):
         raise AuthError(
             "idempotency_conflict", "This key belongs to another report action.", 409
         ) from error
-    label = {
-        "pdf_export": "PDF export started",
-        "pdf_share_opened": "PDF share opened",
-        "whatsapp_opened": "WhatsApp opened",
-    }[body.kind]
-    notice = Message(
-        kind="saved_edit",
-        title=f"Progress report: {client.name}",
-        body=f"{label} · {principal.name}",
-        client_id=identity,
-        trainer_id=client.trainer_id,
-        actor_id=principal.user_id,
-        actor_name=principal.name,
-    )
-    session.add(notice)
-    session.flush()
-    trainer_user = session.scalar(select(Trainer.user_id).where(Trainer.id == client.trainer_id))
-    users = session.scalars(
-        select(StaffUser.id).where(
-            StaffUser.status == "active",
-            (StaffUser.role == "owner") | (StaffUser.id == trainer_user),
-        )
-    )
-    for user_id in users:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
     return project(saved)
 
 

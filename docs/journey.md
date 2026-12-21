@@ -1,6 +1,86 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 11:58 SGT*
+*Last updated · 21 December 2026, 18:20 SGT*
+
+## Progress report screenshot readiness
+
+*21 December 2026, 18:20 SGT · PR #250*
+
+The [desktop regression trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50777107812/job/156694094084) on `b5f19629` showed the progress table while its PDF was still preparing. The spinner shifted the rows until the file was ready. Use the same readiness check as the profile and Oracle before capturing the loaded page. Require the report action to be enabled, the exercise rows to be present and all loading and error indicators to be clear. Keep the original layout, screenshots and comparison settings.
+
+## Per-user receipts and invitation queries
+
+*21 December 2026, 17:57 SGT · PR #250*
+
+The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50770895881) on `3fe2a831` exposed a shared read map in demo cancellation notices. Copy the map before marking the actor’s message read. Check the original read timestamp after Back, Forward and dismissal. On reassignment the outgoing Trainer gets a separate removal notice without client or session links. Check each audience separately. A revoked package permission must block both Undo review and a previously opened confirmation.
+
+Creating an Admin took 33 SQL statements against the limit of 30. Store the lease in the initial invitation insert. At both provider checkpoints lock the invitation, then read-lock its account in the same query. Retain actor, request, lease, active-account and identity checks and keep provider calls outside the transaction.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50770895764) expected an incoming banner on the actor’s own save. Check one success confirmation, an unchanged unread count and independent receipts. Exercise the blue banner with an incoming staff change. Check **First Sign-in** on the Trainer profile and one Undo for the package and its deleted sessions.
+
+## Session order, PDF pages and popup regression
+
+*21 December 2026, 17:30 SGT · PR #250*
+
+The [frontend run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50757043523) on `d125aaca` expected descending sessions and the previous progress report page capacity. Check ordering before and after navigation and again after switching to the Trainer. The sharing fixture has six exercises with 25 loads each. Seven loads fit on one branded page. Both native sharing and manual attachment should retain all 24 pages.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50757043640) showed the permission popup disappearing on iPad and an outline on two recording dialogs. A transient one-pixel viewport closed the anchored popup. Preserve its open state through an unusable viewport, then reposition on resize. The test exercises collapse, restoration and outside dismissal. The video fixture now opens Attach through the file picker using the device input method. Keep the original screenshot expectations and comparison thresholds.
+
+## Staff notification routing and first sign-in
+
+*21 December 2026, 17:04 SGT · Local follow-up to PR #250*
+
+The [approved notification policy](code-owners/notifications.md#approved-message-policy) distinguishes the actor, the assigned Trainer and each eligible management reader. The API rechecks current permissions at read and delivery. A private session plan can refresh an authorised management view without an incoming Message. The Trainer requirement now reads **First Sign-in**. Deployment and device activation remain outstanding.
+
+## Message recipients and purchase actors
+
+*21 December 2026, 16:34 SGT · Documentation review based on PR #250 at `d125aaca`*
+
+The [notification audit](code-owners/notifications.md#verified-routing-differences) distinguishes API behaviour, demo behaviour and proposed changes. Personal Notes uses the outcome operation. The [purchase matrix](code-owners/notifications.md#package-purchases-by-actor) separates the staff member who added each package from its assigned Trainer. The proposed client policy matches Admin and Owner audiences. Trainer management pushes remain subject to review.
+
+The 82 POST routes matched the contract. Documentation checks covered the six purchase scenarios, changed links, table shapes and whitespace. No delivery settings, application code, PR or deployed resources changed.
+
+## Session ordering and client summary wording
+
+*21 December 2026, 16:00 SGT · Local branch after PR 249*
+
+The old All list put the newest dates first and the automatic summary called a plan completed before sign-off. Regression tests reproduced both problems. The demo and PostgreSQL now order the filtered list before pagination. The session page, PDF and report review use completion and the latest attendance evidence. Saved client summaries retain priority.
+
+Focused checks passed for 56 frontend cases, 94 distinct backend cases, 12 browser cases and 51 visual cases. The recording suite passed with its isolated storage service running. The tablet fixture returned a 404 during a concurrent API build. The same navigation case passed on all three browser profiles after the build finished. Review of 192 renders identified 102 summary wording updates. Both PWA builds, lint, code health and API reference checks passed. GitHub CI and the physical walkthrough remain open.
+
+## Approved exports and developer reminder check
+
+*21 December 2026, 15:31 SGT · Local branch after PR 249*
+
+The user approved the matching white PDFs and related changes. The two new progress PDF tests raised discovery to 2,123 cases in 203 files. The old check rejected the new inventory. The updated check accepts the discovered inventory and rejects the previous count. All 240 preflight and quality checks passed, along with 66 isolated database and delivery tests. The demo and API builds passed PWA verification. Full GitHub CI remains separate.
+
+The user reported receiving a day-before reminder as a client. Developer readback showed the one-minute rule enabled, its email worker active, API version 30 with transactional email enabled and SES in sandbox. This confirms the existing reminder flow for that recipient. Verify the revised email layout after rollout.
+
+## Shared client PDF layout
+
+*21 December 2026, 15:21 SGT · Local branch after PR 249*
+
+The progress export still used a dark template. It now shares the session summary page and exercise title formatting. The chart keeps its point geometry with print colours and larger labels. An extreme name length test exposed records below the footer, so long names now use a compact layout. All 68 focused tests passed. Chromium and WebKit generated the sample reports, including a three-page progress history. The sample session summary rendered identically in Chromium.
+
+## Attendance, recording and permission follow-up
+
+*21 December 2026, 14:20 SGT · Local branch after PR 249*
+
+The deployed completion path queued the client receipt and conditionally sent a renewal, while the demo wrote a generic edit Message. The local change creates a distinct attendance notice for completion, Late / No-show and correction. A single lookup and batched writes keep the sign-off query budget intact. The new delivery flags still need [target configuration](deployment/workflows/index.md#attendance-alerts) and physical testing after deployment.
+
+The permission explanation now follows the visible icon outside layout containment. The saved clip keeps its expiry row from the first render. Oracle pages 323–328 cover both themes. Client PDFs use OneFitfinity and shorter headings. The separate layout proposal awaits review.
+
+Focused checks passed for 49 PostgreSQL and push cases with synthetic delivery, 141 unit cases in the final focused selection, 54 Oracle comparisons, 69 video comparisons and 251 verification tests. Eight of nine focused browser cases passed together. The tablet video journey exceeded 30 seconds during concurrent checks and passed in 23.9 seconds in isolation with the original deadline. The full suite and physical checks remain open.
+
+A synthetic camera using two Chromium versions produced fragmented H.264 MP4 without sound and VP9 with Opus in MP4 with sound. The simulated share boundary received unchanged bytes. A 55-second silent clip decoded fully. The reported iPhone recording, iPad timer and WhatsApp rejection remain unverified. No recording conversion or storage change was applied.
+
+## Developer release of PR 249
+
+21 December 2026, 13:56 SGT
+
+[PR #249](https://github.com/LimYouSheng/FitfinityReact/pull/249) merged at `adc2c6e8`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613218), [all 1,464 visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613233), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613261) and [release preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613375) passed. The [developer coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50732787492) used strict image acceptance for `sha256:a7589c5986d32921e7ff632ed038a016863ed57a095fb2d0df33dff50ffe3db3`. Attempt 1 verified the backup, upgrade from 0071 to 0072, Lambda version 30, frontend, live and ready checks, maintenance finalization and cleanup of both workers. Public readiness sampling at roughly ten-second intervals gave the first failed response at 13:14:40 and the first restored response at 13:41:43 SGT. The protected job took 38m 32s.
+
+A physical iPad played a recording after reopening Fitfinity, with an implausible remaining time. An Android device showed a full seek bar while playing an older clip. A separate seven-second synthetic recording using the WebM path returned an infinite duration in Chromium. The MP4 path returned 7.018 seconds in Chromium. These measurements do not establish the format or timestamps of the reported clips. The [device checks](../PROGRESS.md#outstanding-after-the-next-developer-deployment) remain open.
 
 ## Session layouts, playback and grouped deletion Undo
 
@@ -1435,7 +1515,7 @@ The [matched follow-up](api-contract/identity-and-staff.md#query-structure-and-l
 
 ## 13 December 2026 Singapore — Session Undo review, reversal and handoff
 
-[Round 9](api-contract/sessions-and-media.md#session-undo) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
+[Round 9](api-contract/sessions-and-media.md#decision-and-recovery-examples) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
 
 ## 13 December 2026 Singapore — Postponement, time changes and Trainer changes
 

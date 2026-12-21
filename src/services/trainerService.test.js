@@ -40,14 +40,16 @@ describe('trainer creation service', () => {
     expect(after.clients).toEqual(before.clients)
     expect(after.sessions).toEqual(before.sessions)
   })
-  it('atomically creates the profile, demo identity and independently unread routed messages', async () => {
+  it('atomically creates the profile, demo identity and a read manager copy and unread Trainer welcome', async () => {
     const result = await trainerService.create(draft(), owner())
     const state = mockDb.read()
     expect(state.trainers.find(item => item.id === result.id)).toEqual(result)
     expect(state.users.find(user => user.trainerId === result.id)).toMatchObject({ role: 'trainer', status: 'active', email: draft().email })
     const messages = state.messages.filter(message => message.trainerId === result.id)
     expect(messages).toHaveLength(2)
-    expect(messages.every(message => Object.keys(message.readBy).length === 0 && message.kind === 'trainer_created')).toBe(true)
+    expect(messages.every(message => message.kind === 'trainer_created')).toBe(true)
+    expect(Object.keys(messages.find(message => message.recipientRole).readBy)).toEqual([owner().id])
+    expect(messages.find(message => message.recipientTrainerId).readBy).toEqual({})
     expect(messages.some(message => message.recipientRole === 'owner')).toBe(true)
     expect(messages.some(message => message.recipientTrainerId === result.id && !message.recipientRole)).toBe(true)
   })

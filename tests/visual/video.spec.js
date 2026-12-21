@@ -10,7 +10,16 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
   const dialog=page.getByRole('dialog')
   await dialog.waitFor()
   if(['metadata','preparing','saving','complete','metadata-error','too-long','original','oversized','save-error','uncertain','checking','resumable','resuming'].includes(state)) {
-   await page.getByLabel('Attach video for Dumbbell Row',{exact:true}).setInputFiles({name:'recording.webm',mimeType:'video/webm',buffer:state==='oversized'?Buffer.alloc(11*1024*1024):readFileSync('tests/fixtures/silent-one-second.webm')})
+   const file = { name: 'recording.webm', mimeType: 'video/webm', buffer: state === 'oversized' ? Buffer.alloc(11 * 1024 * 1024) : readFileSync('tests/fixtures/silent-one-second.webm') }
+   const input = page.getByLabel('Attach video for Dumbbell Row', { exact: true })
+   if (state === 'saving') {
+     // Opening the picker by touch or mouse keeps dialog focus consistent during upload.
+     const chooser = page.waitForEvent('filechooser')
+     const attach = dialog.locator('.exercise-video-file-action')
+     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await attach.tap()
+     else await attach.click()
+     await (await chooser).setFiles(file)
+   } else await input.setInputFiles(file)
    const expected={'metadata':/Reading video details/,'preparing':/Preparing silent video/,'saving':/Saving video/,'complete':/Video saved/,'metadata-error':/Nothing has been saved/,'too-long':/Video must be 1 minute or shorter/,'original':/captions and your audio option/,'oversized':/10 MB/,'save-error':/Save not done/,'uncertain':/Save not confirmed/,'checking':/Save not confirmed/,'resumable':/Save not confirmed/,'resuming':/Save not confirmed/}[state]
    await page.getByText(expected).first().waitFor()
   }

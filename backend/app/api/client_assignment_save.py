@@ -5,7 +5,7 @@ import json
 from uuid import UUID
 
 from pydantic import Field
-from sqlalchemy import Uuid, func, insert, literal, or_, select, text
+from sqlalchemy import Uuid, case, func, insert, literal, or_, select, text
 
 from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
@@ -222,10 +222,19 @@ def notify(session, principal, client, viewed, choice, trainer_ids, trainers):
     stage(session, notice, "client")
     session.flush()
     target_users = {trainers[t].user_id for t in trainer_ids if trainers[t].user_id}
-    recipients = select(func.gen_random_uuid(), literal(notice.id), StaffUser.id).where(
+    recipients = select(
+        func.gen_random_uuid(),
+        literal(notice.id),
+        StaffUser.id,
+        case((StaffUser.id == principal.user_id, func.now())),
+    ).where(
         StaffUser.status == "active",
-        (StaffUser.role == "owner") | StaffUser.id.in_(target_users),
+        (StaffUser.role == "owner")
+        | (StaffUser.id == principal.user_id)
+        | StaffUser.id.in_(target_users),
     )
     session.execute(
-        insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipients)
+        insert(MessageReceipt.__table__).from_select(
+            ["id", "message_id", "user_id", "read_at"], recipients
+        )
     )

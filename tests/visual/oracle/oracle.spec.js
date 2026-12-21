@@ -12,6 +12,7 @@ import { inbox, remuneration } from './operations.js'
 const theme = process.env.FITFINITY_ORACLE_THEME
 
 function workflow(id) {
+  if (id === 323 || id === 325) return directory
   if (id >= 297) return sessionReview
   if (id <= 13 || id === 223 || id === 224) return account
   if (id >= 46 && id <= 61) return onboarding
@@ -45,7 +46,7 @@ for (const screen of themeScreens(theme)) {
       await expect(banner.getByRole('status')).toHaveText(saved)
       await banner.hover()
       await expect(banner).toHaveAttribute('data-timed', 'false')
-    } else if (![269, 271, 277, 291, 317].includes(state)) await page.mouse.move(1, 1)
+    } else if (![269, 271, 277, 291, 317, 323, 325].includes(state)) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const backdrop = page.locator('.modal-backdrop:visible').last()
@@ -63,6 +64,22 @@ for (const screen of themeScreens(theme)) {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     }
     await expect(page).toHaveScreenshot(screen.filename, { fullPage })
+    if (state === 323 || state === 325) {
+      const info = page.getByRole('button', { name: 'About Manage Health Forms', exact: true })
+      if (state === 325 && test.info().project.name === 'ipad') {
+        // Chromium can collapse the viewport while capturing a full page.
+        const viewport = page.viewportSize()
+        await page.setViewportSize({ ...viewport, height: 1 })
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+        await page.setViewportSize(viewport)
+      }
+      await expect(info).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('tooltip')).toBeVisible()
+      if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(6, 6)
+      else await page.mouse.move(1, 1)
+      await expect(info).toHaveAttribute('aria-expanded', 'false')
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+    }
     if (state === 4) {
       await ui.click('Sign out')
       await checkSignOut(page, theme)

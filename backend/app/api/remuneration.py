@@ -9,11 +9,12 @@ from uuid import UUID
 from sqlalchemy import or_, select, text
 
 from app.alerts import stage
+from app.api.notice_delivery import copy_for
 from app.api.remuneration_schemas import PayCycle, PayRecord, PayRow, PaySaved, PayView
 from app.api.request_cancellation import DECISION_LOCK
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.evidence import RemunerationApproval, RemunerationLine
 from app.models.people import Client, StaffUser, Trainer
 from app.models.training import Acknowledgement, PackagePurchase, TrainingSession
@@ -466,9 +467,20 @@ def deliver_approval(session, principal, approval, user_id, individual, *, batch
     """Only the aggregate has management recipients during a batch."""
     recipients = select(StaffUser.id).where(StaffUser.status == "active")
     if batch:
-        recipients = recipients.where(StaffUser.role == "owner")
+        recipients = recipients.where(
+            (StaffUser.role == "owner")
+            | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+        )
     elif individual:
-        recipients = recipients.where(or_(StaffUser.role == "owner", StaffUser.id == user_id))
+        recipients = recipients.where(
+            or_(
+                (
+                    (StaffUser.role == "owner")
+                    | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+                ),
+                StaffUser.id == user_id,
+            )
+        )
     elif user_id:
         recipients = recipients.where(StaffUser.id == user_id)
     else:
@@ -493,7 +505,7 @@ def deliver_approval(session, principal, approval, user_id, individual, *, batch
     stage(session, notice, "pay")
     session.flush()
     for recipient in session.scalars(recipients):
-        session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+        session.add(copy_for(notice, recipient))
 
 
 def batch_receipt(session, principal, request_key):

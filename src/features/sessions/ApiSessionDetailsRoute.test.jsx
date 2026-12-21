@@ -321,9 +321,12 @@ it('offers historical Trainer recording playback without replacement or removal 
   value.session = { ...value.session, status: 'completed', readableByTrainerId: trainer.trainerId }
   value.session.exercisePlan[0].videoAttached = true
   const item = value.session.exercisePlan[0]
+  const current = structuredClone(value)
+  current.session.version++
   const services = {
-    readSessionDetails: vi.fn().mockResolvedValue(value),
-    reviewSessionMedia: vi.fn().mockResolvedValue({ reviewed: { media: { id: directoryId(998), expiresAt: '2026-10-20T00:00:00Z' } } }),
+    readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockResolvedValue(current),
+    reviewSessionMedia: vi.fn().mockRejectedValueOnce({ code: 'VERSION_CONFLICT', status: 409 })
+      .mockResolvedValue({ reviewed: { media: { id: directoryId(998), expiresAt: '2026-10-20T00:00:00Z' } } }),
     sessionService: { loadVideo: vi.fn().mockResolvedValue(null), saveVideo: vi.fn(), removeVideo: vi.fn() },
   }
   show(services, { user: trainer, capabilities: { sessionMediaWorkflows: true } })
@@ -334,7 +337,20 @@ it('offers historical Trainer recording playback without replacement or removal 
   expect(within(dialog).queryByLabelText(`Attach video for ${item.name}`)).toBeNull()
   expect(await screen.findByText('Waiting for content…')).toBeVisible()
   expect(screen.queryByRole('alert')).toBeNull()
+  expect(services.readSessionDetails).toHaveBeenCalledWith({ id: value.session.id, revalidate: true })
+  expect(services.reviewSessionMedia.mock.calls.map(([input]) => input.expectedVersion)).toEqual([value.session.version, current.session.version])
   expect(services.sessionService.loadVideo).toHaveBeenCalledWith({ sessionId: value.session.id, exerciseId: item.id })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
+  const removed = structuredClone(current)
+  removed.session.version++
+  removed.session.exercisePlan[0].videoAttached = false
+  services.readSessionDetails.mockResolvedValue(removed)
+  services.reviewSessionMedia.mockRejectedValueOnce({ code: 'VERSION_CONFLICT', status: 409 })
+    .mockResolvedValueOnce({ reviewed: { media: null } })
+  fireEvent.click(await screen.findByRole('button', { name: 'View video for ' + item.name, exact: true }))
+  await waitFor(() => expect(services.reviewSessionMedia).toHaveBeenCalledTimes(4))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(services.sessionService.loadVideo).toHaveBeenCalledTimes(1)
   expect(services.sessionService.saveVideo).not.toHaveBeenCalled()
   expect(services.sessionService.removeVideo).not.toHaveBeenCalled()
 })
@@ -721,4 +737,20 @@ it.each(['slow', 'failed', 'stale', 'conditional'])('holds a 55 second recording
   expect(saveVideo).toHaveBeenCalledTimes(1)
   expect(services.refresh).not.toHaveBeenCalled()
   expect(read).toHaveBeenCalledTimes(retryNeeded ? 3 : 2)
+  if (conditional) {
+    const latest = structuredClone(newer)
+    latest.session.version++
+    latest.session.exercisePlan[0].name = 'Updated exercise'
+    read.mockResolvedValueOnce(result(latest))
+    services.reviewSessionMedia.mockRejectedValueOnce({ code: 'VERSION_CONFLICT', status: 409 })
+      .mockResolvedValueOnce({ reviewed: { media: { id: directoryId(910), expiresAt: '2026-10-20T00:00:00Z' } } })
+    services.sessionService.loadVideo = vi.fn().mockResolvedValue(new Blob(['clip'], { type: 'video/mp4' }))
+    fireEvent.click(camera)
+    await screen.findByRole('dialog', { name: 'Updated exercise' })
+    await waitFor(() => expect(services.sessionService.loadVideo).toHaveBeenCalledTimes(1))
+    expect(read).toHaveBeenLastCalledWith({ view: 'session', subject: value.session.id, revalidate: true })
+    expect(services.reviewSessionMedia).toHaveBeenLastCalledWith({ sessionId: value.session.id, exerciseId: item.id, expectedVersion: latest.session.version })
+    expect(saveVideo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
 })

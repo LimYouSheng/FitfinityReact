@@ -25,6 +25,21 @@ export function messageForUser(message, user) {
     result.title = message.title.replace('Session reassigned', 'Session assigned')
     result.body = `${message.body.split('\n')[0]}\n${message.actorName} assigned this session to you.`
   }
+  if (user?.role === 'trainer' && message.kind === 'package_updated' && message.trainerId && user.trainerId !== message.trainerId) {
+    result.title = 'Schedule updated'
+    result.body = `Your bookings changed. Updated by ${message.actorName}.`
+    for (const key of ['trainerId', 'clientId', 'sessionId', 'purchaseId', 'recipientTrainerIds', 'recipientTrainerId']) delete result[key]
+  }
+  if (user?.role === 'trainer' && message.kind === 'client_assignment' && message.trainerId && user.trainerId !== message.trainerId) {
+    result.title = 'Client reassigned'
+    result.body = 'This assignment has ended.'
+    for (const key of ['trainerId', 'clientId', 'sessionId', 'purchaseId']) delete result[key]
+  }
+  if (user?.role === 'trainer' && message.kind === 'package_added') {
+    const personal = message.body.split('\nPackage Trainer · ')[0]
+    result.body = message.actorId === user.id ? personal.split('\nAdded by')[0] + '\nYou added this package' : personal
+    if (message.actorId !== user.id) result.title = message.title.replace('Package added', 'Package assigned to you')
+  }
   const receipts = message.readBy ?? {}
   const read = Boolean(user?.id && Object.hasOwn(receipts, user.id))
   delete result.readBy

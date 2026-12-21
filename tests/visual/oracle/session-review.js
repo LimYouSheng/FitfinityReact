@@ -11,6 +11,7 @@ async function reviewBooking({ id, page, data, session, open, tab, click, time }
   if (id === 307) {
     await open('trainers/' + trainer.id)
     await tab('Assigned Clients')
+    await expect(page.getByLabel('Pending trainer requirements')).toHaveText('First Sign-in')
     const row = page.locator('.client-compact-grid').filter({ hasText: longName }).last()
     await expect(row.getByText('Pending', { exact: true })).toBeVisible()
     return
@@ -84,6 +85,8 @@ async function reviewUndo({ id, data, session, page, open, tab, click }) {
   await click('Open Package deactivated · ' + client.name)
   const message = page.locator('.message-detail-modal')
   await expect(message).toContainText('3 upcoming sessions deleted')
+  await expect(message.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeVisible()
+  await expect(page.locator('.notification-info')).toHaveCount(0)
   const undo = message.getByRole('button', { name: /^Undo / })
   await expect(undo).toHaveCount(1)
   if (id === 311) return
@@ -97,6 +100,15 @@ export async function sessionReview(ui) {
   const { id, page, fixture } = ui
   if (id <= 307) return reviewBooking(ui)
   if (id <= 313) return reviewUndo(ui)
+  if (id === 327) {
+    await fixture('video', 'checking-details')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('.exercise-video-placeholder .resource-spinner')).toBeVisible()
+    await expect(dialog.locator('.until .resource-loading-bar')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Remove saved video' })).toBeDisabled()
+    await expect(dialog.locator('.exercise-video-choices')).toHaveCount(0)
+    return
+  }
   if (id === 315 || id === 317) {
     await fixture('video', id === 315 ? 'loading' : 'playback-error')
     if (id === 315) {

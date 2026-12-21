@@ -76,7 +76,7 @@ export async function security({ id, page, open, data, tab, click, button, theme
   await tab('Security')
   if (id === 267) {
     await expect(page.getByText('Pending', { exact: true })).toBeVisible()
-    await expect(page.getByText('Waiting for the trainer’s first sign-in')).toBeVisible()
+    await expect(page.getByText('First Sign-in')).toBeVisible()
   }
   const reset = button('Reset')
   const status = button(pending ? 'Setup pending' : id === 281 ? 'Reset unavailable' : 'Authenticator registered')

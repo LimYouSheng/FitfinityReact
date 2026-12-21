@@ -9,11 +9,12 @@ from pydantic import Field, StrictInt, StrictStr, field_validator, model_validat
 from sqlalchemy import func, select, text
 
 from app.api.admin_supervision import proposal_outcome, supervised
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract, DirectoryPackage
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import PackageSaveReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import StaffUser
 from app.models.training import PackageTemplate, PackageTemplateRevision
 
@@ -116,6 +117,7 @@ def save(session, principal, key, body):
     old_revision = next((r for r in revisions if r.template_id == body.id), None)
     if template and old_revision is None:
         raise AuthError("directory_incomplete", "Package details are unavailable.", 503)
+    old_status = template.status if template else None
     if template is None:
         template = PackageTemplate(status=body.draft.status)
         session.add(template)
@@ -155,11 +157,24 @@ def save(session, principal, key, body):
             actor_name=principal.name,
         )
     )
+    changes = [
+        label
+        for k, label in (
+            ("name", "Name"),
+            ("total_sessions", "Sessions"),
+            ("validity_days", "Validity"),
+        )
+        if not old_revision or getattr(revision, k) != getattr(old_revision, k)
+    ]
+    if old_status != template.status:
+        changes.append("Status")
+    if not changes:
+        return result
     notice = Message(
         kind="package_setup",
         title=f"Package {'updated' if body.id else 'created'}: {revision.name}",
         body=f"{revision.total_sessions} sessions · {revision.validity_days} days · "
-        f"{template.status}. "
+        f"{template.status}.\nChanged · {', '.join(changes)}\nUpdated by {principal.name}\n"
         "Existing client packages keep their purchased terms.",
         package_template_id=template.id,
         actor_id=principal.user_id,
@@ -169,8 +184,9 @@ def save(session, principal, key, body):
     session.flush()
     for user_id in session.scalars(
         select(StaffUser.id).where(
-            StaffUser.role.in_(["owner", "admin"]), StaffUser.status == "active"
+            ((StaffUser.role == "owner") | (StaffUser.id == principal.user_id)),
+            StaffUser.status == "active",
         )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))
     return result

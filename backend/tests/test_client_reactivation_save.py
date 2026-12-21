@@ -77,7 +77,7 @@ def test_restore_is_atomic_idempotent_and_retains_completed_credits_and_terms(
             .join(Message, Message.id == MessageReceipt.message_id)
             .where(Message.kind == "client_status", Message.title == f"{client.name} reactivated")
         ).all()
-        assert recipients == [graph["user_id"]]
+        assert set(recipients) == {graph["user_id"], graph["owner_id"]}
     # Replay is original evidence even after a later deactivation.
     deactivate(api, graph)
     assert save(api, graph, payload, key).json() == result.json()

@@ -33,7 +33,7 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
   useEffect(() => {
     if (!enabled || !demo) return
     const ids = demo.map(item => item.id)
-    if (seen.current) receive(ids.filter(id => !seen.current.has(id)), messageId => live.current?.navigate('messages', { messageId }))
+    if (seen.current) receive(demo.filter(item => !item.read && !seen.current.has(item.id)).map(item => item.id), messageId => live.current?.navigate('messages', { messageId }))
     seen.current = new Set(ids)
   }, [demo, enabled, receive])
 
@@ -41,12 +41,15 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
     if (!enabled || isDemo || !live.current?.services.readMessageAlerts) return
     let cursor, running = false, retired = false, again = false, connected, pushEnabled = false
     const current = () => !retired && live.current?.identity === identity
-    const socket = messageSocket(() => live.current.services.openMessageSocket({}), () => void check())
+    let dirty = false
+    const socket = messageSocket(() => live.current.services.openMessageSocket({}), changed => { dirty ||= Boolean(changed); void check() })
     const check = async () => {
       if (!current() || document.hidden || navigator.onLine === false) return
       if (running) { again = true; return }
       running = true
       try {
+        const refreshView = dirty
+        dirty = false
         const result = await live.current.services.readMessageAlerts({ cursor })
         if (!current() || document.hidden) return
         cursor = result.cursor
@@ -58,6 +61,8 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
           receive(result.messages, messageId => {
             if (current()) live.current.navigate('messages', { messageId })
           })
+        }
+        if (result.messages.length || refreshView) {
           if (live.current.editing) pending.current = true
           else await live.current.refresh({ passive: true, recheckGrants: true })
         }

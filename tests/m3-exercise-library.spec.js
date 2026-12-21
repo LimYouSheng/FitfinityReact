@@ -113,8 +113,8 @@ test('M3 owner creates an exercise through confirmation and can use it in a sess
   expect(after.exerciseLibrary).toHaveLength(50); expect(after.sessions).toEqual(before.sessions)
   const notice = after.messages.at(-1)
   expect(notice).toMatchObject({ exerciseId: saved.id, recipientRole: 'owner' })
-  // Raw storage records personal receipts; no receipt means unread.
-  expect(notice.readBy).toEqual({})
+  // The acting Owner has a personal read receipt. Other eligible readers remain unread.
+  expect(notice.readBy).toEqual({ 'u-owner': { readAt: notice.createdAt } })
   expect(notice).not.toHaveProperty('read')
   expect(notice).not.toHaveProperty('readAt')
   await expect(page.locator('.library-summary')).toContainText('Keep elbows close.')

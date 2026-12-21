@@ -1,5 +1,5 @@
 // Static demo only. Keep PDF parsing off the UI thread and use the same paper layout as the API.
-import { PDFDocument, PDFCheckBox, PDFTextField } from '@cantoo/pdf-lib'
+import { rgb, PDFDocument, PDFCheckBox, PDFTextField } from '@cantoo/pdf-lib'
 import layouts from '../app/assessmentPaperLayouts.json'
 import { ASSESSMENT_FORMS, saveAssessment } from '../app/assessmentForms.js'
 import { encodeFormFiles, formFiles } from '../utils/formPdfFiles.js'
@@ -31,6 +31,10 @@ async function create(person, day, base, form) {
   for (const item of fields(form)) {
     const [x, top, width, height] = item.rect
     const options = { x, y: item.height - top - height, width, height, borderWidth: 0, backgroundColor: undefined }
+    if (!item.id.startsWith('$')) {
+      options.borderColor = rgb(0.36, 0.44, 0.72)
+      options.borderWidth = 0.6
+    }
     const page = pdf.getPage(item.pageIndex)
     if (item.kind === 'check') {
       const check = sheet.createCheckBox(item.key)

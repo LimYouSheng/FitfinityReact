@@ -8,6 +8,8 @@ from uuid import UUID
 from sqlalchemy import select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.client_details import notify_saved
+from app.api.intake import completed_form_count
 from app.api.schemas import (
     AssessmentRevision,
     ClientAssessmentRecords,
@@ -26,7 +28,7 @@ from app.authorization import (
 )
 from app.models.api import ApiReceipt, AssessmentAccess
 from app.models.assessments import ClientAssessment, ClientAssessmentRevision
-from app.models.people import ClientPerson
+from app.models.people import Client, ClientPerson
 from app.persistence import PersistenceConflict
 
 
@@ -192,6 +194,8 @@ def create(session, principal, person_id, key, body):
             body.answers,
             event="completed",
         )
+    if body.event == "completed":
+        notify_form(session, principal, person, body.formId, previous_occasion is None)
     audit(session, principal, person_id, "create", revision.assessment_id)
     return remember(session, principal, key, "assessment_create", digest, revision)
 
@@ -231,6 +235,8 @@ def save(session, principal, assessment_id, key, body):
         event=body.event,
         reason=body.reason,
     )
+    if body.event in ("completed", "correction"):
+        notify_form(session, principal, person, record.form_id, body.event == "completed")
     audit(session, principal, person.id, "save", record.id)
     return remember(session, principal, key, "assessment_save", digest, revision)
 
@@ -315,3 +321,22 @@ def project_records(session, principal, client, people, latest, day):
     return ClientAssessmentRecords(
         id=client.id, version=client.version, businessDate=day, people=result
     )
+
+
+def notify_form(session, principal, person, form, completion):
+    session.flush()
+    client = session.get(Client, person.client_id)
+    complete = completion and not session.scalar(
+        select(ClientPerson.id)
+        .where(ClientPerson.client_id == client.id, completed_form_count() < 11)
+        .limit(1)
+    )
+    name = str(form).replace("_", " ").replace("-", " ").title()
+    text = (
+        "All required health forms completed"
+        if complete
+        else f"Health form completed · {name}"
+        if completion
+        else f"Assessment recorded · {name}"
+    )
+    notify_saved(session, principal, client, text, kind="health_update", management=complete)

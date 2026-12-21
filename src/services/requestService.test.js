@@ -138,7 +138,7 @@ it.each(['session_time', 'session_trainer', 'fixed_weekly_schedule', 'trainer_av
   for (const linked of after.messages.filter(item => item.id === request.id || item.requestId === request.id)) expect(linked).toMatchObject(cancellation)
   expect(after.messages.filter(item => item.id.startsWith(`cancellation-${request.id}-`))).toEqual(expect.arrayContaining([
     expect.objectContaining({ recipientRole: 'owner', readBy: {} }),
-    expect.objectContaining({ recipientTrainerId: actor.trainerId, readBy: {} }),
+    expect.objectContaining({ recipientTrainerId: actor.trainerId, readBy: { [actor.id]: { readAt: cancellation.cancelledAt } } }),
   ]))
   expect({ ...after, messages: before.messages }).toEqual(before)
   expect(mockDb.reload().messages.find(item => item.id === request.id)).toEqual(cancelled)
@@ -222,7 +222,7 @@ it('projects the requesting trainer proposal into legacy receipts and derives ca
   expect(mockDb.read().messages.find(item => item.id === receipt.id).request).toBeUndefined()
   const other = mockDb.read().users.find(item => item.role === 'trainer' && item.trainerId !== actor.trainerId)
   signIn(other)
-  expect((await mockPortalAdapter.load()).data.messages.find(item => item.id === receipt.id).request).toBeUndefined()
+  expect((await mockPortalAdapter.load()).data.messages.find(item => item.id === receipt.id)).toBeUndefined()
   const before = mockDb.read()
   await expect(mockPortalAdapter.invoke({ service: 'requestService', operation: 'cancel', input: { id: request.id } })).rejects.toThrow('unavailable')
   expect(mockDb.read()).toEqual(before)

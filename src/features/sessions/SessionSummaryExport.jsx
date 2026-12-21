@@ -145,7 +145,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
           {recordedVideos.map(item => {
             const [name] = exerciseVideoCaptionLines(item)
             return <label className="export-video-option" key={item.id}>
-              <input autoComplete="off" type="checkbox" aria-label={`Include video for ${name}`}
+              <input autoComplete="off" type="checkbox" aria-label={`Include video for ${item.name}`}
                 checked={selectedVideoIds.includes(item.id)}
                 onChange={() => {
                   setShareError('')

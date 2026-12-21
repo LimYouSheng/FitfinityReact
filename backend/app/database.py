@@ -71,8 +71,9 @@ class Database:
             yield session
             batch = capture(session, self.push_hours)
         ids = session.info.get("socket_messages")
-        if self.socket and ids:
-            self.socket.notify(self, ids)
+        activity = session.info.get("socket_activity", ())
+        if self.socket and (ids or activity):
+            self.socket.notify(self, ids or (), activity)
         deadline = time.monotonic() + 5
         if batch:
             dispatch(self, batch, deadline)

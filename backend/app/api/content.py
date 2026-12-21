@@ -11,11 +11,12 @@ from sqlalchemy import select, text
 
 from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.directory import bounded
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ContentSaveReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.media import ContentEntry
 from app.models.people import StaffUser
 
@@ -133,10 +134,17 @@ def save(session, principal, key, body):
             actor_name=principal.name,
         )
     )
+    changes = [
+        k.capitalize()
+        for k, v in body.draft.model_dump(mode="json").items()
+        if not previous or previous.get(k) != v
+    ]
+    if not changes:
+        return result
     notice = Message(
         kind="content_update",
         title=f"Content saved: {current.title}",
-        body=f"{current.key} · {current.status}.",
+        body=f"Changed · {', '.join(changes)}\nUpdated by {principal.name}",
         content_id=current.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
@@ -144,7 +152,13 @@ def save(session, principal, key, body):
     session.add(notice)
     session.flush()
     for user_id in session.scalars(
-        select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
+        select(StaffUser.id).where(
+            (
+                (StaffUser.role == "owner")
+                | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+            ),
+            StaffUser.status == "active",
+        )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))
     return result

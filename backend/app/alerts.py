@@ -2,7 +2,13 @@
 
 ALL = ("owner", "admin", "trainer")
 TRAINER = ("trainer",)
+ATTENDANCE = {
+    "session_completed": ("Session completed", "Open OneFitfinity to view the session."),
+    "session_no_show": ("Late / No-show", "Open OneFitfinity to review attendance."),
+    "session_corrected": ("Attendance corrected", "Late / No-show changed to Completed."),
+}
 EVENTS = {
+    **{event: (("owner", "admin"), title, text) for event, (title, text) in ATTENDANCE.items()},
     "permissions": (
         ("admin", "trainer"),
         "Permissions updated",
@@ -24,8 +30,35 @@ EVENTS = {
     "assigned": (TRAINER, "New session assigned", "Open Fitfinity to view your updated schedule."),
     "removed": (TRAINER, "Session reassigned", "A session has been removed from your schedule."),
     "schedule": (TRAINER, "Schedule updated", "Your upcoming sessions have changed."),
+    "package_added": (("owner", "admin"), "Package added", "A Trainer added a package."),
+    "trainer_created": (("owner", "admin"), "New Trainer", "A Trainer account was created."),
+    "trainer_profile": (TRAINER, "Profile updated", "Your Trainer profile changed."),
+    "availability_initial": (
+        ("owner", "admin"),
+        "Availability submitted",
+        "A Trainer submitted availability.",
+    ),
+    "availability_changed": (
+        ("owner", "admin"),
+        "Availability updated",
+        "Trainer availability changed. Review scheduling.",
+    ),
+    "trainer_permissions": (("owner", "admin"), "Permissions updated", "Trainer access changed."),
+    "trainer_rates": (("owner", "admin"), "Rates updated", "Trainer rates changed."),
+    "trainer_deactivated": (
+        ("owner", "admin"),
+        "Trainer deactivated",
+        "A Trainer was deactivated. Review coverage.",
+    ),
+    "trainer_reactivated": (
+        ("owner", "admin"),
+        "Trainer reactivated",
+        "A Trainer was reactivated.",
+    ),
+    "replacement": (TRAINER, "Schedule updated", "New sessions were assigned to you."),
+    "trainer_reset": (("owner",), "Authenticator reset", "A Trainer authenticator was reset."),
     "client_created": (
-        ("owner",),
+        ("owner", "admin"),
         "New client",
         "A trainer added a client. Open Fitfinity to review.",
     ),

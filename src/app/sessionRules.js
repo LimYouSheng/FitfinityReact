@@ -54,15 +54,16 @@ export function isSessionHistory(session, today = currentDate()) {
 }
 
 export function sortSessions(sessions, today = currentDate(), period = 'upcoming') {
+  // In All periods, an overdue booking is still unfinished until it is closed.
+  const latestFirst = item => period === 'all'
+    ? item.status === 'completed' || item.status === 'cancelled'
+    : isSessionHistory(item, today)
   return [...sessions].sort((a, b) => {
     if (isOpenSession(a) || isOpenSession(b)) return isOpenSession(a) && isOpenSession(b)
       ? a.id.localeCompare(b.id) : isOpenSession(a) ? -1 : 1
-    const aHistory = isSessionHistory(a, today)
-    const bHistory = isSessionHistory(b, today)
-
-    if (period !== 'all' && aHistory !== bHistory) return aHistory ? 1 : -1
-
-    const direction = period === 'all' || aHistory ? -1 : 1
+    const descending = latestFirst(a)
+    if (descending !== latestFirst(b)) return descending ? 1 : -1
+    const direction = descending ? -1 : 1
     return direction * `${a.date}T${a.from}`.localeCompare(`${b.date}T${b.from}`)
       || a.id.localeCompare(b.id)
   })

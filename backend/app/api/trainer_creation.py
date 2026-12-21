@@ -11,18 +11,20 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, StrictStr, field_validator, model_validator
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.dependencies import authorized_transaction
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.staff_authority import lock_trainer_pair
-from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
+from app.api.staff_provisioning import locked, provision, reserve_invitation, staff_transaction
 from app.api.staff_schemas import NewAdmin
 from app.api.trainer_approvals import FIELDS, ApprovalControls
 from app.api.trainer_availability import AvailabilityWindow, SaveAvailability
 from app.api.trainer_rates import RateValues
 from app.auth.errors import AuthError
 from app.authorization import unavailable
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 from app.models.staff import StaffInvitation
 
@@ -73,6 +75,11 @@ def allowed(principal, body=None):
             raise AuthError("forbidden", "Trainer pay rates are restricted.", 403)
         if (principal.role == "owner" or "rates" in body.model_fields_set) and body.rates is None:
             raise AuthError("invalid_request", "Review the trainer pay rates.", 422)
+
+
+def locked_trainer(session, key, actor_id, digest):
+    invitation = locked(session, key, actor_id, digest)
+    return invitation, active_target(session, invitation)
 
 
 def active_target(session, invitation):
@@ -256,7 +263,7 @@ def prepare_invitation(request, session, body, user, invitation, transaction):
         name,
         email,
         authorize=allowed,
-        active_target=active_target,
+        lock_target=locked_trainer,
         project=result,
         transaction=transaction,
     )
@@ -266,6 +273,8 @@ def notify(session, principal, trainer):
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
+    if principal.role == "admin":
+        owners.append(principal.user_id)
     deliveries = []
     for title, body, recipients in [
         (
@@ -292,10 +301,11 @@ def notify(session, principal, trainer):
             actor_name=principal.name,
         )
         session.add(notice)
+        if recipients is owners:
+            notice.body += f"\nCreated by {principal.name}"
+            stage(session, notice, "trainer_created")
         deliveries.append((notice, recipients))
     session.flush()
     session.add_all(
-        MessageReceipt(message_id=notice.id, user_id=user_id)
-        for notice, recipients in deliveries
-        for user_id in recipients
+        copy_for(notice, user_id) for notice, recipients in deliveries for user_id in recipients
     )

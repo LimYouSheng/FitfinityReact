@@ -259,7 +259,7 @@ for (const role of ['owner', 'trainer']) {
   test(`M3 ${role} session shows both pending changes below statuses on phone and beside them on tablet and desktop`, async ({ page }) => {
     const data = structuredClone(seed), session = data.sessions.find(item => item.id === 's1')
     data.messages = ['session_time', 'session_trainer'].map((type, index) => ({
-      id: `pending-${index}`, recipientRole: 'owner', read: false, status: 'pending', title: `Pending ${type}`, body: 'Review session change.',
+      id: `pending-${index}`, recipientRole: 'owner', recipientTrainerId: session.trainerId, read: false, status: 'pending', title: `Pending ${type}`, body: 'Review session change.',
       createdAt: `2026-09-06T10:0${index}:00Z`, sessionId: session.id,
       request: { type, sessionId: session.id, trainerId: session.trainerId,
         previous: { date: session.date, from: session.from, to: session.to }, next: { date: '2026-12-01', from: '10:00', to: '11:00' },

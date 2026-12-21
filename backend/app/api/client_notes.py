@@ -152,6 +152,7 @@ def save(session, principal, client_id, key, body):
         if person is not None:
             person.health_notes = client.health_notes
             person.version += 1
+    changed = session.is_modified(client)
     client.version += 1
     result = NoteState(id=client.id, version=client.version)
     session.add(
@@ -167,5 +168,13 @@ def save(session, principal, client_id, key, body):
     audit(session, principal, client.id, "save")
     from app.api.client_details import notify_saved
 
-    notify_saved(session, principal, client, "Updated general coaching notes.")
+    if changed:
+        notify_saved(
+            session,
+            principal,
+            client,
+            "Coaching notes updated",
+            kind="client_notes",
+            management=False,
+        )
     return result

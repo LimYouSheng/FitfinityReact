@@ -306,12 +306,13 @@ def test_late_failure_rolls_back_metadata_and_notice_but_keeps_original_upload(
     key, response = reserve(api, upload=media_input())
     assert response.status_code == 200
     upload(api, key)
-    constructor = exercise_library.MessageReceipt
+    constructor = exercise_library.copy_for
 
-    def fail(**_values):
+    def fail(notice, user_id):
+        assert notice.id and user_id
         raise RuntimeError("Injected after notice insertion")
 
-    monkeypatch.setattr(exercise_library, "MessageReceipt", fail)
+    monkeypatch.setattr(exercise_library, "copy_for", fail)
     assert commit(api, key).status_code == 500
     with domain_db.transaction() as session:
         assert session.scalar(select(Exercise).where(Exercise.name == "New movement")) is None
@@ -323,7 +324,7 @@ def test_late_failure_rolls_back_metadata_and_notice_but_keeps_original_upload(
         assert asset.status == "pending"
         item = exercise_library.evidence(asset)
     assert store.verified_bytes(item) == PNG
-    monkeypatch.setattr(exercise_library, "MessageReceipt", constructor)
+    monkeypatch.setattr(exercise_library, "copy_for", constructor)
     assert commit(api, key).status_code == 200
 
 

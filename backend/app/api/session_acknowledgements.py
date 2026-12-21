@@ -7,11 +7,13 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictStr, model_validator
-from sqlalchemy import func, select, text
+from sqlalchemy import false, func, select, text
+from sqlalchemy.orm import aliased
 
-from app.alerts import stage
+from app.alerts import ATTENDANCE, stage
 from app.api import session_outcomes, session_signoffs
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.notice_delivery import copy_for
 from app.api.renewal_policy import renewal_alternative
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
@@ -20,7 +22,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_events import session_completed
 from app.models.api import SessionAcknowledgementReceipt
-from app.models.communications import Message, MessageReceipt, SessionEvent
+from app.models.communications import Message, SessionEvent
 from app.models.people import Client, StaffUser, Trainer
 from app.models.session_signoffs import SessionSignoff
 from app.models.training import Acknowledgement, CreditDebit, ExerciseResult, PackagePurchase
@@ -159,14 +161,10 @@ def reconcile(session, principal, key):
     return AcknowledgementSaved.model_validate(found.result)
 
 
-def notify_renewal(session, principal, booking, used, total):
-    """Follow up once at two remaining, or the first debit for smaller packages."""
-    remaining = total - used
-    if used < 1 or remaining != min(2, total - 1):
-        return
-
-    # The client and purchase are locked through completion. Read eligibility,
-    # package Trainer and recipients together, only at the renewal threshold.
+def renewal_due(booking, used, total):
+    """Only check alternatives at the first low-credit threshold."""
+    if used < 1 or total - used != min(2, total - 1):
+        return false()
     already_sent = select(Message.id).where(
         Message.kind == "renewal", Message.purchase_id == booking.purchase_id
     )
@@ -179,43 +177,77 @@ def notify_renewal(session, principal, booking, used, total):
         )
         .correlate(None)
     )
+    return ~already_sent.exists() & ~alternative.exists()
+
+
+def notify_attendance(session, principal, booking, method, correction, used, total):
+    """Batch independent notices while the client and purchase are locked."""
+    event = "session_completed"
+    if correction:
+        event = "session_corrected"
+    elif method == "late_no_show":
+        event = "session_no_show"
     owners = select(func.array_agg(StaffUser.id)).where(
-        StaffUser.role == "owner", StaffUser.status == "active"
+        (
+            (StaffUser.role == "owner")
+            | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+        ),
+        StaffUser.status == "active",
     )
-    row = session.execute(
-        select(Client.name, PackagePurchase.end_date, Trainer, owners.scalar_subquery())
+    # A substitute can run the session. Renewal still belongs to the package Trainer.
+    assigned = aliased(Trainer)
+    due = false() if correction else renewal_due(booking, used, total)
+    client, trainer, package_trainer, end_date, owner_ids, renew = session.execute(
+        select(
+            Client.name, Trainer, assigned, PackagePurchase.end_date, owners.scalar_subquery(), due
+        )
         .select_from(PackagePurchase)
         .join(Client, Client.id == PackagePurchase.client_id)
-        .join(Trainer, Trainer.id == PackagePurchase.trainer_id)
-        .where(
-            PackagePurchase.id == booking.purchase_id,
-            ~already_sent.exists(),
-            ~alternative.exists(),
-        )
-    ).one_or_none()
-    if row is None:
-        return
-    client_name, end_date, trainer, owner_ids = row
-    notice = Message(
-        kind="renewal",
-        title=f"Renewal follow-up · {client_name}",
-        body=f"{used} / {total} sessions used\n"
-        f"{remaining} session{'s' if remaining != 1 else ''} remaining\n"
-        f"Expiry · {end_date:%d/%m/%Y}\nTrainer · {trainer.name}",
+        .join(Trainer, Trainer.id == booking.trainer_id)
+        .join(assigned, assigned.id == PackagePurchase.trainer_id)
+        .where(PackagePurchase.id == booking.purchase_id)
+    ).one()
+    slot = f"{booking.training_date:%d/%m/%Y} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}"
+    lines = [slot, f"Trainer · {trainer.name}"]
+    if correction:
+        lines.append("Late / No-show changed to Completed.")
+    common = dict(
         client_id=booking.client_id,
         purchase_id=booking.purchase_id,
-        trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
-    session.add(notice)
-    stage(session, notice, "renewal")
+    attendance = Message(
+        kind=event,
+        title=f"{ATTENDANCE[event][0]} · {client}",
+        body="\n".join(lines),
+        session_id=booking.id,
+        trainer_id=trainer.id,
+        **common,
+    )
+    notices = [(attendance, trainer.user_id)]
+    if renew:
+        remaining = total - used
+        reminder = Message(
+            kind="renewal",
+            title=f"Renewal follow-up · {client}",
+            body=f"{used} / {total} sessions used\n"
+            f"{remaining} session{'s' if remaining != 1 else ''} remaining\n"
+            f"Expiry · {end_date:%d/%m/%Y}\nTrainer · {package_trainer.name}",
+            trainer_id=package_trainer.id,
+            **common,
+        )
+        notices.append((reminder, package_trainer.user_id))
+    for notice, _ in notices:
+        session.add(notice)
+        stage(session, notice, notice.kind)
     session.flush()
-    recipients = set(owner_ids or ())
-    if trainer.user_id:
-        recipients.add(trainer.user_id)
-    for user_id in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+    for notice, trainer_user in notices:
+        recipients = set(owner_ids or ())
+        if trainer_user:
+            recipients.add(trainer_user)
+        for user_id in recipients:
+            session.add(copy_for(notice, user_id))
 
 
 @supervised(
@@ -342,8 +374,15 @@ def save(session, principal, identity, key, body):
         correction=viewed.previousMethod == "late_no_show",
         method=body.method,
     )
-    if not viewed.previousMethod:
-        notify_renewal(session, principal, booking, used, viewed.total)
+    notify_attendance(
+        session,
+        principal,
+        booking,
+        body.method,
+        viewed.previousMethod == "late_no_show",
+        used,
+        viewed.total,
+    )
     session.add(
         SessionEvent(
             session_id=identity,

@@ -9,11 +9,12 @@ from sqlalchemy import or_, select, text
 
 from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerApprovalReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import StaffUser, Trainer
 
 FIELDS = {
@@ -126,22 +127,55 @@ def save(session, principal, trainer_id, key, body):
             actor_name=principal.name,
         )
     )
+    after = controls.model_dump()
+    if before == after:
+        return result
+
+    def enabled(values):
+        return {
+            "Add and Edit Clients": values["addClient"],
+            "Manage Client Packages": values["managePackages"],
+            "Manage Health Forms": values["healthFormExchange"],
+            "Manage Schedules": not any(
+                values[key]
+                for key in (
+                    "availability",
+                    "sessionTime",
+                    "trainerReassignment",
+                    "fixedWeeklySchedule",
+                )
+            ),
+        }
+
+    old, new = enabled(before), enabled(after)
+    details = "\n".join(
+        f"{key} · {'Enabled' if val else 'Disabled'}" for key, val in new.items() if old[key] != val
+    )
+    if not details:
+        return result
     notice = Message(
         kind="trainer_permissions",
         title=f"Permissions updated · {trainer.name}",
-        body=f"Updated by {principal.name}",
+        body=f"{details}\nUpdated by {principal.name}",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, "permissions" if before != controls.model_dump() else None)
+    stage(session, notice, "permissions")
+    stage(session, notice, "trainer_permissions")
     session.flush()
     for user_id in session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            or_(StaffUser.role == "owner", StaffUser.id == trainer.user_id),
+            or_(
+                (
+                    (StaffUser.role == "owner")
+                    | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+                ),
+                StaffUser.id == trainer.user_id,
+            ),
         )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))
     return result

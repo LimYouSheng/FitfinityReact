@@ -22,7 +22,7 @@ export function messageSocket(ticket, check) {
         check() // Cover commits between the snapshot and connection registration.
       }
       client.onmessage = event => {
-        if (socket === client && event.data === 'messages') check()
+        if (socket === client && event.data === 'messages') check(true)
       }
       client.onclose = () => {
         if (socket !== client) return

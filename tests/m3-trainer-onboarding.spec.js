@@ -161,8 +161,10 @@ test('M3 owner creates a trainer with rates, phone, availability, controls, iden
   })
   expect(result.user).toMatchObject({ role: 'trainer', status: 'active', trainerId: result.trainer.id })
   expect(result.messages).toHaveLength(2)
+  const confirmation = result.messages.find(item => item.recipientRole === 'owner')
+  expect(confirmation.readBy).toEqual({ 'u-owner': { readAt: confirmation.createdAt } })
+  expect(result.messages.find(item => item.recipientTrainerId === result.trainer.id).readBy).toEqual({})
   for (const message of result.messages) {
-    expect(message.readBy).toEqual({})
     expect(message).not.toHaveProperty('read')
     expect(message).not.toHaveProperty('readAt')
   }

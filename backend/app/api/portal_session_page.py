@@ -195,11 +195,20 @@ def scoped_read_page(
             )
         )
     dates = (TrainingSession.training_date, TrainingSession.starts_at)
-    ordered = statement.order_by(
-        case((opened, 0), else_=1),
-        *(column.asc() if period == "upcoming" else column.desc() for column in dates),
-        TrainingSession.id,
-    )
+    ordered = statement.order_by(case((opened, 0), else_=1))
+    if period == "all":
+        # Group before pagination. Past unfinished sessions still need attention.
+        unfinished = TrainingSession.status.in_(("scheduled", "planned"))
+        ordered = ordered.order_by(
+            case((unfinished, 0), else_=1),
+            *(case((unfinished, column)).asc() for column in dates),
+            *(column.desc() for column in dates),
+        )
+    else:
+        ordered = ordered.order_by(
+            *(column.asc() if period == "upcoming" else column.desc() for column in dates)
+        )
+    ordered = ordered.order_by(TrainingSession.id)
     rows, count, current_page, page_count = page_rows(session, ordered, page, PAGE_SIZE)
     ids = [r[0] for r in rows]
     joined = (

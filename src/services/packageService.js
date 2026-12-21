@@ -24,8 +24,9 @@ export const packageService = {
       if (previous) definitions[definitions.findIndex(item => item.id === id)] = record
       else definitions.push(record)
       db.packages = definitions
-      appendSavedEditMessage(db, { packageId: savedId, kind: 'package_setup', title: `Package ${previous ? 'updated' : 'created'}: ${name}`,
-        body: `${record.total} sessions · ${record.validityDays} days · ${record.status}. Existing client packages keep their purchased terms.` })
+      const fields = ['name', 'total', 'validityDays', 'status'].filter(key => JSON.stringify(previous?.[key]) !== JSON.stringify(record[key]))
+      if (fields.length) appendSavedEditMessage(db, { actor, packageId: savedId, kind: 'package_setup', title: `Package ${previous ? 'updated' : 'created'}: ${name}`,
+        body: `Changed · ${fields.join(', ')}\nUpdated by ${requireActiveActor(db, actor).name}` })
     })
     return state.packages.find(item => item.id === savedId)
   },

@@ -47,7 +47,16 @@ export const mockPortalAdapter = {
       if (db.pendingAuthenticatorSetup?.includes(role + '/' + profileId)) {
         throw Object.assign(new Error('Authenticator setup is pending.'), { status: 409 })
       }
+      const account = db.users.find(row => row.role === role && (role === 'trainer' ? row.trainerId : row.id) === profileId)
+      if (!account) throw Object.assign(new Error('Account unavailable.'), { status: 404 })
       requireDemoAuthenticatorSetup(db, role, profileId)
+      const actor = db.users.find(row => row.id === actorId)
+      const createdAt = new Date().toISOString()
+      for (const user of db.users.filter(row => row.role === 'owner' || [account.id, actorId].includes(row.id))) {
+        db.messages.push({ id: crypto.randomUUID(), createdAt, kind: 'authenticator_reset', recipientUserId: user.id,
+          title: `Authenticator reset · ${account.name}`, body: `Reset by ${actor.name}. Set up an authenticator at the next sign-in.`,
+          readBy: user.id === actorId ? { [actorId]: { readAt: createdAt } } : {} })
+      }
     })
     return { completedAt: new Date().toISOString(), simulated: true }
   },
@@ -72,7 +81,8 @@ export const mockPortalAdapter = {
     // Give a requester their original proposal without making the UI fetch owner-only messages.
     // Existing receipts acquire this read projection without rewriting stored history.
     const requests = new Map(db.messages.filter(message => message.recipientRole === 'owner' && message.request).map(message => [message.id, message]))
-    db.messages = db.messages.map(message => {
+    db.messages = db.messages.filter(message => messageVisibleTo(user, message) &&
+      (message.kind !== 'session_plan' || db.sessions.some(row => row.id === message.sessionId && row.trainerId === user.trainerId))).map(message => {
       const original = requests.get(message.requestId)
       if (user.role !== 'trainer' || message.recipientTrainerId !== user.trainerId || original?.request.trainerId !== user.trainerId) return message
       return { ...message, request: structuredClone(original.request), status: original.status,

@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 20 December 2026, 21:06 SGT*
+*Documentation review · 21 December 2026, 17:07 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -260,25 +260,74 @@ Routine releases reuse the existing foundation. The [live inbox stack](../../../
 6. With designated accounts, test an Admin saving while a current package Trainer is reading the same client, then another page and an open draft. Check unrelated staff, reconnect, permission removal, phone lock, opt-out and sign-out. Check for zero idle inbox requests. Verify the blue banner and optional device notification independently. Inspect stream errors and reconnect volume without logging identifiers.
 7. To disable, turn off the push policy, remove the optional socket ID from the managed configuration and refresh the serving processes. Confirm ordinary inbox access. Remove incompatible optional secret fields before reverting to a strict older reader. Already accepted device notifications can still arrive until expiry. Keep the existing schema and stack for investigation.
 
-### Owner alert when a Trainer creates a client
+### Client, package and Trainer alerts
 
-Deploy the API with `client_created` first. Inbox messages work independently. This event uses the existing Web Push service. An existing 20-event policy excludes the new event until an authorized operator enables it.
-
-In the approved target's private PostgreSQL session, verify the database and read the existing global switch and event. After approval for this event, add only the missing Owner entry. The example assumes global delivery is already enabled.
+1. Deploy the API that supports the [35 event types](../../code-owners/notifications.md#device-alerts). Messages work independently. The 11 additional events and the Admin grant for `client_created` need separate push activation. Check the [attendance switches](#attendance-alerts) separately.
+2. After approval for the target, connect to its private PostgreSQL database. Verify the database name, schema and switch before changing anything. Save the initial row privately for comparison and rollback. Stop if the target differs or the global switch is off.
 
 ```sql
-SELECT current_database(), enabled, events->'client_created' AS prior
-FROM push_policy WHERE singleton;
 BEGIN;
-UPDATE push_policy
-SET events = events || '{"client_created":{"owner":true}}'::jsonb
-WHERE singleton AND enabled AND NOT (events ? 'client_created')
-RETURNING enabled, events->'client_created' AS added;
+SET LOCAL lock_timeout = '3s';
+SELECT current_database(), version_num FROM public.alembic_version;
+SELECT enabled, events FROM public.push_policy WHERE singleton FOR UPDATE;
 ```
 
-Expect one row with only the Owner enabled. Run `COMMIT;` if it matches. Otherwise run `ROLLBACK;` and inspect the existing policy. Preserve any explicit opt-out. To reverse this addition, remove only that key with `UPDATE push_policy SET events = events - 'client_created' WHERE singleton AND events->'client_created' = '{"owner":true}'::jsonb;` after confirming it was absent before the change.
+3. For schema `20261221_0072`, add only missing role flags. Existing settings win, including explicit opt-outs. The API still checks current access for each delivery.
 
-With an opted-in Owner device and a Trainer allowed to add clients, create a pending client, then a separate client with a package. Verify one Owner message per client, the foreground banner and the generic push on a locked device. Confirm there is no client name in the device alert and no welcome email for the pending client. Confirm that opening the message requires current access.
+```sql
+WITH desired AS (
+  SELECT * FROM jsonb_each('{
+    "client_created":{"owner":true,"admin":true},
+    "package_added":{"owner":true,"admin":true},
+    "trainer_created":{"owner":true,"admin":true},
+    "trainer_profile":{"trainer":true},
+    "availability_initial":{"owner":true,"admin":true},
+    "availability_changed":{"owner":true,"admin":true},
+    "trainer_permissions":{"owner":true,"admin":true},
+    "trainer_rates":{"owner":true,"admin":true},
+    "trainer_deactivated":{"owner":true,"admin":true},
+    "trainer_reactivated":{"owner":true,"admin":true},
+    "replacement":{"trainer":true},
+    "trainer_reset":{"owner":true}
+  }'::jsonb)
+)
+UPDATE public.push_policy AS p
+SET events = p.events || (
+  SELECT jsonb_object_agg(key, value || coalesce(p.events->key, '{}'::jsonb))
+  FROM desired
+)
+WHERE singleton AND enabled AND jsonb_typeof(p.events) = 'object'
+  AND EXISTS (SELECT 1 FROM public.alembic_version WHERE version_num = '20261221_0072')
+  AND NOT EXISTS (
+    SELECT 1 FROM desired WHERE p.events ? key AND jsonb_typeof(p.events->key) <> 'object'
+  )
+RETURNING enabled, events;
+```
+
+4. Run `COMMIT;` only after confirming exactly one row returned, the intended additions match, and all previous flags are unchanged. Otherwise run `ROLLBACK;` and investigate. To reverse a committed change, lock the row again, compare against the saved result and remove only flags added by this operation. Preserve subsequent edits.
+5. Have a Trainer add a client with a package. Check the actor’s read copy and the eligible Owner and Admin inboxes and opted-in devices. Test a rate change with and without the Admin grant. Verify unrelated Trainers receive neither alert and no private values appear on the lock screen. The [audience matrix](../../code-owners/notifications.md#approved-message-policy) lists the expected recipients.
+
+### Attendance alerts
+
+Deploy the API that registers all three [attendance events](../../code-owners/notifications.md#device-alerts) before enabling push. Inbox delivery is independent. In the approved target’s private PostgreSQL session, save the current policy for comparison. Confirm the database, global switch and role grants. The example adds only absent keys and stops on any pre-existing key, including explicit opt-outs.
+
+```sql
+BEGIN;
+SELECT current_database(), enabled, events FROM push_policy WHERE singleton FOR UPDATE;
+UPDATE push_policy
+SET events = events || '{
+  "session_completed":{"owner":true,"admin":true},
+  "session_no_show":{"owner":true,"admin":true},
+  "session_corrected":{"owner":true,"admin":true}
+}'::jsonb
+WHERE singleton AND enabled
+  AND NOT (events ?| ARRAY['session_completed','session_no_show','session_corrected'])
+RETURNING enabled, events;
+```
+
+Commit only if exactly one row changed, the three additions match and every original grant is unchanged. Otherwise roll back and reconcile. To reverse this addition after checking the stored before and after values, remove only the three newly added keys with the JSONB minus operator inside a locked transaction. Never overwrite intervening changes. No key rotation or new infrastructure is needed.
+
+On separate sessions, have the Trainer complete one attended session, record a Late / No-show, then correct it. Verify each Message and foreground banner with the Owner and an Admin. Check each opted-in locked device for a matching alert without client details. Verify another Trainer gets none, the original Trainer sees the inbox item and correction leaves the credit count unchanged.
 
 ### Protected release operations
 

@@ -133,7 +133,7 @@ async function availability({ id, page, open, data, tab, click, field }) {
   await expect(page.getByRole('dialog', { name: 'Save availability?' })).toBeVisible()
 }
 
-async function checkPermissionHelp(page, label, action) {
+async function checkPermissionHelp(page, label, action, keepOpen = false) {
   const info = page.getByRole('button', { name: 'About ' + label, exact: true })
   const values = () => page.getByRole('checkbox').evaluateAll(items => items.map(item => item.checked))
   const before = await values()
@@ -145,6 +145,19 @@ async function checkPermissionHelp(page, label, action) {
   await expect(panel).toContainText(action)
   await expect(panel).toHaveCSS('border-top-width', '0px')
   await expect(panel).toBeInViewport({ ratio: 0.99 })
+  const placement = await panel.evaluate(node => {
+    const icon = document.querySelector('.permission-info[aria-expanded="true"] svg').getBoundingClientRect()
+    const box = node.getBoundingClientRect()
+    const arrow = box.left + parseFloat(getComputedStyle(node, '::before').left)
+    return { offset: Math.abs(arrow - icon.left - icon.width / 2), gap: box.top - icon.bottom, direction: node.dataset.direction }
+  })
+  expect(placement.offset).toBeLessThan(1)
+  if (keepOpen) {
+    expect(placement.direction).toBe('down')
+    expect(placement.gap).toBeCloseTo(12, 0)
+    expect(await values()).toEqual(before)
+    return
+  }
   if (touch) await page.touchscreen.tap(6, 6)
   else await page.mouse.move(1, 1)
   await expect(panel).toHaveCount(0)
@@ -154,6 +167,22 @@ async function checkPermissionHelp(page, label, action) {
 
 export async function directory(ui) {
   const { id, data, page, click, field, open, tab } = ui
+  if (id === 323 || id === 325) {
+    await open(id === 323 ? 'trainers/t1' : 'admins/jamie')
+    // Use one input modality from opening the category through dismissing the help.
+    const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+    const activate = target => touch ? target.tap() : target.click()
+    const menu = page.locator('.profile-menu')
+    const toggle = menu.locator('summary')
+    if (await toggle.isVisible()) await activate(toggle)
+    await activate(menu.getByRole('button', { name: 'Permissions', exact: true }))
+    if (id === 325) {
+      const group = page.locator('.approval-group h3 button').first()
+      await activate(group)
+      await expect(group).toHaveAttribute('aria-expanded', 'true')
+    }
+    return checkPermissionHelp(page, 'Manage Health Forms', 'read-only', true)
+  }
   if (id === 257 || id === 259) {
     const delegated = id === 259
     data.users.find(user => user.id === 'jamie').dangerZone = { trainerRates: false, remuneration: false, trainerGrants: delegated, resetTrainerAuthenticators: false }
@@ -230,7 +259,11 @@ export async function directory(ui) {
     await field('Filter clients by status').selectOption('pending')
     await click('List filters')
   }
-  if (id === 137 || id === 138) await expect(page.locator('main .inline-inactive').filter({ hasText: 'Pending' }).first()).toBeVisible()
+  if (id === 137) {
+    await expect(page.getByText('Ava Lim', { exact: true })).toBeVisible()
+    await expect(page.locator('.client-compact-grid .inline-inactive')).toHaveCount(0)
+  }
+  if (id === 138) await expect(page.locator('main .inline-inactive').filter({ hasText: 'Pending' }).first()).toBeVisible()
   if ([36, 37, 38, 41].includes(id)) {
     await expectProfileTabs(page, 'ownerViewingTrainer')
   }

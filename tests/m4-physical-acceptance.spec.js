@@ -179,6 +179,9 @@ test('M4 package setup accepts a custom integer and blocks fractional and out-of
 })
 
 
+// Six exercises with 25 records each. Seven loads fit below the branded chart
+// per page. Both delivery paths must contain all four pages per exercise.
+const progressPageCount = 6 * 4
 const audit = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).progressReportEvents ?? [], KEY)
 
 test('M4 owner shares a complete progress PDF and retains its audit after reload', async ({ page }) => {
@@ -200,7 +203,7 @@ test('M4 owner shares a complete progress PDF and retains its audit after reload
   const files = await page.evaluate(() => window.__pdfShares)
   expect(files).toHaveLength(1)
   expect(files[0]).toMatchObject({ name: 'amanda-lim-progress-report.pdf', type: 'application/pdf', active: true,
-    keys: ['files'], header: '%PDF-1.4\n', eof: true, images: 12, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) })
+    keys: ['files'], header: '%PDF-1.4\n', eof: true, images: progressPageCount, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) })
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
   await expect(report).toBeVisible()
@@ -281,7 +284,7 @@ test('M4 unsupported file sharing offers the actual PDF for manual attachment wi
     const content = new TextDecoder('latin1').decode(await blob.arrayBuffer())
     return { header: content.slice(0, 9), eof: content.endsWith('%%EOF\n'), images: (content.match(/\/Subtype \/Image/g) ?? []).length, type: blob.type }
   })
-  expect(details).toEqual({ header: '%PDF-1.4\n', eof: true, images: 12, type: 'application/pdf' })
+  expect(details).toEqual({ header: '%PDF-1.4\n', eof: true, images: progressPageCount, type: 'application/pdf' })
   expect(await audit(page)).toEqual([])
   expect(await page.evaluate(() => window.__pdfShares)).toEqual([])
 })

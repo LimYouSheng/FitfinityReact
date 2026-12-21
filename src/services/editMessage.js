@@ -1,7 +1,7 @@
 const messageId = prefix => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 
 export function appendSavedEditMessage(db, {
-  actorName,
+  actorName, actorId, actor, management = true,
   title,
   body,
   clientId,
@@ -18,7 +18,7 @@ export function appendSavedEditMessage(db, {
   db.messages.push({
     id,
     createdAt: new Date().toISOString(),
-    recipientRole: 'owner',
+    ...(management ? { recipientRole: 'owner' } : {}),
     ...(trainerId ? { recipientTrainerId: trainerId, trainerId } : {}),
     ...(trainerIds ? { recipientTrainerIds: trainerIds } : {}),
     ...(clientId ? { clientId } : {}),
@@ -26,11 +26,12 @@ export function appendSavedEditMessage(db, {
     ...(exerciseId ? { exerciseId } : {}),
     ...(packageId ? { packageId } : {}),
     ...(contentId ? { contentId } : {}),
+    ...(actorId ? { actorId } : {}),
     ...(actorName ? { actorName } : {}),
     title,
     body,
     kind,
-    readBy: {},
+    readBy: actor ? { [actor.id]: { readAt: new Date().toISOString() } } : {},
   })
   return id
 }

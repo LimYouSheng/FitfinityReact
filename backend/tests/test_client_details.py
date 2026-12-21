@@ -316,7 +316,7 @@ def test_client_update_uses_all_package_trainers_once(api, domain_db, graph, rep
         readers = session.scalars(
             select(MessageReceipt.user_id)
             .join(Message, Message.id == MessageReceipt.message_id)
-            .where(Message.kind == "saved_edit", Message.client_id == graph["client_id"])
+            .where(Message.kind == "client_details", Message.client_id == graph["client_id"])
         ).all()
         assert len(readers) == 3
         assert set(readers) == {graph["owner_id"], graph["user_id"], staff.id}

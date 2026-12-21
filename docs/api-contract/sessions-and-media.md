@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 20 December 2026, 22:05 SGT*
+*Documentation review · 21 December 2026, 17:07 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -15,6 +15,8 @@ Choose a workflow to see its rules and routes together. Select a method and path
 ## Calendar and session details
 
 Use calendar and session reads for lists and individual bookings. Client labels follow the [directory rules](clients-and-packages.md#client-activity-and-attendance). Use the dedicated detail, client and attribution routes for the selected session.
+
+Apply filters before pagination and use the session ID to break date and time ties. Keep eligible undated Open sessions first even with date filters. Upcoming orders by ascending date and start time. History orders by descending date and start time, including overdue unfinished sessions. All puts unfinished sessions (`scheduled` and `planned`) in ascending order before completed sessions (including Late / no-show) and legacy cancellations in descending order.
 
 Direct and preloaded session details include `trainer.onboardingPending` only when the active assigned Trainer still needs to sign in for the first time or supply initial availability. Calendar and list labels omit this flag. The detail view combines it with `client.intakePending` for one display badge. Neither flag grants or revokes signing rights. The server checks booking time, role, assignment and lifecycle independently.
 
@@ -131,7 +133,7 @@ Use the latest visible nonempty plan for that client on a strictly earlier train
 
 ## Plan and notes
 
-Batch plan changes and versioned corrections. Preserve per-result history. A retained row requires an exercise name. After confirmation the user can save an empty list to clear a previously saved plan without consuming credit or erasing earlier result and media evidence. Send empty strings for missing weight, reps, rounds and rest, plus an empty details list when appropriate. Personal Notes retains measurements and stays out of the client summary. Summary saves do not rewrite exercise rows.
+Batch plan changes and versioned corrections. Preserve per-result history. A retained row requires an exercise name. After confirmation the user can save an empty list to clear a previously saved plan without consuming credit or erasing earlier result and media evidence. Send empty strings for missing weight, reps, rounds and rest, plus an empty details list when appropriate. The Personal Notes editor calls the outcome endpoint with staff comments and existing measurements. It preserves those measurements, excludes the comments from the client summary and sends no inbox Message. A changed plan writes session history and a [private Message](../code-owners/notifications.md#approved-message-policy) for the session Trainer. A copy or clear follows the same rule. Owner and Admin views refresh silently. Summary saves do not rewrite exercise rows.
 
 **Browser operations**
 
@@ -171,7 +173,7 @@ A no-show uses one credit. A later client signature retains the original Trainer
 
 ### No-show example and recovery
 
-**Acknowledgement and exactly-once credits.** First read `GET /api/sessions/{session_id}/acknowledgement-review`. Use its returned `expected` unchanged. For a session whose scheduled start has passed and whose required Trainer evidence is already saved, a compatibility no-show example is `POST /api/sessions/{session_id}/acknowledgement` with `{"expected":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","method":"late_no_show","note":"Example missed session"}`. The repeated `a` value is a schema-valid placeholder, not a valid live review fingerprint. Illustrative HTTP 200: `{"sessionId":"00000005-1111-4111-8111-111111111111","version":4,"acknowledgementId":"00000006-1111-4111-8111-111111111111","method":"late_no_show","sequence":1,"used":1,"savedAt":"2026-10-28T02:00:00Z"}`. Here `used: 1` assumes no prior debit on that purchase. The server calculates the actual balance. The acknowledgement, one debit, eligible renewal notice and receipt commit together. A current client signature blocks a conflicting no-show. To correct a no-show, obtain a fresh review and submit the client name and ink with method `signature` and no `trainerSignature`. The correction retains the original trainer evidence and commits the client signature, second acknowledgement and receipt without another debit. No external message delivery is implied.
+**Acknowledgement and exactly-once credits.** First read `GET /api/sessions/{session_id}/acknowledgement-review`. Use its returned `expected` unchanged. For a session whose scheduled start has passed and whose required Trainer evidence is already saved, a compatibility no-show example is `POST /api/sessions/{session_id}/acknowledgement` with `{"expected":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","method":"late_no_show","note":"Example missed session"}`. The repeated `a` value is a schema-valid placeholder, not a valid live review fingerprint. Illustrative HTTP 200: `{"sessionId":"00000005-1111-4111-8111-111111111111","version":4,"acknowledgementId":"00000006-1111-4111-8111-111111111111","method":"late_no_show","sequence":1,"used":1,"savedAt":"2026-10-28T02:00:00Z"}`. Here `used: 1` assumes no prior debit on that purchase. The server calculates the actual balance. The acknowledgement, one debit, attendance Message, eligible renewal notice and receipt commit together. An accepted correction adds a distinct Message without another debit. An idempotent replay adds neither. See [attendance recipients and device policy](../code-owners/notifications.md#device-alerts). A current client signature blocks a conflicting no-show. To correct a no-show, obtain a fresh review and submit the client name and ink with method `signature` and no `trainerSignature`. The correction retains the original trainer evidence and commits the client signature, second acknowledgement and receipt without another debit. No external message delivery is implied.
 
 Sessions before their scheduled start, Open/cancelled sessions, a changed review or exhausted eligible credits reject through the domain conflict path. Invalid method or missing/invalid required signature evidence returns HTTP 422 `{"error":{"code":"validation_error","message":"Request validation failed.","requestId":"example-request-id"}}`. A signature must contain actual bounded ink and a signer name. A fake signature payload is intentionally not supplied. An eligible later no-show-to-signature correction has a fresh reviewed intent and a new immutable acknowledgement, while retaining the original and exactly one debit. There is no generic acknowledgement Undo. For a lost response, `GET /api/session-acknowledgements/{request_key}` returns the original `AcknowledgementSaved`. Neither receipt read nor identical replay adds a debit. Follow [acknowledgement implementation](../../backend/app/api/session_acknowledgements.py) and [browser evidence](../../tests-api/session-acknowledgements.spec.js).
 
@@ -228,6 +230,8 @@ Read the scoped plan item and asset without rebuilding the full display. Reserve
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Recording playback
+
+On a version conflict while opening a recording, force one current detail read, then repeat the review once for the same exercise using the refreshed version. Keep the dialog open while authority and exercise identity still match. Stop on dismissal, lost access, removed exercise or changed record scope. Do not retry uploads or deletes. A second conflict uses normal failure handling. Export keeps its frozen reviewed selection.
 
 ### Recording playback
 

@@ -8,7 +8,7 @@ import { activeTrainers, trainerSelectableForAvailability } from '../app/status.
 import { appendSavedEditMessage, savedFields } from './editMessage.js'
 import { buildTrainerRecord, nextTrainerId, normalizeTrainerEmail, trainerProfileDraft, trainerStepErrors, validateTrainerDraft } from '../app/trainerOnboarding.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
-import { APPROVAL_FIELDS, isTrainerGrant } from '../app/constants.js'
+import { TRAINER_PERMISSIONS, APPROVAL_FIELDS, isTrainerGrant } from '../app/constants.js'
 
 const profileFields = ['name', 'phone', 'email', 'birthday', 'gender', 'trainerType', 'qualifications', 'publicProfile']
 
@@ -80,10 +80,12 @@ export const trainerService = {
       }
       if (sameAvailability(trainer.availability, nextAvailability)) throw new Error('Change your availability before saving.')
       if (trainer.approvalNeeded?.availability !== false) throw new Error('Manage Schedules is disabled.')
-        trainer.availability = nextAvailability
-        if (Object.values(trainer.availability).some(slots => slots.length)) trainer.awaitingAvailability = false
-        appendSavedEditMessage(db, { trainerId: id, title: `Availability updated · ${trainer.name}`,
-          body: `Updated by ${trainer.name}\nExisting bookings keep their scheduled times.`, kind: 'availability_update' })
+      const describe = availability => Object.entries(availability).flatMap(([day, slots]) => slots.map(([from, to]) => `${day} ${from}–${to}`)).join(', ') || 'None'
+      const previous = describe(trainer.availability)
+      trainer.availability = nextAvailability
+      if (Object.values(trainer.availability).some(slots => slots.length)) trainer.awaitingAvailability = false
+      appendSavedEditMessage(db, { trainerId: id, title: `Availability updated · ${trainer.name}`,
+        body: `${previous} → ${describe(nextAvailability)}\nUpdated by ${trainer.name}\nExisting bookings keep their scheduled times.`, kind: 'availability_update' })
     })
     return { outcome, trainer: state.trainers.find(item => item.id === id) }
   },
@@ -141,12 +143,15 @@ export const trainerService = {
         changes.name = changes.name.trim()
         for (const user of db.users.filter(item => item.trainerId === id)) user.name = changes.name
       }
+      const fields = Object.fromEntries(Object.entries(changes).filter(([key, value]) => key !== 'email' && JSON.stringify(value) !== JSON.stringify(trainer[key])))
+      const rates = Object.keys(changes.rates ?? {}).filter(key => changes.rates[key] !== trainer.rates?.[key])
       Object.assign(trainer, changes)
+      if (!Object.keys(fields).length) return
       appendSavedEditMessage(db, {
         trainerId: trainer.id,
         title: Object.hasOwn(patch, 'rates') ? `Session rates updated · ${trainer.name}` : `Trainer details saved: ${trainer.name}`,
-        body: Object.hasOwn(patch, 'rates') ? `Updated by ${staff.name}` : `Updated ${savedFields(patch) || 'trainer details'}.`,
-        kind: Object.hasOwn(patch, 'rates') ? 'trainer_rates' : 'saved_edit',
+        body: `Changed · ${rates.length ? rates.map(key => key === 'peak' ? 'Peak' : 'Off-peak').join(', ') : savedFields(fields)}\nUpdated by ${staff.name}`,
+        kind: Object.hasOwn(patch, 'rates') ? 'trainer_rates' : 'trainer_profile',
       })
     })
     const updated = state.trainers.find(trainer => trainer.id === id)
@@ -162,11 +167,15 @@ export const trainerService = {
           APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all Trainer permissions.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
+      const previous = trainerPermissions(trainer.approvalNeeded)
       trainer.approvalNeeded = trainerPermissions(approvalNeeded)
+      const details = TRAINER_PERMISSIONS.filter(([key]) => previous[key] !== trainer.approvalNeeded[key])
+        .map(([key, label]) => `${label} · ${(isTrainerGrant(key) ? trainer.approvalNeeded[key] : !trainer.approvalNeeded[key]) ? 'Enabled' : 'Disabled'}`)
+      if (!details.length) return
       appendSavedEditMessage(db, {
         trainerId: trainer.id,
         kind: 'trainer_permissions', title: `Permissions updated · ${trainer.name}`,
-        body: `Updated by ${staff.name}`,
+        body: [...details, `Updated by ${staff.name}`].join('\n'),
       })
     })
     return state.trainers.find(trainer => trainer.id === id)
@@ -204,19 +213,14 @@ export const trainerService = {
         const replacementId = changedById.get(session.id).trainerId
         session.trainerId = replacementId
 
-        const client = db.clients.find(item => item.id === session.clientId)
-        db.messages.push({
-          id: messageId('reassign'),
-          createdAt: new Date().toISOString(),
-          recipientTrainerId: replacementId,
-          sessionId: session.id,
-          clientId: session.clientId,
-          trainerId: replacementId,
-          title: 'Session reassigned to you',
-          body: `${client?.name ?? 'Client'} • ${session.date} • ${session.from}–${session.to}`,
-          kind: 'assignment',
-          readBy: {},
-        })
+      }
+      for (const replacementId of new Set(remaining.map(row => row.trainerId))) {
+        const rows = remaining.filter(row => row.trainerId === replacementId)
+        db.messages.push({ id: messageId('reassign'), createdAt: new Date().toISOString(),
+          recipientTrainerId: replacementId, trainerId: replacementId,
+          ...(rows.length === 1 ? { sessionId: rows[0].id } : {}),
+          title: `${rows.length} session${rows.length === 1 ? '' : 's'} reassigned to you`,
+          body: `Assigned by ${staff.name}\nReview your upcoming sessions.`, kind: 'assignment', readBy: {} })
       }
 
       trainer.status = 'inactive'
@@ -257,7 +261,7 @@ export const trainerService = {
         .forEach(user => { user.status = 'active' })
 
       db.messages.push({
-        id: messageId('trainer-on'),
+        id: messageId('trainer-on'), recipientTrainerId: trainer.id,
         createdAt: new Date().toISOString(),
         recipientRole: 'owner',
         trainerId: trainer.id,

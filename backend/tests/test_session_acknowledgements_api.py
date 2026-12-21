@@ -140,7 +140,9 @@ def test_no_show_correction_preserves_both_signatures_and_one_credit(api, domain
             == "client"
         )
     assert corrected.json()["sequence"] == 2 and corrected.json()["used"] == 1
-    assert "Late / no-show" not in exported_summary()
+    attended = exported_summary()
+    assert "Late / no-show" not in attended
+    assert "No exercises recorded as completed." in attended
     assert api.get(f"/api/sessions/{identity}/acknowledgement-review").status_code == 409
     with domain_db.transaction() as session:
         mails = list(session.scalars(select(EmailDelivery)))

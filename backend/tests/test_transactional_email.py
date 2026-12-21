@@ -182,6 +182,8 @@ def test_ses_uses_one_recipient_and_truthful_error_categories():
             assert request["Destination"] == {"ToAddresses": ["one@example.test"]}
             assert request["Content"]["Simple"]["Body"]["Text"]["Charset"] == "UTF-8"
             html = request["Content"]["Simple"]["Body"]["Html"]["Data"]
+            assert 'role="presentation"' in html and "#502698" in html
+            assert "OneFitfinity" in html and "<img" not in html
             assert "&lt;b&gt;Test&lt;/b&gt;" in html and "<b>Test</b>" not in html
             if self.failure:
                 raise self.failure

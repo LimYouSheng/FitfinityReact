@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 21 December 2026, 07:02 SGT*
+*Documentation review · 21 December 2026, 17:12 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -51,7 +51,7 @@ Use the same designated Trainer, client, purchase and session throughout. Record
 | Step | Action | Check |
 | --- | --- | --- |
 | 1 | Open My Profile, edit a contact field and save. Reopen after sign-in. | Contact change persisted. Login and role stay the same. Test a new login address only with a designated account. |
-| 2 | Add a Trainer with availability and a rate. Check that all four permissions start checked as Owner. Keep Add and Edit Clients enabled. Check the Pending filter and profile before sign-in and again after the password change. Complete MFA on the Trainer account. | Only the first sign-in card appears until verification. Reopen the directory and check that the Trainer moved from Pending to Active. Sign-out leaves the Trainer Active. |
+| 2 | Add a Trainer with availability and a rate. Check that all four permissions start checked as Owner. Keep Add and Edit Clients enabled. Check the Pending filter and profile before sign-in and again after the password change. Complete MFA on the Trainer account. | Only **First Sign-in** appears until verification. When availability is also missing, check that both requirements use matching pills and clear independently. Reopen the directory and check that the Trainer moved from Pending to Active. Sign-out leaves the Trainer Active. |
 | 3 | Create a package template, then add an individual client with a date of birth. Review the start date, weekday, session length, Trainer and end date before purchase. | Match all generated dates, counts, ownership and times against Calendar and the client’s upcoming sessions. No duplicate purchase. |
 | 4 | Open the client’s Health & Assessments as Owner. Check that only Export and Import appear in the PDF toolbar. Leave the toolbar visible, then select the export icon (Share All 11 Forms). Close and reopen it without creating a second export. Download the archive or share the PDFs. Fill a field digitally, preserve names and use Import Forms on the individual PDFs. Review, confirm and reopen the draft. Verify that the PDF toolbar still shows only the two icons. Test cancellation and a return from the file picker. Busy feedback stays inside the selected control. | Eleven fillable PDFs. Only the selected person’s answers appear. Correct person, field and original retained. Check the replacement warning. Import a completed form alongside a draft, clearing a previously saved answer. Both become Draft and the cleared answer stays blank after reload. Unselected forms stay unchanged. Complete each again and verify intake status. A wrong person or flattened scan must fail safely. A voided form blocks the whole batch without changing either record. |
 | 5 | As the invited Trainer, create a second client. Return to the first client’s eligible session. Plan an exercise, record a short clip and wait for autosave. Reopen the session and play the clip. | The session still belongs to the first client. Check picture and requested audio after a fresh login. |
@@ -109,9 +109,9 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-022 | Open the initial assessment forms for both people in the test couple. Save different answers. | Each person has their own 11 forms and separate answers. | | |
-| UAT-024 | Save a partially answered form as a draft. Reopen it, finish it and select Complete. | Its progress bar reflects only this form. The draft does not count. The completed record shows Completed and clears the corresponding outstanding requirement when it is the last form. |
+| UAT-024 | Save a partially answered form as a draft. Reopen it, finish it and select Complete. | Its progress bar reflects only this form. The draft does not count. The completed record shows Completed and clears the corresponding outstanding requirement when it is the last form. | | |
 | UAT-025 | Try zero, checked/unchecked choices, invalid answers and overlong text. Try completing an empty form and the prepared all-unchecked hurdle checklist. | Zero is retained. Unchecked answers stay unchecked. Invalid answers are rejected. Empty completion is rejected except the specifically saved hurdle checklist. | | |
-| UAT-026 | Open a completed assessment, choose Edit and change an answer. Cancel once. Repeat and choose Complete. | Cancel keeps the earlier values. Completing updates the answer and assessment date together. There is no draft, history or reassessment action on a completed record. |
+| UAT-026 | Open a completed assessment, choose Edit and change an answer. Cancel once. Repeat and choose Complete. | Cancel keeps the earlier values. Completing updates the answer and assessment date together. There is no draft, history or reassessment action on a completed record. | | |
 | UAT-027 | Try editing an inactive client’s forms/notes. Inspect the organiser’s older assessment record. | Inactive records are read-only. Older answers are retained without invented questions or automatic replacement. | | |
 
 ## Sessions and schedules
@@ -131,6 +131,8 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-040 | After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Check the booking alert has no Undo. | Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
 
 ## Exercise plans, outcomes and completion
+
+**Compare the session page and the exported PDF in UAT-046 to UAT-048.** With the summary selected and no custom summary, inspect both copies before signing, after only the client signs and after the Trainer completes the session. “Planned exercises” changes to “Exercises completed” only on completion. Repeat with an empty plan. Check that Late / no-show omits the duration and plan, and that correcting attendance restores completed wording. Save a client summary on a separate test session and confirm that both copies keep that text through sign-off. Check that neither includes Personal Notes.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
@@ -169,7 +171,7 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-063 | Create/edit content on the developer website. Cancel once, then save. In another browser, try saving an older edit. Ask a Trainer to check the restricted page. | Valid content saves and remains after refresh. Cancel changes nothing; older or unauthorized edits cannot overwrite it. This does not publish a new public website. | | |
 | UAT-064 | Filter remuneration by end year, end month and status. Open a cycle, expand trainer groups, open a Trainer and go Back twice. Ask Admin and Trainer to check their own access. | The list retains the filters and shows only dates, status and arrows. Counts of completed sessions and the amount toggle appear inside the cycle. Trainer sees their own records only. An Admin without grants cannot see remuneration or rates. | | |
 | UAT-065 | With assistance: Check weekday starts at 06:30, 08:30, 18:00 and 20:30, weekends, no-shows and the 16th-to-15th pay cycle. | Peak rates stop at 08:30 and 20:30; weekends are peak. No-show earns the applicable full rate with no attended minutes. A cycle closes after the 15th; invalid/incomplete future evidence prevents approval. | | |
-| UAT-066 | Complete the last eligible session while the cycle is still open. Approve one trainer. Review the remaining group and confirm Approve All. Repeat with a stale review, a duplicate and a lost response. | Counts match expanded rows. Ready appears immediately. Only the Owner can approve. A stale batch writes nothing. Recovery confirms the original approvals once. Later changes appear separately from approved amounts. |
+| UAT-066 | Complete the last eligible session while the cycle is still open. Approve one trainer. Review the remaining group and confirm Approve All. Repeat with a stale review, a duplicate and a lost response. | Counts match expanded rows. Ready appears immediately. Only the Owner can approve. A stale batch writes nothing. Recovery confirms the original approvals once. Later changes appear separately from approved amounts. | | |
 
 ## Reports, Exercise Library and recordings
 
@@ -283,6 +285,9 @@ Live SES and physical-device acceptance remain unexecuted. Restricted staff acti
 
 | Action | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
+| Open Admin and Trainer permission help, scroll, then tap outside. | The arrow tracks the icon. Dismissing help preserves each checkbox. | | |
+| Open an attached clip with a slow connection as an editor, then read-only. | Available until stays in place while the time loads. Only editors see a bin. Record and Attach never flash. | | |
+| As Trainer, complete one session, mark a second Late / No-show and correct it. | Owner and Admin see three distinctly titled Messages, foreground banners and corresponding opted-in device alerts. Reopening the receipt adds nothing. Correction preserves one debit. | | |
 | Edit Trainer details in both themes, then cancel a navigation prompt. | Surroundings use the selected theme; editor remains readable and the draft/banner stay on cancelled navigation. | | |
 | Leave a page with an error banner, then sign out or let the session expire. | Old banners and late page results do not appear on the destination or authenticator screen; uncertain-operation recovery remains available. | | |
 | Filter every Messages category, including a postponed session and a renewal. | Records stay on one row, date/time values align beneath their heading, column gaps are consistent, renewal Delete appears only inside the popup, and Until appears before Undo with a gap before the message timestamp. Narrow screens scroll within the list. | | |
@@ -359,7 +364,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 | iPad landscape and desktop: collapse and reopen navigation | Full-height narrow rail with centered chevron; page and draft remain mounted; preference survives reload | |
 | Messages with sidebar open and collapsed, including long titles/statuses | Message / Date & Time / Status fit without horizontal scrolling; extra width primarily expands the Message column | |
 | Open message from title, date, status or row whitespace | One detail opens; read styling updates; selection checkbox does not open it | |
-| Session booking changes | Open the message and verify there is no Undo. | | |
+| Session booking changes | Open the message and verify there is no Undo. | |
 | Client/Trainer/Session list rows, including assigned clients and client history where permitted | Tapping name/date/row whitespace opens the same authorized record once; View works by keyboard; embedded actions do not also navigate | |
 
 
