@@ -20,6 +20,9 @@ function Help({ label }) {
     const place = () => {
       // Match the visible icon, which is off-centre inside its padded touch target.
       const rect = target.querySelector('svg').getBoundingClientRect()
+      // A temporarily collapsed viewport cannot establish whether the icon
+      // scrolled away. Recompute placement on the next usable resize.
+      if (innerHeight < rect.height || innerWidth < rect.width) return
       const center = rect.left + rect.width / 2
       if (rect.bottom < 0 || rect.top > innerHeight) return dismiss()
       const { width, height } = panel.getBoundingClientRect()

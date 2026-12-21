@@ -169,8 +169,18 @@ export async function directory(ui) {
   const { id, data, page, click, field, open, tab } = ui
   if (id === 323 || id === 325) {
     await open(id === 323 ? 'trainers/t1' : 'admins/jamie')
-    await tab('Permissions')
-    if (id === 325) await page.locator('.approval-group h3 button').first().click()
+    // Use one input modality from opening the category through dismissing the help.
+    const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+    const activate = target => touch ? target.tap() : target.click()
+    const menu = page.locator('.profile-menu')
+    const toggle = menu.locator('summary')
+    if (await toggle.isVisible()) await activate(toggle)
+    await activate(menu.getByRole('button', { name: 'Permissions', exact: true }))
+    if (id === 325) {
+      const group = page.locator('.approval-group h3 button').first()
+      await activate(group)
+      await expect(group).toHaveAttribute('aria-expanded', 'true')
+    }
     return checkPermissionHelp(page, 'Manage Health Forms', 'read-only', true)
   }
   if (id === 257 || id === 259) {

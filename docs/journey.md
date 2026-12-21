@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 17:12 SGT*
+*Last updated · 21 December 2026, 17:30 SGT*
+
+## Session order, PDF pages and popup regression
+
+*21 December 2026, 17:30 SGT · PR #250*
+
+The [frontend run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50757043523) on `d125aaca` expected descending sessions and the previous progress report page capacity. Check ordering before and after navigation and again after switching to the Trainer. The sharing fixture has six exercises with 25 loads each. Seven loads fit on one branded page. Both native sharing and manual attachment should retain all 24 pages.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50757043640) showed the permission popup disappearing on iPad and an outline on two recording dialogs. A transient one-pixel viewport closed the anchored popup. Preserve its open state through an unusable viewport, then reposition on resize. The test exercises collapse, restoration and outside dismissal. The video fixture now opens Attach through the file picker using the device input method. Keep the original screenshot expectations and comparison thresholds.
 
 ## Staff notification routing and first sign-in
 

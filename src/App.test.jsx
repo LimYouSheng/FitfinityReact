@@ -123,17 +123,28 @@ it('restores list filters after detail navigation and isolates view state when s
   change('Search sessions', 'Amanda')
   rows = screen.getByLabelText('Session list').querySelectorAll('article')
   expect(rows).toHaveLength(5)
-  expect(rows[0]).toHaveTextContent('08/09/2026')
-  expect(rows[1]).toHaveTextContent('20:00–21:00')
-  expect(rows[2]).toHaveTextContent('18:00–19:00')
-  expect(rows[4]).toHaveTextContent('31/08/2026')
+  const expectedOrder = [
+    ['02/09/2026', '18:00–19:00'],
+    ['07/09/2026', '18:00–19:00'],
+    ['07/09/2026', '20:00–21:00'],
+    ['08/09/2026', '18:00–19:00'],
+    ['31/08/2026', '18:00–19:00'],
+  ]
+  function checkOrder(items, order = expectedOrder) {
+    expect(items).toHaveLength(order.length)
+    order.forEach(([date, time], index) => {
+      expect(items[index]).toHaveTextContent(date)
+      expect(items[index]).toHaveTextContent(time)
+    })
+  }
+  checkOrder(rows)
   fireEvent.click(within(rows[0]).getByRole('button', { name: /View session/ }))
   await screen.findByRole('heading', { name: 'Session Overview' })
   click('Back')
   await screen.findByRole('heading', { name: 'Sessions', exact: true })
   expect(screen.getByLabelText('Filter sessions by period')).toHaveValue('all')
   expect(screen.getByLabelText('Search sessions')).toHaveValue('Amanda')
-  expect(screen.getByLabelText('Session list').querySelector('article')).toHaveTextContent('08/09/2026')
+  checkOrder(screen.getByLabelText('Session list').querySelectorAll('article'))
   click('Clients')
   await screen.findByRole('heading', { name: 'Clients' })
   change('Search client', 'Amanda')
@@ -159,9 +170,7 @@ it('restores list filters after detail navigation and isolates view state when s
   change('Filter sessions by period', 'all')
   rows = screen.getByLabelText('Session list').querySelectorAll('article')
   expect(rows).toHaveLength(4)
-  expect(rows[0]).toHaveTextContent('07/09/2026')
-  expect(rows[0]).toHaveTextContent('20:00–21:00')
-  expect(rows[3]).toHaveTextContent('31/08/2026')
+  checkOrder(rows, expectedOrder.filter(([date]) => date !== '08/09/2026'))
   change('Filter sessions by period', 'history')
   expect(screen.getByLabelText('Session list').querySelectorAll('article')).toHaveLength(1)
   expect(screen.getByLabelText('Session list')).toHaveTextContent('31/08/2026')

@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 21 December 2026, 17:12 SGT*
+*Last updated · 21 December 2026, 17:30 SGT*
 
 ## Current work
 
-The [notification follow-up](docs/code-owners/notifications.md#approved-message-policy) builds on [PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250) at `d125aaca`. Check actor receipts, current grants, package assignment, silent session refresh and the **First Sign-in** profile pill. Full GitHub CI, release and verification on opted-in devices remain separate.
+[PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250) includes the [notification policy](docs/code-owners/notifications.md#approved-message-policy) and the fixes for the [previous run](docs/journey.md#session-order-pdf-pages-and-popup-regression). Check actor receipts, current grants, package assignment, silent session refresh and the **First Sign-in** profile pill. Full GitHub CI, release and verification on opted-in devices remain separate.
 
 [PR #249](https://github.com/LimYouSheng/FitfinityReact/pull/249) is live on the developer site at `adc2c6e8`, schema `20261221_0072`. See the [deployment receipt](docs/journey.md#developer-release-of-pr-249). Complete the six follow-up checks below before Client UAT.
 
