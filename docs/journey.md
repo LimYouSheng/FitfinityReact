@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 18:20 SGT*
+*Last updated · 21 December 2026, 20:39 SGT*
+
+## Developer capacity recovery after PR #250
+
+*21 December 2026, 20:39 SGT · Developer only*
+
+[Coordinator 50793461295](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50793461295) reached `resume-inspect` with an available capacity change. An S3 HeadObject command hit its 60-second local process deadline. Lambda capacity was still zero against a prior value of 10. The public index matched the release, while live and ready returned HTTP 500. The database schema was current and the snapshot was available.
+
+[Recovery 50801526723](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50801526723) stopped before any provider stage. The 397,374,392-byte archive contained two copies of the build workspace. The original run remains the recovery input. Offline replay reproduced the original rejection and verified the corrected reader against all 46 frontend files, the saved manifest and the public index. Recheck the private journal, change set and live state through the protected recovery workflow.
 
 ## Progress report screenshot readiness
 

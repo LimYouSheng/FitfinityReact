@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 21 December 2026, 14:55 SGT*
+*Documentation review · 21 December 2026, 20:39 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -218,6 +218,8 @@ Use only for an identified historical operation. Keep these four workflows out o
 | [Manage Test Hosting](../../../.github/workflows/aws-test-hosting.yml) | Use the original hosting `operation_id` and appropriate `mode`. Get `release_run` from the successful release-mode URL for that main SHA, `review_token` from the prepared change set and `resume_run` from the previous hosting receipt's run. Keep `source_transition` false outside its single historical recovery. |
 
 ## Restore an available capacity change
+
+If **Check Coordinator Configuration** fails before the first release stage, check whether the job transferred the claim. If every stage was skipped before any provider call, keep the original producer as the recovery input. Compare its artifact size, expiry and digest with the [archive requirements](index.md#coordinator-archive-contents). Never repack or replace a retained archive. A failure to upload evidence after an early stop can simply mean the job never created the evidence directory.
 
 1. Inspect the failed run's authenticated release archive, private journal and CloudFormation change set. Confirm a verified paused rollout, pending resume and latest phase `resume-inspect` with `CREATE_COMPLETE`, `AVAILABLE`, stable stack and no execution or finalization intent. Compare original stack and change set IDs, zero capacity, prior positive capacity, alias, review expiry, unchanged template except concurrency and current scan and catalog freshness. Stop for conflicting evidence or an expired scan or waiver. If the original execution review or catalog has expired, use a new protected manual recovery. Leave the old run unapproved.
 2. Identify the latest failed manual coordinator that owns the release. Compare its run ID, attempt and commit with the retained recovery context and journal. For a failed capacity recovery, use that latest owner in `recovery_run`, even when an earlier job installed the application. For the developer hold after [50422899168](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50422899168), use `50422899168` while it still owns the claim. Leave `continuation_run` and other run IDs empty. The two-ID procedure applies to interrupted frontend uploads.

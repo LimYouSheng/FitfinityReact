@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 21 December 2026, 17:07 SGT*
+*Documentation review · 21 December 2026, 20:39 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -772,6 +772,12 @@ Use one protected coordinator after eligibility. Preserve scoped roles, source v
 Observe schema, pause and drain, confirm backup, upgrade when required, deploy, verify installed state, restore capacity, check health, finalize maintenance and confirm temporary worker removal. Save intent before a mutation and its result before advancing. Resume from retained intent and observed state. Final verification checks the installed template, serving alias, version, image and frontend manifest even if an executed change set is no longer available. Distinguish an approval hold, a failed deployment and a failed verification.
 
 Exercise both current-schema and migration-required paths, stale workers, consumed change sets, interrupted execution, verification-only recovery, foreign evidence and failed cleanup. A successful release covers only the path it used. Check live session settings, sender and delivery configuration separately. Historical settings from November do not establish today's configuration.
+
+### Coordinator archive contents
+
+The build uses temporary storage outside the release evidence directory. Preparation keeps the verified `dist-api-test` site. Rollout moves that directory into the retained rollout evidence. Never upload the checkout, test snapshots or dependency link as recovery inputs.
+
+Require the exact producer, artifact ID, unexpired status, byte count and GitHub SHA-256 digest before reading the site. The normal archive limit is 256 MiB. Older coordinators archived the same workspace twice. Only those archives can use up to 512 MiB in transit. Their prepared and rollout inventories must match by relative path, uncompressed size and CRC. After subtracting the redundant prepared entries’ compressed payload, the archive must still fit 256 MiB. This layout check grants no deployment authority. The existing path checks, 20 MiB per file, 256 MiB total extracted site limit, manifest and live release checks still apply.
 
 ### Coordinator continuation after applied resumption
 

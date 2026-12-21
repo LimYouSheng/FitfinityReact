@@ -1,7 +1,7 @@
 """Execute sequential release stages using the existing guarded operation owners."""
 
 import json
-import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -22,6 +22,15 @@ from schema_probe_operator import aws as worker_aws
 from schema_probe_plan import prepare_review
 from schema_upgrade_execution import execute as upgrade_execute
 from schema_upgrade_plan import prepare as prepare_upgrade
+
+
+def prepare_frontend(repo, destination, report_data, source):
+    """Retain the verified site only. The checkout and dependency link stay outside evidence."""
+    with tempfile.TemporaryDirectory(dir=destination.parents[2]) as scratch:
+        site, manifest = build(repo, Path(scratch) / "build", report_data, source)
+        destination.mkdir(mode=0o700)
+        site.rename(destination / "dist-api-test")
+        return manifest
 
 
 class Stages:
@@ -90,8 +99,9 @@ class Stages:
             value = report(self.repo, source)
             value.update(profile=self.profile, profile_sha256=fingerprint(self.profile))
             if stage == "prepare":
-                _, manifest = build(self.repo, self.frontend, value, source)
-                value["frontend_manifest"] = manifest
+                value["frontend_manifest"] = prepare_frontend(
+                    self.repo, self.frontend, value, source
+                )
             else:
                 value = document(record, "prepare", "release-readiness.json")
             save_document("release-readiness.json", value)
@@ -236,7 +246,7 @@ class Stages:
         if stage == "rollout" and self.evidence is None:
             self.artifacts.mkdir(mode=0o700)
             (self.artifacts / "frontend").mkdir()
-            shutil.copytree(self.frontend, self.artifacts / "frontend/release-frontend")
+            self.frontend.rename(self.artifacts / "frontend/release-frontend")
             (self.artifacts / "image").mkdir()
             image = document(record, "image", "fitfinity-image-candidate.json")
             (self.artifacts / "image/fitfinity-image-candidate.json").write_text(json.dumps(image))
