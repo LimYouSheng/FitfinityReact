@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 15:21 SGT*
+*Last updated · 21 December 2026, 15:31 SGT*
+
+## Approved exports and developer reminder check
+
+*21 December 2026, 15:31 SGT · Local branch after PR 249*
+
+The user approved the matching white PDFs and related changes. The two new progress PDF tests raised discovery to 2,123 cases in 203 files. The old check rejected the new inventory. The updated check accepts the discovered inventory and rejects the previous count. All 240 preflight and quality checks passed, along with 66 isolated database and delivery tests. The demo and API builds passed PWA verification. Full GitHub CI remains separate.
+
+The user reported receiving a day-before reminder as a client. Developer readback showed the one-minute rule enabled, its email worker active, API version 30 with transactional email enabled and SES in sandbox. This confirms the existing reminder flow for that recipient. Verify the revised email layout after rollout.
 
 ## Shared client PDF layout
 

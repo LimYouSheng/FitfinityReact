@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 15:21 SGT*
+*Documentation review · 21 December 2026, 15:31 SGT*
 
 ## Current work
 
@@ -9,7 +9,7 @@
 ### Next release
 
 - The main Clients list omits row badges. Status filters, Assigned Clients and profile indicators remain available.
-- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. Review the matching progress and session summary PDFs, numbered MP4 files, health-form fields and branded email previews. Verify actual receipt independently.
+- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. The local branch includes the approved white progress and session summary PDFs, numbered MP4 files, visible fillable health-form fields and branded emails. Confirm on physical devices after rollout.
 - Confirm silent refresh on physical devices when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.
 - Verify duration and seeking in the prepared media and the shared file. Test old and new clips separately. The reported Android bar starts full. The iPad played a clip after reopening the app but showed an invalid remaining time. Test native playback on both devices and check the original and prepared timelines before attributing either symptom to a codec. Android WhatsApp rejected an MP4 while WebM opened. The iPad failed to play WebM. Compare the downloaded ZIP copy, shared attachment and original for the same synthetic recording.
 
@@ -28,7 +28,7 @@ The coordinator [verified resume and cleanup](docs/deployment/workflows/manual.m
 - [ ] **3. Verify the existing 20 push events remain enabled.** Compare the before and after policy with the [approved event and role map](docs/code-owners/notifications.md#device-alerts). Confirm the global switch, each original event and its recipients. Expect 21 events including the new Owner event. After the attendance release, [enable and verify the three attendance alerts](docs/deployment/workflows/index.md#attendance-alerts) for Owner and Admin separately. With all grants present the registry has 24 events. A count alone cannot prove role scope or delivery. Investigate differences before changing anything else.
 - [ ] **4. Test popups and the keyboard on a physical iPad.** Follow the [popup walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both orientations. Switch fields with the keyboard open, use dates and dropdowns, scroll and tap the shade. Confirm drafts survive and only the intended close action prompts Leave or Stay.
 - [ ] **5. Test recording and PDF sharing on physical devices.** Follow [recording checks](docs/runbook.md#recording-save-and-playback-checks) and [UAT-051](docs/uat/owner.md#exercise-plans-outcomes-and-completion). Record a 55-second iPhone clip as Trainer. Confirm the green tick, immediate playback and Owner playback on iPad. Check authorized Admin access. Receive the PDF and three clips together, open the PDF and play every clip.
-- [ ] **6. Complete Developer UAT before Client UAT.** Record the build, device and results in the [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) worksheets. Include permissions after migration, both themes, [LIVE-01 through LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), real SES reminders, account recovery, cross-device refresh, [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), rotation, first-session validity from **Available from**, signing, grouped Undo and pay reconciliation.
+- [ ] **6. Complete Developer UAT before Client UAT.** Record the build, device and results in the [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) worksheets. Include permissions after migration, both themes, [LIVE-01 through LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), the updated SES reminder layout, account recovery, cross-device refresh, [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), rotation, first-session validity from **Available from**, signing, grouped Undo and pay reconciliation.
 
 ## Remaining work
 
