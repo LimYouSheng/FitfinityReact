@@ -153,7 +153,10 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   expect(persisted.caches.some(path => path.startsWith('/auth/') || path === '/me' || path.startsWith('/api/'))).toBe(false)
   staffApi.state.unavailable = true
   await page.reload()
-  await expect(page.getByText('Waiting for content…', { exact: true })).toBeVisible()
+  const outage = page.getByRole('status').filter({ has: page.getByRole('heading', { name: 'Temporarily unavailable', exact: true }) })
+  await expect(outage).toBeVisible()
+  await expect(outage).toContainText('We’ll reconnect automatically.')
+  await expect(page.getByText('Waiting for content…', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Amanda Lim', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Demo password:', { exact: false })).toHaveCount(0)
   staffApi.state.unavailable = false

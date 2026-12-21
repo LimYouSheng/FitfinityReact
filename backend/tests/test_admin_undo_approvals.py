@@ -13,6 +13,7 @@ from tests.test_admin_domain_approvals import enable, set_blocked
 from tests.test_package_actions import future as future
 from tests.test_session_summaries_api import review, save
 from tests.test_session_undo_api import assert_retired, change_booking, undo
+from tests.test_session_undo_api import future_booking as future_booking
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database

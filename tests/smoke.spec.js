@@ -1066,7 +1066,8 @@ test('video attaches after planning and remains available for read-only playback
   await expect(videos.getByRole('checkbox')).not.toBeChecked()
   await exportDialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await clickNav(page, 'Messages')
-  await expect(page.getByText('Exercise video saved: Amanda Lim').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Session acknowledgement saved: Amanda Lim', exact: true })).toBeVisible()
+  await expect(page.getByText('Exercise video saved: Amanda Lim', { exact: true })).toHaveCount(0)
 })
 
 test('only one section edits at a time and navigation warns before discarding it', async ({ page }) => {
@@ -1658,8 +1659,19 @@ test('Sessions removes row status and keeps one compact View column', async ({ p
   await expect(action.locator('.status-badge')).toHaveCount(0)
   await expect(view).toBeVisible()
   await expect(page.getByLabel('Session list').getByText('Status / View', { exact: true })).toHaveCount(0)
-  const columns = await action.locator('..').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)
-  expect(columns).toBe(3)
+  const row = action.locator('..')
+  const columns = await row.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)
+  const [client, date, arrow] = await Promise.all([row.locator('.session-client-cell'), row.locator('.session-date-cell'), action].map(cell => cell.boundingBox()))
+  if (page.viewportSize().width <= 550) {
+    expect(columns).toBe(2)
+    expect(client.y + client.height).toBeLessThanOrEqual(date.y)
+    expect(client.x).toBeCloseTo(date.x)
+    expect(client.width).toBeCloseTo(date.width)
+  } else {
+    expect(columns).toBe(3)
+    expect(date.x + date.width).toBeLessThanOrEqual(client.x)
+  }
+  expect(client.x + client.width).toBeLessThanOrEqual(arrow.x)
 })
 
 test('Session Details follows the approved internal section order', async ({ page }) => {

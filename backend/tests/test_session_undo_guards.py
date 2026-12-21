@@ -8,6 +8,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.models.session_mutations import MutationSession, SessionMutation, SessionMutationUndo
 from tests.test_session_undo_api import change_booking
+from tests.test_session_undo_api import future_booking as future_booking
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database

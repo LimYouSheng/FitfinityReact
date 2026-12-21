@@ -8,11 +8,13 @@ from sqlalchemy import func, select
 from app.models.api import SessionSummaryReceipt
 from app.models.session_mutations import SessionMutation, SessionMutationUndo
 from app.models.training import CreditDebit, ExercisePlanDetail, ExercisePlanItem, TrainingSession
+from tests import test_session_postponement_api
 from tests.test_session_media_api import recording as recording
 from tests.test_session_summaries_api import review, save
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
+future_booking = test_session_postponement_api.future
 
 
 def change_booking(api, graph, domain_db):

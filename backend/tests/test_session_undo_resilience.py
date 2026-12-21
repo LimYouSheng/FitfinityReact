@@ -11,6 +11,7 @@ from app.persistence import acknowledge
 from tests.test_package_actions import future as future
 from tests.test_session_changes_api import trainer_api as trainer_api
 from tests.test_session_undo_api import assert_retired
+from tests.test_session_undo_api import future_booking as future_booking
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database

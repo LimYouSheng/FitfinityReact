@@ -146,7 +146,7 @@ export async function expectBackgroundReadFailure(page) {
 export async function recoverPortalOnReturn(page) {
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
-  await expect(page.getByRole('heading', { name: 'Service temporarily unavailable', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /^(Temporarily unavailable|Maintenance in progress)$/, exact: true })).toHaveCount(0)
 }
 
 /** Use the assigned trainer identity and real UI before reviewing completion. */

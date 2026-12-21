@@ -323,7 +323,7 @@ it.each(['different Owner', 'lost Owner role', 'expired session'])('discards Adm
   state.user = transition === 'different Owner' ? { ...original, id: directoryId(99) } : transition === 'lost Owner role' ? { ...original, role: 'admin' } : null
   state.unavailable = false
   await act(async () => { fireEvent.focus(window) })
-  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Service temporarily unavailable' })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('heading', { name: /^(Temporarily unavailable|Maintenance in progress)$/ })).not.toBeInTheDocument())
   if (transition === 'different Owner') {
     await act(async () => { location.hash = 'owner-profile/create-admin' })
     expect(await screen.findByLabelText('Staff name')).toHaveValue('')
