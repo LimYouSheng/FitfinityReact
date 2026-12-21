@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 15:55 SGT*
+*Documentation review · 21 December 2026, 16:33 SGT*
 
 ## Current work
+
+[PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250) is the source baseline at `d125aaca`. The separate documentation branch reconciles [current delivery](docs/code-owners/notifications.md#current-messages-audience) and the [proposed policy](docs/code-owners/notifications.md#message-policy-for-review). Review purchases by actor, matching client alerts for Owner and Admin, and Trainer management pushes before implementation. The proposed rules require API, demo, tests and delivery configuration changes. Keep the current rollout checks separate.
 
 [PR #249](https://github.com/LimYouSheng/FitfinityReact/pull/249) is live on the developer site at `adc2c6e8`, schema `20261221_0072`. See the [deployment receipt](docs/journey.md#developer-release-of-pr-249). Complete the six follow-up checks below before Client UAT.
 

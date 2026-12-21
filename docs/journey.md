@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 16:00 SGT*
+*Last updated · 21 December 2026, 16:34 SGT*
+
+## Message recipients and purchase actors
+
+*21 December 2026, 16:34 SGT · Documentation review based on PR #250 at `d125aaca`*
+
+The [notification audit](code-owners/notifications.md#verified-routing-differences) distinguishes API behaviour, demo behaviour and proposed changes. Personal Notes uses the outcome operation. The [purchase matrix](code-owners/notifications.md#package-purchases-by-actor) separates the staff member who added each package from its assigned Trainer. The proposed client policy matches Admin and Owner audiences. Trainer management pushes remain subject to review.
+
+The 82 POST routes matched the contract. Documentation checks covered the six purchase scenarios, changed links, table shapes and whitespace. No delivery settings, application code, PR or deployed resources changed.
 
 ## Session ordering and client summary wording
 

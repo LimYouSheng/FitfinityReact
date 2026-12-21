@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 21 December 2026, 15:55 SGT*
+*Documentation review · 21 December 2026, 16:33 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -133,7 +133,7 @@ Use the latest visible nonempty plan for that client on a strictly earlier train
 
 ## Plan and notes
 
-Batch plan changes and versioned corrections. Preserve per-result history. A retained row requires an exercise name. After confirmation the user can save an empty list to clear a previously saved plan without consuming credit or erasing earlier result and media evidence. Send empty strings for missing weight, reps, rounds and rest, plus an empty details list when appropriate. Personal Notes retains measurements and stays out of the client summary. Summary saves do not rewrite exercise rows.
+Batch plan changes and versioned corrections. Preserve per-result history. A retained row requires an exercise name. After confirmation the user can save an empty list to clear a previously saved plan without consuming credit or erasing earlier result and media evidence. Send empty strings for missing weight, reps, rounds and rest, plus an empty details list when appropriate. The Personal Notes editor calls the outcome endpoint with staff comments and existing measurements. It preserves those measurements, excludes the comments from the client summary and sends no inbox Message. Saving a plan writes session history and a receipt. The [proposed Trainer-only Message](../code-owners/notifications.md#message-policy-for-review) is separate from that API behaviour. Summary saves do not rewrite exercise rows.
 
 **Browser operations**
 
