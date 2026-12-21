@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 15:31 SGT*
+*Documentation review · 21 December 2026, 15:55 SGT*
 
 ## Current work
 
@@ -8,6 +8,7 @@
 
 ### Next release
 
+- All periods keeps Open first, then unfinished sessions earliest first and closed sessions latest first. The session page and PDF distinguish plans, completions and no-shows. Check the [export rules](docs/api-contract/reporting-and-operations.md#session-export) when testing corrections and saved summaries.
 - The main Clients list omits row badges. Status filters, Assigned Clients and profile indicators remain available.
 - Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. The local branch includes the approved white progress and session summary PDFs, numbered MP4 files, visible fillable health-form fields and branded emails. Confirm on physical devices after rollout.
 - Confirm silent refresh on physical devices when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.

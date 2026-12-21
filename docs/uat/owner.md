@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 21 December 2026, 14:20 SGT*
+*Documentation review · 21 December 2026, 15:59 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -131,6 +131,8 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-040 | After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Check the booking alert has no Undo. | Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
 
 ## Exercise plans, outcomes and completion
+
+**Compare the session page and the exported PDF in UAT-046 to UAT-048.** With the summary selected and no custom summary, inspect both copies before signing, after only the client signs and after the Trainer completes the session. “Planned exercises” changes to “Exercises completed” only on completion. Repeat with an empty plan. Check that Late / no-show omits the duration and plan, and that correcting attendance restores completed wording. Save a client summary on a separate test session and confirm that both copies keep that text through sign-off. Check that neither includes Personal Notes.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |

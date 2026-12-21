@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { automaticClientSummary } from './sessionSummary.js'
 import { sessionSummaryPages } from './sessionExport.jsx'
 
 describe('session summary export', () => {
@@ -6,6 +7,18 @@ describe('session summary export', () => {
     const client = { name: '陈 & Amanda', package: { id: 'purchase', name: '12 Sessions', total: 12, startDate: '2026-08-01', endDate: '2026-10-29' } }
     const session = { date: '2026-09-02', from: '18:00', to: '19:00', sessionNumber: 6, packageId: 'purchase', packageTotal: 999 }
     const videos = [{ name: 'Romanian Deadlift', weight: '40 kg', reps: '8', rounds: '2', rest: '60 sec' }]
+    const automaticPage = (status, method) => {
+      const booking = { ...session, status, exercisePlan: videos, acknowledgement: { method } }
+      const summary = automaticClientSummary(booking, { durationMinutes: 60 })
+      return sessionSummaryPages({ client, session: booking, summary, videos: [] })[0].svg
+    }
+    const plan = automaticPage('planned')
+    expect(plan).toContain('Planned exercises (1).')
+    expect(plan).not.toContain('Exercises completed')
+    expect(automaticPage('completed', 'signature')).toContain('Exercises completed (1).')
+    const absent = automaticPage('completed', 'late_no_show')
+    expect(absent).toContain('Late / no-show. No exercises recorded as completed.')
+    expect(absent).not.toMatch(/Romanian Deadlift|Session duration/)
     const [first] = sessionSummaryPages({ client, session, summary: 'Strong session.', videos })
     for (const phrase of ['Session 6 of 12', 'Session notes', 'Strong session.', 'Recorded exercises',
       'Romanian Deadlift', 'No.', '40 kg', '60 sec', '1 Aug 2026 – 29 Oct 2026', 'Time (SGT)']) {

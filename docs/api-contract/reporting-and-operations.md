@@ -1,6 +1,6 @@
 # Reporting and operations
 
-*Documentation review · 21 December 2026, 14:55 SGT*
+*Documentation review · 21 December 2026, 15:55 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -16,7 +16,7 @@ Choose a workflow to see its rules and routes together. Select a method and path
 
 For session export, `videoIds` identifies exercise rows. The report review and authorization return PDF inputs, never recording bytes. Owner and assigned Trainer preparation can start in the dialog. Admin requests that include recordings send the positive session version in `recordingVersion`. The review verifies that version, includes it in the frozen inputs and returns `directRecordingShare` for the current Admin. Opening the dialog calls only review. An Admin requires **Manage Sessions and Schedules** for PDF and recording sharing. When disabled, hide sharing and deny the request. Review of a stale version returns 409. Prior requests without the version still cover captions alone. The authorization response and recovery use the frozen inputs, independent of the current direct-access flag. For each selected recording the browser uses the existing recording review, compares the session version, binds the asset ID to the read lease, verifies type, size and SHA-256 and performs the post-download ID and version check. The session-scoped `loadVideo` export result contains the blob and its expiry. Ordinary playback continues to return a blob or null. After verification, the browser builds one separate indexed MP4 per selected recording, with H.264 video and AAC for any audio. The ZIP and native share use the same prepared files. Stored originals and their checksums remain unchanged. Native sharing and external delivery are outside the HTTP contract. See [recording playback](sessions-and-media.md#recording-playback) for the lease and its final check.
 
-The automatic summary uses the latest acknowledgement. Late / no-show excludes planned exercises and duration. Correcting attendance restores the normal summary. An explicitly saved client summary takes precedence.
+When the caller includes the summary, use the saved client summary if present. Otherwise the review and PDF use the same automatic text as the session page. Before completion, show “Planned exercises (N).” or “No exercises planned.” After completion, show “Exercises completed (N).” or “No exercises recorded as completed.” Use the booked duration in both cases. If the latest acknowledgement is Late / no-show, show only “Late / no-show. No exercises recorded as completed.” A correction restores the completed wording. Never include private notes.
 
 <!-- routes report-sharing/review report-sharing report-sharing/requests -->
 <!-- operations session-export -->

@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 15:31 SGT*
+*Last updated · 21 December 2026, 16:00 SGT*
+
+## Session ordering and client summary wording
+
+*21 December 2026, 16:00 SGT · Local branch after PR 249*
+
+The old All list put the newest dates first and the automatic summary called a plan completed before sign-off. Regression tests reproduced both problems. The demo and PostgreSQL now order the filtered list before pagination. The session page, PDF and report review use completion and the latest attendance evidence. Saved client summaries retain priority.
+
+Focused checks passed for 56 frontend cases, 94 distinct backend cases, 12 browser cases and 51 visual cases. The recording suite passed with its isolated storage service running. The tablet fixture returned a 404 during a concurrent API build. The same navigation case passed on all three browser profiles after the build finished. Review of 192 renders identified 102 summary wording updates. Both PWA builds, lint, code health and API reference checks passed. GitHub CI and the physical walkthrough remain open.
 
 ## Approved exports and developer reminder check
 

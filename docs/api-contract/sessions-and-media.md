@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 21 December 2026, 14:55 SGT*
+*Documentation review · 21 December 2026, 15:55 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -15,6 +15,8 @@ Choose a workflow to see its rules and routes together. Select a method and path
 ## Calendar and session details
 
 Use calendar and session reads for lists and individual bookings. Client labels follow the [directory rules](clients-and-packages.md#client-activity-and-attendance). Use the dedicated detail, client and attribution routes for the selected session.
+
+Apply filters before pagination and use the session ID to break date and time ties. Keep eligible undated Open sessions first even with date filters. Upcoming orders by ascending date and start time. History orders by descending date and start time, including overdue unfinished sessions. All puts unfinished sessions (`scheduled` and `planned`) in ascending order before completed sessions (including Late / no-show) and legacy cancellations in descending order.
 
 Direct and preloaded session details include `trainer.onboardingPending` only when the active assigned Trainer still needs to sign in for the first time or supply initial availability. Calendar and list labels omit this flag. The detail view combines it with `client.intakePending` for one display badge. Neither flag grants or revokes signing rights. The server checks booking time, role, assignment and lifecycle independently.
 

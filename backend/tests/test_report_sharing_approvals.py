@@ -74,6 +74,7 @@ def test_report_permission_is_live_and_has_no_delivery_effect(
     if outcome == "approved":
         frozen = recovered.json()["inputs"]
         assert frozen["summary"].startswith("Session duration: 60 minutes")
+        assert "No exercises planned." in frozen["summary"]
         assert "acknowledgementHistory" not in frozen
         assert "trainerComments" not in frozen
         assert (
@@ -138,6 +139,19 @@ def test_progress_sharing_uses_the_session_permission_and_rechecks_signed_measur
 
     identities[1]("owner")
     identity, plan_id = setup_plan(api, graph)
+
+    def summary():
+        reviewed = api.post(
+            "/api/report-sharing/review",
+            headers={"Idempotency-Key": str(uuid4())},
+            json=selection(graph),
+        )
+        assert reviewed.status_code == 200, reviewed.text
+        return reviewed.json()["inputs"]["summary"]
+
+    before = summary()
+    assert "Planned exercises (1)." in before
+    assert "completed" not in before
     assert (
         outcome_save(
             api, identity, outcome_review(api, identity), [measurement(plan_id)]
@@ -155,6 +169,7 @@ def test_progress_sharing_uses_the_session_permission_and_rechecks_signed_measur
             signer_name="Client One",
             strokes=STROKES,
         )
+    assert summary() == before.replace("Planned exercises", "Exercises completed")
     _, use = identities
     use("admin")
     body = {

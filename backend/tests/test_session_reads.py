@@ -441,6 +441,7 @@ def test_session_pages_filter_before_pagination_and_keep_complete_minimal_labels
     from app.models.people import Client
     from app.persistence import add_purchase
     from tests.domain_fixtures import purchase_parts
+    from tests.test_open_sessions import make_open
 
     for index in range(5):
         with domain_db.transaction() as session:
@@ -468,7 +469,7 @@ def test_session_pages_filter_before_pagination_and_keep_complete_minimal_labels
     assert len(b["value"]["sessions"]) == 2
     rows = a["value"]["sessions"] + b["value"]["sessions"]
     assert len({row["id"] for row in rows}) == 12
-    assert [row["date"] for row in rows] == sorted([row["date"] for row in rows], reverse=True)
+    assert [row["date"] for row in rows] == sorted(row["date"] for row in rows)
     for envelope in [a, b]:
         assert envelope["identity"]["user"]["id"] == str(graph["owner_id"])
         assert {c["id"] for c in envelope["value"]["clients"]} == {
@@ -482,6 +483,31 @@ def test_session_pages_filter_before_pagination_and_keep_complete_minimal_labels
         ).status_code
         == 422
     )
+
+    # Finish the two oldest bookings and postpone the last. The order must
+    # apply across page boundaries, even for a filtered, prepared page.
+    with domain_db.transaction() as session:
+        for key in ("session_id", "second_session_id"):
+            booking = session.get(TrainingSession, graph[key])
+            acknowledge(
+                session, booking.id, booking.version, graph["owner_id"], method="late_no_show"
+            )
+        make_open(session, bookings[1].id)
+    filters = {"period": "all", "query": "Client One", "prepare": True}
+    ordered = []
+    for number in (1, 2):
+        page = api.get("/api/portal/sessions", params={**filters, "page": number})
+        assert page.status_code == 200, page.text
+        ordered.extend(page.json()["value"]["sessions"])
+    expected = [rows[-1], *rows[2:-1], rows[1], rows[0]]
+    assert [row["id"] for row in ordered] == [row["id"] for row in expected]
+    assert ordered[0]["scheduleState"] == "open"
+    assert [row["status"] for row in ordered[10:]] == ["completed", "completed"]
+    filtered = api.get(
+        "/api/portal/sessions",
+        params={**filters, "start": rows[2]["date"], "end": rows[4]["date"]},
+    ).json()["value"]["sessions"]
+    assert [row["id"] for row in filtered] == [row["id"] for row in ordered[:4]]
 
 
 def test_session_page_retains_role_scope_and_requires_binding(

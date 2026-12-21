@@ -1303,7 +1303,7 @@ test('trainer no-show completes without client signature and correction preserve
   expect(saved.packageCreditTransactions.filter(item => item.sessionId === 's1')).toHaveLength(1)
 })
 
-test('Sessions defaults to Upcoming and All stays newest-first after detail Back for both roles', async ({ page, isMobile }) => {
+test('Sessions defaults to Upcoming and All keeps unfinished first after detail Back for both roles', async ({ page, isMobile }) => {
   for (const user of ['u-owner', 'u-marcus']) {
     if (user === 'u-marcus') await selectDemoIdentity(page, user)
     await clickNav(page, 'Sessions')
@@ -1322,8 +1322,8 @@ test('Sessions defaults to Upcoming and All stays newest-first after detail Back
     await period.selectOption('all')
     await expect(rows).toHaveCount(10)
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText([
-      '02/11/2026', '26/10/2026', '19/10/2026', '12/10/2026', '05/10/2026',
-      '28/09/2026', '21/09/2026', '14/09/2026', '02/09/2026', '31/08/2026',
+      '02/09/2026', '14/09/2026', '21/09/2026', '28/09/2026', '05/10/2026',
+      '12/10/2026', '19/10/2026', '26/10/2026', '02/11/2026', '31/08/2026',
     ])
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     await expect(rows.locator('.session-date-cell .compact-primary')).toHaveText(['24/08/2026', '17/08/2026'])

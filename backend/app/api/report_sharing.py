@@ -61,9 +61,9 @@ class ReportReview(Contract):
 
 
 def automatic_summary(detail):
+    """Match the client-facing fallback without including private trainer comments."""
     if detail.acknowledgementHistory and detail.acknowledgementHistory[-1].method == "late_no_show":
         return "Late / no-show. No exercises recorded as completed."
-    """Match the existing client-facing fallback without including private trainer comments."""
     booking = detail.session
     duration = 0
     if booking.startsAt and booking.endsAt:
@@ -72,9 +72,12 @@ def automatic_summary(detail):
             return int(value[:2]) * 60 + int(value[3:])
 
         duration = max(0, minutes(booking.endsAt) - minutes(booking.startsAt))
+    completed = booking.status == "completed"
+    heading = "Exercises completed" if completed else "Planned exercises"
+    empty = "No exercises recorded as completed." if completed else "No exercises planned."
     lines = [
         f"Session duration: {duration} minutes",
-        f"Exercises completed ({len(detail.exercisePlan)}).",
+        f"{heading} ({len(detail.exercisePlan)})." if detail.exercisePlan else empty,
     ]
     for item in detail.exercisePlan:
         values = [

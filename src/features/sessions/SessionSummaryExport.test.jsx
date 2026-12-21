@@ -9,11 +9,16 @@ import SessionSummaryExport from './SessionSummaryExport.jsx'
 import { automaticClientSummary } from './sessionSummary.js'
 
 it('keeps planned exercises out of a no-show summary and restores the attended summary on correction', () => {
-  const session = { acknowledgement: { method: 'late_no_show' }, exercisePlan: [{ name: 'Squat', reps: '8' }] }
+  const session = { status: 'planned', exercisePlan: [{ name: 'Squat', reps: '8' }] }
   const outcome = { durationMinutes: 60 }
+  const before = automaticClientSummary(session, outcome)
+  expect(before).toContain('Planned exercises (1).')
+  expect(before).not.toContain('completed')
+  session.status = 'completed'
+  session.acknowledgement = { method: 'late_no_show' }
   expect(automaticClientSummary(session, outcome)).toBe('Late / no-show. No exercises recorded as completed.')
   session.acknowledgement.method = 'signature'
-  expect(automaticClientSummary(session, outcome)).toContain('Squat')
+  expect(automaticClientSummary(session, outcome)).toBe(before.replace('Planned exercises', 'Exercises completed'))
 })
 
 vi.mock('./portableVideo.js', () => ({ portableVideo: vi.fn(async blob => new Blob([blob], { type: 'video/mp4' })) }))

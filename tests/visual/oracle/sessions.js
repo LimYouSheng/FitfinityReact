@@ -18,7 +18,7 @@ export async function session({ id, page, time, open, click, button, session }) 
     }, { exerciseId: recording.id, expiresAt: recording.video.expiresAt })
   }
   await open('sessions/s1')
-  if (id === 62) return
+  if (id === 62) return expect(page.locator('.client-summary-copy')).toContainText('Planned exercises (1).')
   if (id === 63) {
     await click('Postpone')
     await expect(page.getByRole('dialog', { name: 'Postpone this session?' })).toBeVisible()
@@ -132,6 +132,7 @@ export async function signing({ id, page, session, open, click, button, field, t
     await expect(summary).toHaveText('Late / no-show. No exercises recorded as completed.')
     await expect(page.getByText(followUp, { exact: true })).toBeVisible()
   }
+  if (!absent) await expect(summary).toContainText('Exercises completed (1).')
   if (id === 218 || id === 219) return
   await click('Dismiss notification')
   await dismissInboxAlert(page)
@@ -144,6 +145,7 @@ export async function signing({ id, page, session, open, click, button, field, t
     await click('Save Signature')
     await expect(status).toHaveText('Completed')
     await expect(summary).toContainText('Session duration: 60 minutes')
+    await expect(summary).toContainText('No exercises recorded as completed.')
     await expect(page.getByText(followUp, { exact: true })).toBeVisible()
     await click('Dismiss notification')
     await dismissInboxAlert(page)
