@@ -33,7 +33,7 @@ function ReportPage({ exercise, clientLines, nameLines, chartTop, tableTop, offs
   const summaryTop = chartTop - 42
   return <svg xmlns="http://www.w3.org/2000/svg" width={PAGE.width} height={PAGE.height} viewBox={`0 0 ${PAGE.width} ${PAGE.height}`} fontFamily={PROGRESS_FONT}>
     <rect width={PAGE.width} height={PAGE.height} fill="#050509" />
-    <text x="48" y="55" fill="#cfd5ff" fontSize="18" fontWeight="800">FITFINITY / STRENGTH PROGRESS</text>
+    <text x="48" y="55" fill="#cfd5ff" fontSize="18" fontWeight="800">OneFitfinity · Strength Progress</text>
     {clientLines.map((line, index) => <text key={index} x="48" y={104 + index * 40} fill="#f7f7f8" fontSize="32" fontWeight="800">{line}</text>)}
     <text x="48" y={headerTop + 4} fill="#a9b2c2" fontSize="14">{formatTimestamp(at, timeZone)}</text>
     <rect x="32" y={headerTop + 28} width="936" height={tableTop - headerTop - 80} rx="12" fill="#111319" stroke="#2b2e37" />

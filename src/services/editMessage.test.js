@@ -62,11 +62,11 @@ describe('saved edit messages', () => {
     await prepareSessionSignatures('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture });
     await sessionService.acknowledge('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture }, acknowledgementActor())
 
-    const messages = mockDb.read().messages.filter(message => message.sessionId === 's1' && message.kind === 'saved_edit')
+    const messages = mockDb.read().messages.filter(message => message.sessionId === 's1' && ['saved_edit', 'session_completed'].includes(message.kind))
     expect(messages.map(message => message.title)).toEqual(expect.arrayContaining([
       'Session details saved: Amanda Lim',
       'Exercise plan saved: Amanda Lim',
-      'Session acknowledgement saved: Amanda Lim',
+      'Session completed · Amanda Lim',
     ]))
     expect(messages.some(message => /outcome|client-facing summary/i.test(message.title))).toBe(false)
     expect(messages.every(message => message.clientId === 'c1' && message.recipientTrainerId === 't1')).toBe(true)

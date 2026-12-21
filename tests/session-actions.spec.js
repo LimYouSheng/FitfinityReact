@@ -145,7 +145,7 @@ for (const method of ['signature', 'late_no_show']) test(`session actions: ${met
   const completed = await read(page)
   expect(completed.clients.find(item => item.id === 'c1').package.used).toBe(1)
   await messages(page)
-  const title = 'Session acknowledgement saved: Postpone Client'
+  const title = method === 'signature' ? 'Session completed · Postpone Client' : 'Late / No-show · Postpone Client'
   await expect(page.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   await activate(page.getByRole('button', { name: `Open ${title}`, exact: true }), isMobile)
   await expect(page.getByRole('dialog', { name: title, exact: true }).getByRole('button', { name: /^Undo / })).toHaveCount(0)
@@ -172,7 +172,8 @@ for (const method of ['signature', 'late_no_show']) test(`session actions: ${met
     expect(corrected.sessions[0].acknowledgementHistory[0]).toEqual(completed.sessions[0].acknowledgement)
     expect(corrected.packageCreditTransactions).toEqual(completed.packageCreditTransactions)
     await messages(page)
-    await expect(page.getByRole('button', { name: `Open ${title}`, exact: true })).toHaveCount(2)
+    await expect(page.getByRole('button', { name: `Open ${title}`, exact: true })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Open Attendance corrected · Postpone Client', exact: true })).toHaveCount(1)
     await expect(page.getByRole('button', { name: /^Undo / })).toHaveCount(0)
     await page.reload(); await waitForPortal(page)
     await expect(page.getByRole('button', { name: /^Undo / })).toHaveCount(0)

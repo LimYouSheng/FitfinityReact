@@ -12,6 +12,7 @@ import { inbox, remuneration } from './operations.js'
 const theme = process.env.FITFINITY_ORACLE_THEME
 
 function workflow(id) {
+  if (id === 323 || id === 325) return directory
   if (id >= 297) return sessionReview
   if (id <= 13 || id === 223 || id === 224) return account
   if (id >= 46 && id <= 61) return onboarding
@@ -45,7 +46,7 @@ for (const screen of themeScreens(theme)) {
       await expect(banner.getByRole('status')).toHaveText(saved)
       await banner.hover()
       await expect(banner).toHaveAttribute('data-timed', 'false')
-    } else if (![269, 271, 277, 291, 317].includes(state)) await page.mouse.move(1, 1)
+    } else if (![269, 271, 277, 291, 317, 323, 325].includes(state)) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const backdrop = page.locator('.modal-backdrop:visible').last()

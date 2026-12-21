@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 21 December 2026, 07:02 SGT*
+*Documentation review · 21 December 2026, 14:20 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -283,6 +283,9 @@ Live SES and physical-device acceptance remain unexecuted. Restricted staff acti
 
 | Action | Expected result | Result | Remarks |
 | --- | --- | --- | --- |
+| Open Admin and Trainer permission help, scroll, then tap outside. | The arrow tracks the icon. Dismissing help preserves each checkbox. | | |
+| Open an attached clip with a slow connection as an editor, then read-only. | Available until stays in place while the time loads. Only editors see a bin. Record and Attach never flash. | | |
+| As Trainer, complete one session, mark a second Late / No-show and correct it. | Owner and Admin see three distinctly titled Messages, foreground banners and corresponding opted-in device alerts. Reopening the receipt adds nothing. Correction preserves one debit. | | |
 | Edit Trainer details in both themes, then cancel a navigation prompt. | Surroundings use the selected theme; editor remains readable and the draft/banner stay on cancelled navigation. | | |
 | Leave a page with an error banner, then sign out or let the session expire. | Old banners and late page results do not appear on the destination or authenticator screen; uncertain-operation recovery remains available. | | |
 | Filter every Messages category, including a postponed session and a renewal. | Records stay on one row, date/time values align beneath their heading, column gaps are consistent, renewal Delete appears only inside the popup, and Until appears before Undo with a gap before the message timestamp. Narrow screens scroll within the list. | | |

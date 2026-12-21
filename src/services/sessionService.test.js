@@ -117,6 +117,10 @@ describe('session service', () => {
     expect(corrected.session.signoffHistory.map(row => row.kind)).toEqual(['trainer', 'client'])
     expect(corrected.session.signoffHistory[0]).toEqual(result.session.signoffHistory[0])
     expect(corrected.transactions).toEqual(result.transactions)
+    const notices = mockDb.read().messages.filter(row => row.sessionId === 's2' &&
+      ['session_no_show', 'session_corrected', 'session_completed'].includes(row.kind))
+    expect(notices.map(row => row.title)).toEqual(['Late / No-show · Amanda Lim', 'Attendance corrected · Amanda Lim'])
+    expect(notices[1].body).toContain('Late / No-show changed to Completed.')
     expect(mockDb.read().clients.find(client => client.id === 'c1').package.used).toBe(4)
     expect(mockDb.read().messages.length).toBe(saved.messages.length + 1)
   })

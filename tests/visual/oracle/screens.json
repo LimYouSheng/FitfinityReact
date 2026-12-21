@@ -173,5 +173,8 @@
   {"state":315,"title":"Recording • Loading saved video","dark":{"page":315,"code":"SES-020"},"light":{"page":316,"code":"L-147"}},
   {"state":317,"title":"Recording • Saved WebM playback error","dark":{"page":317,"code":"SES-021"},"light":{"page":318,"code":"L-148"}},
   {"state":319,"title":"Maintenance in progress","dark":{"page":319,"code":"SES-022"},"light":{"page":320,"code":"L-149"}},
-  {"state":321,"title":"Temporarily unavailable","dark":{"page":321,"code":"SES-023"},"light":{"page":322,"code":"L-150"}}
+  {"state":321,"title":"Temporarily unavailable","dark":{"page":321,"code":"SES-023"},"light":{"page":322,"code":"L-150"}},
+  {"state":323,"title":"Trainer permissions • Explanation below the info icon","dark":{"page":323,"code":"PRM-001"},"light":{"page":324,"code":"L-151"}},
+  {"state":325,"title":"Admin permissions • Explanation below the info icon","dark":{"page":325,"code":"PRM-002"},"light":{"page":326,"code":"L-152"}},
+  {"state":327,"title":"Recording • Checking saved video details","dark":{"page":327,"code":"SES-024"},"light":{"page":328,"code":"L-153"}}
 ]

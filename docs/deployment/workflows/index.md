@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 20 December 2026, 21:06 SGT*
+*Documentation review · 21 December 2026, 14:20 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -279,6 +279,28 @@ RETURNING enabled, events->'client_created' AS added;
 Expect one row with only the Owner enabled. Run `COMMIT;` if it matches. Otherwise run `ROLLBACK;` and inspect the existing policy. Preserve any explicit opt-out. To reverse this addition, remove only that key with `UPDATE push_policy SET events = events - 'client_created' WHERE singleton AND events->'client_created' = '{"owner":true}'::jsonb;` after confirming it was absent before the change.
 
 With an opted-in Owner device and a Trainer allowed to add clients, create a pending client, then a separate client with a package. Verify one Owner message per client, the foreground banner and the generic push on a locked device. Confirm there is no client name in the device alert and no welcome email for the pending client. Confirm that opening the message requires current access.
+
+### Attendance alerts
+
+Deploy the API that registers all three [attendance events](../../code-owners/notifications.md#device-alerts) before enabling push. Inbox delivery is independent. In the approved target’s private PostgreSQL session, save the current policy for comparison. Confirm the database, global switch and role grants. The example adds only absent keys and stops on any pre-existing key, including explicit opt-outs.
+
+```sql
+BEGIN;
+SELECT current_database(), enabled, events FROM push_policy WHERE singleton FOR UPDATE;
+UPDATE push_policy
+SET events = events || '{
+  "session_completed":{"owner":true,"admin":true},
+  "session_no_show":{"owner":true,"admin":true},
+  "session_corrected":{"owner":true,"admin":true}
+}'::jsonb
+WHERE singleton AND enabled
+  AND NOT (events ?| ARRAY['session_completed','session_no_show','session_corrected'])
+RETURNING enabled, events;
+```
+
+Commit only if exactly one row changed, the three additions match and every original grant is unchanged. Otherwise roll back and reconcile. To reverse this addition after checking the stored before and after values, remove only the three newly added keys with the JSONB minus operator inside a locked transaction. Never overwrite intervening changes. No key rotation or new infrastructure is needed.
+
+On separate sessions, have the Trainer complete one attended session, record a Late / No-show, then correct it. Verify each Message and foreground banner with the Owner and an Admin. Check each opted-in locked device for a matching alert without client details. Verify another Trainer gets none, the original Trainer sees the inbox item and correction leaves the credit count unchanged.
 
 ### Protected release operations
 

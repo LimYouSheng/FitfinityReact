@@ -31,7 +31,7 @@ async function expectFinal(message = latestMessage()) {
 const undo = message => api.messageService.undo({ id: (message ?? latestMessage()).id })
 const defer = () => { let release; const promise = new Promise(resolve => { release = resolve }); return { promise, release } }
 
-const acknowledgementMessage = () => mockDb.read().messages.findLast(item => item.title.startsWith('Session acknowledgement saved'))
+const acknowledgementMessage = () => mockDb.read().messages.findLast(item => ['session_completed', 'session_no_show', 'session_corrected'].includes(item.kind))
 // Reproduce the stored journal shape from releases that allowed acknowledgement Undo.
 function legacyAcknowledgement(before, actorId = 'u-owner') {
   const message = acknowledgementMessage()

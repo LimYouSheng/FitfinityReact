@@ -1066,7 +1066,7 @@ test('video attaches after planning and remains available for read-only playback
   await expect(videos.getByRole('checkbox')).not.toBeChecked()
   await exportDialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await clickNav(page, 'Messages')
-  await expect(page.getByRole('button', { name: 'Open Session acknowledgement saved: Amanda Lim', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open Session completed · Amanda Lim', exact: true })).toBeVisible()
   await expect(page.getByText('Exercise video saved: Amanda Lim', { exact: true })).toHaveCount(0)
 })
 

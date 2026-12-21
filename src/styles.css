@@ -4420,7 +4420,7 @@ body .approval-setting .permission-info:is(:hover,:focus-visible){color:light-da
 body .approval-setting .permission-info:focus-visible{outline:2px solid var(--blue);outline-offset:-4px}
 .approval-setting .info-anchor{align-self:center;display:flex;flex:none}
 body .approval-setting button.permission-info[aria-expanded=true]{color:light-dark(#4b26b7,#eeeaff)}
-body .approval-setting .permission-details{--tip-x:50%;position:fixed;z-index:3000;margin:0;box-sizing:border-box;--tip-bg:light-dark(#fff,#292c41);background:var(--tip-bg);color:light-dark(#232740,#f5f5fc);width:min(296px,calc(100vw - 20px));padding:13px 15px;border:0;outline:0;border-radius:9px;box-shadow:0 5px 26px light-dark(#1c274329,#0008);font-size:13px;line-height:1.4;font-weight:400;max-height:calc(100dvh - 20px);cursor:auto;text-align:left}
+body .permission-details{--tip-x:50%;position:fixed;z-index:3000;margin:0;box-sizing:border-box;--tip-bg:light-dark(#fff,#292c41);background:var(--tip-bg);color:light-dark(#232740,#f5f5fc);width:min(296px,calc(100vw - 20px));padding:13px 15px;border:0;outline:0;border-radius:9px;box-shadow:0 5px 26px light-dark(#1c274329,#0008);font-size:13px;line-height:1.4;font-weight:400;max-height:calc(100dvh - 20px);cursor:auto;text-align:left}
 body .permission-details::before{position:absolute;content:"";left:var(--tip-x);width:12px;height:12px;top:0;background:var(--tip-bg);transform:translate(-50%,-50%) rotate(45deg)}
 body .permission-details[data-direction=up]::before{top:100%}
 body .permission-details ul{padding:0 0 0 15px;margin:0;list-style:disc}

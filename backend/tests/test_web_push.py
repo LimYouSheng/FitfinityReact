@@ -448,3 +448,67 @@ def test_owner_gets_one_private_alert_for_trainer_created_client(
         message = session.get(Message, sent[0]["id"])
         assert message.client_id == created.id and message.kind == "client_created"
         assert ("Package pending" in message.body) is not with_package
+
+
+@pytest.mark.database
+@pytest.mark.parametrize("role", ["owner", "admin"])
+@pytest.mark.parametrize("attended", [True, False])
+def test_attendance_notifies_management_once(
+    api,
+    domain_db,
+    graph,
+    receiver,
+    invitations,
+    auth_service,
+    auth_settings,
+    fake_cognito,
+    role,
+    attended,
+):
+    from app.api import session_acknowledgements as attendance
+    from tests.test_session_acknowledgements_api import STROKES, signed_review
+
+    identity = graph["session_id"]
+    viewed = signed_review(api, domain_db, identity, attended=attended)
+    if role == "admin":
+        admin = create_admin(api).json()["id"]
+        login_admin(api, auth_service, auth_settings, fake_cognito, admin)
+    sent, _, device = receiver
+    steps = (
+        [("session_completed", "Session completed")]
+        if attended
+        else [
+            ("session_no_show", "Late / No-show"),
+            ("session_corrected", "Attendance corrected"),
+        ]
+    )
+    enable(domain_db, {event: {role: True} for event, _ in steps})
+    subscribe(api, device)
+    actor = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
+    for index, (event, title) in enumerate(steps):
+        cursor = feed(api)["cursor"]
+        key_id = uuid4()
+        if index:
+            with domain_db.transaction() as session:
+                viewed = attendance.review(session, actor, identity).model_dump()
+        signed = {"method": "signature", "signerName": "Client", "signature": STROKES}
+        details = signed if attended or index else {"method": "late_no_show"}
+        body = attendance.SaveAcknowledgement(expected=viewed["expected"], **details)
+        for _ in range(2):
+            with domain_db.transaction() as session:
+                attendance.save(session, actor, identity, key_id, body)
+        assert len(sent) == index + 1
+        assert sent[index]["title"] == title
+        incoming = feed(api, cursor)["messages"]
+        assert incoming.count(sent[index]["id"]) == 1
+        with domain_db.transaction() as session:
+            # The two-session fixture also reaches renewal on its first debit.
+            kinds = sorted(session.get(Message, item).kind for item in incoming)
+            assert kinds == ([event] if index else ["renewal", event])
+            notice = session.get(Message, sent[index]["id"])
+            assert notice.session_id == identity and notice.kind == event
+            assert notice.title.startswith(title + " · ")
+            assert notice.actor_id == actor.user_id
+            assert session.scalar(select(Message).where(scope(actor), Message.id == notice.id))
+            other = Principal(uuid4(), "Unassigned", "trainer", uuid4())
+            assert not session.scalar(select(Message).where(scope(other), Message.id == notice.id))

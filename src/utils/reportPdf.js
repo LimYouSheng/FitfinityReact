@@ -29,7 +29,7 @@ export function reportPdfDocument(pages, title) {
   const infoId = 3 + pages.length * 3
   let encodedTitle = 'FEFF'
   for (let index = 0; index < title.length; index += 1) encodedTitle += title.charCodeAt(index).toString(16).padStart(4, '0')
-  object(infoId, `<< /Title <${encodedTitle}> /Producer (Fitfinity) >>`)
+  object(infoId, `<< /Title <${encodedTitle}> /Producer (OneFitfinity) >>`)
   const xref = length
   append(`xref\n0 ${infoId + 1}\n0000000000 65535 f \n`)
   for (let id = 1; id <= infoId; id += 1) append(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`)

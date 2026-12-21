@@ -562,9 +562,15 @@ export const sessionService = {
       session.acknowledgementHistory = [...(session.acknowledgementHistory ?? (previous ? [structuredClone(previous)] : [])), entry]
       session.acknowledgement = structuredClone(entry)
       updateClientProgress(db, session.clientId)
-      appendSessionEdit(db, session, 'Session acknowledgement saved', acknowledgement.method === 'signature'
-        ? `Acknowledged by ${acknowledgement.signerName.trim()}.`
-        : 'Late / no-show acknowledgement recorded.')
+      const [kind, title] = correcting ? ['session_corrected', 'Attendance corrected']
+        : input.method === 'signature' ? ['session_completed', 'Session completed'] : ['session_no_show', 'Late / No-show']
+      const trainer = db.trainers.find(row => row.id === session.trainerId)
+      const lines = [`${formatDate(session.date)} · ${session.from}–${session.to}`, `Trainer · ${trainer.name}`]
+      if (correcting) lines.push('Late / No-show changed to Completed.')
+      appendSavedEditMessage(db, {
+        kind, title: `${title} · ${client.name}`, body: lines.join('\n'), actorName: recordedBy.name,
+        sessionId: session.id, trainerId: session.trainerId, clientId: client.id,
+      })
     })
 
     return {

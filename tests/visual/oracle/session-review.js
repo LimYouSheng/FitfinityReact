@@ -97,6 +97,15 @@ export async function sessionReview(ui) {
   const { id, page, fixture } = ui
   if (id <= 307) return reviewBooking(ui)
   if (id <= 313) return reviewUndo(ui)
+  if (id === 327) {
+    await fixture('video', 'checking-details')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('.exercise-video-placeholder .resource-spinner')).toBeVisible()
+    await expect(dialog.locator('.until .resource-loading-bar')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Remove saved video' })).toBeDisabled()
+    await expect(dialog.locator('.exercise-video-choices')).toHaveCount(0)
+    return
+  }
   if (id === 315 || id === 317) {
     await fixture('video', id === 315 ? 'loading' : 'playback-error')
     if (id === 315) {

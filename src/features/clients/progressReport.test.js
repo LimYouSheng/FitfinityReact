@@ -145,6 +145,7 @@ describe('progress report export', () => {
     expect(rows.map(row => row.querySelectorAll('text')[1].textContent)).toEqual(Array.from({ length: 80 }, (_, index) => String(index)))
     for (const document of documents) {
       expect(document.querySelector('script, parsererror')).toBeNull()
+      expect(document.querySelector('text').textContent).toBe('OneFitfinity · Strength Progress')
       const chart = document.querySelector('.strength-chart')
       expect(chart.querySelectorAll('circle')).toHaveLength(80)
       expect(chart.querySelectorAll('g > title')).toHaveLength(80)

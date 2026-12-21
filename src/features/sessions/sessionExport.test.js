@@ -9,11 +9,13 @@ describe('session summary export', () => {
     const text = sessionSummaryText(client, session, 'Strong session.', videos)
     expect(text).toContain('• Romanian Deadlift — 40 kg · 8 reps · 2 rounds · 1 minute rest interval')
     expect(text).toContain('Session 6 / 12')
+    expect(text).toContain('Session notes\nStrong session.')
+    expect(text).not.toContain('Client-Facing Summary')
     expect(text).toContain('01/08/2026 – 29/10/2026')
     expect(text).not.toContain('999')
     const withoutSummary = sessionSummaryText(client, session, '', videos)
-    expect(withoutSummary).not.toContain('Client-Facing Summary')
-    expect(withoutSummary).toContain('Selected video captions (1)')
+    expect(withoutSummary).not.toContain('Session notes')
+    expect(withoutSummary).toContain('Exercise videos (1)')
     const pages = sessionSummaryPages({ client, session, summary: Array.from({ length: 90 }, (_, i) => `Row ${i} <script>not markup</script>`).join('\n'), videos: [] })
     expect(pages.length).toBeGreaterThan(1)
     const documents = pages.map(page => new DOMParser().parseFromString(page.svg, 'image/svg+xml'))
@@ -22,6 +24,7 @@ describe('session summary export', () => {
     expect(content).toContain('Row 89 <script>not markup</script>')
     expect(content).not.toContain('Romanian Deadlift')
     for (const doc of documents) {
+      expect(doc.querySelector('text').textContent).toBe('OneFitfinity · Session Summary')
       expect(doc.querySelector('script, parsererror')).toBeNull()
       expect([...doc.querySelectorAll('text')].every(node => Number(node.getAttribute('y')) <= 1370)).toBe(true)
     }

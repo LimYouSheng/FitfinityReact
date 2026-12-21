@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 20 December 2026, 22:08 SGT*
+*Documentation review · 21 December 2026, 14:20 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -456,7 +456,7 @@ A date or time change alone keeps the ordinary update. An unchanged save, a reje
 | Weekly schedule | Operations and assigned Trainer | Review a proposal or see the committed change. | client_weekly_schedule_save.py |
 | Booking, change or postponement | Operations and affected staff | A direct transfer gives the outgoing Trainer a separate removal. A proposed replacement sees no details before approval. | session_booking_save.py, session_changes.py, session_postponement.py |
 | Decision or cancellation | Operations and concerned staff | Read final decision. No repeat resolution of a closed request. | request_resolution.py, request_cancellation.py |
-| Booking changes and session completion | Recipients with current scope | Booking alerts continue. Completion keeps its own notice. Neither offers Undo. | session_mutation_journal.py, session_acknowledgements.py |
+| Booking changes | Recipients with current scope | Booking alerts continue without Undo. | session_mutation_journal.py, session_acknowledgements.py |
 | Session video change | Operations, actor and relevant Trainer | View session. No media bytes or private playback links in the notice. | session_media.py |
 | Remuneration approval | Owners, Admins with Manage Remuneration and relevant Trainer | Review authorized cycle. Admin visibility requires Manage Remuneration. | remuneration.py |
 | Package setup, exercise library and content edits | Active operations users with writer-specific actor copies | View the related record when permitted. | packages.py, exercise_library.py, content.py |
@@ -522,7 +522,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/session-media/intents` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/commit` | Commit or remove video | No message or Undo | None | No push or playback link | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/upload` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
-| `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | Conditional renewal at the package threshold, no routine completion message from writer | Completion or correction receipt | One active low-credit reminder per purchase | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
+| `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | One attendance Message for operations and the session Trainer | Client completion, Late / No-show or correction receipt | Separate renewal for the package Trainer and operations at the threshold | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
 | `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer. Private removal for the outgoing Trainer on transfer. | None | Separate receipts in the same transaction | [session_booking_save](../../backend/app/api/session_booking_save.py) |
 | `/api/sessions/{session_id}/copy-plan` | Copy plan | No direct inbox notice or Undo | None | No push | [session_plans](../../backend/app/api/session_plans.py) |
 | `/api/sessions/{session_id}/handoff` | Record explicit legacy handoff | No message or Undo | None | No push or delivery claim | [session_handoffs](../../backend/app/api/session_handoffs.py) |
@@ -585,9 +585,13 @@ Flags default to off. Check the deployed policy separately. The [event registry]
 | Package reaches its renewal threshold | Eligible renewal staff | Current package Trainer | Eligible renewal staff |
 | Access or permissions changed | Affected active Admin | Affected active Trainer | — |
 | Sending failed or delivery outcome unknown | Initiator | Initiator | Initiator |
-| Session completion, no-show or corrections | — | — | — |
+| Session completed (`session_completed`) | Active Admins | — | Active Owners |
+| Late / No-show (`session_no_show`) | Active Admins | — | Active Owners |
+| Attendance corrected (`session_corrected`) | Active Admins | — | Active Owners |
 | Remuneration approved | — | Relevant Trainer | — |
 | Rate changed | — | Relevant Trainer | — |
+
+An accepted attendance change creates one Message with the event title, client, scheduled slot and session Trainer. Corrections state that Late / No-show changed to Completed. Owners and the assigned session Trainer receive inbox receipts. Admins see the Owner copy with their own read status. The actor gets no push. Keep client and Trainer names out of the device alert. An idempotent retry creates no additional Message, push or credit debit. The renewal notice is separate and follows the package Trainer. Attendance has no Undo. [Enable the three delivery flags after rollout](../deployment/workflows/index.md#attendance-alerts).
 
 A transfer needs a minimal removal alert for the outgoing Trainer with no client name or link to revoked records. Tell a proposed replacement only after approval. Combine a new package and its bookings into one alert per affected recipient. The current package Trainer handles renewal follow-up for that package. A renewal suppresses the old reminder. Keep full details inside the authorized app.
 

@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 13:56 SGT*
+*Last updated · 21 December 2026, 14:20 SGT*
+
+## Attendance, recording and permission follow-up
+
+*21 December 2026, 14:20 SGT · Local branch after PR 249*
+
+The deployed completion path queued the client receipt and conditionally sent a renewal, while the demo wrote a generic edit Message. The local change creates a distinct attendance notice for completion, Late / No-show and correction. A single lookup and batched writes keep the sign-off query budget intact. The new delivery flags still need [target configuration](deployment/workflows/index.md#attendance-alerts) and physical testing after deployment.
+
+The permission explanation now follows the visible icon outside layout containment. The saved clip keeps its expiry row from the first render. Oracle pages 323–328 cover both themes. Client PDFs use OneFitfinity and shorter headings. The separate layout proposal awaits review.
+
+Focused checks passed for 49 PostgreSQL and push cases with synthetic delivery, 141 unit cases in the final focused selection, 54 Oracle comparisons, 69 video comparisons and 251 verification tests. Eight of nine focused browser cases passed together. The tablet video journey exceeded 30 seconds during concurrent checks and passed in 23.9 seconds in isolation with the original deadline. The full suite and physical checks remain open.
+
+A synthetic camera using two Chromium versions produced fragmented H.264 MP4 without sound and VP9 with Opus in MP4 with sound. The simulated share boundary received unchanged bytes. A 55-second silent clip decoded fully. The reported iPhone recording, iPad timer and WhatsApp rejection remain unverified. No recording conversion or storage change was applied.
 
 ## Developer release of PR 249
 

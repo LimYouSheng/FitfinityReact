@@ -9,7 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, delete, func, literal_column, select
 
-from app.alerts import EVENTS
+from app.alerts import ATTENDANCE, EVENTS
 from app.auth.security import TokenVault
 from app.models.admin_requests import AdminOperationRequest
 from app.models.authentication import AuthAccount, AuthSession
@@ -137,8 +137,8 @@ def targets(session, alerts, hours, binding=None):
                 select(MessageReceipt.user_id).where(MessageReceipt.message_id == identity)
             )
         )
-        if event in {"renewal", "review_trainer"}:
-            # These two categories inherit operations visibility from a real Owner receipt.
+        if event in {"renewal", "review_trainer", *ATTENDANCE}:
+            # These categories inherit operations visibility from a real Owner receipt.
             shared = session.scalar(
                 select(StaffUser.id)
                 .where(StaffUser.role == "owner", StaffUser.id.in_(recipients))
@@ -203,6 +203,7 @@ def dispatch(database, batch, deadline):
                 in {
                     "permissions",
                     "client_created",
+                    *ATTENDANCE,
                     "review_admin",
                     "review_trainer",
                     "approved",
