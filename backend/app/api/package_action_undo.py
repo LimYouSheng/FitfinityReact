@@ -44,7 +44,11 @@ def inspect(session, principal, identity):
     """A review covers every restored row and media lease before external verification."""
     principal.operations()
     action = session.get(PackageActionReceipt, identity)
-    if action is None or action.operation != "delete_sessions" or action.undo_expires_at is None:
+    if (
+        action is None
+        or action.operation not in {"deactivate", "delete_sessions"}
+        or action.undo_expires_at is None
+    ):
         raise unavailable()
     client, purchase, live = reviews.target(session, action.client_id, action.purchase_id)
     now = reviews.clock()
@@ -206,6 +210,7 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
     if view.expected != body.expected or [evidence(row) for row in media] != checked:
         raise conflict()
     now = reviews.clock()
+    reactivate = action.operation == "deactivate"
     recipients = (
         select(MessageReceipt.user_id)
         .where(MessageReceipt.message_id == action.message_id)
@@ -217,7 +222,9 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
         event="schedule",
         kind="package_updated",
         title="Package session deletion undone",
-        body="Upcoming sessions restored. Package remains inactive.",
+        body="Package reactivated and upcoming sessions restored."
+        if reactivate
+        else "Upcoming sessions restored. Package remains inactive.",
         client_id=action.client_id,
         purchase_id=purchase.id,
         actor_id=principal.user_id,
@@ -269,6 +276,29 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
         if work:
             work.next_attempt_at = asset.expires_at
             work.version += 1
+    if reactivate:
+        # Revalidate every original slot under the same locks as a normal reactivation.
+        # A conflict rolls back this entire transaction, including the archive inserts.
+        from app.api.client_reactivation import prepare
+        from app.models.people import LifecycleEvent
+
+        session.flush()
+        review, client, _, _ = prepare(
+            session, principal, action.client_id, None, write=True, package_id=purchase.id
+        )
+        if review.packageError or any(row.error for row in review.rows):
+            raise conflict()
+        effect = LifecycleEvent(
+            purchase_id=purchase.id,
+            status="active",
+            reason="owner",
+            actor_id=principal.user_id,
+            actor_name=principal.name,
+        )
+        session.add(effect)
+        session.flush()
+        purchase.status, purchase.lifecycle_event_id = "active", effect.id
+        client.version += 1
     purchase.version += 1
     session.flush()
     renumber_locked(session, [*inspected.live, *restored])

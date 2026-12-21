@@ -867,9 +867,23 @@ test('client, trainer and session lists share row metrics and middle column posi
   await clickNav(page, 'Sessions')
   const rows = page.locator('.session-list-row')
   await expect(rows).toHaveCount(10)
-  expect(await rows.first().evaluate(metrics)).toEqual(expected)
-  const middle = await page.locator('.session-compact-grid.compact-list-head span').nth(1).boundingBox()
-  expect(middle.x).toEqual(expected[1])
+  if (page.viewportSize().width <= 550) {
+    await expect(page.locator('.session-compact-grid.compact-list-head')).toBeHidden()
+    const first = rows.first()
+    const client = await first.locator('.session-client-cell').boundingBox()
+    const date = await first.locator('.session-date-cell').boundingBox()
+    const arrow = await first.locator('.session-action-cell').boundingBox()
+    expect(client.x).toBe(date.x)
+    expect(client.width).toBe(date.width)
+    expect(client.y + client.height).toBeLessThanOrEqual(date.y)
+    expect(client.x + client.width).toBeLessThanOrEqual(arrow.x)
+    await expect(first.locator('.session-client-cell .compact-primary')).toHaveCSS('font-size', expected[3])
+    await expect(first.locator('.session-client-cell .compact-secondary')).toHaveCSS('font-size', expected[4])
+  } else {
+    expect(await rows.first().evaluate(metrics)).toEqual(expected)
+    const middle = await page.locator('.session-compact-grid.compact-list-head span').nth(1).boundingBox()
+    expect(middle.x).toEqual(expected[1])
+  }
   if (page.viewportSize().width > 780) {
     await clickNav(page, 'Messages')
     const timestamp = page.getByLabel('Message list').locator('time.message-title-time').first()

@@ -21,6 +21,7 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
     if (state.stalled && url.endsWith(state.stalled)) {
       return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true }))
     }
+    if (state.outage) return state.outage()
     if (state.networkDown) throw new TypeError('Network unavailable')
     const path = new URL(url, 'https://api.example').pathname
     if (path === '/auth/policy') return jsonResponse(authPolicy)
@@ -534,4 +535,22 @@ it('does not begin identity verification after an abandoned cold policy read res
   view.unmount()
   await act(async () => release())
   expect(fetchImpl).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  [() => new Response('Service unavailable', { status: 503 }), 'Temporarily unavailable'],
+  [() => jsonResponse({ message: 'Internal Server Error' }, 500), 'Temporarily unavailable'],
+  [() => failure('MAINTENANCE', 503), 'Maintenance in progress'],
+])('shows maintenance guidance on startup and recovers without a reload (%#)', async (outage, title) => {
+  vi.useFakeTimers()
+  const state = show('clients', directoryData(), { outage })
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  expect(screen.getByRole('heading', { name: title })).toBeVisible()
+  expect(document.querySelector('.maintenance-state svg')).toBeVisible()
+  expect(document.querySelector('.resource-loading')).toBeNull()
+  expect(screen.getByText(/reconnect automatically/)).toBeVisible()
+  state.outage = null
+  await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+  expect(document.querySelector('.maintenance-state')).toBeNull()
+  expect(document.querySelector('.portal-shell')).toBeVisible()
 })

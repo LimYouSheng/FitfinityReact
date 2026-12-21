@@ -13,14 +13,17 @@ from tests import test_request_resolution as resolution
 from tests import test_session_handoffs_api as handoff
 from tests import test_session_outcomes_api as outcome
 from tests.test_session_postponement_api import future as future
-from tests.test_session_undo_api import latest, undo, undo_review
+from tests.test_session_undo_api import assert_retired, latest
 from tests.test_staff_api import api as api
 
 pytestmark = pytest.mark.database
 
 
-def test_outcome_undo_keeps_measurement_identity_and_every_revision(api, graph, domain_db):
+def test_outcome_keeps_measurement_identity_and_revisions_without_messages_or_undo(
+    api, graph, domain_db
+):
     identity, plan = outcome.setup_plan(api, graph)
+    before = api.get("/api/messages").json()
     first = outcome.save(
         api, identity, outcome.review(api, identity), [outcome.measurement(plan, 20)]
     )
@@ -33,19 +36,17 @@ def test_outcome_undo_keeps_measurement_identity_and_every_revision(api, graph, 
         comments="Later measurement",
     )
     assert second.status_code == 200, second.text
-    mutation = latest(domain_db)
-    response = undo(api, mutation, undo_review(api, mutation))
-    assert response.status_code == 200, response.text
+    assert latest(domain_db) is None
+    assert api.get("/api/messages").json() == before
     restored = outcome.review(api, identity)
     assert restored["rows"][0]["resultId"] == first.json()["rows"][0]["resultId"]
-    assert restored["rows"][0]["loadKg"] == 20
+    assert restored["rows"][0]["loadKg"] == 35
     with domain_db.transaction() as session:
         revisions = session.scalars(
             select(ExerciseResultRevision).order_by(ExerciseResultRevision.result_version)
         ).all()
-        # Revisions archive outgoing states; the restored 20 remains the current row.
-        assert [row.load_kg for row in revisions] == [20, 35]
-        assert session.get(TrainingSession, identity).trainer_comments == "Measured today"
+        assert [row.load_kg for row in revisions] == [20]
+        assert session.get(TrainingSession, identity).trainer_comments == "Later measurement"
 
 
 def test_copy_persists_source_pointer_and_history_without_undo(api, graph, domain_db):
@@ -61,30 +62,20 @@ def test_copy_persists_source_pointer_and_history_without_undo(api, graph, domai
         assert session.scalar(select(func.count()).select_from(SessionPlanReceipt)) == 2
 
 
-def test_handoff_undo_preserves_opening_receipt_and_disclaims_external_recall(
-    api, graph, domain_db
-):
+def test_handoff_preserves_opening_receipt_without_messages_or_undo(api, graph, domain_db):
     identity = graph["session_id"]
+    before = api.get("/api/messages").json()
     result = handoff.mark(api, identity, handoff.review(api, identity))
     assert result.status_code == 200, result.text
-    mutation = latest(domain_db)
-    notice = next(
-        row
-        for row in api.get("/api/messages").json()
-        if row.get("undo", {}).get("id") == str(mutation)
-    )
-    assert "recall" in notice["undo"]["notice"].lower()
-    response = undo(api, mutation, undo_review(api, mutation))
-    assert response.status_code == 200, response.text
+    assert api.get("/api/messages").json() == before
+    assert latest(domain_db) is None
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, identity)
-        assert booking.whatsapp_open_count == 0 and booking.whatsapp_opened_at is None
+        assert booking.whatsapp_open_count == 1 and booking.whatsapp_opened_at is not None
         assert session.scalar(select(func.count()).select_from(SessionHandoffReceipt)) == 1
 
 
-def test_approved_request_undo_restores_schedule_but_keeps_original_decision(
-    api, graph, domain_db, future
-):
+def test_approved_request_keeps_schedule_and_original_decision(api, graph, domain_db, future):
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["session_id"])
         original = (booking.training_date, booking.starts_at, booking.ends_at)
@@ -92,11 +83,10 @@ def test_approved_request_undo_restores_schedule_but_keeps_original_decision(
     result = resolution.resolve(api, request)
     assert result.status_code == 200, result.text
     mutation = latest(domain_db)
-    response = undo(api, mutation, undo_review(api, mutation))
-    assert response.status_code == 200, response.text
+    assert_retired(api, mutation)
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["session_id"])
-        assert (booking.training_date, booking.starts_at, booking.ends_at) == original
+        assert (booking.training_date, booking.starts_at, booking.ends_at) != original
         assert session.get(ChangeRequest, request).status == "approved"
         decisions = session.scalars(
             select(RequestEvent)
@@ -106,16 +96,16 @@ def test_approved_request_undo_restores_schedule_but_keeps_original_decision(
         assert [row.status for row in decisions] == ["pending", "approved"]
 
 
-def test_later_plan_blocks_stale_summary_undo_without_a_plan_undo(api, graph, domain_db):
-    from tests.test_session_undo_api import change_summary, plan_save
+def test_later_plan_blocks_stale_booking_undo_without_a_plan_undo(api, graph, domain_db, future):
+    from tests.test_session_undo_api import change_booking, plan_save
 
-    identity, earlier, _ = change_summary(api, graph, domain_db)
-    viewed = undo_review(api, earlier)
+    identity, earlier, _ = change_booking(api, graph, domain_db)
+    assert_retired(api, earlier)
     plan_save(api, identity, "Later added exercise", [])
-    assert undo(api, earlier, viewed).status_code == 409
+    assert_retired(api, earlier)
     assert latest(domain_db) == earlier
     with domain_db.transaction() as session:
-        assert session.get(TrainingSession, identity).client_summary
+        assert session.get(TrainingSession, identity).starts_at.hour == 12
         assert session.scalar(select(func.count()).select_from(ExercisePlanItem)) == 1
 
 

@@ -4,9 +4,9 @@ import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 
-from app.api.directory import MAX_RECORDS, bounded
+from app.api.directory import MAX_RECORDS, awaiting_first_sign_in, bounded
 from app.api.intake import client_pending
 from app.api.renewal_policy import packages_exhausted
 from app.api.session_outcomes import content_digest
@@ -101,7 +101,11 @@ def initial_weeks(session, principal, start):
     return [project_calendar(principal, week) for week in weeks]
 
 
-def calendar_rows(session, principal, start, end, ids, capacity):
+def trainer_pending():
+    return (Trainer.status == "active") & (Trainer.awaiting_availability | awaiting_first_sign_in())
+
+
+def calendar_rows(session, principal, start, end, ids, capacity, *, prepare=False):
     # One SQL statement observes session and label identities together. Never fetch
     # profiles or contacts merely because a Trainer covers a session for that client.
     used_count = (
@@ -120,6 +124,7 @@ def calendar_rows(session, principal, start, end, ids, capacity):
             used_count,
             packages_exhausted(),
             client_pending(),
+            (trainer_pending() if prepare else false()).label("trainer_pending"),
         )
         .join(Client, TrainingSession.client_id == Client.id)
         .join(Trainer, TrainingSession.trainer_id == Trainer.id)
@@ -153,7 +158,7 @@ def client_label(client, exhausted, pending):
 
 def project_calendar(principal, result):
     clients, trainers, purchases, used = {}, {}, {}, {}
-    for _, client, trainer, purchase, count, exhausted, pending in result:
+    for _, client, trainer, purchase, count, exhausted, pending, _ in result:
         clients[client.id] = client_label(client, exhausted, pending)
         trainers[trainer.id], purchases[purchase.id] = trainer, purchase
         used[purchase.id] = count
@@ -166,13 +171,20 @@ def project_calendar(principal, result):
     )
 
 
+def trainer_label(trainer, pending):
+    return SessionTrainerLabel.model_validate(trainer).model_copy(
+        update={"onboardingPending": pending}
+    )
+
+
 def detail(session, principal, identity):
     booking = session_record(session, principal, identity)
-    client, trainer, purchase = (
-        session.get(Client, booking.client_id),
-        session.get(Trainer, booking.trainer_id),
-        session.get(PackagePurchase, booking.purchase_id),
-    )
+    client = session.get(Client, booking.client_id)
+    trainer, pending = session.execute(
+        select(Trainer, trainer_pending()).where(Trainer.id == booking.trainer_id)
+    ).one()
+    trainer = trainer_label(trainer, pending)
+    purchase = session.get(PackagePurchase, booking.purchase_id)
     return project_details(session, principal, [(booking, client, trainer, purchase)])[0]
 
 
@@ -365,7 +377,7 @@ def project_detail(
     return SessionDetailRead(
         session=row(booking, principal),
         client=client_label(client, exhausted, pending),
-        trainer=SessionTrainerLabel.model_validate(trainer),
+        trainer=trainer,
         purchase=purchase_label(purchase, used),
         exercisePlan=project_plan(plan, detail_rows, videos),
         retiredPlanItemIds=retired_ids,

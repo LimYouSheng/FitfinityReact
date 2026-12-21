@@ -2,7 +2,7 @@ import { openCamera } from './liveRecording.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   MAX_EXERCISE_VIDEO_BYTES,
-  readVideoDuration,
+  readVideoDuration, recorderMimeType,
   prepareExerciseVideo,
   exerciseVideoCaption,
   exerciseVideoCaptionLines,
@@ -317,4 +317,18 @@ it('discards oversized camera chunks before upload and reports the size limit', 
   expect(capture.failed).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('5 MB'))
   expect(capture.complete).not.toHaveBeenCalled()
   expect(capture.camera.stop).toHaveBeenCalledTimes(1)
+})
+
+it.each([false, true])('prefers compatible MP4 before WebM and keeps a fallback (audio=%s)', audio => {
+  const mp4 = audio ? 'video/mp4;codecs=avc1.42E01E,mp4a.40.2' : 'video/mp4;codecs=avc1.42E01E'
+  const webm = audio ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8'
+  const supported = new Set([mp4, 'video/mp4', webm, 'video/webm'])
+  vi.stubGlobal('MediaRecorder', { isTypeSupported: type => supported.has(type) })
+  try {
+    for (const type of [...supported]) {
+      expect(recorderMimeType(audio)).toBe(type)
+      supported.delete(type)
+    }
+    expect(recorderMimeType(audio)).toBe('')
+  } finally { vi.unstubAllGlobals() }
 })

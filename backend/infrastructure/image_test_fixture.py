@@ -311,9 +311,6 @@ def image_fixture(source, pinned_contract):
         "migrations/versions/20261024_0045_session_undo.py",
         "app/models/session_mutations.py",
         "app/api/session_mutation_journal.py",
-        "app/api/session_undo_review.py",
-        "app/api/session_undo_save.py",
-        "app/api/session_undo_routes.py",
     ):
         contract["files"][relative] = hashlib.sha256((source / relative).read_bytes()).hexdigest()
     contract["revisions"].append("20261024_0045")
@@ -448,6 +445,7 @@ def image_fixture(source, pinned_contract):
         "migrations/versions/20261218_0069_device_alerts.py",
         "migrations/versions/20261220_0070_first_sign_in.py",
         "migrations/versions/20261220_0071_health_form_exchange.py",
+        "migrations/versions/20261221_0072_quiet_session_content.py",
         "app/models/push.py",
         "app/auth/daily_mfa.py",
         "app/auth/daily_totp.py",

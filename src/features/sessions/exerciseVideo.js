@@ -59,7 +59,11 @@ export function readVideoDuration(file, { signal } = {}) {
 }
 
 export function recorderMimeType(includeAudio) {
-  const choices = [includeAudio ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+  // Prefer H.264 for playback on other Apple devices, including older iPads.
+  const choices = [
+    includeAudio ? 'video/mp4;codecs=avc1.42E01E,mp4a.40.2' : 'video/mp4;codecs=avc1.42E01E',
+    'video/mp4', includeAudio ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8', 'video/webm',
+  ]
   return choices.find(type => globalThis.MediaRecorder?.isTypeSupported?.(type)) ?? ''
 }
 
@@ -265,7 +269,7 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
           return
         }
         settled = true
-        const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' })
+        const blob = new Blob(chunks, { type: (recorder.mimeType || chunks[0]?.type || mimeType || 'video/webm').split(';')[0] })
         cleanUp()
         if (blob.size > MAX_PREPARED_EXERCISE_VIDEO_BYTES) {
           reject(new Error('The prepared video is still above 5 MB. Try a lower-resolution clip.'))

@@ -86,7 +86,13 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
             if operation == "deactivate"
             else f"Deleted by {principal.name}"
         )
-        + ("\nUndo is available in Messages for 24 hours." if undo_until else ""),
+        + (
+            "\nUndo restores the package and all deleted sessions together within 24 hours."
+            if undo_until and operation == "deactivate"
+            else "\nUndo is available in Messages for 24 hours."
+            if undo_until
+            else ""
+        ),
         client_id=client.id,
         purchase_id=purchase.id,
         trainer_id=purchase.trainer_id,
@@ -236,7 +242,7 @@ def save(session, principal, client_id, purchase_id, key, body):
         else []
     )
     now, action_id = reviews.clock(), uuid4()
-    until = now + timedelta(hours=24) if rows and body.operation == "delete_sessions" else None
+    until = now + timedelta(hours=24) if rows else None
     if deactivating:
         event = LifecycleEvent(
             purchase_id=purchase.id,

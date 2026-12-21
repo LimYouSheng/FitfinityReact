@@ -38,6 +38,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   const [mode, setMode] = useState('choose')
   const [includeAudio, setIncludeAudio] = useState(false)
   const [candidate, setCandidate] = useState(null)
+  const savedType = useRef('')
   const [previewUrl, setPreviewUrl] = useState('')
   const [previewUnavailable, setPreviewUnavailable] = useState(false)
   const [previewRevision, setPreviewRevision] = useState(0)
@@ -67,7 +68,10 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     if (exercise.videoAttached) {
       loadVideo().then(blob => {
         if (request.signal.aborted) return
-        if (blob) setPreviewUrl(URL.createObjectURL(blob))
+        if (blob) {
+          savedType.current = blob.type.split(';')[0]
+          setPreviewUrl(URL.createObjectURL(blob))
+        }
         else { setPreviewUnavailable(true); setError('The saved video is no longer available.') }
       }).catch(failure => { if (!request.signal.aborted) { setPreviewUnavailable(true); setError(failure.message || 'The stored video could not be loaded.') } })
     }
@@ -87,7 +91,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   if (!open || !exercise) return null
   if (loading) return <ConfirmDialog open className="review-clip" title={exercise.name} hideConfirm cancelLabel={null} onCancel={onCancel}>
     <div className="exercise-video-dialog">
-      <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator label="Loading video details…" /></div>
+      <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator variant="spinner" label="Loading video details…" /></div>
       {editable && <div className="exercise-video-choices">
         <button type="button" data-action-size="video" className="primary-button" disabled>Record</button>
         <button type="button" data-action-size="video" className="secondary-button" disabled>Attach</button>
@@ -198,7 +202,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
         blob: compressed.blob,
         duration: compressed.duration,
         source,
-        name: file.name || `${exercise.name}.webm`,
+        name: `${(file.name || exercise.name).replace(/\.[^.]+$/, '')}.${compressed.blob.type === 'video/mp4' ? 'mp4' : 'webm'}`,
         processed: true,
         audioIncluded: compressed.audioIncluded,
       })
@@ -313,9 +317,13 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
             </div>
           ) : previewUrl ? (
             <ExerciseVideoPreview key={previewUrl} url={previewUrl} saving={saving}
-              onFailure={() => setError('This browser could not play the video preview. The recording has not been discarded.')} />
+              onFailure={() => setError(candidate
+                ? 'This browser could not play the video preview. The recording has not been discarded.'
+                : savedType.current === 'video/webm'
+                  ? 'This device could not play the saved WebM video. Try a device with WebM playback.'
+                  : 'This device could not play the saved video. Try another device.')} />
           ) : exercise.videoAttached ? (
-            <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator label={previewUnavailable ? 'Waiting for content…' : 'Loading saved video…'} /></div>
+            <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator variant="spinner" label={previewUnavailable ? 'Waiting for content…' : 'Loading saved video…'} /></div>
           ) : editable && !uncertain ? (
             <div className="exercise-video-preview exercise-video-placeholder">
               <strong>Add a video for this exercise</strong>

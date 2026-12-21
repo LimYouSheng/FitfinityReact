@@ -49,7 +49,7 @@ class PackageActionReceipt(ActorEvidence, Record, Base):
         CheckConstraint("request_sha256 ~ '^[0-9a-f]{64}$'", name="request_digest"),
         CheckConstraint("client_version > 0 AND purchase_version > 0", name="reviewed_versions"),
         CheckConstraint(
-            "undo_expires_at IS NULL OR (operation = 'delete_sessions' "
+            "undo_expires_at IS NULL OR (operation IN ('delete_sessions', 'deactivate') "
             "AND undo_expires_at > created_at)",
             name="undo_scope",
         ),

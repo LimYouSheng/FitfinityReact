@@ -5,7 +5,7 @@ import json
 from collections import defaultdict
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, exists, func, not_, or_, select, text
+from sqlalchemy import and_, exists, not_, or_, select, text
 from sqlalchemy.orm import aliased
 
 from app.api.directory import bounded
@@ -18,7 +18,6 @@ from app.api.message_schemas import (
     RequestResolutionActor,
 )
 from app.api.renewal_policy import renewal_alternative
-from app.api.session_mutation_journal import FIELDS
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_notices import notice_states, projected_kind
@@ -39,11 +38,9 @@ from app.models.package_actions import (
 from app.models.people import StaffUser
 from app.models.session_mutations import (
     MutationRequest,
-    MutationSession,
-    SessionMutation,
     SessionMutationUndo,
 )
-from app.models.training import PackagePurchase, TrainingSession
+from app.models.training import PackagePurchase
 
 
 def scope(principal):
@@ -116,71 +113,6 @@ def renewed_purchase():
 def active_renewal_scope():
     """Shared renewal eligibility for Home, message hydration and category filters."""
     return ~renewed_purchase() & ~exists().where(RenewalDismissal.message_id == Message.id)
-
-
-def mutation_projections(session, principal, message_ids):
-    """Only operations or the original Trainer receive a permitted-change Undo entry."""
-    rows = session.scalars(
-        select(SessionMutation).where(
-            SessionMutation.message_id.in_(message_ids),
-            SessionMutation.operation.not_in(("session.plan", "session.copy_plan")),
-        )
-    ).all()
-    mutations = {
-        row.id: row
-        for row in rows
-        if principal.manages_operations
-        or (row.actor_id == principal.user_id and row.actor_role == "trainer")
-    }
-    if not mutations:
-        return {}
-    undone = dict(
-        session.execute(
-            select(SessionMutationUndo.mutation_id, SessionMutationUndo.created_at).where(
-                SessionMutationUndo.mutation_id.in_(mutations)
-            )
-        ).all()
-    )
-    # Match the post-change session state in one query for the entire inbox page.
-    # Version alone would incorrectly hide Undo after a later change is reversed.
-    changed = or_(
-        TrainingSession.id.is_(None),
-        *(
-            getattr(TrainingSession, field).is_distinct_from(getattr(MutationSession, field))
-            for field in FIELDS[TrainingSession]
-            if field != "version"
-        ),
-    )
-    summaries = {
-        identity: (count, stale)
-        for identity, count, stale in session.execute(
-            select(MutationSession.mutation_id, func.count(), func.bool_or(changed))
-            .outerjoin(TrainingSession, TrainingSession.id == MutationSession.entity_id)
-            .where(MutationSession.mutation_id.in_(mutations), MutationSession.side == "after")
-            .group_by(MutationSession.mutation_id)
-        )
-    }
-    now = session.scalar(select(func.clock_timestamp()))
-    result = {}
-    for row in mutations.values():
-        count, stale = summaries.get(row.id, (0, False))
-        if stale and row.id not in undone and row.expires_at > now:
-            continue
-        result[row.message_id] = {
-            "id": row.id,
-            "kind": "session_change",
-            "count": count,
-            "expiresAt": row.expires_at,
-            "status": "undone"
-            if row.id in undone
-            else "expired"
-            if row.expires_at <= now
-            else "available",
-            "notice": "Undo corrects this record; it cannot recall a shared message."
-            if row.operation == "session.handoff"
-            else None,
-        }
-    return result
 
 
 def read_state(message_id, receipt):
@@ -357,11 +289,15 @@ def project_inbox(session, principal, messages, receipts):
         if actions
         else set()
     )
-    mutations = mutation_projections(session, principal, ids)
     result = []
     email_states = notice_states(session, principal, messages)
     for row in messages:
         fields = notice_fields(row, receipts.get(row.id), principal)
+        if row.kind == "session_update" and fields["body"] == (
+            "Undo is available for 24 hours while affected records remain eligible. "
+            "Original history is retained."
+        ):
+            fields["body"] = "The change was saved."
         fields["kind"] = projected_kind(row, email_states)
         if principal.role == "trainer":
             if row.kind == "session_transfer":
@@ -404,6 +340,9 @@ def project_inbox(session, principal, messages, receipts):
                     {
                         "id": actions[row.id].id,
                         "count": len(actions[row.id].result["deletedSessionIds"]),
+                        "notice": "The package will also be reactivated."
+                        if actions[row.id].operation == "deactivate"
+                        else None,
                         "expiresAt": actions[row.id].undo_expires_at,
                         "status": "undone"
                         if actions[row.id].id in undone
@@ -412,7 +351,7 @@ def project_inbox(session, principal, messages, receipts):
                         else "available",
                     }
                     if row.id in actions
-                    else mutations.get(row.id)
+                    else None
                 ),
                 remunerationCycle=cycles.get(row.remuneration_id),
                 request=requests.get(row.request_id),

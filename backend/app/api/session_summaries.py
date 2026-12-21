@@ -11,7 +11,6 @@ from sqlalchemy import func, select
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal, remember_locked
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, unavailable
@@ -94,7 +93,6 @@ def reconcile(session, principal, key):
 
 
 @supervised("sessionContent", "session.summary", SaveSummary, receipt=receipt, target="identity")
-@journal("session.summary")
 def save(session, principal, identity, key, body):
     """Commit text, prior-value audit and private retry receipt together, with no handoff effect."""
     found = receipt(session, principal, key)
@@ -111,7 +109,6 @@ def save(session, principal, identity, key, body):
     if body.expected != viewed.expected:
         raise conflict()
     now = session.scalar(select(func.clock_timestamp()))
-    remember_locked(session, [booking])
     booking.client_summary = body.summary
     booking.version += 1
     session.add(

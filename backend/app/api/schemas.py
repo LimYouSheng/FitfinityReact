@@ -472,7 +472,7 @@ class PortalCapabilities(Contract):
     trainerCreation: Literal[True] = True
     trainerOnboardingPolicy: OwnerTrainerOnboardingPolicy | TrainerOnboardingPolicy
     clientRenewalWrites: Literal[True] = True
-    sessionUndoWrites: Literal[True] = True
+    sessionUndoWrites: Literal[False] = False
     packageActionWrites: Literal[True] = True
     sessionMediaWorkflows: Literal[True] = True
     packageReactivationWrites: Literal[True] = True

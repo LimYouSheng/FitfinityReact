@@ -1,4 +1,7 @@
+import { useSyncExternalStore } from 'react'
+import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import { clientPending } from '../../app/clientActivity.js'
+import { trainerPending } from '../../app/status.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -10,9 +13,22 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import { hasSessionAcknowledgement } from '../../app/signature.js'
 import { formatDate, weekday } from '../../utils/date.js'
 
-export default function SessionOverview({ scheduleAllowed = true, loading = false, children, session, client, trainer, trainers, purchased, clientInactive, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
+const headerLayout = '(min-width: 820px) and (orientation: landscape), (min-width: 1100px)'
+const hasHeaderSpace = () => window.matchMedia(headerLayout).matches
+function watchHeaderLayout(update) {
+  const media = window.matchMedia(headerLayout)
+  media.addEventListener('change', update)
+  return () => media.removeEventListener('change', update)
+}
+
+export default function SessionOverview({ scheduleAllowed = true, loading = false, children, session, client, trainer, trainers, purchased, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
 
+  const pendingClient = !loading && clientPending(client)
+  const pendingTrainer = !loading && (trainer.onboardingPending || trainerPending(trainer))
+  const pendingPeople = pendingClient && pendingTrainer ? 'Client & trainer' : pendingClient ? 'Client' : pendingTrainer ? 'Trainer' : ''
+  const inHeader = useSyncExternalStore(watchHeaderLayout, hasHeaderSpace, () => false)
+  const onboarding = pendingPeople && <StatusBadge tone="amber">{pendingPeople} pending</StatusBadge>
   const options = schedule.eligible ?? trainers
   const uncertain = isOwner ? bookingUncertain : schedule.requestUncertain
   const timeDisabled = saving || uncertain || (!isOwner && (schedule.trainerChanged || Boolean(timeChangeError)))
@@ -34,6 +50,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
               ? (session.acknowledgement?.method === 'late_no_show' && <StatusBadge tone="amber">No-show</StatusBadge>)
               : <StatusBadge tone={hasSessionAcknowledgement(session) ? 'green' : 'amber'}>{hasSessionAcknowledgement(session) ? 'Acknowledged' : 'Not acknowledged'}</StatusBadge>}
           </div>
+          {inHeader && onboarding}
           {pendingChanges.length > 0 && <div className="session-pending-statuses" aria-label="Pending session approvals">
             {pendingChanges.map(change => <StatusBadge key={change.kind} tone="amber">{change.label}</StatusBadge>)}
           </div>}
@@ -66,14 +83,15 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
         </div>}
       </div>
 
+      {!inHeader && onboarding && <div className="session-onboarding-status">{onboarding}</div>}
       <div className="session-overview-grid">
         <div className="session-overview-item">
           <span className="session-fact-label">Client</span>
           <div className="session-overview-value">
             <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
+            {!loading && <SessionClientBadge label={sessionClientLabel(client)} />}
             {activeEditor !== 'details' && <RecordLink aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient} />}
           </div>
-          {clientInactive && <StatusBadge tone={clientPending(client) ? 'amber' : 'neutral'}>{clientPending(client) ? 'Client pending' : 'Client inactive'}</StatusBadge>}
         </div>
 
         <div className="session-overview-item">

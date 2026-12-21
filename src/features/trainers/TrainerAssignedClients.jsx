@@ -69,7 +69,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
         <div className="compact-list-head client-compact-grid"><span>Client</span><span>Package</span><span>View</span></div>
         {assignedClientPagination.items.map(client => (
           <RecordRow className={`compact-list-row client-compact-grid ${!clientPending(client) && !clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
-            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Client pending' : 'Client inactive'}</span>}</div>
+            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Pending' : 'Client inactive'}</span>}</div>
             <span className="compact-secondary assigned-breakdown">{client.package ? <><span>{client.type} · {client.package.total} sessions</span><span>{client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly</span></> : 'No current package'}</span>
             <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>

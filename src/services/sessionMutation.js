@@ -1,7 +1,7 @@
 import { isOpenSession, renumberPackageSessions } from '../app/sessionRules.js'
 import { mockDb } from './mockDb.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
-import { managesOperations } from '../app/permissions.js'
+import { managesOperations, hasPackagePermission } from '../app/permissions.js'
 import { clientPackages, packageForRecord } from '../app/clientPackages.js'
 import { sessionOccupiesTime, requireSessionSlotAvailable } from '../app/bookingAvailability.js'
 import { businessClock } from '../app/clock.js'
@@ -38,15 +38,13 @@ function set(record, path, value) {
 const envelope = value => value === undefined ? [] : [value]
 const requestState = message => ({ status: message.status, request: message.request, decidedAt: message.decidedAt, cancelledAt: message.cancelledAt })
 const sessionRequest = message => message.request && ['session_time', 'session_trainer', 'session_postpone', 'fixed_weekly_schedule'].includes(message.request.type)
-// Purchases and package status use their own lifecycle actions, not session Undo.
-const planActions = new Set(['session.saveExercisePlan', 'session.copyPreviousPlan'])
-const packageActions = new Set(['client.renewPackage', 'client.deactivatePackage', 'client.reactivatePackage'])
-// Older releases journalled completion. Retain that evidence, but never offer
-// or execute its inverse, including a no-show-to-signature correction.
-const changesAcknowledgement = entry => entry.operation === 'session.acknowledge' || Boolean(entry.debits?.length) ||
-  entry.sessions.some(change => !same(change.before?.acknowledgement ?? null, change.after?.acknowledgement ?? null))
+// Only one physical deletion batch can be restored. Older journal entries are read-only.
+function deletionBatch(entry) {
+  return entry && ['client.deletePackageSessions', 'client.deactivatePackage'].includes(entry.operation)
+    && entry.sessions.some(change => change.before && !change.after)
+    && !entry.debits?.length && entry.sessions.every(change => !change.before?.acknowledgement || change.after)
+}
 
-/** Journal the domain transaction, including indirect bulk session changes. */
 export function mutateSessionRecords(actor, operation, mutator) {
   let before, staff
   return mockDb.mutate(db => {
@@ -59,7 +57,7 @@ export function mutateSessionRecords(actor, operation, mutator) {
       return previous && session.packageId && ['date', 'from', 'to', 'scheduleState'].some(key => (key === 'scheduleState' ? (previous[key] ?? 'scheduled') !== (session[key] ?? 'scheduled') : previous[key] !== session[key]))
     })
     for (const session of affected) renumberPackageSessions(db.sessions, session.clientId, session.packageId)
-    if (['session.acknowledge', 'session.signoff'].includes(operation) || planActions.has(operation) || packageActions.has(operation)) return
+    if (!['client.deletePackageSessions', 'client.deactivatePackage'].includes(operation)) return
     const sessions = [...new Set([...before.sessions, ...db.sessions].map(item => item.id))].flatMap(sessionId => {
       const previous = before.sessions.find(item => item.id === sessionId), next = db.sessions.find(item => item.id === sessionId)
       return same(previous, next) ? [] : [{ id: sessionId, position: before.sessions.findIndex(item => item.id === sessionId), before: previous ?? null, after: next ? clone(next) : null }]
@@ -68,9 +66,7 @@ export function mutateSessionRecords(actor, operation, mutator) {
     const created = db.messages.filter(message => message.kind !== 'session_reassigned' &&
       !before.messages.some(item => item.id === message.id))
     const proposals = created.filter(message => sessionRequest(message) && message.status === 'pending')
-    // Status/package changes can freeze sessions without rewriting their rows.
-    const lifecycle = ['client.deactivate', 'client.deactivatePackage', 'client.reactivate', 'trainer.reactivate'].includes(operation)
-    if (!sessions.length && !proposals.length && !lifecycle) return
+    if (!sessions.some(change => change.before && !change.after)) return
     const patches = []
     for (const collection of ['clients', 'trainers', 'users']) {
       for (const recordId of new Set([...before[collection], ...db[collection]].map(item => item.id))) {
@@ -112,17 +108,13 @@ export function mutationVideos(entry) {
 }
 
 export function retainedMutationVideos(db, now = new Date()) {
-  return (db.sessionMutations ?? []).filter(entry => entry.status === 'available' && Date.parse(entry.expiresAt) > +now)
+  return (db.sessionMutations ?? []).filter(entry => deletionBatch(entry) && entry.status === 'available' && Date.parse(entry.expiresAt) > +now)
     .flatMap(mutationVideos).filter(item => !exerciseVideoExpired(item.video, now, db.settings.videoRetentionDays))
 }
 
 function requireUndoAuthority(db, entry, actor) {
   const staff = requireMutationActor(db, actor)
-  if (managesOperations(staff)) return staff
-  if (staff.id !== entry.actor.id || staff.role !== 'trainer' || entry.actor.role !== 'trainer' || !db.trainers.some(item => item.id === staff.trainerId && item.status === 'active')) throw new Error('Only the original trainer or Owner/Admin can undo this change.')
-  if (entry.sessions.some(change => !same(Object.fromEntries(Object.entries(change.before ?? {}).filter(([key]) => key !== 'sessionNumber')), Object.fromEntries(Object.entries(change.after ?? {}).filter(([key]) => key !== 'sessionNumber'))) && (db.sessions.find(item => item.id === change.id)?.trainerId ?? change.after?.trainerId) !== staff.trainerId)) throw new Error('The session is no longer assigned to you.')
-  const approval = entry.operation === 'client.saveFixedWeeklySchedule' ? 'fixedWeeklySchedule' : entry.operation === 'session.requestTrainerChange' ? 'trainerReassignment' : ['session.requestTimeChange', 'session.postpone'].includes(entry.operation) ? 'sessionTime' : null
-  if (!entry.proposals.length && approval && db.trainers.find(item => item.id === staff.trainerId).approvalNeeded?.[approval] !== false) throw new Error('Owner/Admin approval is now required to reverse this schedule change.')
+  if (!managesOperations(staff) || !hasPackagePermission(staff)) throw new Error('Package deletion Undo is unavailable.')
   return staff
 }
 
@@ -134,13 +126,11 @@ function sessionChanged(db, change) {
 export function requireUndoReady(db, entry, actor, now = new Date()) {
   if (!entry) throw new Error('This message has no recoverable session change.')
   requireUndoAuthority(db, entry, actor)
-  if (changesAcknowledgement(entry)) throw new Error('Acknowledgements cannot be undone.')
-  if (planActions.has(entry.operation)) throw new Error('Exercise plans cannot be undone.')
-  if (packageActions.has(entry.operation)) throw new Error('Package actions cannot be undone.')
+  if (!deletionBatch(entry)) throw new Error('Only deleted upcoming sessions can be restored.')
   if (entry.status === 'undone') return
   if (Date.parse(entry.expiresAt) <= +now) throw new Error('Undo expired. Changes can only be undone within 24 hours.')
   for (const change of entry.sessions) {
-    if (sessionChanged(db, change)) throw new Error('The session changed again. Undo the later change first or review it with the owner.')
+    if (sessionChanged(db, change)) throw new Error('The session changed again. Review it with the owner.')
     if (db.messages.some(message => message.status === 'pending' && (message.request?.sessionId === change.id || message.request?.type === 'fixed_weekly_schedule' && message.request.clientId === (change.after ?? change.before).clientId) && !entry.proposals.some(proposal => proposal.id === message.id))) throw new Error('A pending request depends on this session. Resolve it before Undo.')
   }
   for (const dependency of entry.dependencies) {
@@ -156,8 +146,9 @@ export function requireUndoReady(db, entry, actor, now = new Date()) {
   for (const change of entry.sessions) {
     const session = change.after ?? change.before
     const client = db.clients.find(item => item.id === session.clientId)
-    const lifecycle = entry.operation.startsWith('client.') || entry.operation === 'trainer.deactivate'
-    if (!lifecycle && (client?.status !== 'active' || packageForRecord(client, session)?.status === 'inactive')) throw new Error('The client or package is inactive. Review it before Undo.')
+    if (client?.status !== 'active' || packageForRecord(client, session)?.status !== 'inactive') throw new Error('The client or package changed.')
+    const clock = businessClock(now, db.settings.timeZone)
+    if (!change.after && !isOpenSession(session) && `${session.date}T${session.from}` <= `${clock.date}T${clock.time}`) throw new Error('A deleted session has already started.')
     const changesPay = !change.before || !change.after || sessionPaySource(change.before) !== sessionPaySource(change.after)
     if (changesPay && (db.remunerationApprovals ?? []).some(record => [change.before, change.after].some(item => item && record.trainerId === item.trainerId && record.cycle.key === cycleForDate(item.date, db.settings.remuneration)))) throw new Error('This change affects approved remuneration. An owner payment adjustment is required.')
   }
@@ -166,9 +157,10 @@ export function requireUndoReady(db, entry, actor, now = new Date()) {
 
 export function mutationForMessage(db, message, actor, now = new Date()) {
   const entry = db.sessionMutations?.find(item => item.id === message.mutationId)
-  if (!entry || changesAcknowledgement(entry) || planActions.has(entry.operation) || packageActions.has(entry.operation)) return null
-  const result = { id: entry.id, expiresAt: entry.expiresAt, status: entry.status, count: entry.sessions.length,
-    ...(entry.operation === 'session.markWhatsAppOpened' ? { notice: 'Undo only corrects this record. It cannot recall a WhatsApp message.' } : {}) }
+  if (!deletionBatch(entry) || !managesOperations(actor) || !hasPackagePermission(actor)) return null
+  const result = { kind: 'package_deletion', id: entry.id, expiresAt: entry.expiresAt, status: entry.status,
+    count: entry.sessions.filter(change => !change.after).length,
+    notice: entry.operation === 'client.deactivatePackage' ? 'The package will also be reactivated.' : null }
   if (entry.status === 'undone') return { ...result, undoneAt: entry.undoneAt }
   if (Date.parse(entry.expiresAt) <= +now) return { ...result, status: 'expired' }
   if (entry.sessions.some(change => sessionChanged(db, change))) return null
@@ -234,6 +226,6 @@ export function reverseSessionMutation(db, entry, actor) {
   for (const message of db.messages.filter(item => entry.messageIds.includes(item.id))) message.reversedAt = at
   const first = entry.sessions[0]?.before ?? entry.sessions[0]?.after
   db.messages.push({ id: `undo-${entry.id}`, recipientRole: 'owner', recipientUserId: entry.actor.id, ...(first?.trainerId ? { recipientTrainerId: first.trainerId } : {}),
-    sessionId: first?.id, clientId: first?.clientId, kind: 'session_undo', title: 'Session change undone',
-    body: `${staff.name} undid ${entry.sessions.length ? `${entry.sessions.length} session change${entry.sessions.length === 1 ? '' : 's'}` : 'the pending request'}. Original history is retained.`, createdAt: at, readBy: {}, reversedMutationId: entry.id })
+    sessionId: first?.id, clientId: first?.clientId, kind: 'session_undo', title: 'Package session deletion undone',
+    body: entry.operation === 'client.deactivatePackage' ? 'Package reactivated and upcoming sessions restored.' : 'Upcoming sessions restored. Package remains inactive.', createdAt: at, readBy: {}, reversedMutationId: entry.id })
 }

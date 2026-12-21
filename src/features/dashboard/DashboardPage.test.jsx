@@ -216,3 +216,15 @@ it.each(['owner', 'admin', 'trainer'])('shows one selected calendar period and r
   view.rerender(calendar({ mode: 'week', date: '2026-09-29' }))
   expect(toggle).toHaveTextContent(/^29 Sept–5 Oct 2026$/)
 })
+
+it('shows booking status only in the calendar for a pending client', () => {
+  const data = withBusyCalendar(seed)
+  const session = { ...data.sessions[0], status: 'planned' }
+  const client = { ...data.clients.find(c => c.id === session.clientId), intakePending: true }
+  render(<DashboardPage user={{ role: 'owner' }} sessions={[session]} clients={[client]} trainers={data.trainers}
+    today={session.date} state={{ mode: 'week', date: session.date }} selectedDay={session.date} onCloseDay={vi.fn()} />)
+  const popup = within(screen.getByRole('dialog', { name: 'Calendar sessions' }))
+  expect(popup.queryByText(/pending|inactive/i)).not.toBeInTheDocument()
+  expect(popup.getByText('Planned')).toHaveClass('calendar-event-status', 'blue')
+  expect(popup.getByRole('button', { name: name => name.endsWith(client.name + ', Planned') })).toBeEnabled()
+})

@@ -50,16 +50,27 @@ async function openUndo(page, isMobile, row) {
   await expect(detail).toBeVisible()
   await activate(detail.getByRole('button', { name: /^Undo / }), isMobile)
 }
-async function reverse(page, isMobile, row) {
-  const title = await row.getByRole('button', { name: /^Open / }).getAttribute('aria-label')
-  const stableRow = page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: title, exact: true }) })
-  await openUndo(page, isMobile, row)
-  await activate(page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }), isMobile)
-  await expect(stableRow.getByRole('status')).toHaveText('Undone'); await waitForPortal(page)
+async function deleteBatch(page, isMobile) {
+  await page.goto('/#/clients/c1')
+  await waitForPortal(page)
+  const menu = page.locator('.profile-menu'), summary = menu.locator('summary')
+  if (await summary.isVisible()) await activate(summary, isMobile)
+  await activate(menu.getByRole('button', { name: 'Package', exact: true }), isMobile)
+  await activate(page.getByRole('button', { name: 'Deactivate Package', exact: true }), isMobile)
+  const dialog = page.getByRole('dialog', { name: 'Deactivate Package?', exact: true })
+  await dialog.getByRole('checkbox').check()
+  await activate(dialog.getByRole('button', { name: 'Deactivate Package', exact: true }), isMobile)
+  await expect(dialog).toHaveCount(0)
+  await waitForPortal(page)
+  expect((await read(page)).sessions).toHaveLength(0)
+  await messages(page)
+  const row = page.locator('.message-title-row').filter({ hasText: 'Package deactivated · Postpone Client' })
+  await expect(row).toHaveCount(1)
+  return row
 }
 const postponedRow = page => page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: 'Open Session postponed · Postpone Client', exact: true }) })
 
-for (const twice of [false, true]) test(`session actions: ${twice ? 'twice' : 'once'} weekly preview, single move and persistent Undo`, async ({ page, isMobile }) => {
+for (const twice of [false, true]) test(`session actions: ${twice ? 'twice' : 'once'} weekly preview, single move and persistent alert without Undo`, async ({ page, isMobile }) => {
   await start(page, { twice }); const before = await read(page)
   await activate(page.getByRole('button', { name: 'Postpone', exact: true }), isMobile)
   const preview = page.getByRole('dialog', { name: 'Postpone this session?', exact: true })
@@ -77,18 +88,21 @@ for (const twice of [false, true]) test(`session actions: ${twice ? 'twice' : 'o
   expect((await read(page)).sessions.slice(1).map(({ sessionNumber, ...rest }) => rest)).toEqual(before.sessions.slice(1).map(({ sessionNumber, ...rest }) => rest))
   await messages(page)
   const row = postponedRow(page); await expect(row.getByRole('button', { name: /^Undo / })).toHaveCount(0)
-  await reverse(page, isMobile, row); await page.reload(); await waitForPortal(page)
+  await activate(row.getByRole('button', { name: /^Open / }), isMobile)
+  await expect(page.locator('.message-detail-modal')).toBeVisible()
+  await expect(page.locator('.message-detail-modal').getByRole('button', { name: /^Undo / })).toHaveCount(0)
+  await page.reload(); await waitForPortal(page)
   const after = await read(page)
-  expect(after.sessions).toEqual(before.sessions)
+  expect(after.sessions).toEqual(postponed.sessions)
   expect(after.clients.find(item => item.id === 'c1').package.used).toBe(0)
   expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
-  await expect(row.getByRole('status')).toHaveText('Undone')
+  await expect(row).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
 
 test('session actions: Undo expires while confirmation is open', async ({ page, isMobile }) => {
-  await start(page); await postpone(page, isMobile); await messages(page)
-  const row = postponedRow(page)
+  await start(page)
+  const row = await deleteBatch(page, isMobile)
   await openUndo(page, isMobile, row)
   const before = await read(page), expiry = before.sessionMutations.at(-1).expiresAt
   await page.clock.setFixedTime(new Date(expiry))
@@ -203,30 +217,31 @@ test('session actions: legacy acknowledgement Messages offer no Undo and preserv
   expect(after.clients.find(item => item.id === 'c1').package.used).toBe(1)
 })
 
-test('session actions: summary edit Undo preserves message overlay Back navigation', async ({ page, isMobile }) => {
+test('session actions: quiet summary edit persists through booking message Back navigation', async ({ page, isMobile }) => {
   await start(page)
-  const original = (await read(page)).sessions[0].clientSummary
+  const original = (await read(page)).messages
   const panel = page.locator('.client-summary-panel')
   await activate(panel.getByRole('button', { name: 'Edit', exact: true }), isMobile)
   await panel.locator('textarea').fill('A newly edited client summary.')
   await activate(panel.getByRole('button', { name: 'Save', exact: true }), isMobile)
   await activate(page.getByRole('dialog', { name: 'Save client-facing summary?', exact: true }).getByRole('button', { name: 'Save Summary', exact: true }), isMobile)
   await expect(panel.locator('.client-summary-copy')).toHaveText('A newly edited client summary.')
+  expect((await read(page)).messages).toEqual(original)
+  await postpone(page, isMobile)
   await messages(page)
-  const row = page.locator('.message-title-row').filter({ hasText: 'Client-facing summary saved: Postpone Client' })
+  const row = postponedRow(page)
   await expect(row).toHaveCount(1)
   await activate(row.getByRole('button', { name: /^Open / }), isMobile)
   await expect(page.getByRole('button', { name: 'Close message', exact: true })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('button', { name: 'Close message', exact: true })).toHaveCount(0)
   await expect(page).toHaveURL(/#\/messages$/)
-  await reverse(page, isMobile, row)
-  expect((await read(page)).sessions[0].clientSummary).toBe(original)
+  expect((await read(page)).sessions[0].clientSummary).toBe('A newly edited client summary.')
 })
 
 test('message rows: opening preserves data and Undo actions stay inside the detail', async ({ page, isMobile }) => {
-  await start(page); await postpone(page, isMobile); await messages(page)
-  const row = postponedRow(page), title = 'Session postponed · Postpone Client'
+  await start(page)
+  const row = await deleteBatch(page, isMobile), title = 'Package deactivated · Postpone Client'
   await expect(row.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   const bounds = await row.evaluate(element => ({ width: element.clientWidth, content: element.scrollWidth }))
   expect(bounds.content).toBeLessThanOrEqual(bounds.width)
@@ -256,10 +271,10 @@ test('message rows: opening preserves data and Undo actions stay inside the deta
   expect(afterClose.sessionMutations).toEqual(saved.sessionMutations)
   for (const state of ['blocked', 'expired', 'undone']) {
     await page.evaluate(({ key, saved, state }) => {
-      const data = structuredClone(saved), entry = data.sessionMutations.find(item => item.operation === 'session.postpone')
+      const data = structuredClone(saved), entry = data.sessionMutations.find(item => item.operation === 'client.deactivatePackage')
       if (state === 'expired') entry.expiresAt = '2026-10-03T00:59:59Z'
       if (state === 'undone') { entry.status = 'undone'; entry.undoneAt = '2026-10-03T01:00:00Z' }
-      if (state === 'blocked') data.sessions.find(item => item.id === entry.sessions[0].id).clientSummary = 'Later change'
+      if (state === 'blocked') data.sessions.push(entry.sessions[0].before)
       localStorage.setItem(key, JSON.stringify(data))
     }, { key: KEY, saved: afterClose, state })
     await page.reload(); await waitForPortal(page)
@@ -314,16 +329,17 @@ test('package finality: legacy package Messages retain history without Undo for 
 })
 
 test('session actions: a new booking blocks Undo without partial restoration', async ({ page, isMobile }) => {
-  await start(page); await postpone(page, isMobile)
+  await start(page)
+  const row = await deleteBatch(page, isMobile)
   await page.evaluate(key => {
     const data = JSON.parse(localStorage.getItem(key))
     const other = data.clients.find(item => item.id === 'c2')
-    data.sessions.push({ ...data.sessions[0], id: 'conflicting-booking', scheduleState: 'scheduled', from: '10:00', to: '11:00', clientId: other.id, packageId: other.package.id, date: '2026-10-05' })
+    data.sessions.push({ ...data.sessionMutations.at(-1).sessions[0].before, id: 'conflicting-booking', scheduleState: 'scheduled', from: '10:00', to: '11:00', clientId: other.id, packageId: other.package.id, date: '2026-10-05' })
     localStorage.setItem(key, JSON.stringify(data))
   }, KEY)
   // A hash route change keeps mockDb's current snapshot. Reload injected storage first.
   await page.reload(); await waitForPortal(page)
-  await messages(page); const before = await read(page), row = postponedRow(page)
+  await messages(page); const before = await read(page)
   expect(before.sessions.some(item => item.id === 'conflicting-booking')).toBe(true)
   await openUndo(page, isMobile, row)
   await activate(page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }), isMobile)
@@ -353,8 +369,11 @@ test('session actions: postpone opens a session without a replacement slot even 
   expect(after.sessions.slice(1).map(({ sessionNumber, ...rest }) => rest)).toEqual(before.sessions.slice(1).map(({ sessionNumber, ...rest }) => rest))
   expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
   await page.reload(); await waitForPortal(page); await messages(page)
-  await reverse(page, isMobile, postponedRow(page))
-  expect((await read(page)).sessions).toEqual(before.sessions)
+  const row = postponedRow(page)
+  await activate(row.getByRole('button', { name: /^Open / }), isMobile)
+  await expect(page.locator('.message-detail-modal')).toBeVisible()
+  await expect(page.locator('.message-detail-modal').getByRole('button', { name: /^Undo / })).toHaveCount(0)
+  expect((await read(page)).sessions).toEqual(after.sessions)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
 

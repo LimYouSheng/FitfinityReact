@@ -9,7 +9,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.api import session_handoffs
 from app.models.api import SessionHandoffReceipt
-from app.models.communications import Message, MessageReceipt, SessionEvent
+from app.models.communications import Message, SessionEvent
 from app.models.training import Acknowledgement, CreditDebit, TrainingSession
 from tests.request_budget import request_budget
 from tests.test_staff_api import api as api
@@ -60,19 +60,8 @@ def test_opening_replay_and_repeat_have_truthful_counts_without_completion_or_cr
         notices = list(
             session.scalars(select(Message).where(Message.title == "Session opening recorded"))
         )
-        assert len(notices) == 2
-        for notice in notices:
-            assert (
-                session.scalar(
-                    select(func.count())
-                    .select_from(MessageReceipt)
-                    .where(
-                        MessageReceipt.message_id == notice.id,
-                        MessageReceipt.user_id == graph["owner_id"],
-                    )
-                )
-                == 1
-            )
+        assert not notices
+        assert all(r.message_id is None for r in session.scalars(select(SessionHandoffReceipt)))
     with pytest.raises(DBAPIError), domain_db.transaction() as session:
         session.delete(session.scalar(select(SessionHandoffReceipt)))
 
@@ -166,7 +155,7 @@ def test_receipt_failure_rolls_back_counter_timestamp_and_event(api, domain_db, 
     def fail(**kwargs):
         raise RuntimeError("Interrupted before original receipt")
 
-    monkeypatch.setattr(session_handoffs, "MessageReceipt", fail)
+    monkeypatch.setattr(session_handoffs, "SessionHandoffReceipt", fail)
     assert mark(api, graph["session_id"], viewed).status_code == 500
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["session_id"])
@@ -237,5 +226,5 @@ def test_populated_handoff_evidence_refuses_destructive_downgrade(api, domain_db
     with pytest.raises(DBAPIError):
         migrate("downgrade", "20261024_0039")
     with domain_db.transaction() as session:
-        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261220_0071"
+        assert session.scalar(text("SELECT version_num FROM alembic_version")) == "20261221_0072"
         assert session.scalar(select(func.count()).select_from(SessionHandoffReceipt)) == 1

@@ -428,10 +428,10 @@ def test_queued_purchase_schedule_and_bookings_are_unchanged(api, domain_db, gra
         ).starts_at == time(10)
 
 
-def test_weekly_change_on_shared_calendar_checks_conflict_and_restores_exact_times(
+def test_weekly_change_on_shared_calendar_checks_conflict_and_keeps_exact_times(
     api, domain_db, fake_cognito, weekly_calendar
 ):
-    from tests.test_session_undo_api import latest, undo, undo_review
+    from tests.test_session_undo_api import assert_retired, latest
 
     target = weekly_calendar[0]
     with request_budget(domain_db, fake_cognito, reads=1, statements=9):
@@ -475,10 +475,9 @@ def test_weekly_change_on_shared_calendar_checks_conflict_and_restores_exact_tim
         else r
         for r in original
     ]
-    mutation = latest(domain_db)
-    restored = undo(api, mutation, undo_review(api, mutation))
-    assert restored.status_code == 200, restored.text
-    assert calendar() == original
+    changed = calendar()
+    assert_retired(api, latest(domain_db))
+    assert calendar() == changed
 
 
 def test_weekly_revocation_between_review_and_save(
@@ -534,10 +533,10 @@ def test_scheduling_loses_authority_on_signout_during_provider_check(
         assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
 
 
-def test_weekday_only_edit_includes_a_manually_moved_booking_and_can_be_undone(
+def test_weekday_only_edit_includes_a_manually_moved_booking_without_undo(
     api, domain_db, graph, future
 ):
-    from tests.test_session_undo_api import latest, undo, undo_review
+    from tests.test_session_undo_api import assert_retired, latest
 
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["second_session_id"])
@@ -563,13 +562,8 @@ def test_weekday_only_edit_includes_a_manually_moved_booking_and_can_be_undone(
         assert (slot.weekday, slot.purchased_weekday) == (new_day, old_day)
         event = session.scalar(select(SessionEvent))
         assert (event.old_date, event.new_date) == (manual, booking.training_date)
-    mutation = latest(domain_db)
-    assert undo(api, mutation, undo_review(api, mutation)).status_code == 200
+    assert_retired(api, latest(domain_db))
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["second_session_id"])
-        assert (booking.training_date, booking.starts_at, booking.ends_at) == (
-            manual,
-            time(15),
-            time(16),
-        )
-        assert session.get(PurchaseScheduleSlot, booking.schedule_slot_id).weekday == old_day
+        assert booking.training_date != manual
+        assert session.get(PurchaseScheduleSlot, booking.schedule_slot_id).weekday == new_day

@@ -14,7 +14,7 @@ from app.api.portal_reads import ViewRead, detail_scope, project_view
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
-from app.api.session_reads import calendar_rows, project_calendar, project_details
+from app.api.session_reads import calendar_rows, project_calendar, project_details, trainer_label
 from app.auth.errors import AuthError
 from app.authorization import client_profile_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
@@ -69,7 +69,7 @@ def page_details(session, principal, identity, value, joined):
     }
     if set(bookings) != set(ids):
         raise unavailable()
-    trainers = {row[2].id: row[2] for row in joined}
+    trainers = {row[2].id: trainer_label(row[2], row.trainer_pending) for row in joined}
     visible = (
         set(clients)
         if principal.manages_operations
@@ -105,7 +105,7 @@ def page_details(session, principal, identity, value, joined):
             records,
             usage={
                 purchase.id: (used, exhausted, pending)
-                for _, _, _, purchase, used, exhausted, pending in joined
+                for _, _, _, purchase, used, exhausted, pending, _ in joined
             },
         )
     ]
@@ -202,7 +202,11 @@ def scoped_read_page(
     )
     rows, count, current_page, page_count = page_rows(session, ordered, page, PAGE_SIZE)
     ids = [r[0] for r in rows]
-    joined = calendar_rows(session, principal, None, None, ids, PAGE_SIZE) if ids else []
+    joined = (
+        calendar_rows(session, principal, None, None, ids, PAGE_SIZE, prepare=prepare)
+        if ids
+        else []
+    )
     value = project_calendar(principal, joined)
     return PreparedSessionPage(
         details=page_details(session, principal, identity, value, joined) if prepare else None,

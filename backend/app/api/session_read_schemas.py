@@ -35,6 +35,7 @@ class SessionClientLabel(Contract):
 
 
 class SessionTrainerLabel(Contract):
+    onboardingPending: bool = Field(default=False, exclude_if=lambda v: not v)
     id: UUID
     name: str
     status: Literal["active", "inactive"]

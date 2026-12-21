@@ -139,3 +139,15 @@ it('keeps a committed replacement usable when the obsolete blob cannot be delete
   expect(exercise().video.id).toBe('new-id')
   expect(mockDb.read().pendingVideoDeletions).toEqual([])
 })
+
+it('saves content without an inbox message or Undo record', async () => {
+  const before = mockDb.read()
+  const owner = before.users.find(user => user.role === 'owner')
+  await sessionService.saveVideo('s1', 'video-exercise', blob, metadata, owner)
+  await sessionService.removeVideo('s1', 'video-exercise', owner)
+  await sessionService.saveOutcome('s1', { trainerComments: 'New notes' }, owner)
+  await sessionService.saveClientSummary('s1', 'New summary', owner)
+  const after = mockDb.read()
+  expect(after.messages).toEqual(before.messages)
+  expect(after.sessionMutations).toEqual(before.sessionMutations)
+})

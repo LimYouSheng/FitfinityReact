@@ -91,7 +91,7 @@ export default function StrengthProgress({ loading = false, client, completed, t
     <div className="stack-gap strength-progress" aria-label="Strength progress">
       {actionFeedback}
       {sharing.message && !shareFallback && !busy && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
-      {report.preparing && <LoadingIndicator label="Preparing PDF…" />}
+      {report.preparing && <LoadingIndicator variant="spinner" label="Preparing PDF…" />}
       {report.error && <FailureFeedback error={report.error} />}
       {shareFallback && file && (!sharing.enabled || sharing.file) && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
       <div className="progress-tools">

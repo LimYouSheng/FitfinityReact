@@ -22,6 +22,11 @@ it('carries pending intake through calendar and detail labels without exposing a
   calendar.clients[0].intakePending = detail.client.intakePending = true
   expect(sessionCalendar(calendar, staff).sessionClients[0].intakePending).toBe(true)
   expect(sessionDetail(detail, detail.session.id, staff).client.intakePending).toBe(true)
+  detail.trainer.onboardingPending = true
+  expect(sessionDetail(detail, detail.session.id, staff).trainer.onboardingPending).toBe(true)
+  detail.trainer.onboardingPending = 'true'
+  expect(() => sessionDetail(detail, detail.session.id, staff)).toThrow()
+  delete detail.trainer.onboardingPending
   detail.client.intakePending = 'false'
   expect(() => sessionDetail(detail, detail.session.id, staff)).toThrow()
   calendar.clients[0].intakeRemaining = [3]

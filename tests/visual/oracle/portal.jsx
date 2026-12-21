@@ -25,6 +25,9 @@ const services = createPortalServices({
     return [277, 291].includes(state) ? { completedAt: result.completedAt } : result
   },
   async load() {
+    if (state === 319 || state === 321) {
+      throw Object.assign(new Error('Service unavailable'), { code: state === 319 ? 'MAINTENANCE' : 'SERVICE_UNAVAILABLE' })
+    }
     const snapshot = await mockPortalAdapter.load()
     const trainerEmail = [36, 37, 38, 41].includes(state)
       ? { trainerEmailWrites: true, trainerEmailVerification: true } : {}

@@ -1,6 +1,22 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 07:33 SGT*
+*Last updated · 21 December 2026, 11:58 SGT*
+
+## Session layouts, playback and grouped deletion Undo
+
+21 December 2026, 11:58 SGT
+
+The approved [Oracle](../tests/visual/oracle/screens.json) adds paired pages 297–322. The phone uses the full row for names. Session Overview combines pending people into one badge and moves it into the header on wide screens. Calendar checks measure each chevron against its status. Early checks caught the retired two-column phone layout, the old video shimmer and a fixture expecting a completed booking in Upcoming. The corrected checks distinguish upcoming bookings from the complete calendar day.
+
+Recording, outcome, client summary and WhatsApp handoff changes no longer send inbox messages or offer Undo. Completion and booking changes still notify. Only deletion of upcoming sessions retains a 24-hour Undo. [Migration 0072](../backend/migrations/versions/20261221_0072_quiet_session_content.py) permits quiet handoff receipts and lets one Undo restore the package and all bookings when the same action deactivated it.
+
+An isolated Trainer upload of a synthetic 55-second MP4 played and sought near the end in separate Owner and Admin WebKit contexts. This does not identify the codec of the reported iPhone recording or establish physical iPad playback. The device walkthrough remains in [Progress](../PROGRESS.md#outstanding-after-the-next-developer-deployment).
+
+## Developer release of PR 247
+
+21 December 2026, 11:27 SGT
+
+[PR #247](https://github.com/LimYouSheng/FitfinityReact/pull/247) merged at `6ce2115a`. The [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50698617800), [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50698617807), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50698617801) and [release preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50698617770) succeeded. The [developer coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50700807411) reported successful upgrade, catalog verification, rollout, resume and both worker cleanup checks. The [six follow-up items](../PROGRESS.md#outstanding-after-the-next-developer-deployment) remain open for the next developer deployment. Neither live configuration changes nor physical acceptance were established by those jobs.
 
 ## Trainer deactivation return after saving
 

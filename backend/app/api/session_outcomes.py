@@ -14,7 +14,6 @@ from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.locked_updates import apply_columns
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
-from app.api.session_mutation_journal import journal, remember_locked
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, unavailable
@@ -236,7 +235,6 @@ def preserve(session, principal, row):
 
 
 @supervised("sessionContent", "session.outcome", SaveOutcome, receipt=receipt, target="identity")
-@journal("session.outcome")
 def save(session, principal, identity, key, body):
     """Save comments, measured rows, immutable history and original receipt in one transaction."""
     found = receipt(session, principal, key)
@@ -255,7 +253,6 @@ def save(session, principal, identity, key, body):
     offered = {r.id: r for r in viewed.rows}
     if any(r.id not in offered for r in body.measurements):
         raise unavailable()
-    remember_locked(session, [booking, *results])
     current = {r.plan_item_id or r.id: r for r in results}
     requested = {r.id: r for r in body.measurements}
     now = session.scalar(select(func.clock_timestamp()))

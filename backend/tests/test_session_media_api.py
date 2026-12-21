@@ -460,7 +460,7 @@ def test_completed_recording_remains_readable_but_cannot_be_replaced_or_removed(
         assert response.status_code == 409
 
 
-def test_replaced_recording_is_retained_only_until_original_undo_hold(
+def test_replaced_recording_is_released_after_upload_lease(
     api, graph, domain_db, recording, monkeypatch
 ):
     store, item, _ = recording
@@ -471,7 +471,7 @@ def test_replaced_recording_is_retained_only_until_original_undo_hold(
         original = evidence(session.get(MediaAsset, UUID(first["media"]["id"])))
     assert session_media_cleanup.run_once(domain_db, store, original.bucket) is False
     assert store.verified_bytes(original) == VIDEO
-    later = datetime.fromisoformat(second["savedAt"]) + timedelta(hours=24, seconds=1)
+    later = datetime.fromisoformat(second["savedAt"]) + timedelta(minutes=5, seconds=1)
     monkeypatch.setattr(session_media_cleanup, "clock", lambda _session: later)
     assert session_media_cleanup.run_once(domain_db, store, original.bucket) is True
     assert store.head(original) is None

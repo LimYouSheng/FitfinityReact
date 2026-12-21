@@ -56,7 +56,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
       {draft ? <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>
         : <div>Eligible upcoming sessions<LoadingIndicator label="Loading affected sessions…" /></div>}
       <p>Completed sessions, credits and purchased terms are retained.</p>
-      {operation === 'deactivate' ? <label><input autoComplete="off" type="checkbox" checked={draft?.deleteUpcomingSessions ?? false} disabled={!draft || busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (cannot be undone)</label>
+      {operation === 'deactivate' ? <label><input autoComplete="off" type="checkbox" checked={draft?.deleteUpcomingSessions ?? false} disabled={!draft || busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (24-hour Undo restores both)</label>
         : <p>The package stays inactive. Deletion can be undone in Messages within 24 hours while the original sessions remain eligible.</p>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}

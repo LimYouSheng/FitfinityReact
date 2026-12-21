@@ -88,7 +88,7 @@ class MessageUndoEvidence(Contract):
     count: int
     expiresAt: datetime
     status: Literal["available", "undone", "expired"]
-    kind: Literal["package_deletion", "session_change"] = "package_deletion"
+    kind: Literal["package_deletion"] = "package_deletion"
     notice: str | None = None
 
 

@@ -269,6 +269,34 @@ test.describe('M4 signed-out account flows',()=>{
   })
 })
 
+async function expectCalendarAlignment(rows, mobile, grouped = false) {
+  const positions = await rows.evaluateAll(elements => elements.map(row => {
+    const rect = selector => row.querySelector(selector).getBoundingClientRect()
+    const center = bounds => bounds.y + bounds.height / 2
+    const title = row.closest('.calendar-trainer-group')?.querySelector('h3')
+    const badge = rect('.calendar-event-status')
+    const arrow = rect('.control-icon path')
+    return {
+      name: rect('.calendar-event-client').left, time: rect('strong').left,
+      heading: title?.getBoundingClientRect().left, left: badge.left, right: badge.right,
+      arrow: arrow.left, rowCenter: center(row.getBoundingClientRect()),
+      statusCenter: center(badge), arrowCenter: center(arrow),
+    }
+  }))
+  for (const position of positions) {
+    if (mobile) {
+      expect(position.name).toBe(position.time)
+      if (grouped) expect(position.name).toBe(position.heading)
+    }
+    expect(position.left).toBe(positions[0].left)
+    expect(position.right).toBe(positions[0].right)
+    expect(position.arrow).toBe(positions[0].arrow)
+    expect(Math.abs(position.statusCenter - position.arrowCenter)).toBeLessThanOrEqual(1)
+    expect(Math.abs(position.statusCenter - position.rowCenter)).toBeLessThanOrEqual(1)
+    expect(Math.abs(position.arrowCenter - position.rowCenter)).toBeLessThanOrEqual(1)
+  }
+}
+
 async function openBusyCalendar(page, isMobile) {
   if (isMobile) await mockPhysicalOrientation(page)
   await page.clock.setFixedTime(new Date('2026-09-02T15:59:00Z'))
@@ -351,6 +379,7 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
           expect(agenda.locator('.calendar-event-status')).toHaveText(statusLabels),
         ])
         const rows = agenda.locator('.calendar-event')
+        await expectCalendarAlignment(rows, page.viewportSize().width <= 550)
         const measurements = await rows.evaluateAll(elements => elements.map(element => {
           const status = element.querySelector('.calendar-event-status')
           const rect = selector => {
@@ -368,10 +397,18 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
             expect(row).toBeVisible(),
             expect(row).toHaveAccessibleName(new RegExp(`, ${statusText}$`)),
           ])
-          expect(Math.abs(time.y + time.height / 2 - client.y - client.height / 2)).toBeLessThanOrEqual(1)
-          expect(client.x).toBeGreaterThanOrEqual(time.x + time.width)
-          expect(Math.abs(time.y + time.height / 2 - badge.y - badge.height / 2)).toBeLessThanOrEqual(1)
-          expect(badge.x).toBeGreaterThanOrEqual(client.x + client.width)
+          if (page.viewportSize().width <= 550) {
+            expect(client.x).toBe(time.x)
+            expect(client.bottom).toBeLessThanOrEqual(time.y)
+            expect(badge.x).toBeGreaterThanOrEqual(time.right)
+            expect(badge.x).toBeGreaterThanOrEqual(client.right)
+            expect(Math.abs((client.top + time.bottom) / 2 - badge.y - badge.height / 2)).toBeLessThanOrEqual(1)
+          } else {
+            expect(Math.abs(time.y + time.height / 2 - client.y - client.height / 2)).toBeLessThanOrEqual(1)
+            expect(client.x).toBeGreaterThanOrEqual(time.x + time.width)
+            expect(badge.x).toBeGreaterThanOrEqual(client.x + client.width)
+            expect(Math.abs(time.y + time.height / 2 - badge.y - badge.height / 2)).toBeLessThanOrEqual(1)
+          }
           expect(overflow).toBeLessThanOrEqual(0)
         }))
         await rows.last().click()
@@ -499,6 +536,8 @@ for (const [identity, total] of [['u-owner', 14], ['u-marcus', 8]]) {
       }
       // No row changes while the dialog is open, so independent assertions can overlap.
       const dialogRows = dialog.locator('.calendar-event')
+      await expectCalendarAlignment(dialogRows, page.viewportSize().width <= 550, identity === 'u-owner')
+      await expect(dialog.locator('.status-badge').first()).toHaveCSS('font-size', '12px')
       const dialogStatuses = await dialogRows.evaluateAll(rows => rows.map(row => row.querySelector('.calendar-event-status').innerText))
       await Promise.all(dialogStatuses.map(async (statusText, index) => {
         const row = dialogRows.nth(index)

@@ -86,6 +86,12 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
         method, headers, credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal: deadline?.signal ?? signal,
         ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
       })
+      // Paused Lambda integrations can return a gateway error with no application JSON.
+      // Classify boot reads only. A failed write must retain its original recovery rules.
+      if (boundedRead && [500, 502, 503, 504].includes(response.status) &&
+        !response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+        throw new ApiError('SERVICE_UNAVAILABLE', 'Fitfinity is temporarily unavailable.', response.status)
+      }
       if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new ApiError('API_RESPONSE', 'The staff service returned an unreadable response.')
       result = await response.json()
     } catch (error) {
@@ -114,6 +120,9 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       const message = typeof detail?.message === 'string' && detail.message.length <= 500 ? detail.message : 'The staff request could not be completed.'
       if (code === 'not_found' && response.status === 404 && path.split('?')[0].endsWith('-review')) {
         throw new ApiError(code, 'This record is no longer available to you. Reopen the list to check your access.', response.status, requestId)
+      }
+      if (boundedRead && [500, 502, 503, 504].includes(response.status) && !detail?.code) {
+        throw new ApiError('SERVICE_UNAVAILABLE', 'Fitfinity is temporarily unavailable.', response.status, requestId)
       }
       if (code === 'SESSION_EXPIRED') clear()
       throw new ApiError(code, message, response.status, requestId)

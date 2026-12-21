@@ -5,7 +5,7 @@
 Choose a workflow to see its rules, permissions, tests and HTTP routes. Each request and response links to its schema.
 
 <!-- inventory -->
-62 named operations · 213 HTTP operations across 198 paths · 313 schemas
+62 named operations · 210 HTTP operations across 195 paths · 310 schemas
 <!-- /inventory -->
 
 ## HTTP endpoint index
@@ -43,7 +43,6 @@ Choose a workflow to see its rules, permissions, tests and HTTP routes. Each req
 - [Calendar and session details](sessions-and-media.md#calendar-and-session-details)
 - [Booking constraints](sessions-and-media.md#booking-constraints)
 - [Decision and recovery examples](sessions-and-media.md#decision-and-recovery-examples)
-- [Session Undo](sessions-and-media.md#session-undo)
 - [Plan review and copy](sessions-and-media.md#plan-review-and-copy)
 - [Plan and notes](sessions-and-media.md#plan-and-notes)
 - [Evidence and credit integrity](sessions-and-media.md#evidence-and-credit-integrity)

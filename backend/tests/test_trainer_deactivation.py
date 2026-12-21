@@ -311,11 +311,11 @@ def test_admin_deactivates_unlinked_trainer_with_empty_batch(
         assert str(session.scalar(select(TrainerDeactivationReceipt)).actor_id) == admin_id
 
 
-def test_linked_replacements_receive_only_their_own_bookings_and_undo_restores_all(
+def test_linked_replacements_receive_only_their_own_bookings_and_no_undo(
     api, graph, domain_db, weekly_calendar, fake_cognito
 ):
     from app.persistence import acknowledge
-    from tests.test_session_undo_api import latest, undo, undo_review
+    from tests.test_session_undo_api import assert_retired, latest
 
     domain_db.sessions.configure(info={"transactional_email_enabled": True})
     replacements = {}
@@ -393,11 +393,8 @@ def test_linked_replacements_receive_only_their_own_bookings_and_undo_restores_a
         )
         for booking in session.scalars(select(TrainingSession)):
             assert booking.trainer_id == assignment.get(str(booking.id), graph["trainer_id"])
-    mutation = latest(domain_db)
-    restored = undo(api, mutation, undo_review(api, mutation))
-    assert restored.status_code == 200, restored.text
+    assert_retired(api, latest(domain_db))
     with domain_db.transaction() as session:
-        assert session.get(StaffUser, graph["user_id"]).status == "active"
-        assert all(
-            b.trainer_id == graph["trainer_id"] for b in session.scalars(select(TrainingSession))
-        )
+        assert session.get(StaffUser, graph["user_id"]).status == "inactive"
+        for booking in session.scalars(select(TrainingSession)):
+            assert booking.trainer_id == assignment.get(str(booking.id), graph["trainer_id"])

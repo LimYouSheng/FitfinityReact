@@ -58,7 +58,7 @@ def test_deactivation_preserves_history_other_purchase_and_original_receipt(
     key = uuid4()
     response = save(api, graph, viewed, delete=delete, key=key)
     assert response.status_code == 200, response.text
-    assert response.json()["undoUntil"] is None
+    assert bool(response.json()["undoUntil"]) is delete
     assert save(api, graph, viewed, delete=delete, key=key).json() == response.json()
     assert api.get(f"/api/package-actions/{key}").json() == response.json()
     assert save(api, graph, viewed, delete=not delete, key=key).status_code == 409
@@ -293,7 +293,7 @@ def test_populated_archive_downgrade_refuses_without_removing_history(
 ):
     identity, bookings = future
     assert save(api, graph, review(api, graph, identity), delete=True).status_code == 200
-    with pytest.raises(DBAPIError, match="populated attribution downgrade refused"):
+    with pytest.raises(DBAPIError, match="ck_package_action_receipts_undo_scope"):
         migrate("downgrade", "20261024_0042")
     with domain_db.transaction() as session:
         assert len(session.scalars(select(SessionArchive)).all()) == 2
@@ -544,3 +544,40 @@ def test_trainer_package_grant_rechecked_before_deactivation_and_deletion(
     deletion = review(api, graph, identity, "delete_sessions")
     assert {row["id"] for row in deletion["eligible"]} == {str(row) for row in bookings}
     assert save(api, graph, deletion).status_code == 200
+
+
+def test_combined_deletion_has_one_message_and_restores_every_booking_and_status(
+    api, domain_db, graph, future
+):
+    identity, bookings = future
+    before = {row["id"] for row in api.get("/api/messages").json()}
+    action = save(api, graph, review(api, graph, identity), delete=True).json()
+    fresh = [row for row in api.get("/api/messages").json() if row["id"] not in before]
+    assert len(fresh) == 1
+    assert fresh[0]["undo"]["count"] == len(bookings)
+    assert fresh[0]["undo"]["id"] == action["id"]
+    path = f"/api/package-actions/{action['id']}"
+    viewed = api.get(path + "/undo-review")
+    assert viewed.status_code == 200, viewed.text
+    key = uuid4()
+
+    def restore():
+        return api.post(
+            path + "/undo",
+            json={"expected": viewed.json()["expected"]},
+            headers={"Idempotency-Key": str(key)},
+        )
+
+    result = restore()
+    assert result.status_code == 200, result.text
+    assert restore().json() == result.json()
+    assert api.get(path + "/undo-review").status_code == 409
+    with domain_db.transaction() as session:
+        assert session.get(PackagePurchase, identity).status == "active"
+        assert {
+            row.id
+            for row in session.scalars(
+                select(TrainingSession).where(TrainingSession.purchase_id == identity)
+            )
+        } == set(bookings)
+        assert session.get(PackagePurchase, graph["purchase_id"]).status == "active"

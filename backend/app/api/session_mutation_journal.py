@@ -39,10 +39,6 @@ LABELS = {
     "session.time": "Session time change",
     "session.trainer": "Session Trainer change",
     "session.postpone": "Session postponement",
-    "session.outcome": "Session outcome saved",
-    "session.summary": "Client summary saved",
-    "session.handoff": "Session opening recorded",
-    "session.recording": "Session recording changed",
     "client.weekly": "Fixed weekly schedule changed",
     "client.assignment": "Client Trainer assignment changed",
     "client.deactivate": "Client deactivated",
@@ -306,9 +302,9 @@ class Capture:
 
 
 def journal(operation):
-    """Wrap only approved reversible owners; nested calls join the outer atomic journal."""
+    """Wrap only audited changes; nested calls join the outer atomic journal."""
     if operation not in LABELS:
-        raise ValueError("Unknown reversible operation")
+        raise ValueError("Unknown audited operation")
 
     def decorate(function):
         @wraps(function)
@@ -372,10 +368,7 @@ def persist(session, principal, operation, key, changes, notices):
         notice = communications.Message(
             kind="session_update",
             title=LABELS[operation],
-            body=(
-                "Undo is available for 24 hours while affected records remain eligible. "
-                "Original history is retained."
-            ),
+            body="The change was saved.",
             client_id=first["client_id"] if first else None,
             purchase_id=first["purchase_id"] if first else None,
             actor_id=principal.user_id,

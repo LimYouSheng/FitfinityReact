@@ -1,16 +1,25 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 07:33 SGT*
+*Documentation review · 21 December 2026, 11:58 SGT*
 
 ## Current work
 
-[PR #246](https://github.com/LimYouSheng/FitfinityReact/pull/246) merged at `a52daea3`. [Popup draft protection and Owner save verification](docs/journey.md#popup-draft-protection-and-owner-save-verification) addresses the iPad report and the subsequent main walkthrough failure. Check [BR-051](docs/business-rules.md#br-051) for which dialogs require explicit dismissal. Verify the updated [PR #247](https://github.com/LimYouSheng/FitfinityReact/pull/247) in GitHub, including both Oracle themes, the regression screenshots and all three master journeys. Run the [physical popup checks](docs/uat/owner.md#owner-and-trainer-walkthrough) on the deployed version. Deployment remains separate.
+The [previous developer deployment](docs/journey.md#developer-release-of-pr-247) succeeded on `6ce2115a`. The approved [session review](tests/visual/oracle/session-review.js) on `fix/session-client-trainer-labels` covers pending indicators, long names, calendar alignment, recording playback feedback, maintenance and grouped deletion Undo. The branch also quiets session content changes and updates the API and PostgreSQL schema to revision 0072. Run full GitHub verification against the branch head, including all 1,464 visual comparisons, before release. Physical iPhone to iPad playback remains open. Preserve the six post-deployment checks below.
 
 ## Developer deployment
 
-1. The developer API reached version 28. The developer-only [image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) expired on 20 December 2026 at 23:59 SGT. Do not extend it to another image or client environment.
-2. The developer account reset and Owner relink are complete. Do not repeat either action. Recreate the Admin separately if still needed. Check [delivery setup](docs/deployment/workflows/manual.md#delivery-setup-and-verification), including live SES sandbox delivery, cross-device refresh and receipt of an opted-in push on the physical device.
-3. For the next release review [migrations 0070 and 0071](docs/architecture/database-schema.md), deploy the API and UI together, then separately update the Cognito invitation template. Verify all four steps with the next authorized invitation. Complete Developer UAT before Client UAT, including [LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), recovery and **Available from** through first-session package validity.
+Keep the existing Owner and login. The developer reset and Owner relink are complete. Recreate the Admin separately only if needed. The [previous image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) expired on 20 December 2026 and cannot cover another image.
+
+### Outstanding after the next developer deployment
+
+After [verified resume and cleanup](docs/deployment/workflows/manual.md#verify-the-result-and-hand-over), work through these six items in order. Record evidence for the deployed revision before marking a box. Keep provider changes separate from the rollout. Use designated accounts and check [mail readiness](docs/deployment/email.md#developer-walkthrough-mail-preflight) before sending.
+
+- [ ] **1. Apply the shorter Cognito invitation email separately.** Compare the live template with the [four-step invitation](docs/deployment/workflows/manual.md#delivery-setup-and-verification). If needed, update only the invitation body in place after approval. Check the next authorized invitation for the correct links, one authenticator setup and the notification prompt. Do not recreate accounts or send a duplicate.
+- [ ] **2. Enable the Owner-only `client_created` push event separately.** Capture the current policy first. Follow the [scoped policy procedure](docs/deployment/workflows/index.md#owner-alert-when-a-trainer-creates-a-client) with approval. Verify Trainer creation with and without a package, the Owner inbox, foreground banner and locked-device alert. Preserve opt-outs.
+- [ ] **3. Verify the existing 20 push events remain enabled.** Compare the before and after policy with the [approved event and role map](docs/code-owners/notifications.md#device-alerts). Confirm the global switch, each original event and its recipients. Expect 21 events including the new Owner event. A count alone cannot prove role scope or delivery. Investigate differences before changing anything else.
+- [ ] **4. Test popups and the keyboard on a physical iPad.** Follow the [popup walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both orientations. Switch fields with the keyboard open, use dates and dropdowns, scroll and tap the shade. Confirm drafts survive and only the intended close action prompts Leave or Stay.
+- [ ] **5. Test recording and PDF sharing on physical devices.** Follow [recording checks](docs/runbook.md#recording-save-and-playback-checks) and [UAT-051](docs/uat/owner.md#exercise-plans-outcomes-and-completion). Record a 55-second iPhone clip as Trainer. Confirm the green tick, immediate playback and Owner playback on iPad. Check authorized Admin access. Receive the PDF and three clips together, open the PDF and play every clip.
+- [ ] **6. Complete Developer UAT before Client UAT.** Record the build, device and results in the [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) worksheets. Include permissions after migration, both themes, [LIVE-01 through LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), real SES reminders, account recovery, cross-device refresh, [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), rotation, first-session validity from **Available from**, signing, grouped Undo and pay reconciliation.
 
 ## Remaining work
 
@@ -20,10 +29,9 @@ Reconcile the [first-install scripts and GitHub credentials](docs/deployment/mas
 
 ### Interaction and permission work
 
-1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch does not change orientation handling. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Include direct and approval-required Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
-2. Check delivery of three recordings and a PDF on installed phones and tablets. Inspect the received PDF and play each video. See [UAT-051](docs/uat/owner.md).
-3. After release, review and enable the [new Owner alert](docs/deployment/workflows/index.md#owner-alert-when-a-trainer-creates-a-client) separately. Verify it alongside the 20 previously approved [device events by role](docs/code-owners/notifications.md#device-alerts) on opted-in devices. Do not replay inbox history. Check the five-minute provider window for eligible events.
-4. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
+1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch does not change orientation handling. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Check allowed and blocked Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
+2. Track device delivery and sharing in the [six release checks](#outstanding-after-the-next-developer-deployment). Verify the five-minute provider window without replaying inbox history.
+3. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 
 ### Deferred: app-wide click safety and idempotency audit
 
