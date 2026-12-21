@@ -1,18 +1,27 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 11:58 SGT*
+*Documentation review · 21 December 2026, 13:56 SGT*
 
 ## Current work
 
-The [previous developer deployment](docs/journey.md#developer-release-of-pr-247) succeeded on `6ce2115a`. The approved [session review](tests/visual/oracle/session-review.js) on `fix/session-client-trainer-labels` covers pending indicators, long names, calendar alignment, recording playback feedback, maintenance and grouped deletion Undo. The branch also quiets session content changes and updates the API and PostgreSQL schema to revision 0072. Run full GitHub verification against the branch head, including all 1,464 visual comparisons, before release. Physical iPhone to iPad playback remains open. Preserve the six post-deployment checks below.
+[PR #249](https://github.com/LimYouSheng/FitfinityReact/pull/249) is live on the developer site at `adc2c6e8`, schema `20261221_0072`. See the [deployment receipt](docs/journey.md#developer-release-of-pr-249). Complete the six follow-up checks below before Client UAT.
+
+### Next release
+
+- Remove status badges from rows on the main Clients list. Keep profile status, filtering and access rules intact. Check both themes and all three device layouts.
+- Review the permission explanation preview for Admin and Trainer before changing the Oracle. Anchor the arrow to the visible information icon, below it when space allows. Test scroll, panel containment, touch dismissal and desktop hover without toggling a permission.
+- Reproduce the cross-device conflict when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.
+- Verify duration and seeking in the prepared media and the shared file. Test old and new clips separately. The reported Android bar starts full. The iPad played a clip after reopening the app but showed an invalid remaining time. Test native playback on both devices and check the original and prepared timelines before attributing either symptom to a codec.
 
 ## Developer deployment
 
 Keep the existing Owner and login. The developer reset and Owner relink are complete. Recreate the Admin separately only if needed. The [previous image exception](docs/journey.md#developer-delivery-refresh-and-sqlite-review) expired on 20 December 2026 and cannot cover another image.
 
-### Outstanding after the next developer deployment
+<a id="outstanding-after-the-next-developer-deployment"></a>
 
-After [verified resume and cleanup](docs/deployment/workflows/manual.md#verify-the-result-and-hand-over), work through these six items in order. Record evidence for the deployed revision before marking a box. Keep provider changes separate from the rollout. Use designated accounts and check [mail readiness](docs/deployment/email.md#developer-walkthrough-mail-preflight) before sending.
+### Outstanding after the developer deployment
+
+The coordinator [verified resume and cleanup](docs/deployment/workflows/manual.md#verify-the-result-and-hand-over). Work through these six items in order. Record evidence for the deployed revision before marking a box. Keep provider changes separate from the rollout. Use designated accounts and check [mail readiness](docs/deployment/email.md#developer-walkthrough-mail-preflight) before sending.
 
 - [ ] **1. Apply the shorter Cognito invitation email separately.** Compare the live template with the [four-step invitation](docs/deployment/workflows/manual.md#delivery-setup-and-verification). If needed, update only the invitation body in place after approval. Check the next authorized invitation for the correct links, one authenticator setup and the notification prompt. Do not recreate accounts or send a duplicate.
 - [ ] **2. Enable the Owner-only `client_created` push event separately.** Capture the current policy first. Follow the [scoped policy procedure](docs/deployment/workflows/index.md#owner-alert-when-a-trainer-creates-a-client) with approval. Verify Trainer creation with and without a package, the Owner inbox, foreground banner and locked-device alert. Preserve opt-outs.

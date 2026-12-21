@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 11:58 SGT*
+*Last updated · 21 December 2026, 13:56 SGT*
+
+## Developer release of PR 249
+
+21 December 2026, 13:56 SGT
+
+[PR #249](https://github.com/LimYouSheng/FitfinityReact/pull/249) merged at `adc2c6e8`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613218), [all 1,464 visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613233), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613261) and [release preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50730613375) passed. The [developer coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50732787492) used strict image acceptance for `sha256:a7589c5986d32921e7ff632ed038a016863ed57a095fb2d0df33dff50ffe3db3`. Attempt 1 verified the backup, upgrade from 0071 to 0072, Lambda version 30, frontend, live and ready checks, maintenance finalization and cleanup of both workers. Public readiness sampling at roughly ten-second intervals gave the first failed response at 13:14:40 and the first restored response at 13:41:43 SGT. The protected job took 38m 32s.
+
+A physical iPad played a recording after reopening Fitfinity, with an implausible remaining time. An Android device showed a full seek bar while playing an older clip. A separate seven-second synthetic recording using the WebM path returned an infinite duration in Chromium. The MP4 path returned 7.018 seconds in Chromium. These measurements do not establish the format or timestamps of the reported clips. The [device checks](../PROGRESS.md#outstanding-after-the-next-developer-deployment) remain open.
 
 ## Session layouts, playback and grouped deletion Undo
 
