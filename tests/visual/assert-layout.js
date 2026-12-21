@@ -8,6 +8,23 @@ export async function dismissInboxAlert(page) {
   await expect(page.locator('.notification-banner')).toHaveCount(0)
 }
 
+export async function assertAttendanceReceipt(page, kind) {
+  const notices = await page.evaluate(kind => {
+    const db = JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4'))
+    return db.messages.filter(message => message.sessionId === 's1' && message.kind === kind)
+  }, kind)
+  expect(notices).toHaveLength(1)
+  expect(notices[0]).toMatchObject({ recipientRole: 'owner', recipientTrainerId: 't1' })
+  expect(notices[0].readBy).toEqual({ 'u-marcus': { readAt: notices[0].createdAt } })
+}
+
+export async function dismissOwnConfirmation(page) {
+  const banner = page.locator('.notification-success')
+  await expect(banner).toBeVisible()
+  await banner.getByRole('button', { name: 'Dismiss notification' }).click()
+  await expect(page.locator('.notification-banner')).toHaveCount(0)
+}
+
 export async function assertProgressReady(page) {
   await expect(page.getByRole('heading', { name: 'Past Progress', exact: true })).toBeVisible()
   await expect(page.getByLabel('Exercise progress', { exact: true })).toContainText('Goblet Squat')

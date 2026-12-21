@@ -17,7 +17,7 @@ from app.api.dependencies import authorized_transaction
 from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.staff_authority import lock_trainer_pair
-from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
+from app.api.staff_provisioning import locked, provision, reserve_invitation, staff_transaction
 from app.api.staff_schemas import NewAdmin
 from app.api.trainer_approvals import FIELDS, ApprovalControls
 from app.api.trainer_availability import AvailabilityWindow, SaveAvailability
@@ -75,6 +75,11 @@ def allowed(principal, body=None):
             raise AuthError("forbidden", "Trainer pay rates are restricted.", 403)
         if (principal.role == "owner" or "rates" in body.model_fields_set) and body.rates is None:
             raise AuthError("invalid_request", "Review the trainer pay rates.", 422)
+
+
+def locked_trainer(session, key, actor_id, digest):
+    invitation = locked(session, key, actor_id, digest)
+    return invitation, active_target(session, invitation)
 
 
 def active_target(session, invitation):
@@ -258,7 +263,7 @@ def prepare_invitation(request, session, body, user, invitation, transaction):
         name,
         email,
         authorize=allowed,
-        active_target=active_target,
+        lock_target=locked_trainer,
         project=result,
         transaction=transaction,
     )

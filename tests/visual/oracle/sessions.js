@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { dismissInboxAlert } from '../assert-layout.js'
+import { assertAttendanceReceipt, dismissOwnConfirmation } from '../assert-layout.js'
 import { drawSignature } from '../../drawSignature.js'
 
 export async function session({ id, page, time, open, click, button, session }) {
@@ -133,9 +133,9 @@ export async function signing({ id, page, session, open, click, button, field, t
     await expect(page.getByText(followUp, { exact: true })).toBeVisible()
   }
   if (!absent) await expect(summary).toContainText('Exercises completed (1).')
+  await assertAttendanceReceipt(page, absent ? 'session_no_show' : 'session_completed')
   if (id === 218 || id === 219) return
-  await click('Dismiss notification')
-  await dismissInboxAlert(page)
+  await dismissOwnConfirmation(page)
   if ([237, 238, 243, 244, 245].includes(id)) {
     await time('19:15')
     await click('Correct')
@@ -147,8 +147,8 @@ export async function signing({ id, page, session, open, click, button, field, t
     await expect(summary).toContainText('Session duration: 60 minutes')
     await expect(summary).toContainText('No exercises recorded as completed.')
     await expect(page.getByText(followUp, { exact: true })).toBeVisible()
-    await click('Dismiss notification')
-    await dismissInboxAlert(page)
+    await assertAttendanceReceipt(page, 'session_corrected')
+    await dismissOwnConfirmation(page)
   }
   if ([220, 221, 222, 244, 245].includes(id)) {
     await click([220, 245].includes(id) ? 'View Client Signature' : 'View Trainer Signature')

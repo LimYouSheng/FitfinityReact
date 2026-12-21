@@ -208,7 +208,6 @@ def test_interrupted_transaction_rolls_back_proposal_notice_receipt(
     def fail(*args, **kwargs):
         raise RuntimeError("Interrupted before notice")
 
-    monkeypatch.setattr(command, "notify", fail)
     monkeypatch.setattr(session_booking_save, "notify", fail)
     response = save(trainer_api, graph, kind, body_for(viewed, replacement))
     assert response.status_code == 500
@@ -327,7 +326,26 @@ def test_concurrent_duplicate_and_competing_intents_apply_once(
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(ChangeRequest)) == 0
         assert session.scalar(select(func.count()).select_from(RequestEvent)) == 0
-        assert session.scalar(select(func.count()).select_from(Message)) == 1
+        notices = {row.kind: row for row in session.scalars(select(Message))}
+        recipients = {graph["owner_id"]}
+        if kind == "trainer":
+            assert set(notices) == {"session_transfer", "session_reassigned"}
+            removal = notices["session_reassigned"]
+            assert removal.session_id is None and removal.client_id is None
+            assert str(removal.id) == results[0][1]["messageId"]
+            recipients.add(session.get(Trainer, replacement).user_id)
+        else:
+            assert set(notices) == {"session_update"}
+            recipients.add(principal.user_id)
+        assert session.scalar(select(func.count()).select_from(Message)) == len(notices)
+        for name, notice in notices.items():
+            audience = {principal.user_id} if name == "session_reassigned" else recipients
+            copies = session.scalars(
+                select(MessageReceipt).where(MessageReceipt.message_id == notice.id)
+            )
+            assert {row.user_id: row.read_at is not None for row in copies} == {
+                user: user == principal.user_id for user in audience
+            }
         assert session.scalar(select(func.count()).select_from(SessionChangeReceipt)) == 1
 
 

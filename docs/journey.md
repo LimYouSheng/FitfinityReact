@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 17:30 SGT*
+*Last updated · 21 December 2026, 17:57 SGT*
+
+## Per-user receipts and invitation queries
+
+*21 December 2026, 17:57 SGT · PR #250*
+
+The [application run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50770895881) on `3fe2a831` exposed a shared read map in demo cancellation notices. Copy the map before marking the actor’s message read. Check the original read timestamp after Back, Forward and dismissal. On reassignment the outgoing Trainer gets a separate removal notice without client or session links. Check each audience separately. A revoked package permission must block both Undo review and a previously opened confirmation.
+
+Creating an Admin took 33 SQL statements against the limit of 30. Store the lease in the initial invitation insert. At both provider checkpoints lock the invitation, then read-lock its account in the same query. Retain actor, request, lease, active-account and identity checks and keep provider calls outside the transaction.
+
+The [visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50770895764) expected an incoming banner on the actor’s own save. Check one success confirmation, an unchanged unread count and independent receipts. Exercise the blue banner with an incoming staff change. Check **First Sign-in** on the Trainer profile and one Undo for the package and its deleted sessions.
 
 ## Session order, PDF pages and popup regression
 

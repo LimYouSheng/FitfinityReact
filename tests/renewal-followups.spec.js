@@ -87,7 +87,7 @@ test('renewal follow-ups: Add Package clears the list only after confirmation an
   const details = page.getByRole('dialog', { name: addedTitle, exact: true })
   await expect(details).toBeVisible()
   await waitForDialogLayout(details)
-  await expect(details.getByRole('button', { name: 'Mark as Read', exact: true })).toHaveCSS('width', '115px')
+  await expect(details.getByRole('button', { name: 'Mark as Unread', exact: true })).toHaveCSS('width', '115px')
   await expect(details.getByRole('button', { name: /^Undo / })).toHaveCount(0)
   expect((await read(page)).sessionMutations?.some(item => item.operation === 'client.renewPackage') ?? false).toBe(false)
 })

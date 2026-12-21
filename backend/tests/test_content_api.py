@@ -207,11 +207,13 @@ def test_autonomous_admin_edits_but_cannot_reconcile_owner_receipt(
             .where(Message.content_id == receipt.content_id)
             .order_by(Message.created_at.desc())
         )
-        assert set(
-            session.scalars(
-                select(MessageReceipt.user_id).where(MessageReceipt.message_id == notice.id)
-            )
-        ) == {graph["owner_id"]}
+        copies = session.scalars(
+            select(MessageReceipt).where(MessageReceipt.message_id == notice.id)
+        )
+        assert {str(row.user_id): row.read_at is not None for row in copies} == {
+            str(graph["owner_id"]): False,
+            identity: True,
+        }
 
 
 def test_concurrent_same_key_and_duplicate_key_create_once(domain_db, graph):

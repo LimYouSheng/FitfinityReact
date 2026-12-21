@@ -11,6 +11,7 @@ async function reviewBooking({ id, page, data, session, open, tab, click, time }
   if (id === 307) {
     await open('trainers/' + trainer.id)
     await tab('Assigned Clients')
+    await expect(page.getByLabel('Pending trainer requirements')).toHaveText('First Sign-in')
     const row = page.locator('.client-compact-grid').filter({ hasText: longName }).last()
     await expect(row.getByText('Pending', { exact: true })).toBeVisible()
     return
@@ -84,6 +85,8 @@ async function reviewUndo({ id, data, session, page, open, tab, click }) {
   await click('Open Package deactivated · ' + client.name)
   const message = page.locator('.message-detail-modal')
   await expect(message).toContainText('3 upcoming sessions deleted')
+  await expect(message.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeVisible()
+  await expect(page.locator('.notification-info')).toHaveCount(0)
   const undo = message.getByRole('button', { name: /^Undo / })
   await expect(undo).toHaveCount(1)
   if (id === 311) return

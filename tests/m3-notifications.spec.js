@@ -5,6 +5,22 @@ const KEY = 'fitfinity-m2-demo-db-v4'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const banner = page => page.locator('.notification-banner')
 const data = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)
+// A peer's unread update should arrive independently of the current user's save.
+async function receiveTrainerChange(page) {
+  const title = 'Client details saved: Amanda Lim'
+  await page.evaluate(({ key, title }) => {
+    const db = JSON.parse(localStorage.getItem(key))
+    db.messages.push({
+      id: 'incoming-client-edit', kind: 'client_details', recipientRole: 'owner',
+      actorId: 'u-marcus', actorName: 'Marcus Tan', clientId: 'c1',
+      title, body: 'Changed · phone\nUpdated by Marcus Tan', readBy: {}, createdAt: new Date().toISOString(),
+    })
+    localStorage.setItem(key, JSON.stringify(db))
+    window.dispatchEvent(new StorageEvent('storage', { key }))
+  }, { key: KEY, title })
+  await notice(page, 'info', 'New message received.')
+}
+
 async function start(page, route, initial = seed) {
   await page.addInitScript(({ key, initial }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(initial))
@@ -161,10 +177,13 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
   expect((await data(page)).clients.find(item => item.id === 'c1').email).toBe('banner@example.com')
   await button(page.locator('.topbar'), 'Messages').click()
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
-  await notice(page, 'info', 'New message received.')
+  const own = (await data(page)).messages.find(item => item.kind === 'client_details' && item.clientId === 'c1')
+  expect(own.readBy['u-owner']).toBeTruthy()
+  await receiveTrainerChange(page)
   await button(banner(page), 'View message').click()
   const detail = page.getByRole('dialog', { name: 'Client details saved: Amanda Lim' })
   await expect(detail).toBeVisible()
+  await expect(detail).toContainText('Updated by Marcus Tan')
   await expect(banner(page)).toHaveCount(0)
   await button(detail, 'Close message').click()
   await expect(detail).toHaveCount(0)
@@ -212,7 +231,8 @@ test('reduced motion skips dialog and banner transitions and restores keyboard f
   await expect(banner(page)).toHaveCSS('animation-name', 'none')
   await expect(button(page, 'View message')).toHaveCount(0)
   await button(page, 'Dismiss notification').press('Enter')
-  await notice(page, 'info', 'New message received.')
+  await expect(banner(page)).toHaveCount(0)
+  await receiveTrainerChange(page)
   await expect(banner(page)).toHaveCSS('animation-name', 'none')
   await expect(button(page, 'View message')).toBeEnabled()
   await button(page, 'Dismiss notification').press('Enter')

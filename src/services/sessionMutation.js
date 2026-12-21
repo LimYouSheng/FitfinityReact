@@ -55,8 +55,8 @@ export function mutateSessionRecords(actor, operation, mutator) {
     const existingIds = new Set(before.messages.map(message => message.id))
     for (const message of db.messages) {
       if (existingIds.has(message.id) || !messageVisibleTo(staff, message)) continue
-      message.readBy ??= {}
-      message.readBy[staff.id] = { readAt: message.createdAt }
+      // Role-specific notices can share their initial template. Keep each receipt private.
+      message.readBy = { ...message.readBy, [staff.id]: { readAt: message.createdAt } }
     }
     const affected = db.sessions.filter(session => {
       const previous = before.sessions.find(item => item.id === session.id)
