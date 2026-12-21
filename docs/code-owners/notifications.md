@@ -1,6 +1,6 @@
 # Notifications
 
-*Documentation review · 21 December 2026, 14:20 SGT*
+*Documentation review · 21 December 2026, 14:55 SGT*
 
 [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -179,9 +179,9 @@ Apply the [device controls](#device-controls) even when a change forces sign-out
 
 ## Approved email templates
 
-The twelve templates below cover staff and client email. [Transactional mail](../../backend/app/email_templates.py) renders escaped HTML with a text alternative. Cognito controls invitations, recovery and some verification wording. The design uses a text wordmark for transactional mail. Delivery requires separate configuration.
+Use the OneFitfinity wordmark, pink-to-purple top rule, dark title, lavender detail rows and quiet footer from the session summary. The [SES renderer](../../backend/app/email_templates.py) escapes all dynamic text and preserves the frozen plain-text alternative. [Cognito](../../backend/infrastructure/cognito.json) serves the invitation and a shared verification-code template for password recovery and address verification. The Trainer address challenge uses SES. Keep credentials out of subjects, logs, Messages and push.
 
-Use the OneFitfinity logo, a white background, dark text, purple headings and primary buttons, and light grey dividers between details. Provide a mobile layout and a plain-text alternative. Use DD/MM/YYYY and Singapore time in 24-hour format. Keep temporary credentials and codes out of subject lines, logs, Messages and push. Substitute only the fields for each event. End every email with “OneFitfinity”.
+The numbered flows below are joined by the Owner or authorized Admin authenticator reset notice and the explicit progress report email. The package update renderer remains available without a separate automatic send trigger. Styling does not add delivery events.
 
 ### Staff email
 
@@ -234,7 +234,7 @@ Display the code on its own line for recovery and verification. Keep verificatio
 
 | Event and recipient | Subject | Body |
 | --- | --- | --- |
-| 2. Password reset request, verified address | Reset your OneFitfinity password | Your password reset code is<br><br>**{code}**<br><br>Enter this code in the portal to reset your password.<br><br>If you did not request this, you can ignore this email. |
+| 2. Password reset request, verified address | Your OneFitfinity verification code | Enter this code in OneFitfinity to continue.<br><br>**{code}**<br><br>Keep this code private. If you didn’t request it, ignore this email. |
 | 3. Login email verification, proposed address | Verify your OneFitfinity email | Your verification code is<br><br>**{code}**<br><br>Enter this code to confirm your new login email.<br><br>If you did not request this change, contact your administrator. |
 | 4. Password changed, verified address | Your OneFitfinity password has changed | Your password was changed successfully.<br><br>If this wasn't you, contact your administrator immediately. |
 | 5. Login email changed, previous verified address | Your OneFitfinity login email has changed | Your login email was updated successfully.<br><br>If this wasn't you, contact your administrator immediately. |

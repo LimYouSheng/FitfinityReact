@@ -1,6 +1,6 @@
 # Fitfinity operations runbook
 
-*Documentation review · 20 December 2026, 22:05 SGT*
+*Documentation review · 21 December 2026, 14:55 SGT*
 
 For authorised operators of the developer AWS environment and future production releases. This Runbook owns routine operations, monitoring, incidents and dependency maintenance; [Deployment](deployment/index.md) owns setup, release, recovery, configuration and infrastructure inventory. Treat draft operational proposals as unapproved. [Security infrastructure](security/security-infrastructure.md) maps controls and remaining layers. This document does not claim that current source is deployed or planned monitoring is active. Confirm the target account, environment and deployed revision before acting. [Progress](../PROGRESS.md) owns current evidence and pending work, [Business rules](business-rules.md) owns rules, and [Development](development.md) owns local setup and verification commands.
 
@@ -175,6 +175,10 @@ Deployment setup, configuration, workflow explanations, rollback and infrastruct
 ### Recording save and playback checks
 
 Record a short synthetic clip, then a 55-second clip. After preparation, watch the saving indicator until the session confirms the attachment. The dialog should close onto the enabled camera with its green tick. Interrupt the confirmation read after a successful upload. Restore connectivity and choose **Check Original Request**. Verify one upload, one attachment and no page reload. Reopen and tap Play. A blank frame before playback is not proof that the upload failed. Check fresh-login playback and the stored attachment before declaring persistence accepted. Record the device/browser and installed-app mode for physical acceptance.
+
+Keep an Owner session open while the Trainer attaches, replaces or removes the recording on another device. Open the camera on the first device. A stale version triggers one forced detail read and another review for that exercise without a new prompt. Expect the latest expiry and clip, or the empty slot after removal if editable. Check a changed assignment, an exercise removed from the plan, a second racing save and dismissal during refresh. Confirm no unauthorized media request or repeated write.
+
+Check old and new clips in iPadOS, iOS, Android and Windows. Play and seek in the actual received file. Confirm the duration, orientation, captions and chosen audio. Compare the numbered MP4 inside the ZIP with the file passed to the share picker. For converted WebM or fragmented originals, compare the source timeline and audio separately. Use a synthetic client to fill each health form, save under its original name, reopen and import. If the preview does not expose interactive controls, open the saved PDF in a form-capable reader. Printing to PDF can discard fields.
 
 For an Owner, assigned Trainer or directly authorized Admin, Export Summary prepares the PDF and all selected recordings while open. Download ZIP saves the PDF and selected video files. Deselect every recording for PDF alone. Share files requires device support for the complete combination. If preparation fails, check the named exercise, recording expiry, assignment and session version. Retry or deselect the affected clip. A device transfer error does not confirm delivery. A cancelled share leaves selections intact. Admin sharing requires **Manage Sessions and Schedules**. When off, hide sharing and reject the submission without a request for approval.
 

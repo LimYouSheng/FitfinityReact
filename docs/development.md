@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 21 December 2026, 14:20 SGT*
+*Documentation review · 21 December 2026, 14:55 SGT*
 
 Verified same-repository PR builds replace the shared Pages demo before merge; main republishes after merge. Fork PRs retain downloadable artifacts only. Publication is serialized and checks the current PR/head or current main before publishing. The `github-pages` environment must permit both `main` and `refs/pull/*/merge`. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
 
@@ -9,6 +9,12 @@ Verified same-repository PR builds replace the shared Pages demo before merge; m
 **Where development left off:** read the [current task, evidence and ordered resume steps](../PROGRESS.md) before starting. Progress is the single current checkpoint; [Journey](journey.md#complete-journey) retains decisions and completed receipts.
 
 Commands assume the repository root. GitHub is canonical; a checkout or attached ZIP is a revision snapshot. Establish its branch and revision before combining work.
+
+## Recording conversion dependencies
+
+The previous browser path passed the original container to sharing. The new path uses [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) and its [AAC encoder 1.66.8](https://www.npmjs.com/package/@mediabunny/aac-encoder/v/1.66.8). The encoder accepts Mediabunny ^1.0.0. Neither package declares a Node engine range. The Vite 8.3.8 requirement (^20.19.0 or >=22.12.0) stays unchanged. Local checks used Node 24.19.0, Linux Chromium and WebKit through Playwright 1.64.1. No Python, PostgreSQL, service image or OS target changes.
+
+Compatible packets can be remuxed locally. Other video needs browser decoding and WebCodecs H.264 encoding. If native AAC encoding is unavailable, the optional worker uses WebAssembly. No fixed browser version guarantees installed codec support. An unsupported device can retain the original and explicitly deselect a failed conversion. Sharing requires a compatible device. No new service, external upload or data migration is involved. Rollback restores the prior browser export path and leaves stored media intact. Include [licenses and sources](../public/media-licenses.txt) for MPL 2.0 and the unmodified LGPL 2.1 or later FFmpeg component. Check physical devices, CSP worker support and the extra cached chunks before release.
 
 ## Choose a development workflow
 

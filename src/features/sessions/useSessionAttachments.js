@@ -1,18 +1,28 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { MAX_EXERCISE_VIDEO_BYTES } from '../../app/video.js'
 
-const extensions = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }
+import { exerciseTitle, shareableRecording } from './recordingFormat.js'
 
-function attachment(item, result) {
+const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime']
+
+async function prepareAttachment(result, signal) {
   const { blob, expiresAt } = result ?? {}
   const expiry = Date.parse(expiresAt)
   if (!Number.isFinite(expiry) || expiry <= Date.now()) throw new Error('The recording has expired or is unavailable.')
   const type = blob?.type.split(';')[0]
-  if (!(blob instanceof Blob) || !blob.size || blob.size > MAX_EXERCISE_VIDEO_BYTES || !Object.hasOwn(extensions, type)) {
+  if (!(blob instanceof Blob) || !blob.size || blob.size > MAX_EXERCISE_VIDEO_BYTES || !videoTypes.includes(type)) {
     throw new Error('The video file is invalid.')
   }
-  const name = item.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 72) || 'Exercise'
-  return { name: item.name, expiry, file: new File([blob], item.number + '-' + name + '.' + extensions[type], { type }) }
+  let mp4
+  try { mp4 = await shareableRecording(blob, signal) }
+  catch { throw new Error('Could not create a compatible MP4. Try another device or deselect this recording.') }
+  if (expiry <= Date.now()) throw new Error('The recording has expired.')
+  return { mp4, expiry }
+}
+
+function attachment(item, { mp4, expiry }) {
+  const name = exerciseTitle(item.name).replace(/[^a-z0-9]+/gi, '-').slice(0, 72).replace(/^-+|-+$/g, '') || 'Exercise'
+  return { name: item.name, expiry, file: new File([mp4], item.number + '-' + name + '.mp4', { type: 'video/mp4' }) }
 }
 
 export function expiredVideo(files) {
@@ -30,9 +40,20 @@ export default function useSessionAttachments(videos, loadRecording) {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    const cache = reads.current
+    return () => {
+      for (const entry of cache.values()) entry.controller.abort()
+      cache.clear()
+    }
+  }, [])
+
+  useEffect(() => {
     let active = true, timer
     const cache = reads.current
-    for (const id of cache.keys()) if (!items.some(item => item.id === id)) cache.delete(id)
+    for (const [id, entry] of cache) if (!items.some(item => item.id === id)) {
+      entry.controller.abort()
+      cache.delete(id)
+    }
     if (!items.length) return
     const files = []
     let next = 0
@@ -42,10 +63,11 @@ export default function useSessionAttachments(videos, loadRecording) {
         let pending = cache.get(item.id)
         try {
           if (!pending) {
-            pending = Promise.resolve(load(item.id))
+            const controller = new AbortController()
+            pending = { controller, result: Promise.resolve(load(item.id)).then(data => prepareAttachment(data, controller.signal)) }
             cache.set(item.id, pending)
           }
-          files[index] = attachment(item, await pending)
+          files[index] = attachment(item, await pending.result)
         } catch (error) {
           if (cache.get(item.id) === pending) cache.delete(item.id)
           if (!active) return
@@ -54,9 +76,9 @@ export default function useSessionAttachments(videos, loadRecording) {
         }
       }
     }
-    // Limit simultaneous verified downloads on phones. Never share a partial set.
+    // Use one encoder at a time on phones. Never share a partial set.
     Promise.resolve().then(async () => {
-      await Promise.all([worker(), worker()])
+      await worker()
       if (!active) return
       function checkExpiry() {
         const error = expiredVideo(files)

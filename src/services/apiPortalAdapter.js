@@ -514,7 +514,7 @@ export function createApiPortalAdapter(options = {}) {
     async reviewSessionChange(input, { expectedGeneration = http.generation() } = {}) { return sessionChanges.review(input, expectedGeneration) },
     async reviewSessionBooking(input, { expectedGeneration = http.generation() } = {}) { return sessionBooking.review(input, expectedGeneration) },
     async readSessionClient(input, { expectedGeneration = http.generation() } = {}) { return cachedDetail(`details/session-client/${JSON.stringify([input.id, input.clientId])}`, expectedGeneration, () => readLimitedSessionClient(http, actionSession, input, expectedGeneration)) },
-    async readSessionDetails(input, { expectedGeneration = http.generation() } = {}) { return cachingEnabled(expectedGeneration) ? (await readView({ view: 'session', subject: input.id }, expectedGeneration)).data : readSessionDetail(http, actionSession, input, expectedGeneration) },
+    async readSessionDetails(input, { expectedGeneration = http.generation() } = {}) { return cachingEnabled(expectedGeneration) ? (await readView({ view: 'session', subject: input.id }, expectedGeneration, { force: input.revalidate === true })).data : readSessionDetail(http, actionSession, input, expectedGeneration) },
     async reviewClientWeeklySchedule(input, { expectedGeneration = http.generation() } = {}) { return clientWeeklySchedule.review(input, expectedGeneration) },
     async previewClientWeeklySchedule(input, { expectedGeneration = http.generation() } = {}) { return clientWeeklySchedule.preview(input, expectedGeneration) },
     async reviewTrainerDeactivation(input, { expectedGeneration = http.generation() } = {}) { return trainerDeactivation.review(input, expectedGeneration) },

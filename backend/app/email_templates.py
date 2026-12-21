@@ -11,9 +11,30 @@ class EmailContent:
     text: str
 
 
+def email_frame(title, trusted_html):
+    """Inline styling and solid colours also work without images or gradient support."""
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="UTF-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1"></head>'
+        '<body style="margin:0;background-color:#f1f2fb;color:#202438">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0">'
+        '<tr><td align="center" style="padding:16px 8px">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="max-width:560px;background-color:#ffffff;font:16px/1.5 Arial,sans-serif">'
+        '<tr><td height="6" style="background-color:#642aae;line-height:6px;'
+        'background-image:linear-gradient(90deg,#ec086d,#8621d4,#4b2cc1)">&nbsp;</td></tr>'
+        '<tr><td align="left" style="padding:24px;overflow-wrap:anywhere;color:#202438">'
+        '<strong style="color:#502698;font-size:19px">OneFitfinity</strong>'
+        '<h1 style="color:#202438;font-size:26px;line-height:1.2;margin:18px 0">'
+        f"{escape(title)}</h1>{trusted_html}"
+        '<div style="margin-top:24px;padding-top:14px;border-top:1px solid #dfe2ef;'
+        'font-size:14px;color:#535974">OneFitfinity</div>'
+        "</td></tr></table></td></tr></table></body></html>"
+    )
+
+
 def html_body(content):
-    """Render the frozen plain-text receipt without reading mutable client data."""
-    lines = []
+    """Use only the frozen receipt. Never interpret client input as markup."""
     fields = {
         "Trainer",
         "Package",
@@ -24,25 +45,23 @@ def html_body(content):
         "Time",
         "Package expiry",
     }
-    for raw in content.text.splitlines():
+    lines = []
+    for raw in content.text.rstrip().removesuffix("\n\nOneFitfinity").splitlines():
         label, colon, value = raw.partition(": ")
-        if colon and label in fields:
+        if content.subject == "Verify your OneFitfinity email" and raw.isdigit() and len(raw) == 6:
             lines.append(
-                '<div style="border-bottom:1px solid #e3e5ed;padding:10px 0">'
-                f"<strong>{escape(label)}</strong> &nbsp; {escape(value)}</div>"
+                '<div style="background-color:#f1f2fb;padding:14px;color:#202438;'
+                f'font-size:26px;letter-spacing:3px"><strong>{raw}</strong></div>'
+            )
+        elif colon and label in fields:
+            lines.append(
+                '<div style="background-color:#f1f2fb;border-bottom:1px solid #dfe2ef;'
+                'padding:10px 14px"><span style="color:#535974;font-size:14px">'
+                f"{escape(label)}</span><br><strong>{escape(value)}</strong></div>"
             )
         else:
             lines.append(f'<div style="white-space:pre-wrap">{escape(raw) or "<br>"}</div>')
-    return (
-        '<!doctype html><html lang="en"><head><meta name="viewport" '
-        'content="width=device-width, initial-scale=1"></head>'
-        '<body style="background:#fff;color:#202438;margin:0;font:16px/1.5 Arial,sans-serif">'
-        '<main style="max-width:540px;margin:auto;padding:24px;overflow-wrap:anywhere">'
-        '<strong style="color:#5328af">OneFitfinity</strong>'
-        f'<h1 style="color:#402095;font-size:22px">{escape(content.subject)}</h1>'
-        + "".join(lines)
-        + "</main></body></html>"
-    )
+    return email_frame(content.subject, "".join(lines))
 
 
 def display_date(value):

@@ -11,6 +11,8 @@ import AppShell from '../../components/AppShell.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
 
+vi.mock('./portableVideo.js', () => ({ portableVideo: async blob => blob }))
+
 beforeEach(() => {
   vi.spyOn(browserReportService, 'sessionFile').mockResolvedValue(new File(['%PDF-1.4'], 'amanda-session-4-summary.pdf', { type: 'application/pdf' }))
 })

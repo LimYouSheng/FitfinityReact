@@ -93,10 +93,9 @@ export default function ExercisePlanEditor({
     setError(''); setVideoExercise(item); onOpenVideo?.()
     if (!onBeginVideo) return
     try {
-      const result = await recording.read(async signal => ({ media: await onBeginVideo(item.id, signal) }))
-      if (result && result.media !== undefined) {
-        setVideoExercise({ ...item, video: result.media, videoAttached: Boolean(result.media) })
-      }
+      const result = await recording.read(signal => onBeginVideo(item.id, signal))
+      if (result?.closed || (result && !result.media && !mediaEditable)) return closeVideo()
+      if (result) setVideoExercise({ ...(result.item ?? item), video: result.media, videoAttached: Boolean(result.media) })
     } catch (failure) { closeVideo(); setError(failure.message) }
   }
   const hasBlankName = draft.some(item => !item.name.trim())

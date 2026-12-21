@@ -65,16 +65,17 @@ def appearance(writer, width, height, data):
 
 def checkbox_appearance(writer, width, height):
     states = DictionaryObject()
+    border = f"0.36 0.44 0.72 RG 0.6 w 0.3 0.3 {width - 0.6} {height - 0.6} re S ".encode()
     for state, data in (
         ("/Off", b""),
         (
             "/Yes",
             (
-                f"0 g 0.8 w 1 1 m {width - 1} {height - 1} l S 1 {height - 1} m {width - 1} 1 l S"
+                f"0 G 0.8 w 1 1 m {width - 1} {height - 1} l S 1 {height - 1} m {width - 1} 1 l S"
             ).encode(),
         ),
     ):
-        states[NameObject(state)] = appearance(writer, width, height, data)
+        states[NameObject(state)] = appearance(writer, width, height, border + data)
     return DictionaryObject({NameObject("/N"): states})
 
 
@@ -146,12 +147,25 @@ def create_pdf(form, identity, headers, answers):
                     NameObject("/V"): NameObject(value) if check else TextStringObject(value),
                 }
             )
+            # Some PDF readers suppress automatic field highlights. Paint the
+            # affordance into the widget itself without modifying the original page.
+            if not metadata:
+                annotation[NameObject("/MK")] = DictionaryObject(
+                    {NameObject("/BC"): ArrayObject([FloatObject(c) for c in (0.36, 0.44, 0.72)])}
+                )
+                annotation[NameObject("/BS")] = DictionaryObject(
+                    {
+                        NameObject("/W"): FloatObject(0.6),
+                        NameObject("/S"): NameObject("/S" if check else "/U"),
+                    }
+                )
             if check:
                 annotation[NameObject("/AP")] = checkbox_appearance(writer, width, height)
                 annotation[NameObject("/AS")] = NameObject(value)
             elif not value:
+                line = f"0.36 0.44 0.72 RG 0.6 w 0 0.3 m {width} 0.3 l S".encode()
                 annotation[NameObject("/AP")] = DictionaryObject(
-                    {NameObject("/N"): appearance(writer, width, height, b"")}
+                    {NameObject("/N"): appearance(writer, width, height, b"" if metadata else line)}
                 )
             else:
                 values[name] = value

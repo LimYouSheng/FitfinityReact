@@ -40,7 +40,7 @@ it.each([true, false])('opens saved media without flashing creation actions whil
     fireEvent.click(bin())
     expect(props.onRemoveVideo).not.toHaveBeenCalled()
   } else expect(bin()).toBeNull()
-  review.resolve({ expiresAt })
+  review.resolve({ media: { expiresAt } })
   await waitFor(() => expect(dialog.querySelector('time')).toHaveAttribute('datetime', expiresAt))
   expect(dialog.querySelector('.exercise-video-choices,.until .resource-loading-bar')).toBeNull()
   expect(within(dialog).getByText('Loading saved video…')).toBeInTheDocument()

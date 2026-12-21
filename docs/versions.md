@@ -37,6 +37,8 @@ Resolved versions come from [package-lock.json](../package-lock.json), including
 | Package | Manifest constraint | Locked version | Scope |
 | --- | --- | --- | --- |
 | `@cantoo/pdf-lib` | `2.11.1` | `2.11.1` | application |
+| `@mediabunny/aac-encoder` | `1.66.8` | `1.66.8` | application |
+| `mediabunny` | `1.66.8` | `1.66.8` | application |
 | `react` | `19.3.1` | `19.3.1` | application |
 | `react-dom` | `19.3.1` | `19.3.1` | application |
 | `@eslint/js` | `10.0.1` | `10.0.1` | development/build/test |
@@ -169,7 +171,7 @@ This inventory is not a complete artifact SBOM. In particular, no unverified OS/
 
 ## All locked npm dependencies
 
-Every non-root `packages` entry in [package-lock.json](../package-lock.json) is represented below, including optional OS/architecture packages and nested duplicates. These are **283 locked entries**, not 283 packages guaranteed to be installed on every host or shipped to browsers. “Development” and “optional” are lockfile classifications. Paths disambiguate duplicate versions and can be searched directly in the lockfile.
+Every non-root `packages` entry in [package-lock.json](../package-lock.json) is represented below, including optional OS/architecture packages and nested duplicates. These are **287 locked entries**, not 287 packages guaranteed to be installed on every host or shipped to browsers. “Development” and “optional” are lockfile classifications. Paths disambiguate duplicate versions and can be searched directly in the lockfile.
 
 | Package | Locked version | Lock scope | Lock path |
 | --- | --- | --- | --- |
@@ -232,6 +234,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@jridgewell/trace-mapping` | `0.3.31` | development | `node_modules/@jridgewell/trace-mapping` |
 | `@keyv/bigmap` | `1.3.1` | development | `node_modules/@keyv/bigmap` |
 | `@keyv/serialize` | `1.1.1` | development | `node_modules/@keyv/serialize` |
+| `@mediabunny/aac-encoder` | `1.66.8` | application | `node_modules/@mediabunny/aac-encoder` |
 | `@napi-rs/wasm-runtime` | `1.2.6` | development, optional | `node_modules/@napi-rs/wasm-runtime` |
 | `@oxc-project/types` | `0.158.0` | development | `node_modules/@oxc-project/types` |
 | `@playwright/test` | `1.64.1` | development | `node_modules/@playwright/test` |
@@ -262,6 +265,8 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@types/aria-query` | `5.0.4` | development | `node_modules/@types/aria-query` |
 | `@types/chai` | `5.2.3` | development | `node_modules/@types/chai` |
 | `@types/deep-eql` | `4.0.2` | development | `node_modules/@types/deep-eql` |
+| `@types/dom-mediacapture-transform` | `0.1.12` | application | `node_modules/@types/dom-mediacapture-transform` |
+| `@types/dom-webcodecs` | `0.1.13` | application | `node_modules/@types/dom-webcodecs` |
 | `@types/esrecurse` | `4.3.1` | development | `node_modules/@types/esrecurse` |
 | `@types/estree` | `1.0.9` | development | `node_modules/@types/estree` |
 | `@types/json-schema` | `7.0.15` | development | `node_modules/@types/json-schema` |
@@ -366,6 +371,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `lz-string` | `1.5.0` | development | `node_modules/lz-string` |
 | `magic-string` | `0.30.21` | development | `node_modules/magic-string` |
 | `mdn-data` | `2.27.1` | development | `node_modules/mdn-data` |
+| `mediabunny` | `1.66.8` | application | `node_modules/mediabunny` |
 | `min-indent` | `1.0.1` | development | `node_modules/min-indent` |
 | `minimatch` | `11.0.10` | development | `node_modules/minimatch` |
 | `ms` | `2.1.3` | development | `node_modules/ms` |
@@ -463,8 +469,8 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 
 | Input | SHA256 |
 | --- | --- |
-| [package.json](../package.json) | `c1fb9e48daf64a960bd9204493cc2f005cba4ea41a0b14707da21d31aca1f84c` |
-| [package-lock.json](../package-lock.json) | `8364f8d3109e8429ab258a2db5980b179a0c71f527ac6d4931a00b6708e25ee9` |
+| [package.json](../package.json) | `594571bad23d969955c290416a7366b7dfb8092e40b7ea2d3dd72d67aaa86533` |
+| [package-lock.json](../package-lock.json) | `a394e777a57c2d70864578c4d9da61d4cb31431ab2d7a0c229314d0d3f7af5d8` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `8115b4aeb8f2928ce8207e747b0231702ab4b5b34e63e419a90ad891725005e4` |

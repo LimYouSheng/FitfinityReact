@@ -201,7 +201,7 @@ export const sessionService = {
       ? exerciseVideoFileValidation(file)
       : exerciseVideoValidation(file, metadata?.duration)
     if (error) throw new Error(error)
-    if (!deferredProcessing && metadata?.audioIncluded !== false) throw new Error('Prepare a silent exercise video before saving.')
+    if (!deferredProcessing && typeof metadata?.audioIncluded !== 'boolean') throw new Error('Confirm the recording audio setting before saving.')
     const attachedAt = new Date().toISOString()
     const expiresAt = exerciseVideoExpiresAt({ attachedAt }, snapshot.settings.videoRetentionDays)
     if (!expiresAt) throw new Error('The video retention policy is unavailable. Refresh and try again.')

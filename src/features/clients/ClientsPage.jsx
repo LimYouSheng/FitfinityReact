@@ -167,7 +167,6 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
             >
               <div className="compact-name-wrap">
                 <strong className="compact-primary">{client.name}</strong>
-                {!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Pending' : 'Inactive'}</span>}
               </div>
 
               <span className="compact-secondary">{trainerName(client)}</span>

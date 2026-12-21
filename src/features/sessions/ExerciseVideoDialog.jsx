@@ -1,3 +1,4 @@
+import { prepareCapture, shareableRecording } from './recordingFormat.js'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import ExerciseCamera from './ExerciseCamera.jsx'
 import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
@@ -66,11 +67,18 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     setCompressionProgress(0)
 
     if (exercise.videoAttached) {
-      loadVideo().then(blob => {
+      loadVideo().then(async blob => {
         if (request.signal.aborted) return
         if (blob) {
-          savedType.current = blob.type.split(';')[0]
-          setPreviewUrl(URL.createObjectURL(blob))
+          const type = blob.type.split(';')[0]
+          // Leave seekable native WebM previews alone. Untimed legacy clips need an index.
+          const timed = type === 'video/webm' && document.createElement('video').canPlayType(type)
+            && await readVideoDuration(blob, { signal: request.signal }).catch(() => 0)
+          const preview = timed > 0 && timed <= MAX_EXERCISE_VIDEO_SECONDS + 1
+            ? blob : await shareableRecording(blob, request.signal).catch(() => blob)
+          if (request.signal.aborted) return
+          savedType.current = preview.type.split(';')[0]
+          setPreviewUrl(URL.createObjectURL(preview))
         }
         else { setPreviewUnavailable(true); setError('The saved video is no longer available.') }
       }).catch(failure => { if (!request.signal.aborted) { setPreviewUnavailable(true); setError(failure.message || 'The stored video could not be loaded.') } })
@@ -235,6 +243,14 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     committing.current = true
     setSaving(true)
     try {
+      const operation = processing.current ??= new AbortController()
+      const portable = await prepareCapture(prepared, operation.signal)
+      if (operation.signal.aborted || !access.current.editable || access.current.uncertain) return
+      if (portable !== prepared) {
+        prepared = portable
+        setCandidate(prepared)
+        setPreviewUrl(URL.createObjectURL(prepared.blob))
+      }
       await onSaved(prepared.blob, {
         name: prepared.name,
         type: prepared.blob.type,

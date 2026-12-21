@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Documentation review · 21 December 2026, 14:20 SGT*
+*Documentation review · 21 December 2026, 14:55 SGT*
 
 ## Current work
 
@@ -8,9 +8,9 @@
 
 ### Next release
 
-- Remove status badges from rows on the main Clients list. Keep profile status, filtering and access rules intact. Check both themes and all three device layouts.
-- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. The proposed PDF redesign is awaiting review.
-- Reproduce the cross-device conflict when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.
+- The main Clients list omits row badges. Status filters, Assigned Clients and profile indicators remain available.
+- Approved Admin and Trainer permission help and the saved recording expiry row are in the local Oracle. The local branch also adds attendance notices and updates client PDF wording. Review the new session summary, numbered MP4 files, health-form fields and branded email previews. Verify actual receipt independently.
+- Confirm silent refresh on physical devices when a Trainer saves while the Owner has the session open. On a recording review conflict, revalidate the selected session and exercise without relying on cached details, reopening the app or replaying a write. Preserve unsaved work and verify current access.
 - Verify duration and seeking in the prepared media and the shared file. Test old and new clips separately. The reported Android bar starts full. The iPad played a clip after reopening the app but showed an invalid remaining time. Test native playback on both devices and check the original and prepared timelines before attributing either symptom to a codec. Android WhatsApp rejected an MP4 while WebM opened. The iPad failed to play WebM. Compare the downloaded ZIP copy, shared attachment and original for the same synthetic recording.
 
 ## Developer deployment
@@ -23,7 +23,7 @@ Keep the existing Owner and login. The developer reset and Owner relink are comp
 
 The coordinator [verified resume and cleanup](docs/deployment/workflows/manual.md#verify-the-result-and-hand-over). Work through these six items in order. Record evidence for the deployed revision before marking a box. Keep provider changes separate from the rollout. Use designated accounts and check [mail readiness](docs/deployment/email.md#developer-walkthrough-mail-preflight) before sending.
 
-- [ ] **1. Apply the shorter Cognito invitation email separately.** Compare the live template with the [four-step invitation](docs/deployment/workflows/manual.md#delivery-setup-and-verification). If needed, update only the invitation body in place after approval. Check the next authorized invitation for the correct links, one authenticator setup and the notification prompt. Do not recreate accounts or send a duplicate.
+- [ ] **1. Apply the shorter Cognito invitation email separately.** Compare the live template with the [four-step invitation](docs/deployment/workflows/manual.md#delivery-setup-and-verification). Review the invitation and verification code templates together for the branded release. Apply only approved email fields on the existing pool. Check the next authorized invitation for the correct links, one authenticator setup and the notification prompt. Do not recreate accounts or send a duplicate.
 - [ ] **2. Enable the Owner-only `client_created` push event separately.** Capture the current policy first. Follow the [scoped policy procedure](docs/deployment/workflows/index.md#owner-alert-when-a-trainer-creates-a-client) with approval. Verify Trainer creation with and without a package, the Owner inbox, foreground banner and locked-device alert. Preserve opt-outs.
 - [ ] **3. Verify the existing 20 push events remain enabled.** Compare the before and after policy with the [approved event and role map](docs/code-owners/notifications.md#device-alerts). Confirm the global switch, each original event and its recipients. Expect 21 events including the new Owner event. After the attendance release, [enable and verify the three attendance alerts](docs/deployment/workflows/index.md#attendance-alerts) for Owner and Admin separately. With all grants present the registry has 24 events. A count alone cannot prove role scope or delivery. Investigate differences before changing anything else.
 - [ ] **4. Test popups and the keyboard on a physical iPad.** Follow the [popup walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both orientations. Switch fields with the keyboard open, use dates and dropdowns, scroll and tap the shade. Confirm drafts survive and only the intended close action prompts Leave or Stay.

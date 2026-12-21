@@ -44,6 +44,23 @@ def invitation(installed, origin):
     return destination
 
 
+def branded_email_templates(candidate):
+    """Separate review artifact for invitation and verification code mail together."""
+    source = json.loads(Path(__file__).with_name("cognito.json").read_text())
+    desired = source["Resources"]["StaffPool"]["Properties"]["VerificationMessageTemplate"]
+    result = deepcopy(candidate)
+    pool = result["Resources"]["StaffPool"]["Properties"]
+    current = pool.setdefault("VerificationMessageTemplate", {})
+    require(
+        current.get("DefaultEmailOption", "CONFIRM_WITH_CODE") == "CONFIRM_WITH_CODE"
+        and not any("ByLink" in key for key in current)
+        and not {"EmailVerificationMessage", "EmailVerificationSubject"}.intersection(pool),
+        "Review existing link or legacy verification settings separately",
+    )
+    current.update(desired)
+    return result
+
+
 def socket_binding(stack, profile, origin):
     """Bind outputs to the named live stack, target, role and current portal."""
     prefix = profile["resource_prefix"]
@@ -133,6 +150,7 @@ def inspect(profile, client, with_stack=False, recipients=()):
     )
     installed = original(pool)
     candidate = invitation(installed, origin)
+    branded = branded_email_templates(candidate)
     ses = client("sesv2")
     account = ses.get_account()
     identity = env["FITFINITY_EMAIL_IDENTITY_ARN"].split(":identity/")[1]
@@ -146,6 +164,7 @@ def inspect(profile, client, with_stack=False, recipients=()):
     report = {
         "version": fn["Version"],
         "cognito_template_change_required": installed != candidate,
+        "cognito_branded_email_change_required": installed != branded,
         "ses_recipients": verified_recipients(ses, recipients),
         "ses_sending": account["SendingEnabled"],
         "ses_production": account["ProductionAccessEnabled"],
@@ -161,6 +180,7 @@ def inspect(profile, client, with_stack=False, recipients=()):
     }
     files = {
         "invitation": candidate,
+        "branded-email": branded,
         "messages": socket_template(),
         "parameters": [
             {"ParameterKey": "PortalOrigin", "ParameterValue": origin},

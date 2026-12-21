@@ -1,3 +1,5 @@
+import { portableVideo } from './portableVideo.js'
+import { exerciseTitle } from './recordingFormat.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, act } from '@testing-library/react'
 import { render } from '../../test/renderWithNotifications.jsx'
@@ -13,6 +15,8 @@ it('keeps planned exercises out of a no-show summary and restores the attended s
   session.acknowledgement.method = 'signature'
   expect(automaticClientSummary(session, outcome)).toContain('Squat')
 })
+
+vi.mock('./portableVideo.js', () => ({ portableVideo: vi.fn(async blob => new Blob([blob], { type: 'video/mp4' })) }))
 
 const pdf = new File(['%PDF-'], 'summary.pdf', { type: 'application/pdf' })
 const clip = (text, type = 'video/mp4', expires = Date.now() + 60000) =>
@@ -56,7 +60,10 @@ it.each(['owner', 'trainer', 'admin'])('prepares the reviewed PDF and three reco
   expect(share).toHaveBeenCalledTimes(1)
   const { files } = share.mock.calls[0][0]
   expect(files[0]).toBe(pdf)
-  expect(files.map(file => file.name.split('.').at(-1))).toEqual(['pdf', 'webm', 'mov', 'mp4'])
+  expect(files[1].name).toBe('1-Row.mp4')
+  expect(exerciseTitle('Dumbbell push And press with vipr')).toBe('Dumbbell Push and Press with ViPR')
+  expect(exerciseTitle('Dumbbell-renegade-row')).toBe('Dumbbell-Renegade-Row')
+  expect(files.map(file => file.name.split('.').at(-1))).toEqual(['pdf', 'mp4', 'mp4', 'mp4'])
   expect(await Promise.all(files.map(contents))).toEqual(['%PDF-', 'Row', 'Squat', 'Curl'])
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -83,6 +90,10 @@ it('names a failed clip, keeps the choices and retries without a partial handoff
   expect(screen.getByLabelText('Include video for Squat')).toBeChecked()
   expect(share).not.toHaveBeenCalled()
   failed = false
+  portableVideo.mockRejectedValueOnce(new Error('Unsupported encoder'))
+  fireEvent.click(button('Retry'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/compatible MP4/)
+  expect(share).not.toHaveBeenCalled()
   fireEvent.click(button('Retry'))
   await ready()
   expect(screen.queryByRole('alert')).toBeNull()

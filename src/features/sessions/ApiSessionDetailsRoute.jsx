@@ -242,10 +242,24 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     return result
   }
   const beginVideo = async (exerciseId, signal) => {
-    const viewed = await services.reviewSessionMedia({ sessionId: id, exerciseId, expectedVersion: session.version })
-    if (signal?.aborted) return
+    const review = expectedVersion => services.reviewSessionMedia({ sessionId: id, exerciseId, expectedVersion })
+    let viewed, freshItem
+    try {
+      viewed = await review(session.version)
+    } catch (error) {
+      // Only retry a read on opening. Never replay a mutation or replace an upload.
+      if (error.code !== 'VERSION_CONFLICT' || signal.aborted) throw error
+      const value = await (readDetail ? readDetail(true) : services.readSessionDetails({ id, revalidate: true }))
+      if (signal.aborted) return
+      if (value.session.id !== id || value.session.version <= session.version) throw error
+      setState({ id, generation: sessionGeneration, selectionScope, value })
+      freshItem = value.session.exercisePlan.find(item => item.id === exerciseId)
+      if (!freshItem || recordScope(value) !== recordScope(state.value)) return { closed: true }
+      viewed = await review(value.session.version)
+    }
+    if (signal.aborted) return
     setVideo(viewed)
-    return viewed.reviewed.media
+    return { item: freshItem, media: viewed.reviewed.media }
   }
   // The write receipt is durable. Keep the dialog open until its camera row is ready.
   // A failed read must never repeat an upload, removal or original-request recovery.

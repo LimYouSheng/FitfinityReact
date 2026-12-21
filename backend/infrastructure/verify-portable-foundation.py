@@ -119,6 +119,14 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertEqual(invitation["EmailSubject"], "Your OneFitfinity staff account")
         self.assertEqual(changed["Policies"]["PasswordPolicy"]["TemporaryPasswordValidityDays"], 7)
         message = invitation["EmailMessage"]["Fn::Sub"]
+        code = changed["VerificationMessageTemplate"]
+        self.assertEqual(code["DefaultEmailOption"], "CONFIRM_WITH_CODE")
+        self.assertEqual(code["EmailMessage"].count("{####}"), 1)
+        self.assertNotIn("{username}", code["EmailMessage"])
+        for body in (message, code["EmailMessage"]):
+            self.assertIn('role="presentation"', body)
+            self.assertIn("#502698", body)
+            self.assertLess(len(body), 20000)
         for placeholder in ("{username}", "{####}"):
             self.assertEqual(message.count(placeholder), 1)
         for text in (
@@ -151,7 +159,7 @@ class PortableFoundationTests(unittest.TestCase):
             self.assertIn(text, message)
         self.assertIn("Go to <b>Step 1 — Sign in</b>", message)
         self.assertEqual(
-            re.findall(r"<h3>(.*?)</h3>", message),
+            re.findall(r"<h3(?: [^>]*)?>(.*?)</h3>", message),
             [
                 "Step 1 — Sign in",
                 "Step 2 — Add your account",

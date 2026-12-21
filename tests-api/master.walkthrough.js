@@ -204,15 +204,20 @@ async function exportSession(page, { exercise, savedClip, booking }) {
   const download = page.waitForEvent('download')
   await button(page, 'Download ZIP').click()
   const archive = await readFile(await (await download).path())
-  const bytes = execFileSync('python3', ['-c', `
+  const archiveProof = execFileSync('python3', ['-c', `
 import io, sys, zipfile
 with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as bundle:
     pdf, = [name for name in bundle.namelist() if name.lower().endswith('.pdf')]
     clip, = [name for name in bundle.namelist() if name != pdf]
     import hashlib
-    assert hashlib.sha256(bundle.read(clip)).hexdigest() == sys.argv[1]
+    assert clip.startswith("1-") and clip.endswith(".mp4")
+    data = bundle.read(clip)
+    assert data[4:8] == b"ftyp" and b"avc1" in data and b"mp4a" in data
+    assert data.index(b"moov") < data.index(b"mdat")
+    sys.stdout.buffer.write(hashlib.sha256(data).digest())
     sys.stdout.buffer.write(bundle.read(pdf))
-`, createHash('sha256').update(Buffer.from(savedClip.bytes)).digest('hex')], { input: archive })
+`], { input: archive })
+  const bytes = archiveProof.subarray(32)
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
   expect(bytes.subarray(-16).toString()).toContain('%%EOF')
   const share = button(page, 'Share files')
@@ -225,8 +230,28 @@ with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as bundle:
   expect(handoffs[0]).toHaveLength(2)
   expect(handoffs[0][0].type).toBe('application/pdf')
   expect(Buffer.from(handoffs[0][0].bytes).equals(bytes)).toBe(true)
-  expect(handoffs[0][1].type).toBe(savedClip.type)
-  expect(Buffer.from(handoffs[0][1].bytes).equals(Buffer.from(savedClip.bytes))).toBe(true)
+  const clip = handoffs[0][1]
+  expect(clip.type).toBe('video/mp4')
+  expect(createHash('sha256').update(Buffer.from(clip.bytes)).digest()).toEqual(archiveProof.subarray(0, 32))
+  if (savedClip.type === 'video/webm') {
+    // A deferred upload keeps the original fixture. The recipient gets an indexed MP4.
+    expect(Buffer.from(savedClip.bytes).equals(await readFile('tests/fixtures/tone-one-second.webm'))).toBe(true)
+    const duration = await page.evaluate(async clip => {
+      const player = document.createElement('video')
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(clip.bytes)], { type: clip.type }))
+      try {
+        player.src = url
+        return await new Promise((resolve, reject) => {
+          player.onloadedmetadata = () => resolve(player.duration)
+          player.onerror = () => reject(new Error('Unplayable shared MP4'))
+        })
+      } finally { URL.revokeObjectURL(url) }
+    }, clip)
+    expect(Math.abs(duration - 1)).toBeLessThan(0.2)
+  } else {
+    expect(savedClip.type).toBe('video/mp4')
+    expect(Buffer.from(clip.bytes).equals(Buffer.from(savedClip.bytes))).toBe(true)
+  }
   expect((await read(page, '/api/sessions/' + booking.id + '/details')).whatsappOpenCount).toBe(0)
 }
 

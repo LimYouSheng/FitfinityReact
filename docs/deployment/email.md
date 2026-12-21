@@ -1,8 +1,12 @@
 # Transactional email setup
 
-*Documentation review · 20 December 2026, 22:08 SGT*
+*Documentation review · 21 December 2026, 14:55 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
+
+## Branded delivery
+
+SES sends the frozen plain text and its escaped HTML rendering together. Test both alternatives, including a name with punctuation, a long progress report and a code on its own line. The API release supplies the renderer. Cognito supplies its own staff invitation and verification code HTML independently. Review the [separate pool change](workflows/manual.md#delivery-setup-and-verification) and verify real receipt before recording acceptance. Preserve the configured sender, account recovery rules and role links.
 
 ## Real AWS resources and SES sandbox
 

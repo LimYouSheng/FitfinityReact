@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 21 December 2026, 14:20 SGT*
+*Documentation review · 21 December 2026, 14:55 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -228,6 +228,8 @@ Read the scoped plan item and asset without rebuilding the full display. Reserve
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Recording playback
+
+On a version conflict while opening a recording, force one current detail read, then repeat the review once for the same exercise using the refreshed version. Keep the dialog open while authority and exercise identity still match. Stop on dismissal, lost access, removed exercise or changed record scope. Do not retry uploads or deletes. A second conflict uses normal failure handling. Export keeps its frozen reviewed selection.
 
 ### Recording playback
 
