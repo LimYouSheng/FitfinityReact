@@ -282,7 +282,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
             : ''
 
   return (
-    <ConfirmDialog
+    <ConfirmDialog explicitClose={editable || uncertain}
       open
       className="review-clip" title={exercise.name}
       cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : null}

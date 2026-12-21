@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 22:08 SGT*
+*Documentation review · 21 December 2026, 07:02 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -21,6 +21,8 @@ Use the deployed **developer AWS website**, with real sign-in, email and saved r
 Write **Pass / Fail / Blocked / Not tested** in Result. Leave it blank until checked. Record what happened, screenshots and delays in Remarks. After saving, refresh and check from a fresh sign-in or second permitted device. Cancel/rejected actions must leave saved information unchanged. Mark a disabled feature or unavailable prepared record **Blocked**; do not switch to demo mode.
 
 Trainer A has Manage Schedules off. Trainer B has it on. each has a different assigned client. Trainer C is the replacement account. The organiser supplies separate lifecycle/deletion records, older/expired examples and a closed pay cycle. Do not change device time. Assisted interruption checks must be arranged for the developer environment without disrupting other users.
+
+**Popup drafts.** Repeat the [Owner popup checks](owner.md#owner-and-trainer-walkthrough) for the actions this account can access. Use an assigned client and include an unsaved recording and both signature fields.
 
 **Navigation check.** Trainer lists Sessions and Clients. System lists Profile and Messages. Check Remuneration separately. Check that Import and Export follow **Manage Health Forms** on eligible assignments.
 

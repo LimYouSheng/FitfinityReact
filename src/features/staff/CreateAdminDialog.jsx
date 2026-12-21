@@ -2,7 +2,7 @@ import CreateLabel from '../../components/CreateLabel.jsx'
 import OnboardingReview from '../../components/OnboardingReview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
-import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import { CreationDialog } from '../../components/ConfirmDialog.jsx'
 import StaffPersonalFields from '../../components/StaffPersonalFields.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { adminErrors, adminPayload, createAdminDraft } from '../../app/adminOnboarding.js'
@@ -65,9 +65,8 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
     } finally { creation.update({ saving: false }, version) }
   }
   const close = () => { if (!creation.getSnapshot().saving) onClose() }
-  return <ConfirmDialog open title={`Add Admin${draft.name ? ' · ' + draft.name : ''}`} className="add-purchase new-person"
-    cancelDisabled={saving} hideConfirm cancelLabel={created ? 'Done' : null} onCancel={close}
-    onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close() } }}>
+  return <CreationDialog open title={`Add Admin${draft.name ? ' · ' + draft.name : ''}`} className="add-purchase new-person"
+    cancelDisabled={saving} cancelLabel={created ? 'Done' : null} onCancel={close}>
     {created ? <div className="stack-gap" role="status">
       <p><strong>{created.name}</strong> has been created as an Admin.</p>
       <p>{created.invitation === 'sent' ? `An invitation email was requested for ${created.email}.`
@@ -99,5 +98,5 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       </div>
       </div>
     </form>}
-  </ConfirmDialog>
+  </CreationDialog>
 }

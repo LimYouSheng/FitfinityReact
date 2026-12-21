@@ -1,3 +1,4 @@
+import { checkProtectedDialog } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { expect, test, fillClientRequiredFields, waitForPortal } from './fixtures.js'
 
@@ -117,7 +118,7 @@ test('couple assessment statuses and answers belong to the selected person', asy
   await expect(dialog.getByLabel('Front view: feet — compensation observed', { exact: true })).toHaveText('First person observation')
 })
 
-test('long health popup scrolls independently, keeps actions reachable and contains keyboard focus', async ({ page }) => {
+test('long health popup scrolls independently, keeps actions reachable and contains keyboard focus', async ({ page, hasTouch }) => {
   await begin(page)
   const card = page.getByRole('button', { name: 'Lifestyle & Health History — Not filled', exact: true })
   await card.click()
@@ -149,7 +150,8 @@ test('long health popup scrolls independently, keeps actions reachable and conta
     await page.keyboard.press('Tab')
     await expect(dialog.getByRole('button', { name, exact: true })).toBeFocused()
   }
-  await page.keyboard.press('Escape')
+  await checkProtectedDialog(page, hasTouch, dialog)
+  await dialog.getByRole('button', { name: 'Close dialog' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(card).toBeFocused()
   await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')

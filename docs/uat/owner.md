@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 20 December 2026, 22:05 SGT*
+*Documentation review · 21 December 2026, 07:02 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -33,6 +33,10 @@ Trainer A has Manage Schedules off. Trainer B has it on. each has a different as
 Run [the stateful regression](../development.md) with `npm run test:master` before device acceptance. It checks a new Trainer invitation through the synthetic provider and signs in with that exact address. Verify real inbox receipt separately in LIVE-02. Changing a Trainer’s address uses a separate verification code. The automated export compares the PDF and recording bytes at the simulated native picker. Confirm receipt and playback separately.
 
 **Navigation and repeat presses.** Edit the Owner profile, use browser Back and choose Stay. Cancel the confirmation, check the draft and reopen Save. Press Save Changes twice quickly and verify one change after reload. After rescheduling, use View message and check the exact booking. Back should return to the booking. Forward should reopen the same message. Dismissing a banner alone leaves the receipt unread. Start another edit before opening a shortcut and verify Stay preserves the new draft.
+
+**Popup draft checks.** Repeat on a phone, iPad and desktop. On iPad use landscape in the installed app and test both orientations in Safari. In Add Client, Add Trainer, Add Admin and a client’s Add Package, change a field. With the keyboard open, switch fields, use a dropdown and date picker, scroll, tap the shade, press Escape and try browser Back within the portal. Check that the draft remains on the same step and no warning opens. Use X, choose Stay, verify the entered values, then use X and Leave. Check the directory or profile for unintended writes.
+
+Repeat the outside taps after drawing each signature, while recording a clip, on its unsaved preview, after changing a form answer, during import review, and after choosing a replacement Trainer or a reactivation date. Verify the work remains usable. Finish or cancel explicitly. A tap on the shade should still close a read-only message or calendar detail. See [BR-051](../business-rules.md#br-051).
 
 **Two staff editing one session.** Use separate browser profiles for the Trainer and Owner. Repeat with an Admin who can apply the change directly. Leave the Trainer reading a session while the other person saves a summary. Check for the latest text within the next two-minute check while the session is visible and connected. Then stop at the Trainer’s Save Summary confirmation. Have the other person save different text first. Confirm on the Trainer device and verify the conflict and intact draft. Copy any text to keep before cancelling. Cancel should reveal the saved version. Repeat with both people confirming together. Only one edit may win. Reopen on both devices and check the same saved text, original signatures, credits and pay.
 

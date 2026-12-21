@@ -7,6 +7,25 @@ const modalLayers = []
 const originalInert = new Map()
 const FOCUSABLE = 'button,input,select,textarea,a[href],[tabindex]'
 
+// A field can move or disappear between a touch and its compatibility mouse
+// events. Only a click that began on the same bare shade may dismiss a dialog.
+export function useBackdropDismiss(onDismiss) {
+  const pressed = useRef(null)
+  if (!onDismiss) return {}
+  return {
+    onPointerDown(event) {
+      pressed.current = event.target === event.currentTarget && event.isPrimary && event.button === 0
+        && !event.currentTarget.querySelector('.field-popover') ? event.currentTarget : null
+    },
+    onPointerCancel() { pressed.current = null },
+    onClick(event) {
+      const shade = pressed.current
+      pressed.current = null
+      if (shade === event.currentTarget && event.target === shade) onDismiss()
+    },
+  }
+}
+
 function focusable(root) {
   return [...root.querySelectorAll(FOCUSABLE)].filter(element => {
     if (element.disabled || element.tabIndex < 0 || element.closest('[inert],[hidden]')) return false

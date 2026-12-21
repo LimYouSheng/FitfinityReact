@@ -46,23 +46,30 @@ it('opens Admin creation from System and returns to its directory through Back',
   })
   expect(await screen.findByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
 })
-it('guards a dirty Admin form through native Back and Cancel without losing its draft or history entry', async () => {
+async function expectDraftRestored(traverse) {
+  const traversed = vi.fn()
+  window.addEventListener('popstate', traversed)
+  try {
+    await act(async () => { traverse() })
+    await waitFor(() => expect(traversed).toHaveBeenCalledTimes(2))
+  } finally { window.removeEventListener('popstate', traversed) }
+  expect(location.hash).toBe('#/admins/new')
+  expect(history.state.fitfinityDepth).toBe(2)
+  expect(screen.queryByRole('dialog', { name: 'Leave without saving?' })).toBeNull()
+}
+it('keeps the Admin draft on native Back and only offers to discard through Close', async () => {
   show()
   await screen.findByRole('heading', { name: 'Welcome back, Chau' })
   await openAdminCreationFromSystem()
   await screen.findByRole('dialog', { name: /^Add Admin/ })
   fireEvent.change(screen.getByLabelText('Staff name'), { target: { value: 'Unsaved staff' } })
-  await act(async () => { history.back() })
-  const nativeLeave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
-  expect(location.hash).toBe('#/admins/new')
-  expect(history.state.fitfinityDepth).toBe(2)
-  await act(async () => { fireEvent.click(within(nativeLeave).getByRole('button', { name: 'Stay' })) })
+  await expectDraftRestored(() => history.back())
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved staff')
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
   const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
   await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Stay' })) })
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved staff')
-  await act(async () => { history.back() })
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
   const confirmedLeave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
   await act(async () => { fireEvent.click(within(confirmedLeave).getByRole('button', { name: 'Leave' })) })
   await waitFor(() => {
@@ -401,10 +408,9 @@ it.each(['draft', 'uncertain POST'])('guards native Back during an outage and pr
     await screen.findByText('The response was interrupted. Check the current state before trying again.')
   }
   await outage(state)
-  await act(async () => { history.back() })
+  await expectDraftRestored(() => history.back())
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
   const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
-  expect(location.hash).toBe('#/admins/new')
-  expect(history.state.fitfinityDepth).toBe(2)
   // Recovery while the prompt is open must retain the same history transaction.
   await recover(state)
   await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Stay' })) })
@@ -418,7 +424,7 @@ it.each(['draft', 'uncertain POST'])('guards native Back during an outage and pr
     expect(state.posts[1].headers['Idempotency-Key']).toBe(state.posts[0].headers['Idempotency-Key'])
   }
 })
-it('explicitly discards an outage draft through Back, preserves Forward, and guards Forward and direct hash edits', async () => {
+it('explicitly discards an outage draft through Close, preserves Forward, and guards Forward and direct hash edits', async () => {
   const state = recoveryApp('dashboard'); await openRecoveryAdmin(); fillRecoveryAdmin()
   // Add a real forward destination, then return to the empty form before editing again.
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
@@ -436,12 +442,11 @@ it('explicitly discards an outage draft through Back, preserves Forward, and gua
   await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
   await outage(state)
   for (const traverse of [() => history.forward(), () => { location.hash = 'clients' }]) {
-    await act(async () => { traverse() })
-    leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
-    await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Stay' })) })
-    expect(location.hash).toBe('#/admins/new')
+    await expectDraftRestored(traverse)
+    expect(screen.getByLabelText('Staff name')).toHaveValue('Recovery Staff')
   }
-  await act(async () => { history.back() })
+  await expectDraftRestored(() => history.back())
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
   leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
   await act(async () => { fireEvent.click(within(leave).getByRole('button', { name: 'Leave' })) })
   await waitFor(() => expect(location.hash).toBe('#/admins'))

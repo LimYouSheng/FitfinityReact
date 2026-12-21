@@ -27,11 +27,22 @@ async function ownerProfile(page) {
   await field(page, 'Owner gender').selectOption('Other')
   await test.step('Back, stay and cancel without writing the profile', () => stayAndCancel(page, before))
   await button(page, 'Save').click()
-  await twice(page, button(page.getByRole('dialog'), 'Save Changes'))
-  await expect(page.getByRole('heading', { name: 'Journey Owner' })).toBeVisible()
+  // The original heading differs only by case. Wait for the write before reloading.
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/owner-profile'),
+    twice(page, button(page.getByRole('dialog', { name: 'Save Owner details?', exact: true }), 'Save Changes')),
+  ])
+  expect(response.status()).toBe(200)
+  const saved = await response.json()
+  expect(saved).toMatchObject({
+    id: before.id, email: before.email, version: before.version + 1, name: 'Journey Owner',
+    phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other',
+  })
+  const heading = page.getByRole('heading', { name: 'Journey Owner', exact: true })
+  await expect(heading).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Journey Owner' })).toBeVisible()
-  expect((await read(page, '/api/owner-profile')).email).toBe(before.email)
+  await expect(heading).toBeVisible()
+  expect(await read(page, '/api/owner-profile')).toEqual(saved)
 }
 
 async function createExercise(page, name) {

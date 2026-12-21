@@ -291,7 +291,7 @@ export default function SessionDetailsPage({
         canSign={canSign} assignedTrainer={assignedTrainer} signingError={signingError}
         busy={activeEditor || requestKind || signing.pending || saving} beginSigning={beginSigning} />
 
-      <ConfirmDialog
+      <ConfirmDialog explicitClose
         open={signing.pending || Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
         busyLabel={saving && 'Saving'} confirmLabel={acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Complete Session' : 'Save Signature'}

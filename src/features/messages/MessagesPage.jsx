@@ -23,7 +23,7 @@ import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, us
 import StatusBadge from '../../components/StatusBadge.jsx'
 import Panel from '../../components/Panel.jsx'
 import useSwipeBack from '../../hooks/useSwipeBack.js'
-import ModalPortal from '../../components/ModalPortal.jsx'
+import ModalPortal, { useBackdropDismiss } from '../../components/ModalPortal.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import DateFilterField from '../../components/DateFilterField.jsx'
 import SelectField from '../../components/SelectField.jsx'
@@ -275,6 +275,7 @@ export function MessageInbox({
     onOpenRelated(link)
   }
 
+  const dismissMessage = useBackdropDismiss(closeMessage)
   useSwipeBack({
     enabled: Boolean(selected),
     onBack: closeMessage,
@@ -395,7 +396,7 @@ export function MessageInbox({
           <div
             className="modal-backdrop"
             role="presentation"
-            onClick={closeMessage}
+            {...dismissMessage}
           >
             <section
               className={`modal-card message-detail-modal${reviewing ? ' message-review' : ''}`}

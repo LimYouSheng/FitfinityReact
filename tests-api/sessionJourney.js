@@ -266,7 +266,11 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   if (supported) {
     await expect(page.getByText(/Microphone on/)).toBeVisible()
     await button(page, 'Start').click()
-    await expect(page.getByRole('timer')).toHaveText(/Recording · 0:0[1-9]/)
+    const timer = page.getByRole('timer')
+    await expect(timer).toHaveText(/Recording · 0:0[1-9]/)
+    await page.mouse.click(4, 4)
+    await page.keyboard.press('Escape')
+    await expect(timer).toHaveText(/Recording · /)
     await button(page, 'Stop').click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   } else {

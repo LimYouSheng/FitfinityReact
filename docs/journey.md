@@ -1,6 +1,22 @@
 # Fitfinity complete journey
 
-*Last updated · 20 December 2026, 22:38 SGT*
+*Last updated · 21 December 2026, 07:33 SGT*
+
+## Trainer deactivation return after saving
+
+21 December 2026, 07:33 SGT
+
+All three browser profiles in [the first PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50693287035) stayed on the Trainer profile after deactivation. The demo navigates at the end of its successful command, before the closing dialog unmounts. [Navigation](../src/hooks/useAppNavigation.js) now distinguishes that transition from an unsolicited message shortcut or a history gesture. The [browser regression](../tests/trainer-deactivation.spec.js) taps outside after selecting the replacement, then verifies the selection, directory return, inactive account and persisted assignments. The navigation unit check verifies that a message shortcut cannot interrupt a modal holding local choices. All 65 focused unit checks and 18 browser cases passed on the correction.
+
+## Popup draft protection and Owner save verification
+
+21 December 2026, 07:12 SGT
+
+In iPad WebKit, tapping the shade to dismiss a dropdown in Add Client or Add Trainer also requested navigation. The field menu closed on pointer down and the parent received a later mouse event. This reproduced in both orientations. Direct taps in the tested fields did not independently reproduce the report. The [shared dialog controls](../src/components/ConfirmDialog.jsx) now protect the [approved forms and recordings](business-rules.md#br-051). Other popups only dismiss on an outside click that started on the same shade. The Admin outage tests now check restoration on Back before using X to exercise Stay and Leave.
+
+The [post-merge main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50641703392) reloaded the Owner profile before the write started. The old case-insensitive locator matched the original heading. The [master walkthrough](../tests-api/master.walkthrough.js) now waits for the successful write, validates the updated record and checks the exact heading and durable read after reload. The repeat press and write count remain in place.
+
+All 275 focused units and 45 browser cases passed. An earlier tablet matching test timed out while the unit inventory was running. Its isolated browser run passed at the same deadline. Both portrait creation checks passed separately after a timeout during concurrent rendering. All 19 focused screenshot comparisons passed without baseline changes. The final three local master journeys passed with isolated PostgreSQL and media services. The Chromium journey clicked outside and pressed Escape during capture, then saved and reopened the clip. Physical keyboard and touch checks remain in [Owner UAT](uat/owner.md#owner-and-trainer-walkthrough).
 
 ## Staff permission regression coverage
 

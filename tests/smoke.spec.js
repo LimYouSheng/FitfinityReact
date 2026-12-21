@@ -1,3 +1,4 @@
+import { checkProtectedDialog } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { expandFilters } from './expand-filters.js'
 import { seed } from '../src/data/seed.js'
@@ -978,7 +979,7 @@ test('exercise dropdown starts with Custom Exercise, keeps Oracle categories and
   await expect(menu.getByRole('button', { name: 'Wall Ball', exact: true })).toHaveCount(0)
 })
 
-test('video attaches after planning and remains available for read-only playback after completion', async ({ page }) => {
+test('video attaches after planning and remains available for read-only playback after completion', async ({ page, hasTouch }) => {
   await selectDemoIdentity(page, 'u-marcus')
   await clickNav(page, 'Sessions')
   await openSession(page, { date: '02/09/2026', status: 'planned' })
@@ -999,6 +1000,7 @@ test('video attaches after planning and remains available for read-only playback
   await expect(videoDialog.locator('input[capture]')).toHaveCount(0)
   await expect(attachInput).toBeAttached()
   await expect(videoDialog.locator('.modal-actions')).toHaveCount(0)
+  await checkProtectedDialog(page, hasTouch, videoDialog)
   await videoDialog.getByRole('button', { name: 'Close dialog' }).click()
   await expect(videoDialog).toHaveCount(0)
   await camera.click()

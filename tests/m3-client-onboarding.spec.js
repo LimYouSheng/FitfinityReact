@@ -1,3 +1,4 @@
+import { checkCreationDraft } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
 import { mockPhysicalOrientation, expectRequiredFieldHighlights, fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity } from './fixtures.js'
@@ -422,9 +423,10 @@ test('M3 final confirmation can be cancelled without creating records and then r
   expect((await savedClient(page, 'Confirmation Client')).count).toBe(1)
 })
 
-test('M3 cancel uses the existing unsaved-edit guard without losing the draft when staying', async ({ page }) => {
+test('M3 cancel uses the existing unsaved-edit guard without losing the draft when staying', async ({ page, hasTouch }) => {
   await page.goto('/#/clients/new')
   await page.getByLabel('Client name', { exact: true }).fill('Keep My Draft')
+  await checkCreationDraft(page, hasTouch, page.getByLabel('Client name', { exact: true }), 'Keep My Draft')
   await fillClientRequiredFields(page)
   await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })

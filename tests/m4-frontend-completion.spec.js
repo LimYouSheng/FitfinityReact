@@ -1,3 +1,4 @@
+import { checkProtectedDialog } from './dialog-dismissal.js'
 import { expandFilters } from './expand-filters.js'
 import { mockPhysicalOrientation, test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
@@ -133,7 +134,7 @@ test('M4 weekly and monthly calendars support periods, session navigation and re
   await expect(page.locator('.calendar-range option:checked')).toHaveText('Oct 2026')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)
 })
-test('M4 client signing requires ink, clears, confirms once and reopens after refresh',async({page})=>{
+test('M4 client signing requires ink, clears, confirms once and reopens after refresh',async({page, hasTouch})=>{
   await page.clock.setFixedTime(new Date('2026-09-07T10:00:00Z'))
   await page.addInitScript(data => { const key = 'fitfinity-m2-demo-db-v4'; if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data)) }, seed)
   await page.goto('/#/sessions/s1')
@@ -143,8 +144,10 @@ test('M4 client signing requires ink, clears, confirms once and reopens after re
   await page.getByRole('button',{name:'Clear Signature'}).click()
   await expect(page.getByRole('button',{name:'Save Signature'})).toBeDisabled()
   await drawClientSignature(page)
+  await checkProtectedDialog(page, hasTouch, page.getByRole('dialog', { name: 'Client signature' }))
   await saveClientAndReviewCompletion(page)
   const review=page.getByRole('dialog',{name:'Trainer signature'})
+  await checkProtectedDialog(page, hasTouch, review)
   await expect(review.getByRole('img')).toBeVisible()
   await review.getByRole('button',{name:'Complete Session'}).click()
   await expect(page.getByLabel('Session status summary')).toHaveText('Completed')

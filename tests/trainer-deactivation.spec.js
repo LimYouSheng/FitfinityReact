@@ -1,3 +1,4 @@
+import { checkProtectedDialog } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { expandFilters } from './expand-filters.js'
 import { expect, test, waitForPortal, mockPhysicalOrientation } from './fixtures.js'
@@ -107,6 +108,8 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
     await expect(select).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('Escape')
   }
+  await checkProtectedDialog(page, hasTouch, dialog)
+  await expect(select).toHaveValue('t3')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')
@@ -115,7 +118,7 @@ test('trainer reassignment dropdown waits for release and permits scrolling from
   expect(saved.sessions.every(session => session.trainerId === 't1')).toBe(true)
 })
 
-test('trainer deactivation offers free replacements only and saves the chosen assignment', async ({ page }) => {
+test('trainer deactivation offers free replacements only and saves the chosen assignment', async ({ page, hasTouch }) => {
   await page.goto('/')
   await waitForPortal(page)
   await page.evaluate(key => {
@@ -145,6 +148,8 @@ test('trainer deactivation offers free replacements only and saves the chosen as
   await expect(select.locator('option[value="t3"]')).toHaveCount(1)
   await expect(dialog.getByRole('button', { name: 'Deactivate Trainer', exact: true })).toBeDisabled()
   await select.selectOption('t3')
+  await checkProtectedDialog(page, hasTouch, dialog)
+  await expect(select).toHaveValue('t3')
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).sessions[0].trainerId, KEY)).toBe('t1')
   await dialog.getByRole('button', { name: 'Deactivate Trainer', exact: true }).click()
   await expect(dialog).toHaveCount(0)

@@ -3,7 +3,7 @@ import { forgetDevice } from './app/deviceNotifications.js'
 import { useMessageAlerts } from './hooks/useMessageAlerts.js'
 import { messageVisibleTo } from './app/messageInbox.js'
 import { batchApprovalNotice, withMessage } from './app/actionNotifications.js'
-import CreationDialog from './components/ConfirmDialog.jsx'
+import { CreationDialog } from './components/ConfirmDialog.jsx'
 import ResourceReadiness from './app/ResourceReadiness.js'
 import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import FailureFeedback from './components/FailureFeedback.jsx'
@@ -250,8 +250,8 @@ function StaffPortal({ navigation }) {
     ? (route === 'clients' && parts[2] === 'progress' ? `clients/${detailId}${parts[3] ? '/progress' : ''}` : route === 'remuneration' && parts[2] && managesOperations(user) ? `remuneration/${detailId}` : route)
     : 'dashboard'
   const back = () => goBack(backFallback)
-  useSwipeBack({ enabled: canGoBack, onBack: back, routeKey: `${user.id}/${path}`,
-    surface: creatingAdmin ? '.create-admin-dialog' : calendarDay ? '.calendar-day-dialog' : '.portal-main' })
+  useSwipeBack({ enabled: canGoBack && !creatingAdmin && !creatingClient && !creatingTrainer, onBack: back, routeKey: `${user.id}/${path}`,
+    surface: calendarDay ? '.calendar-day-dialog' : '.portal-main' })
 
   const openClient = id => navigate(`clients/${id}`)
   const [creationName, setCreationName] = useState('')
@@ -528,8 +528,7 @@ function StaffPortal({ navigation }) {
     page = <>
       <div inert>{background}</div>
       <CreationDialog open title={`Add ${kind}${creationName ? ' · ' + creationName : ''}`} className="add-purchase new-person"
-        hideConfirm cancelLabel={null} onCancel={close}
-        onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close() } }}>
+        onCancel={close}>
         {page}
       </CreationDialog>
     </>
