@@ -110,15 +110,17 @@ def notify(session, principal, client, purchase):
     recipients = select(StaffUser.id).where(
         ((StaffUser.role == "owner") & (StaffUser.status == "active"))
         | (StaffUser.id == trainer_user)
+        | (StaffUser.id == principal.user_id)
     )
     package_notice(
         session,
         recipients,
         event="restored",
-        kind="saved_edit",
+        kind="package_updated",
+        purchase_id=purchase.id,
         title=f"Package reactivated · {client.name}",
         body="Credits and expiry remain unchanged.\nDeleted sessions were not restored.\n"
-        f"Reactivated by {principal.name}",
+        f"Reactivated by {principal.name} · Valid until {purchase.end_date:%d/%m/%Y}",
         client_id=client.id,
         trainer_id=purchase.trainer_id,
         actor_id=principal.user_id,

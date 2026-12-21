@@ -10,10 +10,11 @@ from sqlalchemy import func, or_, select
 from app.api.admin_supervision import require_admin_access
 from app.api.directory import MAX_RECORDS, bounded, check_capacity
 from app.api.library_schemas import Catalogue, LibraryExercise, LibraryIntentView, LibraryMedia
+from app.api.notice_delivery import changed_labels, copy_for
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.media_storage import ObjectEvidence
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.media import LibrarySaveIntent, MediaAsset, MediaDeletion
 from app.models.people import StaffUser
 from app.models.training import EXERCISE_NAME_EXCEPTION, Exercise
@@ -221,6 +222,7 @@ def commit(session, principal, key, verified):
     current.name, current.category = row.name, row.category
     current.description, current.status = row.description, row.exercise_status
     current.media_id = row.upload_id if asset else None if row.remove_media else previous_id
+    changes = [k for k in changed_labels(current, {"media_id": "Media"}) if k != "Id"]
     if previous_id and previous_id != current.media_id:
         previous = session.get(MediaAsset, previous_id, with_for_update=True)
         previous.status = "delete_pending"
@@ -237,24 +239,26 @@ def commit(session, principal, key, verified):
         )
     # Mappers intentionally have no ORM relationships; establish the referenced row first.
     session.flush()
-    notice = Message(
-        id=uuid4(),
-        kind="exercise_library_update",
-        title=f"Exercise saved: {row.name}",
-        body=f"{row.category}. Existing saved session plans are preserved.",
-        exercise_id=current.id,
-        actor_id=principal.user_id,
-        actor_name=principal.name,
-    )
-    session.add(notice)
-    session.flush()
-    for user_id in session.scalars(
-        select(StaffUser.id).where(
-            StaffUser.status == "active",
-            (StaffUser.role == "owner") | (StaffUser.id == principal.user_id),
+    if changes:
+        notice = Message(
+            id=uuid4(),
+            kind="exercise_library_update",
+            title=f"Exercise saved: {row.name}",
+            body=f"Changed · {', '.join(changes)}\nUpdated by {principal.name}.\n"
+            "Existing plans are preserved.",
+            exercise_id=current.id,
+            actor_id=principal.user_id,
+            actor_name=principal.name,
         )
-    ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(notice)
+        session.flush()
+        for user_id in session.scalars(
+            select(StaffUser.id).where(
+                StaffUser.status == "active",
+                (StaffUser.role == "owner") | (StaffUser.id == principal.user_id),
+            )
+        ):
+            session.add(copy_for(notice, user_id))
     saved = project(session, current)
     row.state, row.result = "completed", saved.model_dump(mode="json")
     session.flush()

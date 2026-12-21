@@ -13,6 +13,7 @@ from sqlalchemy.orm import aliased
 from app.alerts import ATTENDANCE, stage
 from app.api import session_outcomes, session_signoffs
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.notice_delivery import copy_for
 from app.api.renewal_policy import renewal_alternative
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
@@ -21,7 +22,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_events import session_completed
 from app.models.api import SessionAcknowledgementReceipt
-from app.models.communications import Message, MessageReceipt, SessionEvent
+from app.models.communications import Message, SessionEvent
 from app.models.people import Client, StaffUser, Trainer
 from app.models.session_signoffs import SessionSignoff
 from app.models.training import Acknowledgement, CreditDebit, ExerciseResult, PackagePurchase
@@ -187,7 +188,11 @@ def notify_attendance(session, principal, booking, method, correction, used, tot
     elif method == "late_no_show":
         event = "session_no_show"
     owners = select(func.array_agg(StaffUser.id)).where(
-        StaffUser.role == "owner", StaffUser.status == "active"
+        (
+            (StaffUser.role == "owner")
+            | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+        ),
+        StaffUser.status == "active",
     )
     # A substitute can run the session. Renewal still belongs to the package Trainer.
     assigned = aliased(Trainer)
@@ -242,7 +247,7 @@ def notify_attendance(session, principal, booking, method, correction, used, tot
         if trainer_user:
             recipients.add(trainer_user)
         for user_id in recipients:
-            session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+            session.add(copy_for(notice, user_id))
 
 
 @supervised(

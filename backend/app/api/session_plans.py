@@ -13,6 +13,7 @@ from app.api import session_reads
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.directory import MAX_RECORDS, bounded
 from app.api.locked_updates import apply_columns
+from app.api.notice_delivery import copy_for, slot_text
 from app.api.request_cancellation import DECISION_LOCK as PLAN_LOCK
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import remember_locked
@@ -21,7 +22,8 @@ from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, session_scope, unavailable
 from app.models.api import SessionPlanReceipt
-from app.models.communications import SessionEvent
+from app.models.communications import Message, SessionEvent
+from app.models.people import Client, Trainer
 from app.models.session_signoffs import SessionSignoff
 from app.models.training import (
     Acknowledgement,
@@ -317,6 +319,12 @@ def apply_plan(
             session_reads.attached_videos(session, [identity], saved_rows)[identity],
         ),
     )
+
+    def comparable(items):
+        return [item.model_dump(exclude={"version", "videoAttached"}) for item in items]
+
+    if comparable(result.items) != comparable(viewed.items):
+        notify_plan(session, principal, booking, viewed.items, result.items, source)
     if source is not None:
         result = PlanCopied(**result.model_dump(), copiedFromSessionId=source.sessionId)
     session.add(
@@ -338,6 +346,47 @@ def apply_plan(
         )
     )
     return result
+
+
+def notify_plan(session, principal, booking, before, after, source):
+    row = session.execute(
+        select(Trainer.user_id, Client.name)
+        .join_from(Trainer, Client, Client.id == booking.client_id)
+        .where(Trainer.id == booking.trainer_id, Trainer.status == "active")
+    ).one_or_none()
+    if not row or not row.user_id:
+        return
+    action = "cleared" if not after else "copied" if source else "updated" if before else "created"
+    old = {item.id: item for item in before}
+    lines = [slot_text(booking), f"{len(before)} → {len(after)} exercises"]
+    for item in after:
+        previous = old.pop(item.id, None)
+        if not previous:
+            lines.append(f"Added · {item.name}")
+            continue
+        for field in ("name", "weight", "reps", "rounds", "rest"):
+            a, b = getattr(previous, field), getattr(item, field)
+            if a != b:
+                lines.append(f"{item.name} · {field} · {a or '—'} → {b or '—'}")
+        if previous.customDetails != item.customDetails:
+            lines.append(f"{item.name} · Details changed")
+    lines.extend(f"Removed · {item.name}" for item in old.values())
+    if len(lines) == 2:
+        lines.append("Exercise order changed")
+    lines.append(f"Updated by {principal.name}")
+    notice = Message(
+        kind="session_plan",
+        title=f"Exercise plan {action} · {row.name}",
+        body="\n".join(lines),
+        client_id=booking.client_id,
+        session_id=booking.id,
+        trainer_id=booking.trainer_id,
+        actor_id=principal.user_id,
+        actor_name=principal.name,
+    )
+    session.add(notice)
+    session.flush()
+    session.add(copy_for(notice, row.user_id))
 
 
 class PreviousSource(PlanReview):

@@ -149,6 +149,8 @@ def test_owner_edit_notifies_only_active_admin_once(
     assert start["bindings"] == [binding["binding"]] and not start["messages"]
     with domain_db.transaction() as session:
         assert b"synthetic" not in session.scalar(select(PushDevice)).sealed
+    check_admin_delivery(domain_db, identity, receiver)
+    enable(domain_db, {"permissions": {"admin": True, "owner": True}})
     api.cookies.clear()
     api.cookies.update(owner[0])
     api.headers["X-CSRF-Token"], fake_cognito.claims, fake_cognito.user_changes = owner[1:]
@@ -175,7 +177,15 @@ def test_owner_edit_notifies_only_active_admin_once(
     assert sent[0]["title"] == "Permissions updated" and sent[0]["binding"] == binding["binding"]
     assert sent[0]["body"] == "Sign in to Fitfinity to review your access."
     first = feed(api, owner_start["cursor"])
-    assert len(first["messages"]) == 1 and first["messages"][0] != sent[0]["id"]
+    assert first["messages"] == []
+    with domain_db.transaction() as session:
+        copies = session.execute(
+            select(Message.id, MessageReceipt.read_at)
+            .join(MessageReceipt, MessageReceipt.message_id == Message.id)
+            .where(Message.kind == "admin_permissions")
+        ).all()
+        assert len(copies) == 2
+        assert {str(uid) for uid, read_at in copies if read_at is None} == {sent[0]["id"]}
     assert not feed(api, first["cursor"])["messages"]
     assert not feed(api, start["cursor"])["messages"]
     record = api.get(path).json()
@@ -213,7 +223,7 @@ def test_terminal_problem_is_private_even_for_owner(api, domain_db, graph, state
     with domain_db.transaction() as session:
         admin = Principal(uuid4(), "Other", "admin", None)
         assert session.scalar(select(Message).where(scope(admin), Message.kind == event)) is None
-        assert session.get(Message, sent[0]["id"]).title == EVENTS[event][1]
+        assert session.get(Message, sent[0]["id"]).title == EVENTS[event][1] + " · Password changed"
 
 
 def test_flags_must_be_explicit_and_cannot_broaden_roles():
@@ -292,6 +302,7 @@ def test_alert_cursor_accounts_for_out_of_order_commits(api, domain_db, graph, d
 def test_socket_ticket_and_committed_wakes(api, domain_db, graph, monkeypatch):
     from app.api.package_notice import package_notice
     from app.message_socket import MessageSocket
+    from app.models.communications import SessionEvent
     from app.models.people import StaffUser
 
     def connect():
@@ -327,6 +338,21 @@ def test_socket_ticket_and_committed_wakes(api, domain_db, graph, monkeypatch):
     assert wake["pk"]["S"].startswith("wake#")
     assert wake["channels"] == {"SS": [ticket["channel"]["S"]]}
     assert set(wake) == {"pk", "sk", "expires", "channels"}
+    # A quiet edit refreshes the session without creating an inbox item.
+    with domain_db.transaction() as session:
+        session.add(
+            SessionEvent(
+                session_id=graph["session_id"],
+                session_version=1,
+                actor_id=graph["owner_id"],
+                actor_name="Owner",
+                kind="session_summary",
+            )
+        )
+        client.put_item.assert_called_once()
+    assert client.put_item.call_count == 2
+    refresh = client.put_item.call_args.kwargs["Item"]
+    assert set(refresh) == set(wake) and refresh["channels"] == wake["channels"]
     client.put_item.side_effect = RuntimeError("synthetic")
     with domain_db.transaction() as session:
         package_notice(
@@ -338,8 +364,8 @@ def test_socket_ticket_and_committed_wakes(api, domain_db, graph, monkeypatch):
             title="Notice",
             body="Test",
         )
-    assert client.put_item.call_count == 2
-    assert len(feed(api, start["cursor"])["messages"]) == 3
+    assert client.put_item.call_count == 3
+    assert len(feed(api, start["cursor"])["messages"]) == 2  # Only the email problems
 
 
 def test_socket_handshake_replay_expiry_and_delivery(monkeypatch):
@@ -512,3 +538,84 @@ def test_attendance_notifies_management_once(
             assert session.scalar(select(Message).where(scope(actor), Message.id == notice.id))
             other = Principal(uuid4(), "Unassigned", "trainer", uuid4())
             assert not session.scalar(select(Message).where(scope(other), Message.id == notice.id))
+
+
+def check_admin_delivery(database, identity, receiver):
+    """Check the same admin device before and after its authority changes."""
+    import time
+    from uuid import UUID
+
+    from app.models.admin_management import AdminApprovalRequirement
+    from app.models.people import StaffUser
+
+    uid = UUID(identity)
+    events = {
+        "client_created",
+        "package_added",
+        "availability_changed",
+        "trainer_permissions",
+        "permissions",
+    }
+    enable(database, {event: {"admin": True} for event in events})
+    with database.transaction() as session:
+        owner = session.scalar(select(StaffUser).where(StaffUser.role == "owner"))
+        admin = session.get(StaffUser, uid)
+        admin.manage_trainer_grants = True
+        for kind, keys in (
+            ("trainer_permissions", ["trainer_permissions", "permissions"]),
+            ("client_created", ["client_created"]),
+            ("package_added", ["package_added"]),
+            ("availability_update", ["availability_changed"]),
+            ("authenticator_reset", []),
+            ("admin_account", []),
+            ("automatic_email_problem", []),
+        ):
+            notice = Message(
+                kind=kind, title="Test", body="Test", actor_id=owner.id, actor_name=owner.name
+            )
+            session.add(notice)
+            session.flush()
+            session.add(MessageReceipt(message_id=notice.id, user_id=owner.id))
+            for event in keys:
+                stage(session, notice, event)
+        batch = capture(session, database.push_hours)
+        assert {t.event for t in batch} == events - {"permissions"}
+        assert len(batch) == 4
+        affected = {
+            target.message
+            for target in batch
+            if target.event.startswith(("availability", "trainer"))
+        }
+        assert len(affected) == 2
+        for mid in affected:
+            session.add(MessageReceipt(message_id=mid, user_id=uid))
+        session.flush()
+
+        def visible():
+            return set(
+                session.scalars(select(Message.kind).where(scope(Principal.from_staff(admin))))
+            )
+
+        assert {
+            "availability_update",
+            "trainer_permissions",
+            "client_created",
+            "package_added",
+        } <= visible()
+        # A direct read receipt must never override a revoked management grant.
+        admin.manage_trainer_grants = False
+        session.add(AdminApprovalRequirement(user_id=uid, area="sessionContent", required=True))
+        session.flush()
+        assert not visible().intersection(
+            {
+                "trainer_permissions",
+                "availability_update",
+                "authenticator_reset",
+                "automatic_email_problem",
+            }
+        )
+        assert "client_created" in visible()
+    dispatch(
+        database, {t: s for t, s in batch.items() if t.message in affected}, time.monotonic() + 5
+    )
+    assert not receiver[0] and not receiver[1].request.called

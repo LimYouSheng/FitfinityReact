@@ -1,6 +1,6 @@
 # Reporting and operations
 
-*Documentation review · 21 December 2026, 16:33 SGT*
+*Documentation review · 21 December 2026, 17:07 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -86,7 +86,7 @@ Owners and Admins with Manage Remuneration can approve a Trainer as soon as all 
 
 ## Messages and reminders
 
-Use the [current recipient rules](../code-owners/notifications.md#current-messages-audience) for inbox reads. An Admin can see shared Owner notices with independent read state. Shared access alone does not select a device for push. Check the [supported events](../code-owners/notifications.md#device-alerts) separately.
+Use the [current recipient rules](../code-owners/notifications.md#current-messages-audience) for inbox reads. An Admin sees eligible shared Owner notices with independent read state. Recheck current grants and assignments before opening a protected record or delivering a push. The actor’s own copy starts read, except for delivery problems requiring attention. Shared access alone does not select a device for push. Check the [supported events](../code-owners/notifications.md#device-alerts) separately.
 
 Reading a message and dismissing a renewal reminder are separate actions. Use the matching receipt to check an interrupted write. The [approval queue](identity-and-staff.md#bounded-admin-approval-reads) retains historical proposals referenced by older notices.
 

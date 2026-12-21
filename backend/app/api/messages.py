@@ -21,6 +21,7 @@ from app.api.renewal_policy import renewal_alternative
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_notices import notice_states, projected_kind
+from app.models.admin_management import ACTION_GROUPS, AdminApprovalRequirement
 from app.models.api import MessageReadReceipt, RenewalDismissal
 from app.models.communications import (
     ChangeRequest,
@@ -35,12 +36,12 @@ from app.models.package_actions import (
     PackageActionRequest,
     PackageDeletionUndo,
 )
-from app.models.people import StaffUser
+from app.models.people import StaffUser, Trainer
 from app.models.session_mutations import (
     MutationRequest,
     SessionMutationUndo,
 )
-from app.models.training import PackagePurchase
+from app.models.training import PackagePurchase, TrainingSession
 
 
 def scope(principal):
@@ -49,15 +50,29 @@ def scope(principal):
         principal.role == "admin",
         principal.manages("remuneration"),
         principal.manages("trainerRates"),
+        principal.manages("trainerGrants"),
     )
 
 
-def recipient_scope(user_id, admin, remuneration, rates):
+def recipient_scope(user_id, admin, remuneration, rates, grants=False):
     """One policy for personal reads and per-session real-time routing."""
     own = (
         exists()
         .where(MessageReceipt.message_id == Message.id, MessageReceipt.user_id == user_id)
         .correlate_except(MessageReceipt)
+    )
+    # An old receipt must not reveal plan details after a transfer.
+    own = and_(
+        own,
+        or_(
+            Message.kind != "session_plan",
+            exists(
+                select(TrainingSession.id)
+                .join(Trainer, Trainer.id == TrainingSession.trainer_id)
+                .where(TrainingSession.id == Message.session_id, Trainer.user_id == user_id)
+                .correlate_except(TrainingSession, Trainer)
+            ),
+        ),
     )
     if admin is False:
         return own
@@ -68,7 +83,38 @@ def recipient_scope(user_id, admin, remuneration, rates):
         .join(StaffUser, StaffUser.id == MessageReceipt.user_id)
         .where(MessageReceipt.message_id == Message.id, StaffUser.role == "owner")
     )
+    rule = AdminApprovalRequirement
+    restrictions = [
+        (
+            or_(
+                Message.kind.in_(("trainer_created", "trainer_profile")),
+                and_(
+                    Message.kind == "saved_edit",
+                    Message.trainer_id.is_not(None),
+                    Message.client_id.is_(None),
+                    Message.session_id.is_(None),
+                ),
+            ),
+            ACTION_GROUPS[1],
+        ),
+        (Message.kind == "availability_update", ACTION_GROUPS[2]),
+        (Message.kind == "trainer_status", ("trainerLifecycle",)),
+        (Message.kind == "exercise_library_update", ("exerciseLibrary",)),
+        (Message.kind == "package_setup", ("packageCatalogue",)),
+        (Message.kind == "content_update", ("content",)),
+    ]
+    blocked = (
+        exists()
+        .where(
+            rule.user_id == user_id,
+            rule.required,
+            or_(*(and_(condition, rule.area.in_(areas)) for condition, areas in restrictions)),
+        )
+        .correlate_except(rule)
+    )
     return and_(
+        or_(not_(admin), ~blocked),
+        or_(not_(admin), grants, Message.kind != "trainer_permissions"),
         or_(
             own,
             and_(
@@ -79,6 +125,9 @@ def recipient_scope(user_id, admin, remuneration, rates):
                         "admin_operation_request",
                         "admin_operation_decision",
                         "admin_permissions",
+                        "admin_account",
+                        "authenticator_reset",
+                        "automatic_email_problem",
                         "email_failed",
                         "email_unknown",
                     ]
@@ -272,6 +321,13 @@ def project_inbox(session, principal, messages, receipts):
                 select(PackageActionReceipt).where(
                     PackageActionReceipt.message_id.in_(ids),
                     PackageActionReceipt.undo_expires_at.is_not(None),
+                    ~exists().where(
+                        AdminApprovalRequirement.user_id == principal.user_id,
+                        AdminApprovalRequirement.area == "clientPackages",
+                        AdminApprovalRequirement.required,
+                    )
+                    if principal.role == "admin"
+                    else True,
                 )
             )
         }
@@ -300,7 +356,38 @@ def project_inbox(session, principal, messages, receipts):
             fields["body"] = "The change was saved."
         fields["kind"] = projected_kind(row, email_states)
         if principal.role == "trainer":
-            if row.kind == "session_transfer":
+            if row.kind == "client_assignment" and row.trainer_id != principal.trainer_id:
+                fields.update(
+                    title="Client reassigned",
+                    body=f"Assignment removed by {row.actor_name}.",
+                    trainerId=None,
+                    clientId=None,
+                    purchaseId=None,
+                    sessionId=None,
+                )
+            elif (
+                row.kind == "package_updated"
+                and row.trainer_id
+                and row.trainer_id != principal.trainer_id
+            ):
+                fields.update(
+                    title="Schedule updated",
+                    body=f"Your bookings changed. Updated by {row.actor_name}.",
+                    trainerId=None,
+                    clientId=None,
+                    purchaseId=None,
+                    sessionId=None,
+                )
+            elif row.kind == "package_added":
+                personal = row.body.split("\nPackage Trainer · ")[0]
+                if row.actor_id == principal.user_id:
+                    personal = personal.rsplit("\n", 1)[0] + "\nYou added this package"
+                else:
+                    fields["title"] = row.title.replace(
+                        "Package added", "Package assigned to you", 1
+                    )
+                fields["body"] = personal
+            elif row.kind == "session_transfer":
                 slot = row.body.partition("\n")[0]
                 fields.update(
                     title=row.title.replace("Session reassigned", "Session assigned", 1),
@@ -311,12 +398,12 @@ def project_inbox(session, principal, messages, receipts):
             elif row.kind == "trainer_rates":
                 fields.update(
                     title="Session rates updated",
-                    body=f"Updated by {row.actor_name}\nView your profile to check your new rates.",
+                    body=f"{row.body}\nView your profile to check your new rates.",
                 )
             elif row.kind == "trainer_permissions":
                 fields.update(
                     title="Permissions updated",
-                    body=f"Your permissions have changed.\nUpdated by {row.actor_name}",
+                    body=f"Your permissions have changed.\n{row.body}",
                 )
         if fields["kind"] == "trainer_email_completed":
             fields.update(

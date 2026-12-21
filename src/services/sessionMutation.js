@@ -52,6 +52,12 @@ export function mutateSessionRecords(actor, operation, mutator) {
     mutator(db)
     staff = requireMutationActor(before, actor)
   }, db => {
+    const existingIds = new Set(before.messages.map(message => message.id))
+    for (const message of db.messages) {
+      if (existingIds.has(message.id) || !messageVisibleTo(staff, message)) continue
+      message.readBy ??= {}
+      message.readBy[staff.id] = { readAt: message.createdAt }
+    }
     const affected = db.sessions.filter(session => {
       const previous = before.sessions.find(item => item.id === session.id)
       return previous && session.packageId && ['date', 'from', 'to', 'scheduleState'].some(key => (key === 'scheduleState' ? (previous[key] ?? 'scheduled') !== (session[key] ?? 'scheduled') : previous[key] !== session[key]))
@@ -224,8 +230,12 @@ export function reverseSessionMutation(db, entry, actor) {
   for (const request of entry.requests) for (const message of db.messages.filter(item => item.id === request.id || item.requestId === request.id)) Object.assign(message, { status: 'reversed', reversedAt: at, reversedBy: entry.id })
   Object.assign(entry, { status: 'undone', undoneAt: at, undoneBy: staff.id })
   for (const message of db.messages.filter(item => entry.messageIds.includes(item.id))) message.reversedAt = at
-  const first = entry.sessions[0]?.before ?? entry.sessions[0]?.after
-  db.messages.push({ id: `undo-${entry.id}`, recipientRole: 'owner', recipientUserId: entry.actor.id, ...(first?.trainerId ? { recipientTrainerId: first.trainerId } : {}),
-    sessionId: first?.id, clientId: first?.clientId, kind: 'session_undo', title: 'Package session deletion undone',
-    body: entry.operation === 'client.deactivatePackage' ? 'Package reactivated and upcoming sessions restored.' : 'Upcoming sessions restored. Package remains inactive.', createdAt: at, readBy: {}, reversedMutationId: entry.id })
+  const original = db.messages.find(message => entry.messageIds.includes(message.id) && message.clientId)
+  const first = entry.sessions[0]?.before
+  const trainerId = original?.trainerId ?? first?.trainerId
+  const trainerIds = [...new Set(entry.sessions.filter(change => !change.after).map(change => change.before.trainerId))]
+  db.messages.push({ id: `undo-${entry.id}`, recipientRole: 'owner', recipientUserId: entry.actor.id,
+    recipientTrainerId: trainerId, recipientTrainerIds: trainerIds, trainerId, actorName: staff.name, actorId: staff.id,
+    clientId: first?.clientId, kind: 'package_updated', title: 'Package session deletion undone',
+    body: `${entry.operation === 'client.deactivatePackage' ? 'Package reactivated.' : 'Package remains inactive.'}\nRestored by ${staff.name} · ${entry.sessions.filter(row => row.before && !row.after).length} upcoming sessions.`, createdAt: at, readBy: { [staff.id]: { readAt: at } }, reversedMutationId: entry.id })
 }

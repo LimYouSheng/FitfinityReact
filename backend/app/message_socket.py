@@ -12,8 +12,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import aliased
 
 from app.models.authentication import AuthAccount, AuthSession
-from app.models.communications import Message
+from app.models.communications import Message, SessionEvent
 from app.models.people import StaffIdentity, StaffUser, Trainer
+from app.models.training import TrainingSession
 from app.push_delivery import live_session
 
 log = logging.getLogger(__name__)
@@ -29,8 +30,22 @@ def observe(session, context):
         row.id for row in session.new if isinstance(row, Message)
     )
 
+    session.info.setdefault("socket_activity", set()).update(
+        row.id
+        for row in session.new
+        if isinstance(row, SessionEvent)
+        and row.kind
+        in (
+            "session_video_removed",
+            "session_video_saved",
+            "session_outcome",
+            "session_summary",
+            "session_acknowledgement",
+        )
+    )
 
-def channels(session, ids, hours):
+
+def channels(session, ids, hours, activity=()):
     from app.api.messages import recipient_scope
 
     staff = aliased(StaffUser)
@@ -39,8 +54,27 @@ def channels(session, ids, hours):
         staff.role == "admin",
         staff.manage_remuneration,
         staff.manage_trainer_rates,
+        staff.manage_trainer_grants,
     )
     visible = exists(select(Message.id).where(Message.id.in_(ids), allowed).correlate(staff))
+    # Wake the operations view for changed work without exposing a private inbox ID.
+    changed = exists(
+        select(Message.id).where(
+            Message.id.in_(ids), Message.kind.in_(("session_plan", "client_notes", "health_update"))
+        )
+    )
+    visible = visible | (staff.role.in_(("owner", "admin")) & changed)
+    if activity:
+        changed_session = exists(
+            select(SessionEvent.id)
+            .join(TrainingSession, TrainingSession.id == SessionEvent.session_id)
+            .where(
+                SessionEvent.id.in_(activity),
+                staff.role.in_(("owner", "admin")) | (TrainingSession.trainer_id == Trainer.id),
+            )
+            .correlate(staff, Trainer)
+        )
+        visible = visible | changed_session
     query = (
         select(AuthSession.id)
         .join_from(AuthSession, StaffIdentity, StaffIdentity.id == AuthSession.identity_id)
@@ -79,12 +113,12 @@ class MessageSocket:
         self.put("ticket#" + digest, 30, channel={"S": channel(sid)})
         return token
 
-    def notify(self, database, ids):
+    def notify(self, database, ids, activity=()):
         # A rolled-back savepoint leaves no matching message. Never hold a DB connection
         # during network I/O or turn a successful write into an apparent failure.
         try:
             with database.sessions.begin() as session:
-                audience = channels(session, ids, database.push_hours)
+                audience = channels(session, ids, database.push_hours, activity)
             for group in batched(audience, 25):
                 self.put("wake#" + secrets.token_hex(16), 60, channels={"SS": list(group)})
         except Exception:

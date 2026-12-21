@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, insert, literal, select
 
 from app.api import package_action_review as reviews
+from app.api.admin_supervision import require_admin_access
 from app.api.exercise_library import evidence
 from app.api.package_action_save import ARCHIVED_FIELDS, locked_deletions
 from app.api.package_action_schemas import PackageUndoReview, PackageUndoState
@@ -43,6 +44,7 @@ class Inspection:
 def inspect(session, principal, identity):
     """A review covers every restored row and media lease before external verification."""
     principal.operations()
+    require_admin_access(session, principal, "clientPackages")
     action = session.get(PackageActionReceipt, identity)
     if (
         action is None
@@ -222,10 +224,12 @@ def commit(session, principal, identity, key, body, checked, *, inspected=None):
         event="schedule",
         kind="package_updated",
         title="Package session deletion undone",
-        body="Package reactivated and upcoming sessions restored."
-        if reactivate
-        else "Upcoming sessions restored. Package remains inactive.",
+        body=("Package reactivated." if reactivate else "Package remains inactive.")
+        + f"\nRestored by {principal.name} · {len(archives)} upcoming "
+        + f"session{'s' if len(archives) != 1 else ''}."
+        + f"\nCredits unchanged · Valid until {purchase.end_date:%d/%m/%Y}",
         client_id=action.client_id,
+        trainer_id=purchase.trainer_id,
         purchase_id=purchase.id,
         actor_id=principal.user_id,
         actor_name=principal.name,

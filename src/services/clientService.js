@@ -48,7 +48,7 @@ function describeSlots(slots) {
 
 function deleteUpcomingForPackage(db, client, purchased, staff) {
   const removed = deletablePackageSessions(client, purchased.id, db.sessions, db.packageCreditTransactions ?? [], businessClock(new Date(), db.settings.timeZone))
-  if (!removed.length) return 0
+  if (!removed.length) return []
   const ids = new Set(removed.map(session => session.id))
   const at = new Date().toISOString()
   for (const session of removed) for (const exercise of session.exercisePlan ?? []) {
@@ -61,18 +61,35 @@ function deleteUpcomingForPackage(db, client, purchased, staff) {
   for (const message of db.messages) if (requests.has(message.id) || requests.has(message.requestId)) {
     Object.assign(message, { status: 'rejected', decidedAt: at, decidedBy: staff.id, decisionReason: 'Session deleted from inactive package.' })
   }
-  return removed.length
+  return removed
+}
+
+function notifyDeletion(db, client, purchased, staff, removed, deactivate) {
+  const count = removed.length
+  const undo = deactivate ? 'Undo restores the package and all deleted sessions together within 24 hours.' : 'Undo is available in Messages for 24 hours.'
+  appendSavedEditMessage(db, {
+    kind: 'package_updated', clientId: client.id, trainerId: purchased.trainerId ?? client.trainerId,
+    trainerIds: [...new Set(removed.map(row => row.trainerId))], actorName: staff.name, actorId: staff.id,
+    title: `${deactivate ? 'Package deactivated' : 'Package sessions deleted'} · ${client.name}`,
+    body: `${count} upcoming session${count === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged. Valid until ${formatDate(purchased.endDate)}.\n${deactivate ? 'Deactivated' : 'Deleted'} by ${staff.name}${count ? '\n' + undo : ''}`,
+  })
 }
 
 const packageTerms = item => `${item.total} session${item.total === 1 ? '' : 's'} · ${item.validityDays} days`
 
+const addedBy = staff => `${staff.name} (${staff.role[0].toUpperCase()}${staff.role.slice(1)})`
+function purchaseMessage(staff, purchased, trainer) {
+  return `${packageTerms(purchased)}\n${formatDate(purchased.startDate)} – ${formatDate(purchased.endDate)}\nAdded by ${addedBy(staff)}\nPackage Trainer · ${trainer.name}`
+}
+
 function notifyOwner(db, client, staff, trainer) {
-  const terms = client.package ? `Trainer · ${trainer.name}\n${packageTerms(client.package)}` : 'Package pending'
+  const terms = client.package ? purchaseMessage(staff,client.package,trainer) : `Package pending\nCreated by ${addedBy(staff)}`
   db.messages ??= []
   db.messages.push({
     id: messageId('client-created-owner'), createdAt: new Date().toISOString(),
     recipientRole: 'owner', clientId: client.id, trainerId: client.trainerId,
-    title: `New client · ${client.name}`, body: `${terms}\nCreated by ${staff.name}`,
+    title: `${client.package ? 'New client and package' : 'New client'} · ${client.name}`, body: terms,
+    ...(!client.package && staff.role === 'trainer' ? { recipientUserId: staff.id } : {}),
     kind: 'client_created', readBy: {},
   })
 }
@@ -106,7 +123,7 @@ export const clientService = {
           type: draft.type, requiresIntake: true, trainerId: actor.role === 'trainer' ? actor.trainerId : null,
           remarks: draft.remarks?.trim() ?? '', clientPreferences: [], fixedWeeklySchedule: [], package: null,
           additionalPackages: [], packageHistory: [] })
-        if (staff.role === 'trainer') notifyOwner(db, db.clients.at(-1), staff)
+        notifyOwner(db, db.clients.at(-1), staff)
         return
       }
       const trainer = db.trainers.find(item =>
@@ -128,7 +145,7 @@ export const clientService = {
       for (const session of sessions) requireSessionSlotAvailable(calendar, session)
       db.sessions.push(...sessions)
       db.messages ??= []
-      const terms = packageTerms(client.package)
+      const terms = purchaseMessage(staff, client.package, trainer).split('\nPackage Trainer · ')[0]
       notifyOwner(db, client, staff, trainer)
 
       db.messages.push({
@@ -137,8 +154,8 @@ export const clientService = {
         recipientTrainerId: trainer.id,
         clientId: client.id,
         trainerId: trainer.id,
-        title: `New client assigned · ${client.name}`,
-        body: `${terms}\nAssigned by ${staff.name}`,
+        title: `New client and package · ${client.name}`,
+        body: staff.role === 'trainer' ? terms.split('\nAdded by')[0] + '\nYou added this package' : terms,
         kind: 'client_assignment',
         readBy: {},
       })
@@ -174,7 +191,8 @@ export const clientService = {
         .sort((a, b) => a.startDate.localeCompare(b.startDate))
       db.sessions.push(...sessions)
       appendSavedEditMessage(db, { clientId: id, trainerId: purchasedPackage.trainerId,
-        title: `Package added · ${client.name}`, body: `${packageTerms(purchasedPackage)}\n${formatDate(purchasedPackage.startDate)} – ${formatDate(purchasedPackage.endDate)}\nAdded by ${staff.name}` })
+        kind: 'package_added', actorId: staff.id, actorName: staff.name, title: `Package added · ${client.name}`,
+        body: purchaseMessage(staff, purchasedPackage, db.trainers.find(row => row.id === purchasedPackage.trainerId)) })
     })
     return state.clients.find(client => client.id === id)
   },
@@ -191,9 +209,8 @@ export const clientService = {
       if (purchased.status === 'inactive') return
       if (typeof deleteUpcomingSessions !== 'boolean') throw new Error('Choose whether to delete upcoming sessions.')
       deactivatePurchase(purchased, staff, new Date().toISOString(), 'package')
-      const removed = deleteUpcomingSessions ? deleteUpcomingForPackage(db, client, purchased, staff) : 0
-      appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
-        title: `Package deactivated · ${client.name}`, body: `${removed} upcoming session${removed === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeactivated by ${staff.name}${removed ? "\nUndo restores the package and all deleted sessions together within 24 hours." : ""}` })
+      const removed = deleteUpcomingSessions ? deleteUpcomingForPackage(db, client, purchased, staff) : []
+      notifyDeletion(db, client, purchased, staff, removed, true)
     })
     await flushExerciseVideoDeletions()
     return state.clients.find(client => client.id === id)
@@ -228,9 +245,8 @@ export const clientService = {
       const purchased = clientPackages(client).find(item => item.id === packageId)
       if (!purchased || purchased.status !== 'inactive') throw new Error('Deactivate the package before deleting its upcoming sessions.')
       if (!canManageClientPackage(staff, client, db.trainers, purchased, db.sessions)) throw new Error('Ask the owner to enable Manage Client Packages for your assigned clients.')
-      const count = deleteUpcomingForPackage(db, client, purchased, staff)
-      if (count) appendSavedEditMessage(db, { clientId: id, trainerId: purchased.trainerId ?? client.trainerId,
-        title: `Package sessions deleted · ${client.name}`, body: `${count} upcoming session${count === 1 ? '' : 's'} deleted.\nCredits and expiry remain unchanged.\nDeleted by ${staff.name}\nUndo is available in Messages for 24 hours.` })
+      const removed = deleteUpcomingForPackage(db, client, purchased, staff)
+      if (removed.length) notifyDeletion(db, client, purchased, staff, removed, false)
     })
     await flushExerciseVideoDeletions()
     return state.clients.find(client => client.id === id)
@@ -300,12 +316,16 @@ export const clientService = {
           changes.people.forEach((person, index) => { person.healthNotes = existing[index].healthNotes })
         }
       }
+      const changedFields = Object.fromEntries(Object.entries(changes).filter(([key, value]) => JSON.stringify(client[key]) !== JSON.stringify(value)))
       Object.assign(client, changes)
+      if (!Object.keys(changedFields).length) return
+      const notes = Object.keys(patch).every(key => ['notes', 'remarks', 'healthNotes'].includes(key))
       appendSavedEditMessage(db, {
         clientId: client.id,
         trainerIds: clientRecipients(client, db.trainers),
-        title: `Client details saved: ${client.name}`,
-        body: `Updated ${savedFields(patch) || 'client details'}.`,
+        kind: notes ? 'client_notes' : 'client_details', management: !notes,
+        title: notes ? `Coaching notes updated · ${client.name}` : `Client details saved: ${client.name}`,
+        body: `${notes ? '' : 'Changed · ' + savedFields(changedFields) + '\n'}Updated by ${staff.name}`,
       })
     })
 
@@ -332,11 +352,6 @@ export const clientService = {
       if (kind === 'csv_export') throw new Error('New progress reports must be exported as PDF.')
       const at = new Date().toISOString()
       db.progressReportEvents.push({ id: actionId, clientId: id, packageId: reportPackageId, kind, at, by: { id: staff.id, name: staff.name } })
-      appendSavedEditMessage(db, {
-        clientId: id, trainerId: client.trainerId,
-        title: `Progress report: ${client.name}`,
-        body: `${PROGRESS_REPORT_ACTIONS[kind]} · ${staff.name}`,
-      })
     })
     return state.progressReportEvents.find(event => event.id === actionId)
   },
@@ -366,36 +381,20 @@ export const clientService = {
       weeklyScheduleChanges(db, client, nextSlots)
       if (sameSlots(previousSlots, nextSlots)) throw new Error('Change a weekly day or time before saving.')
 
-      if (managesOperations(actor)) {
-        applyWeeklySchedule(db, client, nextSlots)
-        appendSavedEditMessage(db, {
-          clientId: client.id,
-          trainerId: client.trainerId,
-          title: `Weekly schedule updated · ${client.name}`,
-          body: `${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}\nUpdated by ${staff.name}`,
-          kind: 'schedule_update',
-        })
-        return
+      if (!managesOperations(staff)) {
+        if (staff.role !== 'trainer' || staff.trainerId !== client.trainerId) {
+          throw new Error('Only the assigned trainer can edit this client schedule.')
+        }
+        const trainer = db.trainers.find(item => item.id === staff.trainerId)
+        if (!trainer || trainer.status !== 'active') throw new Error('Assigned trainer is not active.')
+        if (trainer.approvalNeeded?.fixedWeeklySchedule !== false) throw new Error('Manage Schedules is disabled.')
       }
-
-      if (actor.role !== 'trainer' || actor.trainerId !== client.trainerId) {
-        throw new Error('Only the assigned trainer can edit this client schedule.')
-      }
-
-      const trainer = db.trainers.find(item => item.id === actor.trainerId)
-      if (!trainer || trainer.status !== 'active') {
-        throw new Error('Assigned trainer is not active.')
-      }
-
-      if (trainer.approvalNeeded?.fixedWeeklySchedule !== false) throw new Error('Manage Schedules is disabled.')
-
-      applyWeeklySchedule(db, client, nextSlots)
-
+      const count = applyWeeklySchedule(db, client, nextSlots)
       appendSavedEditMessage(db, {
         clientId: client.id,
-        trainerId: trainer.id,
+        trainerId: client.trainerId,
         title: `Weekly schedule updated · ${client.name}`,
-          body: `${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}\nUpdated by ${staff.name}`,
+        body: `${describeSlots(previousSlots)}\n→ ${describeSlots(nextSlots)}\n${count} session${count === 1 ? '' : 's'} moved.\nUpdated by ${staff.name}`,
         kind: 'schedule_update',
       })
     })
@@ -469,7 +468,7 @@ export const clientService = {
       delete client.deactivatedAt
 
       db.messages.push({
-        id: messageId('client-on'),
+        id: messageId('client-on'), recipientRole: 'owner',
         createdAt: new Date().toISOString(),
         recipientTrainerIds: clientRecipients(client, db.trainers),
         clientId: client.id,

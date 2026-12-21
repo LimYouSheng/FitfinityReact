@@ -12,6 +12,7 @@ from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_weekly_schedule import SaveClientWeeklySchedule, changes, inspect
 from app.api.locked_updates import apply_columns
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.session_booking_save import renumber_bookings
 from app.api.session_mutation_journal import journal, remember_locked
@@ -21,7 +22,6 @@ from app.authorization import unavailable
 from app.models.api import ClientWeeklyScheduleReceipt
 from app.models.communications import (
     Message,
-    MessageReceipt,
     SessionEvent,
 )
 from app.models.people import StaffUser
@@ -118,7 +118,11 @@ def notify(session, principal, client, trainer, summary):
     recipients = session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            (StaffUser.role == "owner") | (StaffUser.id == trainer.user_id),
+            (
+                (StaffUser.role == "owner")
+                | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+            )
+            | (StaffUser.id == trainer.user_id),
         )
     ).all()
     notice = Message(
@@ -134,7 +138,7 @@ def notify(session, principal, client, trainer, summary):
     stage(session, notice, "schedule")
     session.flush()
     for user_id in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))
 
 
 def apply_weekly(session, principal, client, purchase, trainer, slots, bookings, planned, body):
@@ -187,5 +191,7 @@ def apply_weekly(session, principal, client, purchase, trainer, slots, bookings,
         principal,
         client,
         trainer,
-        f"{previous}\n→ {describe_slots(slots)}\nUpdated by {principal.name}",
+        f"{previous}\n→ {describe_slots(slots)}\n"
+        f"{len(planned)} session{'s' if len(planned) != 1 else ''} moved.\n"
+        f"Updated by {principal.name}",
     )

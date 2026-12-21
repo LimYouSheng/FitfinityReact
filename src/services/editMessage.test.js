@@ -1,3 +1,4 @@
+import { messageVisibleTo } from '../app/messageInbox.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { signatureFixture } from '../test/fixtures/signature.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,10 +31,13 @@ describe('saved edit messages', () => {
     await clientService.saveFixedWeeklySchedule('c1', [edited], owner)
     const saved = mockDb.read()
     expect(saved.clients.find(client => client.id === 'c1').fixedWeeklySchedule).toEqual([edited])
-    const messages = saved.messages.filter(message => message.clientId === 'c1' && ['saved_edit', 'schedule_update'].includes(message.kind))
-    expect(messages.some(message => message.title === 'Client details saved: Amanda Lim')).toBe(true)
+    const messages = saved.messages.filter(message => message.clientId === 'c1' && ['client_notes', 'schedule_update'].includes(message.kind))
+    const notes = messages.find(message => message.kind === 'client_notes')
+    expect(notes.recipientTrainerIds).toContain('t1')
+    expect(messageVisibleTo(owner, notes)).toBe(false)
+    expect(notes.body).not.toContain('Prefers morning')
     expect(messages.filter(message => message.title === 'Weekly schedule updated · Amanda Lim')).toHaveLength(1)
-    expect(messages.every(message => Object.keys(message.readBy).length === 0)).toBe(true)
+    expect(Object.keys(messages.find(message => message.kind === 'schedule_update').readBy)).toEqual([owner.id])
   })
 
   it('adds messages for saved trainer profile and autonomy edits', async () => {
@@ -51,7 +55,16 @@ describe('saved edit messages', () => {
     })
     const messages = mockDb.read().messages.filter(message => message.recipientTrainerId === 't1')
     expect(messages.some(message => message.title === 'Trainer details saved: Marcus Tan')).toBe(true)
-    expect(messages.some(message => message.title === 'Permissions updated · Marcus Tan')).toBe(true)
+    const access = messages.find(message => message.title === 'Permissions updated · Marcus Tan')
+    expect(access.body).toContain('Manage Health Forms · Disabled')
+    const manager = { id: 'other', role: 'admin', dangerZone: { trainerGrants: true } }
+    expect(messageVisibleTo(manager, access)).toBe(true)
+    manager.dangerZone.trainerGrants = false
+    expect(messageVisibleTo(manager, access)).toBe(false)
+    const profile = messages.find(message => message.kind === 'trainer_profile')
+    expect(messageVisibleTo(manager, profile)).toBe(true)
+    manager.approvalNeeded = { trainerDetails: true }
+    expect(messageVisibleTo(manager, profile)).toBe(false)
   })
 
   it('adds a routed message for each saved session section', async () => {
@@ -62,12 +75,18 @@ describe('saved edit messages', () => {
     await prepareSessionSignatures('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture });
     await sessionService.acknowledge('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture }, acknowledgementActor())
 
-    const messages = mockDb.read().messages.filter(message => message.sessionId === 's1' && ['saved_edit', 'session_completed'].includes(message.kind))
+    const messages = mockDb.read().messages.filter(message => message.sessionId === 's1' && ['saved_edit', 'session_completed', 'session_plan'].includes(message.kind))
     expect(messages.map(message => message.title)).toEqual(expect.arrayContaining([
       'Session details saved: Amanda Lim',
-      'Exercise plan saved: Amanda Lim',
+      expect.stringMatching(/^Exercise plan (created|updated) · Amanda Lim$/),
       'Session completed · Amanda Lim',
     ]))
+    const plan = messages.find(message => message.kind === 'session_plan')
+    expect(plan.body).toContain('Goblet Squat')
+    for (const role of ['owner', 'admin', 'trainer']) {
+      expect(messageVisibleTo({ id: role, role, trainerId: 't2' }, plan)).toBe(false)
+    }
+    expect(messageVisibleTo({ id: 'own', role: 'trainer', trainerId: 't1' }, plan)).toBe(true)
     expect(messages.some(message => /outcome|client-facing summary/i.test(message.title))).toBe(false)
     expect(messages.every(message => message.clientId === 'c1' && message.recipientTrainerId === 't1')).toBe(true)
   })

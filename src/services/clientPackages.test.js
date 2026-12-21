@@ -1,3 +1,4 @@
+import { messageForUser, messageVisibleTo } from '../app/messageInbox.js'
 import { historicalSchedule } from '../test/historicalSchedule.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { renumberPackageSessions } from '../app/sessionRules.js'
@@ -279,6 +280,7 @@ it('hard-deletes only eligible future package sessions and preserves past, ackno
   vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
   const packageId = client().package.id
   mockDb.mutate(db => {
+    db.sessions.find(item => item.clientId === 'c1' && item.date > '2026-09-09' && item.status === 'planned').trainerId = 't2'
     const source = db.sessions.find(item => item.id === 's1')
     for (const [id, extra] of [
       ['future-completed', { status: 'completed' }],
@@ -291,6 +293,13 @@ it('hard-deletes only eligible future package sessions and preserves past, ackno
   const before = mockDb.read()
   await clientService.deactivatePackage('c1', { packageId, deleteUpcomingSessions: true }, owner())
   const after = mockDb.reload(), deleted = client().package.deletedUpcomingSessions
+  const notice = after.messages.findLast(item => item.kind === 'package_updated')
+  const cover = { role: 'trainer', id: 'cover', trainerId: 't2' }
+  expect(messageVisibleTo(cover, notice)).toBe(true)
+  const projected = messageForUser(notice, cover)
+  expect(projected.title).toBe('Schedule updated')
+  expect(projected.clientId).toBeUndefined()
+  expect(projected.body).not.toContain('Undo')
   expect(deleted).toHaveLength(8)
   expect(after.sessions.some(item => deleted.includes(item.id))).toBe(false)
   expect(after.sessions).toEqual(before.sessions.filter(item => !deleted.includes(item.id)))

@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt
-from sqlalchemy import Date, Uuid, func, insert, literal, select
+from sqlalchemy import Date, Uuid, case, func, insert, literal, select
 
 from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
@@ -124,7 +124,7 @@ def notify(session, principal, client):
     notice = Message(
         kind="client_status",
         title=f"{client.name} reactivated",
-        body=f"{client.name} is active again and has returned to your assigned client list.",
+        body=f"Reactivated by {principal.name}",
         client_id=client.id,
         trainer_id=client.trainer_id,
         actor_id=principal.user_id,
@@ -135,11 +135,23 @@ def notify(session, principal, client):
     session.flush()
     # Keep the ORM notice visible to the Undo journal. Resolve all active
     # Trainer recipients in the INSERT instead of a separate lookup.
-    recipient = select(func.gen_random_uuid(), literal(notice.id), StaffUser.id).where(
-        StaffUser.id.in_(client_trainer_users(client)), StaffUser.status == "active"
+    recipient = select(
+        func.gen_random_uuid(),
+        literal(notice.id),
+        StaffUser.id,
+        case((StaffUser.id == principal.user_id, func.now())),
+    ).where(
+        (
+            StaffUser.id.in_(client_trainer_users(client))
+            | (StaffUser.role == "owner")
+            | (StaffUser.id == principal.user_id)
+        ),
+        StaffUser.status == "active",
     )
     session.execute(
-        insert(MessageReceipt.__table__).from_select(["id", "message_id", "user_id"], recipient)
+        insert(MessageReceipt.__table__).from_select(
+            ["id", "message_id", "user_id", "read_at"], recipient
+        )
     )
 
 

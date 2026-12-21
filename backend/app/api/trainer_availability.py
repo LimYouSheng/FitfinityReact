@@ -10,6 +10,7 @@ from pydantic import Field, StrictInt, StrictStr, model_validator
 from sqlalchemy import delete, select
 
 from app.alerts import stage
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
@@ -17,7 +18,6 @@ from app.authorization import conflict, unavailable
 from app.models.api import TrainerAvailabilityReceipt
 from app.models.communications import (
     Message,
-    MessageReceipt,
 )
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 
@@ -141,7 +141,7 @@ def save(session, principal, trainer_id, key, body):
         raise AuthError("AVAILABILITY_UNCHANGED", "Change your availability before saving.", 422)
     if trainer.approve_availability:
         raise AuthError("forbidden", "Manage Schedules is disabled.", 403)
-    apply_availability(session, principal, trainer, after)
+    apply_availability(session, principal, trainer, after, before)
     result = AvailabilityState(
         outcome="applied",
         trainer=AvailabilityTrainer(id=trainer.id, version=trainer.version),
@@ -161,26 +161,35 @@ def save(session, principal, trainer_id, key, body):
     return result
 
 
-def notify(session, principal, trainer):
+def notify(session, principal, trainer, before, after, initial):
+    def describe(slots):
+        days = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        return (
+            ", ".join(f"{days[s['weekday']]} {s['startsAt']}–{s['endsAt']}" for s in slots)
+            or "None"
+        )
+
     owners = session.scalars(
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
     notice = Message(
         kind="availability_update",
         title=f"Availability updated · {trainer.name}",
-        body=f"Updated by {principal.name}\nExisting bookings keep their scheduled times.",
+        body=f"{describe(before)} → {describe(after)}\n"
+        f"Updated by {principal.name}\nExisting bookings keep their scheduled times.",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, None)
+    stage(session, notice, "availability_initial" if initial else "availability_changed")
     session.flush()
     for identity in {*owners, principal.user_id}:
-        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
+        session.add(copy_for(notice, identity))
 
 
-def apply_availability(session, principal, trainer, after):
+def apply_availability(session, principal, trainer, after, before=()):
+    initial = trainer.awaiting_availability
     """Apply an already validated change inside the caller-owned transaction."""
     if after:
         trainer.awaiting_availability = False
@@ -195,4 +204,4 @@ def apply_availability(session, principal, trainer, after):
             )
         )
     trainer.version += 1
-    notify(session, principal, trainer)
+    notify(session, principal, trainer, before, after, initial)

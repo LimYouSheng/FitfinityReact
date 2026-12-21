@@ -41,7 +41,7 @@ export const remunerationService = {
         id: `remuneration-batch-${cycle}-${approved[0].trainerId}`, recipientRole: 'owner',
         remunerationCycle: cycle, kind: 'remuneration_batch', title: 'Remuneration approved',
         body: approvalText(approved[0].cycle, sessions, manager, approved.length),
-        status: 'approved', createdAt: approved[0].approvedAt, readBy: {},
+        status: 'approved', createdAt: approved[0].approvedAt, readBy: { [manager.id]: { readAt: approved[0].approvedAt } },
       })
     })
     return state.remunerationApprovals.filter(record => record.cycle.key === cycle && Object.hasOwn(reviews, record.trainerId))
@@ -70,7 +70,7 @@ function saveApproval(db, cycle, trainerId, revision, manager, batch = false) {
   const base = { trainerId, remunerationCycle: cycle, title: 'Remuneration approved',
     body: approvalText(draft.cycle, draft.sessions, manager),
     kind: 'remuneration_approval', status: 'approved', createdAt: approvedAt, readBy: {} }
-  if (!batch) db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, title: `Remuneration approved · ${draft.trainerName}`, recipientRole: 'owner' })
+  if (!batch) db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, title: `Remuneration approved · ${draft.trainerName}`, recipientRole: 'owner', readBy: { [manager.id]: { readAt: approvedAt } } })
   db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-trainer`, recipientTrainerId: trainerId })
   return record
 }

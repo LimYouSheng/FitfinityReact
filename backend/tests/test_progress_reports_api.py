@@ -35,8 +35,7 @@ def test_report_audit_replays_once_and_retains_immutable_history(api, domain_db,
         notices = list(
             session.scalars(select(Message).where(Message.title.like("Progress report:%")))
         )
-        assert len(notices) == 1
-        assert notices[0].body == "PDF export started · Owner Original"
+        assert not notices
     with pytest.raises(DBAPIError), domain_db.transaction() as session:
         session.scalar(select(ReportAudit)).kind = "pdf_share_opened"
     with pytest.raises(DBAPIError), domain_db.transaction() as session:
@@ -53,13 +52,13 @@ def test_forged_and_unsupported_report_actions_have_no_effect(api, domain_db, gr
         assert session.scalar(select(ReportAudit)) is None
 
 
-def test_audit_and_notice_roll_back_together(api, domain_db, graph, monkeypatch):
+def test_interrupted_audit_rolls_back_without_a_notice(api, domain_db, graph, monkeypatch):
     from app.api import session_reports
 
-    def fail(**kwargs):
-        raise RuntimeError("Interrupted before notification")
+    def fail(saved):
+        raise RuntimeError("Interrupted after audit write")
 
-    monkeypatch.setattr(session_reports, "Message", fail)
+    monkeypatch.setattr(session_reports, "project", fail)
     assert save(api, graph).status_code == 500
     with domain_db.transaction() as session:
         assert session.scalar(select(ReportAudit)) is None
@@ -130,9 +129,14 @@ def test_independent_audit_writes_retain_one_effect_per_identity(
         assert session.scalar(select(func.count()).select_from(ReportAudit)) == (
             1 if duplicate else 2
         )
-        assert session.scalar(
-            select(func.count()).select_from(Message).where(Message.title.like("Progress report:%"))
-        ) == (1 if duplicate else 2)
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(Message)
+                .where(Message.title.like("Progress report:%"))
+            )
+            == 0
+        )
 
 
 def test_inactive_client_audit_is_permitted_and_history_stays_purchase_scoped(

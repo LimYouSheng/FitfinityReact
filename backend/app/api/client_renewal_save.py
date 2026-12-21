@@ -11,13 +11,14 @@ from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_matching import MatchedSlot, PurchaseRequest
 from app.api.client_renewal import RenewalMatchRequest, review
+from app.api.notice_delivery import copy_for, purchase_description
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, require_package_management, unavailable
 from app.email_events import package_notice
 from app.models.api import ClientRenewalReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import Client, StaffUser, Trainer
 from app.persistence import PersistenceConflict
 
@@ -120,19 +121,19 @@ def notify(session, principal, client, purchase):
         )
     ).all()
     notice = Message(
-        kind="saved_edit",
+        kind="package_added",
         title=f"Package added · {client.name}",
-        body=f"{purchase.total_sessions} session{'s' if purchase.total_sessions != 1 else ''} · "
-        f"{purchase.validity_days} days\n"
-        f"{purchase.start_date:%d/%m/%Y} – {purchase.end_date:%d/%m/%Y}\n"
-        f"Added by {principal.name}",
+        body=purchase_description(principal, purchase, trainer),
+        purchase_id=purchase.id,
         client_id=client.id,
         trainer_id=recipient,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, "package")
+    stage(session, notice, "package_added" if principal.role == "trainer" else "package")
+    if principal.role == "admin":
+        owners.append(principal.user_id)
     session.flush()
     for user_id in set(owners + ([trainer.user_id] if trainer.user_id else [])):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))

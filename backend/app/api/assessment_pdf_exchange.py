@@ -356,6 +356,15 @@ def save(session, principal, person_id, key, body):
     )
     session.flush()
     session.add_all(originals)
+    count = len(saved)
+    assessments.notify_saved(
+        session,
+        principal,
+        session.get(assessments.Client, person.client_id),
+        f"{count} health form{'s' if count != 1 else ''} imported as draft",
+        kind="health_update",
+        management=False,
+    )
     return outcome
 
 

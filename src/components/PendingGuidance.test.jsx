@@ -12,7 +12,7 @@ it('clears first sign-in and availability separately and hides requirements whil
   expect(screen.getAllByRole('listitem')).toHaveLength(2)
   trainer.awaitingAvailability = false
   rerender(view())
-  expect(screen.getByText(/trainer’s first sign-in/)).toBeVisible()
+  expect(screen.getByText(/First Sign-in/)).toBeVisible()
   expect(screen.queryByText(/availability slot/)).toBeNull()
   trainer.status = 'inactive'
   rerender(view())

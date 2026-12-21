@@ -426,6 +426,7 @@ def test_trainer_created_without_hours_is_pending(api, domain_db, graph, invitat
         ).all()
         assert len(notices) == 2
         assert set(notices) == {
-            "Trainer profile, rates and permissions saved. Availability is pending.",
+            "Trainer profile, rates and permissions saved. Availability is pending."
+            "\nCreated by Owner Original",
             "Add your availability to start receiving session assignments.",
         }

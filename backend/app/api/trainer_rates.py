@@ -8,11 +8,12 @@ from pydantic import Field, StrictInt
 from sqlalchemy import or_, select, text
 
 from app.alerts import stage
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerRateReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import StaffUser, Trainer
 
 FIELDS = {"peak": "peak_rate_cents", "offPeak": "off_peak_rate_cents"}
@@ -88,22 +89,37 @@ def save(session, principal, trainer_id, key, body):
             actor_name=principal.name,
         )
     )
+    after = body.rates.model_dump()
+    if before == after:
+        return result
+    details = "Changed · " + ", ".join(
+        name
+        for key, name in (("peak", "Peak"), ("offPeak", "Off-peak"))
+        if before[key] != after[key]
+    )
     notice = Message(
         kind="trainer_rates",
         title=f"Session rates updated · {trainer.name}",
-        body=f"Updated by {principal.name}",
+        body=f"{details}\nUpdated by {principal.name}",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, "rates" if before != body.rates.model_dump() else None)
+    stage(session, notice, "rates")
+    stage(session, notice, "trainer_rates")
     session.flush()
     for user_id in session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            or_(StaffUser.role == "owner", StaffUser.id == trainer.user_id),
+            or_(
+                (
+                    (StaffUser.role == "owner")
+                    | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+                ),
+                StaffUser.id == trainer.user_id,
+            ),
         )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+        session.add(copy_for(notice, user_id))
     return result

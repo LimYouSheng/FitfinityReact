@@ -123,6 +123,28 @@ function notifyRemovedTrainer(db, session) {
   })
 }
 
+const slotText = session => isOpenSession(session) ? 'Open' : `${formatDate(session.date)} · ${session.from}–${session.to}`
+
+function planNotice(db, session, before, actor, copied = false) {
+  const after = session.exercisePlan
+  if (JSON.stringify(before) === JSON.stringify(after)) return
+  const action = !after.length ? 'cleared' : copied ? 'copied' : before.length ? 'updated' : 'created'
+  const changes = []
+  for (const item of after) {
+    const old = before.find(row => row.id === item.id)
+    if (!old) { changes.push(`Added · ${item.name}`); continue }
+    for (const key of ['name', 'weight', 'reps', 'rounds', 'rest']) {
+      if (old[key] !== item[key]) changes.push(`${item.name} · ${key} · ${old[key] || '—'} → ${item[key] || '—'}`)
+    }
+    if (JSON.stringify(old.customDetails) !== JSON.stringify(item.customDetails)) changes.push(`${item.name} · Details changed`)
+  }
+  for (const row of before) if (!after.some(item => item.id === row.id)) changes.push(`Removed · ${row.name}`)
+  appendSavedEditMessage(db, { management: false, kind: 'session_plan', sessionId: session.id,
+    trainerId: session.trainerId, clientId: session.clientId,
+    title: `Exercise plan ${action} · ${db.clients.find(row => row.id === session.clientId)?.name ?? 'Client'}`,
+    body: [slotText(session), `${before.length} → ${after.length} exercises`, ...changes, `Updated by ${actor.name}`].join('\n') })
+}
+
 function appendSessionEdit(db, session, title, body) {
   const client = db.clients.find(item => item.id === session.clientId)
   return appendSavedEditMessage(db, {
@@ -163,7 +185,7 @@ export const sessionService = {
       const notice = { id: messageId('session-postpone'), recipientRole: 'owner', recipientUserId: staff.id, recipientTrainerId: session.trainerId,
         sessionId, clientId: session.clientId, trainerId: session.trainerId, createdAt: new Date().toISOString(), readBy: {},
         title: `Session postponed · ${client.name}`,
-        body: `Postponed by ${staff.name}\nOther bookings, credits and validity stay unchanged.`,
+        body: `${slotText(session)} → Open\nPostponed by ${staff.name}\nOther bookings, credits and validity stay unchanged.`,
         kind: 'session_update', postponementKey: requestKey, postponementExpected: expected, postponementActor: staff.id }
       applySessionPostponement(db, sessionId, expected)
       db.messages.push(notice)
@@ -252,6 +274,7 @@ export const sessionService = {
       if (!replacement) throw new Error('Choose an active trainer.')
       requireSessionSlotAvailable(db, session, patch)
       const previous = session.trainerId !== patch.trainerId && db.trainers.find(item => item.id === session.trainerId)
+      const earlier = slotText(session)
       if (previous) notifyRemovedTrainer(db, session)
 
       Object.assign(session, {
@@ -270,7 +293,7 @@ export const sessionService = {
           sessionId, clientId: session.clientId, trainerId: replacement.id, kind: 'session_transfer', actorName: staff.name,
           title: `Session reassigned · ${client.name}`, body: `${slot}\n${previous.name} → ${replacement.name}`,
         })
-      } else noticeId = appendSessionEdit(db, session, 'Session details saved', slot)
+      } else noticeId = appendSessionEdit(db, session, 'Session details saved', `${earlier} → ${slot}\nUpdated by ${staff.name}`)
     })
 
     return { ...state.sessions.find(item => item.id === sessionId), messageId: noticeId }
@@ -310,7 +333,7 @@ export const sessionService = {
         sessionId: session.id,
         clientId: session.clientId,
         trainerId: trainer.id,
-        title: `Session time updated: ${client?.name ?? session.id}`,
+        recipientTrainerId: trainer.id, title: `Session time updated: ${client?.name ?? session.id}`,
         body: `${trainer.name} updated the session directly from ${isOpenSession(previous) ? 'Date/time not set' : `${previous.date} ${previous.from}–${previous.to}`} to ${next.date} ${next.from}–${next.to}.`,
         kind: 'session_time_update',
         readBy: {},
@@ -334,6 +357,7 @@ export const sessionService = {
 
       if (trainer.approvalNeeded?.trainerReassignment !== false) throw new Error('Manage Schedules is disabled.')
 
+      notifyRemovedTrainer(db, session)
       session.trainerId = replacement.id
       session.detailsUpdatedAt = new Date().toISOString()
       noticeId = messageId('session-trainer-direct')
@@ -343,10 +367,10 @@ export const sessionService = {
         recipientRole: 'owner',
         sessionId: session.id,
         clientId: session.clientId,
-        trainerIds: [trainer.id, replacement.id],
-        title: `Session trainer updated: ${client?.name ?? session.id}`,
-        body: `${trainer.name} changed the assigned trainer directly to ${replacement.name}.`,
-        kind: 'session_trainer_update',
+        recipientTrainerId: replacement.id, trainerId: replacement.id, actorName: trainer.name,
+        title: `Session reassigned · ${client?.name ?? session.id}`,
+        body: `${slotText(session)}\n${trainer.name} → ${replacement.name}\nUpdated by ${trainer.name}`,
+        kind: 'session_transfer',
         readBy: {},
       })
     })
@@ -361,11 +385,12 @@ export const sessionService = {
       requireSessionActor(db, session, actor)
       const validation = validateExercisePlan(items, session.exercisePlan)
       if (validation) throw new Error(validation)
+      const before = session.exercisePlan ?? []
       session.exercisePlan = normalizeExercisePlan(items)
       session.status = items.length ? 'planned' : 'not_planned'
       if (!items.length) delete session.copiedFromSessionId
       session.planUpdatedAt = new Date().toISOString()
-      appendSessionEdit(db, session, 'Exercise plan saved', `${session.exercisePlan.length} exercise${session.exercisePlan.length === 1 ? '' : 's'} saved.`)
+      planNotice(db, session, before, actor)
     })
 
     return state.sessions.find(session => session.id === sessionId)
@@ -390,6 +415,7 @@ export const sessionService = {
       if (reviewed && JSON.stringify(reviewed.items) !== JSON.stringify(source.exercisePlan)) {
         throw Object.assign(new Error('The previous plan changed. Review it again.'), { status: 409 })
       }
+      const before = session.exercisePlan ?? []
       session.exercisePlan = clone(source.exercisePlan).map((item, index) => ({
         ...item,
         videoAttached: false,
@@ -399,7 +425,7 @@ export const sessionService = {
       if (session.status !== 'completed') session.status = 'planned'
       session.planUpdatedAt = new Date().toISOString()
       session.copiedFromSessionId = source.id
-      appendSessionEdit(db, session, 'Exercise plan saved', `Copied ${session.exercisePlan.length} exercise${session.exercisePlan.length === 1 ? '' : 's'} from the previous session.`)
+      planNotice(db, session, before, actor, true)
     })
 
     return state.sessions.find(session => session.id === sessionId)

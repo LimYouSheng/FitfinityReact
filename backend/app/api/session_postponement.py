@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.notice_delivery import copy_for, slot_text
 from app.api.schemas import Contract
 from app.api.session_booking_review import BookingPosition, inspect, position
 from app.api.session_booking_save import renumber_bookings
@@ -22,7 +23,6 @@ from app.models.api import SessionPostponementReceipt
 from app.models.communications import (
     ChangeRequest,
     Message,
-    MessageReceipt,
     SessionEvent,
 )
 from app.models.people import StaffUser
@@ -115,7 +115,7 @@ def reconcile(session, principal, key):
     return PostponementState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, trainer):
+def notify(session, principal, booking, client, trainer, earlier):
     recipients = set(
         session.scalars(
             select(StaffUser.id).where(
@@ -129,7 +129,8 @@ def notify(session, principal, booking, client, trainer):
     notice = Message(
         kind="session_update",
         title=f"Session postponed · {client.name}",
-        body=f"Postponed by {principal.name}\nOther bookings, credits and validity stay unchanged.",
+        body=f"{earlier} → Open\n"
+        f"Postponed by {principal.name}\nOther bookings, credits and validity stay unchanged.",
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,
@@ -142,7 +143,7 @@ def notify(session, principal, booking, client, trainer):
     stage(session, notice, "schedule")
     session.flush()
     for identity in recipients:
-        session.add(MessageReceipt(message_id=notice.id, user_id=identity))
+        session.add(copy_for(notice, identity))
     return notice.id
 
 
@@ -165,8 +166,9 @@ def save(session, principal, identity, key, body):
     )
     if viewed.expected != body.expected:
         raise conflict()
+    earlier = slot_text(booking)
     changed = apply_postponement(session, principal, booking, client, purchase, bookings)
-    message_id = notify(session, principal, booking, client, trainer)
+    message_id = notify(session, principal, booking, client, trainer, earlier)
     session.flush()
     result = PostponementState(
         outcome=viewed.outcome,

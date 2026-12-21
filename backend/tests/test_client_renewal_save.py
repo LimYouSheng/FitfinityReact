@@ -115,6 +115,9 @@ def test_atomic_future_purchase_preserves_current_people_sessions_and_settings(
     )
     with domain_db.transaction() as session:
         mails = list(session.scalars(select(EmailDelivery)))
+        notice = session.scalars(select(Message).where(Message.kind == "package_added")).one()
+        assert f"Added by {notice.actor_name} (Owner)" in notice.body
+        assert "Package Trainer · Other trainer" in notice.body
         assert len(mails) == 1 and mails[0].kind == "package_added"
         assert "Sessions used: 0 / 2" in mails[0].body
         assert "Trainer: Other trainer" in mails[0].body

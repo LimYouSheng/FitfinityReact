@@ -8,13 +8,15 @@ from uuid import UUID
 from pydantic import Field, StrictInt
 from sqlalchemy import select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerReactivationReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import LifecycleEvent, StaffUser, Trainer
 
 
@@ -160,12 +162,13 @@ def save(session, principal, trainer_id, key, body):
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "trainer_reactivated")
     session.flush()
     for recipient in session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            StaffUser.role == "owner",
+            (StaffUser.role == "owner") | StaffUser.id.in_([trainer.user_id, principal.user_id]),
         )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+        session.add(copy_for(notice, recipient))
     return result

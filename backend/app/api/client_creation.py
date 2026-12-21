@@ -15,6 +15,7 @@ from app.api.admin_supervision import require_admin_access, supervised, supervis
 from app.api.assessments import audit, safe_answers
 from app.api.client_details import Emergency, Phone
 from app.api.client_matching import MatchedSlot, Preference, PurchaseRequest
+from app.api.notice_delivery import copy_for, purchase_description
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
 from app.assessment_persistence import create_assessment, save_assessment
@@ -22,7 +23,7 @@ from app.auth.errors import AuthError
 from app.authorization import require_client_management, require_package_management, unavailable
 from app.email_events import client_welcome
 from app.models.api import ClientCreateReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import Client, ClientPerson, StaffUser
 from app.persistence import add_client
 
@@ -227,8 +228,7 @@ def create(session, principal, key, body):
             audit(session, principal, person.id, "create", revision.assessment_id)
     if purchase:
         client_welcome(session, client, trainer, purchase)
-    if purchase or principal.role == "trainer":
-        notify_created(session, principal, client, trainer, purchase)
+    notify_created(session, principal, client, trainer, purchase)
     result = CreatedClient(
         id=client.id, version=client.version, purchaseId=purchase.id if purchase else None
     )
@@ -250,29 +250,29 @@ def notify_created(session, principal, client, trainer, purchase):
         select(StaffUser.id).where(StaffUser.role == "owner", StaffUser.status == "active")
     ).all()
     trainer_created = principal.role == "trainer"
-    terms = "Package pending"
-    if purchase:
-        count = purchase.total_sessions
-        terms = f"{count} session{'s' if count != 1 else ''} · {purchase.validity_days} days"
-    trainer_line = f"Trainer · {trainer.name}\n" if trainer else ""
+    if principal.role == "admin" or (trainer_created and not purchase):
+        owners.append(principal.user_id)
+    terms = (
+        purchase_description(principal, purchase, trainer)
+        if purchase
+        else (f"Package pending\nCreated by {principal.name} ({principal.role.title()})")
+    )
+    title = "New client and package" if purchase else "New client"
     notices = [
         (
             "client_created",
-            f"New client · {client.name}",
-            f"{trainer_line}{terms}\nCreated by {principal.name}",
+            f"{title} · {client.name}",
+            terms,
             owners,
             "client_created" if trainer_created else None,
         )
     ]
-    if purchase:
+    if purchase and trainer.user_id:
+        personal = terms.split("\nPackage Trainer · ")[0]
+        if trainer_created:
+            personal = personal.rsplit("\n", 1)[0] + "\nYou added this package"
         notices.append(
-            (
-                "client_assignment",
-                f"New client assigned · {client.name}",
-                f"{terms}\nAssigned by {principal.name}",
-                [trainer.user_id] if trainer.user_id else [],
-                "client",
-            )
+            ("client_assignment", f"{title} · {client.name}", personal, [trainer.user_id], "client")
         )
     for kind, title, body, recipients, event in notices:
         notice = Message(
@@ -288,4 +288,4 @@ def notify_created(session, principal, client, trainer, purchase):
         stage(session, notice, event)
         session.flush()
         for user_id in recipients:
-            session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+            session.add(copy_for(notice, user_id))

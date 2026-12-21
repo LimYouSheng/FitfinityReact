@@ -67,10 +67,17 @@ def _claim_reminder(session, now):
 
 
 def notify_problem(session, delivery):
-    """Only the initiator may see a terminal result. Scheduled mail has no actor."""
-    if not delivery.initiator_id or delivery.state not in {"failed", "unknown"}:
+    """Report a terminal problem privately. Only Owners see automated failures."""
+    automatic = delivery.kind == REMINDER_KIND and not delivery.initiator_id
+    if delivery.state not in {"failed", "unknown"} or not (automatic or delivery.initiator_id):
         return
-    actor = session.get(StaffUser, delivery.initiator_id)
+    actor = (
+        session.scalar(
+            select(StaffUser).where(StaffUser.role == "owner", StaffUser.status == "active")
+        )
+        if automatic
+        else session.get(StaffUser, delivery.initiator_id)
+    )
     if not actor or actor.status != "active":
         return
     event = "email_" + delivery.state
@@ -82,15 +89,16 @@ def notify_problem(session, delivery):
     notice = Message(
         id=uuid4(),
         actor_id=actor.id,
-        actor_name=actor.name,
-        kind=event,
-        title=EVENTS[event][1],
+        actor_name="OneFitfinity" if automatic else actor.name,
+        kind="automatic_email_problem" if automatic else event,
+        title=f"{EVENTS[event][1]} · {delivery.kind.replace('_', ' ').capitalize()}",
         body=body,
     )
     session.add(notice)
     session.flush()
     session.add(MessageReceipt(message_id=notice.id, user_id=actor.id))
-    stage(session, notice, event)
+    if not automatic:
+        stage(session, notice, event)
 
 
 def dispatch_one(database, provider, *, now=None):

@@ -151,7 +151,12 @@ def scoped_alerts(session, principal, request, cursor=None):
         """).bindparams(previous=previous, current=current)
         ids = session.scalars(
             select(Message.id)
-            .where(unseen, scope(principal))
+            .where(
+                unseen,
+                scope(principal),
+                (Message.actor_id != principal.user_id)
+                | Message.kind.in_(("email_failed", "email_unknown", "automatic_email_problem")),
+            )
             .order_by(Message.created_at, Message.id)
         ).all()
     return AlertPage(

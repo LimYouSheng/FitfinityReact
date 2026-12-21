@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.api import trainer_creation
 from app.api.admin_supervision import ApprovalPending
+from app.api.notice_delivery import account_notice
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
 from app.api.staff_provisioning import provision, reserve_invitation, staff_transaction
@@ -87,6 +88,7 @@ def create_admin(body: NewAdmin, request: Request, key: RequestKey):
                 status="pending",
             )
             session.add(invitation)
+            account_notice(session, principal, user, "created")
         else:
             user = active_admin(session, invitation)
             if invitation.status == "sending" and invitation.lease_until <= now:

@@ -13,13 +13,14 @@ from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_details import client_trainer_users
 from app.api.directory import bounded
 from app.api.locked_updates import apply_locked
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal, remember_locked
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ClientDeactivationReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import Client, LifecycleEvent, StaffUser
 from app.models.training import PackagePurchase
 
@@ -218,7 +219,7 @@ def save(session, principal, identity, key, body):
 
 
 def notify(session, principal, client, affected):
-    owner = StaffUser.role == "owner"
+    owner = (StaffUser.role == "owner") | (StaffUser.id == principal.user_id)
     assigned = StaffUser.id.in_(client_trainer_users(client, affected))
     users = session.execute(
         select(StaffUser.id, owner, assigned).where(StaffUser.status == "active", owner | assigned)
@@ -231,7 +232,7 @@ def notify(session, principal, client, affected):
             [uid for uid, _, is_trainer in users if is_trainer],
         ),
         (
-            "The client and their packages are inactive. "
+            f"Deactivated by {principal.name}. The client and their packages are inactive. "
             "Retained sessions, credits and history are unchanged.",
             [uid for uid, is_owner, _ in users if is_owner],
         ),
@@ -253,4 +254,4 @@ def notify(session, principal, client, affected):
     session.flush()
     for notice, recipients in deliveries:
         for user_id in recipients:
-            session.add(MessageReceipt(message_id=notice.id, user_id=user_id))
+            session.add(copy_for(notice, user_id))

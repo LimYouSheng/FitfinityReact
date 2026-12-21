@@ -102,7 +102,8 @@ def test_save_respects_current_controls_and_preserves_every_booking(
     if supervised:
         assert inbox == []
     else:
-        assert len(inbox) == 1 and inbox[0]["read"] is False
+        assert len(inbox) == 1 and inbox[0]["read"] is True
+        assert " → " in inbox[0]["body"]
 
 
 @pytest.mark.parametrize("supervised", [True, False])

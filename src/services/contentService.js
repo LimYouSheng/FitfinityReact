@@ -20,7 +20,8 @@ export const contentService = {
       const stamp = new Date().toISOString()
       saved = { id: id ?? `content-${Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('')}`, key: draft.key, title: draft.title.trim(), body: draft.body.trim(), status: draft.status, version: (current?.version ?? 0) + 1, createdAt: current?.createdAt ?? stamp, updatedAt: stamp }
       db.contentEntries = current ? entries.map(item => item.id === id ? saved : item) : [saved, ...entries]
-      appendSavedEditMessage(db, { title: `Content saved: ${saved.title}`, body: `${saved.key} · ${saved.status}.`, kind: 'content_update', contentId: saved.id })
+      const fields = ['title', 'body', 'key', 'status'].filter(key => JSON.stringify(current?.[key]) !== JSON.stringify(saved[key]))
+      if (fields.length) appendSavedEditMessage(db, { actor, title: `Content saved: ${saved.title}`, body: `Changed · ${fields.join(', ')}\nUpdated by ${requireActiveActor(db, actor).name}`, kind: 'content_update', contentId: saved.id })
     })
     return saved
   },

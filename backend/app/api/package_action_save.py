@@ -80,7 +80,7 @@ def notify(session, principal, client, purchase, rows, operation, count, undo_un
         kind="package_updated",
         title=f"{title} · {client.name}",
         body=f"{count} upcoming session{'s' if count != 1 else ''} deleted.\n"
-        "Credits and expiry remain unchanged.\n"
+        f"Credits and expiry remain unchanged. Valid until {purchase.end_date:%d/%m/%Y}.\n"
         + (
             f"Deactivated by {principal.name}"
             if operation == "deactivate"

@@ -1,4 +1,4 @@
-import { ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone, validDangerZone } from '../app/adminApprovals.js'
+import { DANGER_ZONE, ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone, validDangerZone } from '../app/adminApprovals.js'
 import { adminErrors } from '../app/adminOnboarding.js'
 import { businessClock } from '../app/clock.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
@@ -13,6 +13,15 @@ const adminRecord = user => ({ id: user.id, version: user.version ?? 1, role: 'a
 
 function ownerOnly(db, actor) {
   if (requireActiveActor(db, actor).role !== 'owner') throw new Error('Admin management is available to the Owner.')
+}
+
+function accountNotice(db, owner, user, action) {
+  const createdAt = new Date().toISOString()
+  for (const recipient of [owner, user].filter(row => row.status !== 'inactive')) {
+    db.messages.push({ id: createUuid(), createdAt, kind: 'admin_account', recipientUserId: recipient.id,
+      title: `Admin ${action} · ${user.name}`, body: `Updated by ${owner.name}`,
+      readBy: recipient === owner ? { [owner.id]: { readAt: createdAt } } : {} })
+  }
 }
 
 export const staffService = {
@@ -56,13 +65,22 @@ export const staffService = {
       if (body.operation === 'approvals' && (ADMIN_APPROVAL_FIELDS.some(([key]) => before.approvalNeeded[key] !== result.approvalNeeded[key])
         || Object.keys(before.dangerZone).some(key => before.dangerZone[key] !== result.dangerZone[key]))) {
         const owner = requireActiveActor(db, actor)
+        const details = [...new Set([
+          ...ADMIN_APPROVAL_FIELDS.filter(([key]) => before.approvalNeeded[key] !== result.approvalNeeded[key])
+            .map(([key, label]) => `${label} · ${result.approvalNeeded[key] ? 'Disabled' : 'Enabled'}`),
+          ...DANGER_ZONE.filter(([key]) => before.dangerZone[key] !== result.dangerZone[key])
+            .map(([key, label]) => `${label} · ${result.dangerZone[key] ? 'Enabled' : 'Disabled'}`),
+        ])].join('\n')
         const base = { kind: 'admin_permissions', createdAt: new Date().toISOString(), readBy: {} }
         db.messages ??= []
         db.messages.push(
-          { ...base, id: createUuid(), recipientUserId: user.id, title: 'Permissions updated', body: `Your permissions have changed.\nUpdated by ${owner.name}` },
-          { ...base, id: createUuid(), recipientUserId: owner.id, title: `Permissions updated · ${user.name}`, body: `Updated by ${owner.name}` },
+          { ...base, id: createUuid(), recipientUserId: user.id, title: 'Permissions updated', body: `Your permissions have changed.\n${details}\nUpdated by ${owner.name}` },
+          { ...base, id: createUuid(), recipientUserId: owner.id, readBy: { [owner.id]: { readAt: base.createdAt } }, title: `Permissions updated · ${user.name}`, body: `${details}\nUpdated by ${owner.name}` },
         )
       }
+      if (body.operation === 'details' && JSON.stringify(before.details) !== JSON.stringify(result.details)) {
+        accountNotice(db, actor, user, 'profile updated')
+      } else if (before.status !== result.status) accountNotice(db, actor, user, body.operation + 'd')
       db.adminChanges ??= []
       db.adminChanges.push({ id: createUuid(), actorId: actor.id, at: new Date().toISOString(), operation: body.operation, before, result })
     })
@@ -92,6 +110,7 @@ export const staffService = {
       const user = { id: createUuid(), name: body.name.trim(), email, role: 'admin', status: 'active', approvalNeeded: defaultAdminApprovals(), profile: 'Admin', phone: draft.phone, birthday: body.birthday, gender: body.gender }
       db.users.push(user)
       requireDemoAuthenticatorSetup(db, 'admin', user.id)
+      accountNotice(db, owner, user, 'created')
       result = { id: user.id, name: user.name, email, role: 'admin', invitation: 'demo' }
       db.staffInvitations.push({ requestKey, actorId: owner.id, body: digest, result })
     })

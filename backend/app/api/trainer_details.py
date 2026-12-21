@@ -9,14 +9,16 @@ from typing import Literal
 from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
 from sqlalchemy import or_, select, text
 
+from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_details import Phone
+from app.api.notice_delivery import changed_labels, copy_for
 from app.api.schemas import Contract
 from app.api.trainer_rates import RateState
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerDetailReceipt
-from app.models.communications import Message, MessageReceipt
+from app.models.communications import Message
 from app.models.people import StaffUser, Trainer
 from app.trainer_scope import profile_writable
 
@@ -135,6 +137,7 @@ def save(session, principal, trainer_id, key, body):
             setattr(trainer, field, value.strip() if field == "qualifications" else value)
     if "name" in patch.model_fields_set and user:
         user.name = patch.name
+    changes = changed_labels(trainer, {"phone_number": "Phone", "phone_country_code": "Phone"})
     trainer.version += 1
     session.flush()
     result = RateState(id=trainer.id, version=trainer.version)
@@ -148,21 +151,30 @@ def save(session, principal, trainer_id, key, body):
             actor_name=principal.name,
         )
     )
+    if not changes:
+        return result
     notice = Message(
-        kind="saved_edit",
+        kind="trainer_profile",
         title=f"Trainer details saved: {trainer.name}",
-        body="Updated trainer profile information.",
+        body=f"Changed · {', '.join(changes)}\nUpdated by {principal.name}",
         trainer_id=trainer.id,
         actor_id=principal.user_id,
         actor_name=principal.name,
     )
     session.add(notice)
+    stage(session, notice, "trainer_profile")
     session.flush()
     for recipient in session.scalars(
         select(StaffUser.id).where(
             StaffUser.status == "active",
-            or_(StaffUser.role == "owner", StaffUser.id == trainer.user_id),
+            or_(
+                (
+                    (StaffUser.role == "owner")
+                    | ((StaffUser.role == "admin") & (StaffUser.id == principal.user_id))
+                ),
+                StaffUser.id == trainer.user_id,
+            ),
         )
     ):
-        session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+        session.add(copy_for(notice, recipient))
     return result

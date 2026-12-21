@@ -379,10 +379,12 @@ def test_linked_replacements_receive_only_their_own_bookings_and_no_undo(
             .join(MessageReceipt, Message.id == MessageReceipt.message_id)
             .where(Message.kind == "assignment")
         ).all()
-        assert len(notices) == 60
-        assert {(str(sid), tid, uid) for sid, tid, uid in notices} == {
-            (sid, tid, replacements[tid]) for sid, tid in assignment.items()
-        }
+        assert len(notices) == len(set(assignment.values())) == 2
+        assert set(notices) == {(None, tid, replacements[tid]) for tid in assignment.values()}
+        for notice in session.scalars(select(Message).where(Message.kind == "assignment")):
+            count = list(assignment.values()).count(notice.trainer_id)
+            assert notice.title == f"{count} sessions reassigned to you"
+            assert notice.client_id is None
         assert (
             session.scalar(
                 select(func.count())

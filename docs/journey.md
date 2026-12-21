@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 16:34 SGT*
+*Last updated · 21 December 2026, 17:12 SGT*
+
+## Staff notification routing and first sign-in
+
+*21 December 2026, 17:04 SGT · Local follow-up to PR #250*
+
+The [approved notification policy](code-owners/notifications.md#approved-message-policy) distinguishes the actor, the assigned Trainer and each eligible management reader. The API rechecks current permissions at read and delivery. A private session plan can refresh an authorised management view without an incoming Message. The Trainer requirement now reads **First Sign-in**. Deployment and device activation remain outstanding.
 
 ## Message recipients and purchase actors
 
@@ -1485,7 +1491,7 @@ The [matched follow-up](api-contract/identity-and-staff.md#query-structure-and-l
 
 ## 13 December 2026 Singapore — Session Undo review, reversal and handoff
 
-[Round 9](api-contract/sessions-and-media.md#session-undo) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
+[Round 9](api-contract/sessions-and-media.md#decision-and-recovery-examples) is complete locally. Reversing a postponement across 12 positions dropped from 389 to 45 SQL executions. Undoing a single handoff dropped from 105 to 30. Original recording bytes still require independent verification and a fresh authority check.
 
 ## 13 December 2026 Singapore — Postponement, time changes and Trainer changes
 

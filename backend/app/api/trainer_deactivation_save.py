@@ -10,6 +10,7 @@ from sqlalchemy import Uuid, select
 from app.alerts import stage
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.locked_updates import apply_locked
+from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal, remember_locked
 from app.api.trainer_deactivation import TrainerDeactivationSelection, inspect
@@ -18,7 +19,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_delivery import enqueue
 from app.models.api import TrainerDeactivationReceipt
-from app.models.communications import Message, MessageReceipt, SessionEvent
+from app.models.communications import Message, SessionEvent
 from app.models.people import LifecycleEvent, StaffUser
 from app.models.training import TrainingSession
 
@@ -85,7 +86,10 @@ def save(session, principal, identity, key, body):
     owners = {uid for uid, role in recipients if role == "owner"}
     active = {uid for uid, _ in recipients if uid in assigned}
     reviewed = {row.id: row for row in viewed.sessions}
+    if principal.role == "admin":
+        owners.add(principal.user_id)
     messages = []
+    transfers = {}
     for booking in bookings:
         replacement_id = body.replacements[booking.id]
         session.add(
@@ -102,24 +106,20 @@ def save(session, principal, identity, key, body):
         )
         replacement_user = trainers[replacement_id].user_id
         if replacement_user in active:
-            row = reviewed[booking.id]
-            when = (
-                "Open session"
-                if row.scheduleState == "open"
-                else (f"{row.date} · {row.startsAt}–{row.endsAt}")
+            transfers.setdefault(replacement_id, []).append(reviewed[booking.id])
+    for replacement_id, rows in transfers.items():
+        count = len(rows)
+        messages.append(
+            notice_for(
+                principal,
+                {trainers[replacement_id].user_id},
+                kind="assignment",
+                title=f"{count} session{'s' if count != 1 else ''} reassigned to you",
+                body=f"Assigned by {principal.name}\nReview your upcoming sessions.",
+                trainer_id=replacement_id,
+                session_id=rows[0].id if count == 1 else None,
             )
-            messages.append(
-                notice_for(
-                    principal,
-                    {replacement_user},
-                    kind="assignment",
-                    title="Session reassigned to you",
-                    body=f"{row.clientName} · {when}",
-                    trainer_id=replacement_id,
-                    client_id=booking.client_id,
-                    session_id=booking.id,
-                )
-            )
+        )
     apply_locked(
         session,
         TrainingSession,
@@ -182,10 +182,11 @@ def notify(session, messages):
     session.add_all(notice for notice, _ in messages)
     session.flush()
     for notice, recipients in messages:
-        if notice.kind == "assignment":
-            stage(session, notice, "assigned")
+        stage(
+            session, notice, "replacement" if notice.kind == "assignment" else "trainer_deactivated"
+        )
         for recipient in recipients:
-            session.add(MessageReceipt(message_id=notice.id, user_id=recipient))
+            session.add(copy_for(notice, recipient))
 
 
 def notice_for(principal, recipients, **values):
