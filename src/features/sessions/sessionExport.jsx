@@ -33,28 +33,19 @@ function sheet(rows, page, total) {
   ) }
 }
 
-const columns = [64, 576, 680, 813, 936]
+const columns = [116, 576, 680, 813, 936]
 function cells(lines, y, headings = false) {
   const content = lines.map((column, i) => <g key={i}>{column.map((value, j) =>
     <g key={j}>{text(columns[i], y + j * 30, value, headings ? 20 : 23, headings ? muted : ink, !headings && !i, i ? 'end' : 'start')}</g>)}</g>)
   return { content, height: Math.max(...lines.map(column => column.length)) * 30 }
 }
 
-function videoLines(item) {
+function exerciseLines(item) {
   const rest = /^\d+$/.test(item.rest) ? item.rest + ' sec' : item.rest
   const columns = [exerciseTitle(item.name), item.weight, item.reps, item.rounds, rest]
-    .map((value, i) => wrapText(value || '—', [25, 8, 6, 8, 8][i]))
+    .map((value, i) => wrapText(value || '—', [23, 8, 6, 8, 8][i]))
   const details = (item.customDetails ?? []).flatMap(detail => wrapText(typeof detail === 'string' ? detail : detail.value, 59))
   return { columns, details }
-}
-
-function videoLabel(y, number) {
-  return <>
-    <g transform={`translate(64 ${y - 17}) scale(1.3)`} stroke={purple} strokeWidth="1.5" fill="none">
-      <rect x="1" y="3" width="12" height="10" rx="2" /><path d="m13 7 5-3v8l-5-3" />
-    </g>
-    {text(100, y, 'Video ' + number, 21, purple, true)}
-  </>
 }
 
 export function sessionSummaryPages({ client, session, summary, videos = [] }) {
@@ -79,19 +70,23 @@ export function sessionSummaryPages({ client, session, summary, videos = [] }) {
   ]
   if (purchased) fields.push(['Package', purchased.name || purchased.total + ' Sessions'],
     ['Package validity', date(purchased.startDate) + ' – ' + date(purchased.endDate)])
-  const data = fields.map(([label, value]) => [label, wrapText(value, 26)])
-  const block = Math.max(...data.map(([, lines]) => lines.length)) * 30 + 58
-  rows.push(<rect x="64" y={y} width="872" height={block * fields.length / 2 + 16} fill="#f1f2fb" />)
-  data.forEach(([label, lines], i) => {
-    const x = i % 2 ? 510 : 92, top = y + 38 + Math.floor(i / 2) * block
-    rows.push(text(x, top, label, 21, muted))
-    lines.forEach((value, j) => rows.push(text(x, top + 33 + j * 30, value, 23, ink, true)))
-  })
-  y += block * fields.length / 2 + 76
+  const panelTop = y
+  const metadata = []
+  for (let offset = 0; offset < fields.length; offset += 2) {
+    const pair = fields.slice(offset, offset + 2).map(([label, value]) => [label, wrapText(value, 29)])
+    pair.forEach(([label, lines], i) => {
+      const x = i ? 510 : 92
+      metadata.push(text(x, y + 38, label, 21, muted))
+      lines.forEach((value, j) => metadata.push(text(x, y + 71 + j * 30, value, 23, ink, true)))
+    })
+    y += Math.max(...pair.map(([, lines]) => lines.length)) * 30 + 58
+  }
+  rows.push(<rect x="64" y={panelTop} width="872" height={y - panelTop + 16} fill="#f1f2fb" />, ...metadata)
+  y += 76
 
   if (summary?.trim()) {
     let heading = true
-    for (const note of summary.trim().split(/\r?\n/).flatMap(line => wrapText(line, 59))) {
+    for (const note of summary.trim().split(/\r?\n/).flatMap(line => wrapText(line, 68))) {
       if (y > 1270) { start(); heading = true }
       if (heading) {
         heading = false
@@ -103,37 +98,40 @@ export function sessionSummaryPages({ client, session, summary, videos = [] }) {
     }
     y += 24
   }
+  let needsHeader = true
   function tableHeader() {
+    needsHeader = false
     const headings = [['Exercise'], ['Weight'], ['Reps'], ['Rounds'], ['Rest']]
-    rows.push(text(64, y, 'Exercise videos', 31, purple, true),
-      cells(headings, y + 46, true).content, divider(y + 60))
-    y += 98
+    rows.push(text(64, y, 'Recorded exercises', 31, purple, true), text(64, y + 46, 'No.', 20, muted),
+      cells(headings, y + 46, true).content, divider(y + 62))
+    y += 104
   }
   videos.forEach((item, i) => {
-    const { columns, details } = videoLines(item)
+    const { columns, details } = exerciseLines(item)
     const count = Math.max(...columns.map(column => column.length))
-    const newPage = y + count * 30 + Math.min(details.length, 5) * 28 + (i ? 92 : 190) > 1300
+    const newPage = y + count * 30 + Math.min(details.length, 5) * 28 + (needsHeader ? 104 : 0) > 1290
     if (newPage) start()
-    if (!i || newPage) tableHeader()
+    if (needsHeader || newPage) tableHeader()
+    // The row number matches the selected file order, even after a clip is deselected.
     for (let offset = 0; offset < count; offset += 22) {
       if (offset) { start(); tableHeader() }
       const part = cells(columns.map(column => column.slice(offset, offset + 22)), y)
-      rows.push(part.content, videoLabel(y + part.height + 6, i + 1))
-      y += part.height + 40
+      rows.push(text(64, y, i + 1, 23, muted), part.content)
+      y += part.height
     }
     for (const value of details) {
-      if (y > 1230) {
+      if (y > 1260) {
         start()
-        rows.push(videoLabel(y, i + 1))
-        y += 34
+        needsHeader = true
+        rows.push(text(64, y, `Exercise ${i + 1} (continued)`, 25, purple, true))
+        y += 40
       }
-      rows.push(text(64, y, value, 21, muted))
+      rows.push(text(116, y, value, 21, muted))
       y += 28
     }
-    rows.push(divider(y - 14))
-    y += 28
+    rows.push(divider(y - 5))
+    y += 36
   })
-  if (videos.length) rows.push(text(64, y, 'Match each video number to the start of its filename.', 21, muted))
   return pages.map((page, i) => sheet(page, i + 1, pages.length))
 }
 
