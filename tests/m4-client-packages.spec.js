@@ -294,8 +294,12 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     await expect(page.getByText('End date', { exact: true })).toBeVisible()
     const controls = page.getByLabel(`${title} date filters`, { exact: true }).locator('.date-filter-control')
     await expect(controls).toHaveCount(2)
-    for (const control of await controls.all()) {
-      const display = await control.locator('.date-filter-hint').boundingBox(), field = await control.boundingBox()
+    const bounds = await controls.evaluateAll(fields => fields.map(field => ({
+      field: field.getBoundingClientRect().toJSON(),
+      display: field.querySelector('.date-filter-hint').getBoundingClientRect().toJSON(),
+    })))
+    expect(bounds).toHaveLength(2)
+    for (const { display, field } of bounds) {
       expect(display.width).toBeGreaterThan(0)
       expect(display.height).toBeGreaterThan(0)
       expect(display.x).toBeGreaterThanOrEqual(field.x)
@@ -334,11 +338,22 @@ test('M4 client session date ranges and trainer assigned-client pagination survi
     await expect(list).toContainText(`${title === 'Session History' ? '05/08' : '16/10'}/2026`)
     await list.getByRole('button', { name: 'View', exact: true }).first().click()
     await expect(page.getByRole('heading', { name: 'Session Overview' })).toBeVisible()
-    for (const label of ['View Client', 'View Trainer']) {
-      const view = page.getByRole('button', { name: label, exact: true })
-      await expect(view).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect(view).toHaveCSS('color', 'rgb(211, 215, 224)')
-    }
+    const profiles = page.getByRole('button', { name: /^View (Client|Trainer)$/ })
+    const profileStyles = await profiles.evaluateAll(buttons => buttons.map(button => {
+      const chevron = getComputedStyle(button.querySelector('.record-link'))
+      return {
+        name: button.getAttribute('aria-label'),
+        label: button.querySelector('.session-fact-label').textContent,
+        fullRow: button.classList.contains('session-overview-item'),
+        background: getComputedStyle(button).backgroundColor,
+        chevronBackground: chevron.backgroundColor,
+        chevronColor: chevron.color,
+      }
+    }))
+    expect(profileStyles).toEqual(['Client', 'Trainer'].map(label => ({
+      name: `View ${label}`, label, fullRow: true,
+      background: 'rgba(0, 0, 0, 0)', chevronBackground: 'rgba(0, 0, 0, 0)', chevronColor: 'rgb(211, 215, 224)',
+    })))
     await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(list.locator('article')).toHaveCount(2)
     await page.reload()
