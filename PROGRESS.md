@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 22 December 2026, 08:28 SGT*
+*Last updated · 22 December 2026, 08:32 SGT*
 
 ## Current work
 
@@ -8,7 +8,7 @@ Branch `fix/phone-session-layout` starts at `bff49941`. The [phone session layou
 
 UAT-089 remains open. The installed iPad app rotated and showed the portrait prompt during physical testing. The branch corrects the iPad manifest to request landscape. Safari lacks support for the orientation settings described in [technical behavior](docs/code-owners/technical-behavior.md). A passing prompt test only confirms draft protection. The requirement to keep the display fixed remains unmet. [App diagnostics](docs/runbook.md#installed-app-return-diagnostics) now records the selected manifest variant, detected orientation and outcomes of native requests during opt-in recording.
 
-The focused checks pass with the updated schedule and package message assertions. Check the full GitHub CI results for this branch before merge. Deployment and installed-device verification remain pending. See [local evidence](docs/journey.md#messages-and-ipad-installation).
+The focused checks pass with the updated schedule and package message assertions. Check the full GitHub CI results on [PR #252](https://github.com/LimYouSheng/FitfinityReact/pull/252) after the development dependency audit fix before merge. Deployment and installed-device verification remain pending. See [local evidence](docs/journey.md#messages-and-ipad-installation).
 
 The developer API is serving version 31 from [PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250). [Protected recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50804643444) completed after [PR #251](https://github.com/LimYouSheng/FitfinityReact/pull/251), with verified health and cleanup. See the [recovery evidence](docs/journey.md#developer-capacity-recovery-after-pr-250). The six post-release checks below remain open.
 

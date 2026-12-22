@@ -1,6 +1,6 @@
 # Fitfinity versions
 
-*Documentation review · 18 December 2026, 15:09 SGT*
+*Documentation review · 22 December 2026, 08:32 SGT*
 
 Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
@@ -181,11 +181,11 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `@babel/code-frame` | `7.29.7` | development | `node_modules/@babel/code-frame` |
 | `@babel/compat-data` | `7.29.7` | development | `node_modules/@babel/compat-data` |
 | `@babel/core` | `7.29.7` | development | `node_modules/@babel/core` |
-| `semver` | `6.3.1` | development | `node_modules/@babel/core/node_modules/semver` |
+| `semver` | `6.3.2` | development | `node_modules/@babel/core/node_modules/semver` |
 | `@babel/generator` | `7.29.8` | development | `node_modules/@babel/generator` |
 | `@babel/helper-compilation-targets` | `7.29.7` | development | `node_modules/@babel/helper-compilation-targets` |
 | `lru-cache` | `5.1.1` | development | `node_modules/@babel/helper-compilation-targets/node_modules/lru-cache` |
-| `semver` | `6.3.1` | development | `node_modules/@babel/helper-compilation-targets/node_modules/semver` |
+| `semver` | `6.3.2` | development | `node_modules/@babel/helper-compilation-targets/node_modules/semver` |
 | `@babel/helper-globals` | `7.29.7` | development | `node_modules/@babel/helper-globals` |
 | `@babel/helper-module-imports` | `7.29.7` | development | `node_modules/@babel/helper-module-imports` |
 | `@babel/helper-module-transforms` | `7.29.7` | development | `node_modules/@babel/helper-module-transforms` |
@@ -306,7 +306,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `detect-libc` | `2.1.2` | development | `node_modules/detect-libc` |
 | `dom-accessibility-api` | `0.5.16` | development | `node_modules/dom-accessibility-api` |
 | `electron-to-chromium` | `1.5.439` | development | `node_modules/electron-to-chromium` |
-| `entities` | `8.0.0` | development | `node_modules/entities` |
+| `entities` | `9.0.0` | development | `node_modules/entities` |
 | `es-module-lexer` | `2.3.2` | development | `node_modules/es-module-lexer` |
 | `escalade` | `3.2.0` | development | `node_modules/escalade` |
 | `escape-string-regexp` | `4.0.0` | development | `node_modules/escape-string-regexp` |
@@ -383,7 +383,7 @@ Every non-root `packages` entry in [package-lock.json](../package-lock.json) is 
 | `optionator` | `0.9.4` | development | `node_modules/optionator` |
 | `p-limit` | `3.1.0` | development | `node_modules/p-limit` |
 | `p-locate` | `5.0.0` | development | `node_modules/p-locate` |
-| `parse5` | `8.0.1` | development | `node_modules/parse5` |
+| `parse5` | `8.1.1` | development | `node_modules/parse5` |
 | `path-exists` | `4.0.0` | development | `node_modules/path-exists` |
 | `path-key` | `3.1.1` | development | `node_modules/path-key` |
 | `pathe` | `2.0.3` | development | `node_modules/pathe` |
@@ -470,7 +470,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | Input | SHA256 |
 | --- | --- |
 | [package.json](../package.json) | `594571bad23d969955c290416a7366b7dfb8092e40b7ea2d3dd72d67aaa86533` |
-| [package-lock.json](../package-lock.json) | `a394e777a57c2d70864578c4d9da61d4cb31431ab2d7a0c229314d0d3f7af5d8` |
+| [package-lock.json](../package-lock.json) | `77129b096720a903ac090eaf698780ff0a130b7d6b6919ee9c56e429b3abfb60` |
 | [.nvmrc](../.nvmrc) | `68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53` |
 | [.github/dependabot.yml](../.github/dependabot.yml) | `9d19275b4b5adc5b7c27af967b5c90299d983cd82799a04a638f1bf0e4024377` |
 | [backend/app/main.py](../backend/app/main.py) | `8115b4aeb8f2928ce8207e747b0231702ab4b5b34e63e419a90ad891725005e4` |

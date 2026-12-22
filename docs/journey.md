@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 08:28 SGT*
+*Last updated · 22 December 2026, 08:32 SGT*
+
+## PR 252 development dependency audit
+
+*22 December 2026 · Local verification*
+
+The [first quality job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50935460547/job/157238161224) failed the high-severity npm audit before lint. An isolated audit of the original lock reproduced one high finding in [parse5](https://github.com/advisories/GHSA-wp8c-jm64-5g84) and one moderate finding in [semver](https://github.com/advisories/GHSA-rfgr-cjwv-66j6). Updated only the development paths used by jsdom and Babel. The parser requires entities 9. The direct semver 7 dependency and production tree stay unchanged. A clean install, audit including development dependencies, dependency inventory, lint and 231 focused tests passed. The audit returned zero findings.
 
 ## Phone layout and Messages verification
 
