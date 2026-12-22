@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 11:01 SGT*
+*Last updated · 22 December 2026, 14:41 SGT*
+
+## OneFitfinity device notification wording
+
+*22 December 2026*
+
+[PR #252](https://github.com/LimYouSheng/FitfinityReact/pull/252) merged as `263e343c`. The [main CI rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50969789557) passed on the same revision after a one-millisecond difference in the exercise library check. The [developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50981536624) resumed and verified health and coordinator cleanup.
+
+The developer app title, install manifests and both Cognito templates used OneFitfinity. The service worker displayed the API text unchanged. Nine [device alerts](code-owners/notifications.md#device-alerts) still used the short name, including three that could reach the Owner when a Trainer creates a client, a renewal needs follow-up or an email initiated by the Owner fails.
+
+The new branding check caught the old permission alert before the correction. All 91 focused backend tests passed after the change. The checks cover all 35 push events and 12 email templates. Event titles, recipients and triggers are unchanged. The API correction still needs release and verification on a subscribed device. The role check does not establish the live database settings.
 
 ## First offline frame
 

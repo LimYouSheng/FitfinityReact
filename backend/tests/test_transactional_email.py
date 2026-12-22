@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from app.email_delivery import dispatch_one, enqueue
 from app.email_dispatch import signing_key, verify_request
 from app.email_provider import DeliveryFailure, SesEmail
-from app.email_templates import render
+from app.email_templates import html_body, render
 from app.models.email_delivery import EmailDelivery
 
 WELCOME_TERMS = {
@@ -170,6 +170,32 @@ def test_plain_templates_exclude_private_fields_and_credentials():
     )
     assert "Sessions remaining: 11" in credit.text and "25/02/2027" in credit.text
     assert "Date: 03/12/2026" in credit.text and "Trainer: T" in credit.text
+    sample = {
+        **WELCOME_TERMS,
+        "name": "One",
+        "trainer": "T",
+        "date": "2026-12-03",
+        "time": "12:00 – 13:00",
+        "report": "Progress",
+    }
+    for kind in (
+        "client_welcome",
+        "session_reminder",
+        "session_complete",
+        "session_no_show",
+        "session_correction",
+        "package_added",
+        "package_update",
+        "progress_report",
+        "trainer_termination",
+        "authenticator_reset",
+        "password_changed",
+        "login_email_changed",
+    ):
+        email = render(kind, sample)
+        for copy in (email.subject, email.text, html_body(email)):
+            assert "OneFitfinity" in copy, kind
+            assert "fitfinity" not in copy.replace("OneFitfinity", "").casefold(), kind
     with pytest.raises(ValueError):
         render("unknown", {"name": "One"})
 

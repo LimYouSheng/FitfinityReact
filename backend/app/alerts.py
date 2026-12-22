@@ -12,7 +12,7 @@ EVENTS = {
     "permissions": (
         ("admin", "trainer"),
         "Permissions updated",
-        "Sign in to Fitfinity to review your access.",
+        "Sign in to OneFitfinity to review your access.",
     ),
     "review_admin": (("owner",), "Approval required", "A new request is awaiting your review."),
     "review_trainer": (
@@ -25,9 +25,13 @@ EVENTS = {
     "superseded": (
         TRAINER,
         "Request could not be applied",
-        "Open Fitfinity to review the latest details.",
+        "Open OneFitfinity to review the latest details.",
     ),
-    "assigned": (TRAINER, "New session assigned", "Open Fitfinity to view your updated schedule."),
+    "assigned": (
+        TRAINER,
+        "New session assigned",
+        "Open OneFitfinity to view your updated schedule.",
+    ),
     "removed": (TRAINER, "Session reassigned", "A session has been removed from your schedule."),
     "schedule": (TRAINER, "Schedule updated", "Your upcoming sessions have changed."),
     "package_added": (("owner", "admin"), "Package added", "A Trainer added a package."),
@@ -60,9 +64,9 @@ EVENTS = {
     "client_created": (
         ("owner", "admin"),
         "New client",
-        "A trainer added a client. Open Fitfinity to review.",
+        "A trainer added a client. Open OneFitfinity to review.",
     ),
-    "client": (TRAINER, "New client assigned", "Open Fitfinity to view your new client."),
+    "client": (TRAINER, "New client assigned", "Open OneFitfinity to view your new client."),
     "unassigned": (
         TRAINER,
         "Client reassigned",
@@ -70,12 +74,12 @@ EVENTS = {
     ),
     "deactivated": (TRAINER, "Client deactivated", "Your client assignments have changed."),
     "restored": (TRAINER, "Client restored", "Your client assignments have changed."),
-    "package": (TRAINER, "New package added", "Open Fitfinity to view your updated schedule."),
+    "package": (TRAINER, "New package added", "Open OneFitfinity to view your updated schedule."),
     "package_closed": (TRAINER, "Package deactivated", "Your upcoming sessions have changed."),
-    "renewal": (ALL, "Renewal follow-up", "Open Fitfinity to review a renewal."),
+    "renewal": (ALL, "Renewal follow-up", "Open OneFitfinity to review a renewal."),
     "pay": (TRAINER, "Remuneration approved", "Your remuneration is ready to view."),
-    "rates": (TRAINER, "Session rates updated", "Open Fitfinity to view your new rates."),
-    "email_failed": (ALL, "Email couldn’t be sent", "Open Fitfinity to review the message."),
+    "rates": (TRAINER, "Session rates updated", "Open OneFitfinity to view your new rates."),
+    "email_failed": (ALL, "Email couldn’t be sent", "Open OneFitfinity to review the message."),
     "email_unknown": (ALL, "Delivery couldn’t be confirmed", "Check before sending again."),
 }
 
