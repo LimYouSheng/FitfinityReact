@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 09:55 SGT*
+*Last updated · 22 December 2026, 11:01 SGT*
+
+## First offline frame
+
+*22 December 2026 · PR #252*
+
+The [phone API test](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50949366854/job/157285220221) on `6ff90cb0` retained the exercise draft after an interrupted session read. The session retry and identity check both returned HTTP 200, but the offline indicator remained for the full five-second assertion. The [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50949366674) passed on that revision.
+
+A regression test starts navigation as soon as the offline indicator appears. On the old code the workspace reported the provider’s error back to it after the retry began, invalidating the newer response. The workspace now leaves connection state to the provider. The same test checks the restored indicator, preserved draft, request count and absence of writes. All 109 focused unit tests and 75 API browser cases passed locally. The browser run covered desktop Chromium and WebKit phone and tablet profiles using an isolated database. The original timeouts and browser assertions are unchanged.
 
 ## Oracle branding and video file picker
 

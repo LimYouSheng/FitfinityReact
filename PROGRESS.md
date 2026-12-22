@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 22 December 2026, 09:53 SGT*
+*Last updated · 22 December 2026, 11:01 SGT*
 
 ## Current work
 
@@ -8,7 +8,7 @@ Branch `fix/phone-session-layout` starts at `bff49941`. The [phone session layou
 
 UAT-089 remains open. The installed iPad app rotated and showed the portrait prompt during physical testing. The branch corrects the iPad manifest to request landscape. Safari lacks support for the orientation settings described in [technical behavior](docs/code-owners/technical-behavior.md). A passing prompt test only confirms draft protection. The requirement to keep the display fixed remains unmet. [App diagnostics](docs/runbook.md#installed-app-return-diagnostics) now records the selected manifest variant, detected orientation and outcomes of native requests during opt-in recording.
 
-The [PR #252](https://github.com/LimYouSheng/FitfinityReact/pull/252) follow-up aligns OneFitfinity branding, including the maintenance screen and invitation link labels. Both [Cognito templates](docs/journey.md#developer-cognito-email-update) are installed on the developer pool. Inbox verification remains open. Check the full GitHub CI results on the new head before merge. Deployment, installed-device verification and the [five and ten trainer capacity check](docs/security/security-infrastructure.md#8-availability-and-denial-of-service-limits) remain open. See [local evidence](docs/journey.md#onefitfinity-branding-and-pr-252-regression-checks).
+The [PR #252](https://github.com/LimYouSheng/FitfinityReact/pull/252) follow-up aligns OneFitfinity branding, including the maintenance screen and invitation link labels. Both [Cognito templates](docs/journey.md#developer-cognito-email-update) are installed on the developer pool. Inbox verification remains open. The [reconnection fix](docs/journey.md#first-offline-frame) keeps an immediate navigation retry valid while preserving the current draft. Check the full GitHub CI results on the new head before merge. Deployment, installed-device verification and the [five and ten trainer capacity check](docs/security/security-infrastructure.md#8-availability-and-denial-of-service-limits) remain open. See [local evidence](docs/journey.md#onefitfinity-branding-and-pr-252-regression-checks).
 
 The developer API is serving version 31 from [PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250). [Protected recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50804643444) completed after [PR #251](https://github.com/LimYouSheng/FitfinityReact/pull/251), with verified health and cleanup. See the [recovery evidence](docs/journey.md#developer-capacity-recovery-after-pr-250). The six post-release checks below remain open.
 

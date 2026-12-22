@@ -472,6 +472,8 @@ Strict visual regression is owned by `tests/visual`, `playwright.visual.config.j
 
 ### Navigation recovery scope
 
+The mounted workspace displays the connection state from `PortalDataProvider`. It must never report that same error back to the provider when the indicator renders. Navigation can start a retry on the first offline frame. A newer outage or a change of account still invalidates an older response. See the [first-frame check](../../src/App.admin.test.jsx) and [session draft recovery](../../tests-api/session-refresh.spec.js).
+
 `useAppNavigation.navigate` marks same-route selections with `reselect`; `PortalDataProvider` skips the global read for a healthy same-route selection. Read-failure/offline recovery still permits a refresh. `FailureFeedback` invokes its read recovery only for navigation to the route on which it mounted, avoiding stale outgoing-page reads. `App.directory.test.jsx` and `FailureFeedback.test.jsx` independently reject the old behaviour; `tests/m6-authentication.spec.js` covers retaining a healthy directory search without new reads. This does not change authentication expiry or establish deployed login acceptance.
 
 `email_deployment.configured`, `rollout_arguments` and `verify_review` now validate and freeze optional paired authentication settings as well as email. Authentication-only intent preserves existing email and permissions; absent intent preserves installed lifetime. Cognito is a separate in-place configuration step, not changed by this module. `verify-email.py` covers paired activation, unsafe input rejection, frozen-intent drift and exact rollback.

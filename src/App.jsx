@@ -126,7 +126,7 @@ function PortalUnavailable({ recovery = 'admin' }) {
 }
 
 function PortalWorkspace({ userId, onViewExpired }) {
-  const { snapshot, error, errorCode, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { snapshot, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // Same-account background failures preserve the mounted page and navigation.
   const { clear } = useNotifications()
   const navigation = useAppNavigation(userId, clear, onViewExpired)
@@ -145,7 +145,9 @@ function PortalWorkspace({ userId, onViewExpired }) {
     if (navigation.path !== 'trainers/new' && !trainerCreation?.getSnapshot().form?.submitted) trainerCreation?.reset()
   }, [navigation.path, trainerCreation])
   if (!snapshot) return <PortalUnavailable recovery={navigation.path === 'clients/new' ? 'client' : navigation.path === 'trainers/new' ? 'trainer' : 'admin'} />
-  return <>{error && <FailureFeedback error={{ message: error, code: errorCode }} reading retained />}<StaffPortal navigation={navigation} /></>
+  // The provider already recorded this outage. Reporting it again after render
+  // can invalidate a retry started on the first offline frame.
+  return <StaffPortal navigation={navigation} />
 }
 
 function StaffPortal({ navigation }) {
