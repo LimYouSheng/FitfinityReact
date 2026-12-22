@@ -18,7 +18,7 @@ function ownerOnly(db, actor) {
 function accountNotice(db, owner, user, action) {
   const createdAt = new Date().toISOString()
   for (const recipient of [owner, user].filter(row => row.status !== 'inactive')) {
-    db.messages.push({ id: createUuid(), createdAt, kind: 'admin_account', recipientUserId: recipient.id,
+    db.messages.push({ id: createUuid(), createdAt, kind: 'admin_account', actorId: owner.id, actorName: owner.name, recipientUserId: recipient.id,
       title: `Admin ${action} · ${user.name}`, body: `Updated by ${owner.name}`,
       readBy: recipient === owner ? { [owner.id]: { readAt: createdAt } } : {} })
   }
@@ -71,7 +71,7 @@ export const staffService = {
           ...DANGER_ZONE.filter(([key]) => before.dangerZone[key] !== result.dangerZone[key])
             .map(([key, label]) => `${label} · ${result.dangerZone[key] ? 'Enabled' : 'Disabled'}`),
         ])].join('\n')
-        const base = { kind: 'admin_permissions', createdAt: new Date().toISOString(), readBy: {} }
+        const base = { actorName: owner.name, actorId: owner.id, kind: 'admin_permissions', createdAt: new Date().toISOString(), readBy: {} }
         db.messages ??= []
         db.messages.push(
           { ...base, id: createUuid(), recipientUserId: user.id, title: 'Permissions updated', body: `Your permissions have changed.\n${details}\nUpdated by ${owner.name}` },

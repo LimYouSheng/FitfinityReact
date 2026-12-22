@@ -208,7 +208,7 @@ def notify_attendance(session, principal, booking, method, correction, used, tot
         .where(PackagePurchase.id == booking.purchase_id)
     ).one()
     slot = f"{booking.training_date:%d/%m/%Y} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}"
-    lines = [slot, f"Trainer · {trainer.name}"]
+    lines = [slot, f"Trainer · {trainer.name}", f"Session · {booking.session_number}"]
     if correction:
         lines.append("Late / No-show changed to Completed.")
     common = dict(

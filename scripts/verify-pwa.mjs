@@ -37,6 +37,12 @@ export function verifyPwaBuild(directory, base) {
     assert.deepEqual(variant, { ...manifest, id, name, short_name: name, start_url: id + '#/dashboard' })
     assert.ok(resources.includes(base + roleFile))
   }
+  for (const suffix of ['', '-owner', '-admin', '-trainer']) {
+    const read = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
+    const file = 'manifest' + suffix + '-ipad.webmanifest'
+    assert.deepEqual(read(file), { ...read('manifest' + suffix + '.webmanifest'), orientation: 'landscape' })
+    assert.ok(resources.includes(base + file))
+  }
   const checkAsset = value => {
     const url = new URL(value, `${origin}${base}`)
     assert.equal(url.origin, origin, `Unexpected external build asset: ${value}`)

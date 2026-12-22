@@ -37,6 +37,9 @@ const client = { ...seed.clients[0], name: query.has('long') ? 'Alexandra Cather
 const trainer = seed.trainers.find(row => row.id === client.trainerId) ?? seed.trainers[0]
 const session = seed.sessions.find(row => row.clientId === client.id) ?? seed.sessions[0]
 const message = { id: 'review-message', title: 'Exercise plan saved', body: 'The exercise plan was saved.', createdAt: '2026-09-01T06:27:00Z', kind: 'system', recipientRole: 'owner', readBy: {}, undo: { id: 'review-undo', expired: true, expiresAt: '2026-09-02T06:27:00Z' } }
+const deletion = { ...message, kind: 'package_updated', actorName: 'Jamie Tan', actorId: 'review-admin',
+  title: 'Package sessions deleted · Amanda Lim', body: '3 upcoming sessions deleted.\nDeleted by Jamie Tan',
+  undo: { ...message.undo, kind: 'package_deletion', status: 'expired', count: 3 } }
 const portal = { snapshot: { user, data: seed, policy: mockPolicy, sessionGeneration: 0, capabilities: {} }, services: {} }
 const payData = payFixture()
 const payViews = [{ key: '2026-09', cycle: payCycle('2026-09', payData.settings.remuneration), trainers: cycleTrainers(payData, '2026-09', user, new Date('2026-10-02T10:00:00Z')) }]
@@ -56,7 +59,7 @@ function View() {
   if (state === 'clients') return <ClientsPage user={user} clients={[client]} trainers={seed.trainers} readPage={loading ? hold : undefined} onOpen={noop} onAdd={noop} />
   if (state === 'trainers') return <TrainersPage user={user} trainers={[trainer]} readPage={loading ? hold : undefined} onOpen={noop} onAdd={noop} />
   if (state === 'session') return loading ? <SessionDetailsLoading /> : <SessionDetailsPage user={user} session={session} client={client} trainer={trainer} trainers={seed.trainers} policy={mockPolicy} today="2026-09-02" readOnly />
-  if (state === 'messages') return <MessagesPage sharedUnread unreadCount={loading ? undefined : 1} user={user} messages={[message]} timeZone="Asia/Singapore" readPage={loading ? hold : undefined} onMarkRead={noop} onMarkUnread={noop} />
+  if (state === 'messages') return <MessagesPage sharedUnread unreadCount={loading ? undefined : 1} user={user} messages={[deletion]} timeZone="Asia/Singapore" readPage={loading ? hold : undefined} onMarkRead={noop} onMarkUnread={noop} />
   if (state === 'renewals') return <ResourceReadiness.Provider value={{ inbox: { ready: !loading } }}>
     <MessageInbox embedded user={user} messages={loading ? [] : [message]} timeZone="Asia/Singapore" onMarkRead={noop} onMarkUnread={noop} />
   </ResourceReadiness.Provider>

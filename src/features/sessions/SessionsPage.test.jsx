@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import SessionsPage from './SessionsPage.jsx'
 import { createApiClient } from '../../services/apiClient.js'
@@ -9,7 +9,10 @@ import { directoryId } from '../../test/directory.js'
 import { jsonResponse, sessionInfo, staff } from '../../test/api.js'
 import { businessClock } from '../../app/clock.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 it('reuses exact session pages with their labels and keeps the form scaffold while pending', async () => {
   const fixture = calendarData()
@@ -45,13 +48,25 @@ it('reuses exact session pages with their labels and keeps the form scaffold whi
 it.each(['trainer', 'owner', 'admin'])('shows the right session column and names for %s', role => {
   const { clients, trainers, sessions } = calendarData()
   const user = { ...staff, role, trainerId: role === 'trainer' ? trainers[0].id : undefined }
-  const session = { ...sessions[0], status: 'planned', from: '10:00', to: '11:00' }
+  const layout = Object.assign(new EventTarget(), { matches: false })
+  const match = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => query === '(max-width: 550px)' ? layout : match(query))
+  const session = { ...sessions[0], packageTotal: 12, status: 'planned', from: '10:00', to: '11:00' }
   render(<SessionsPage user={user} clients={clients} trainers={trainers} sessions={[session]} today="2026-10-01" onOpen={vi.fn()} />)
   const clientOnly = role === 'trainer'
   expect(document.querySelector('.session-compact-list .compact-list-head span:nth-child(2)').textContent).toBe(clientOnly ? 'Client' : 'Client / Trainer')
   const cell = document.querySelector('.session-client-cell')
   expect(cell.textContent).toBe(clientOnly ? 'API Client' : 'API ClientTrainer: API Trainer')
   expect(screen.getByLabelText('Search sessions')).toHaveAttribute('placeholder', clientOnly ? 'Search clients' : 'Search client or trainer')
+  act(() => {
+    layout.matches = true
+    layout.dispatchEvent(new Event('change'))
+  })
+  const clock = screen.getByText('10:00–11:00')
+  expect(clock.closest(clientOnly ? '.session-client-cell' : '.session-date-cell')).not.toBeNull()
+  expect(screen.getByText('Session 1/12')).toBeVisible()
+  expect(document.querySelector('.session-day')).toHaveTextContent('Tue, 13/10/2026')
+  expect(screen.queryAllByText('Trainer: API Trainer')).toHaveLength(clientOnly ? 0 : 1)
 })
 
 it.each(['owner', 'trainer', 'admin'])('keeps onboarding badges off the session list for %s', role => {

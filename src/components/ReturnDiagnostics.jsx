@@ -16,8 +16,8 @@ export function ReturnDiagnosticsDialog({ onClose }) {
   const refresh = () => { setReport(readReturnDiagnostics()); setNotice('') }
   const text = JSON.stringify(report, null, 2)
   return <ConfirmDialog open title="App return diagnostics" hideConfirm cancelLabel="Close" onCancel={onClose}>
-      <p>Records page restarts, tab returns, cache counts and loading times locally for 24 hours. No account details or credentials are recorded or uploaded.</p>
-      <p>Start recording, switch to another app and return, then open this panel and copy the report. Different page IDs mean the page restarted.</p>
+      <p>Records restarts, app returns, cache counts, load times and rotation on this device for 24 hours. No account details or credentials are recorded or uploaded.</p>
+      <p>Start recording, then rotate your device or switch apps and return. Reopen this panel and copy the report. A new page ID means the page restarted.</p>
       <div className="inline-actions">
         <button data-action-size="creation" className="secondary-button" onClick={() => { const saved = enableReturnDiagnostics(); refresh(); if (!saved) setNotice('Browser storage is unavailable. Recording could not start.') }}>Start recording</button>
         <button data-action-size="creation" className="secondary-button" onClick={refresh}>Refresh report</button>

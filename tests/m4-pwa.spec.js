@@ -96,7 +96,13 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       const keys = await cacheKeys(page, release.cache)
       expect(keys).toContain(release.base)
       await expect(page).toHaveTitle('Fitfinity Owner')
-      await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', release.base + 'manifest-owner.webmanifest')
+      const ipad = test.info().project.name === 'tablet'
+      const file = release.base + (ipad ? 'manifest-owner-ipad.webmanifest' : 'manifest-owner.webmanifest')
+      await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', file)
+      expect(keys).toContain(file)
+      expect(await page.evaluate(async url => (await fetch(url)).json(), file)).toMatchObject({
+        orientation: ipad ? 'landscape' : 'portrait', name: 'Fitfinity Owner', id: './?install=owner',
+      })
       for (const role of ['owner', 'admin', 'trainer']) {
         expect(keys).toContain(release.base + 'manifest-' + role + '.webmanifest')
       }

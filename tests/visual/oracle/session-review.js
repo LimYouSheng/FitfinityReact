@@ -2,6 +2,35 @@ import { expect } from '@playwright/test'
 
 const longName = 'Alexandra Elizabeth Tan Wei Ling'
 
+export async function checkPhoneSessionStatus(page) {
+  const panel = page.locator('.session-overview-panel')
+  const pills = panel.locator('.status-badge')
+  const planned = await pills.evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
+  expect(planned[0]).toBe(planned[1])
+  expect(planned[2]).toBeGreaterThan(planned[1])
+  const pending = await pills.last().innerText()
+  await page.evaluate(() => { location.hash = '/sessions/s2' })
+  await expect(pills).toHaveText(['Not planned', 'Not acknowledged', pending])
+  for (const width of [320, 384, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    const [first, second, third] = await pills.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))
+    expect(second.x).toBe(first.x)
+    expect(third.x).toBe(first.x)
+    expect(first.height).toBe(second.height)
+    expect(second.height).toBe(third.height)
+    expect(second.top - first.bottom).toBe(6)
+    expect(third.top - second.bottom).toBe(second.top - first.bottom)
+    const actions = panel.locator('.session-share-postpone button')
+    await expect(actions).toHaveCount(2)
+    for (const button of await actions.all()) {
+      const box = await button.boundingBox()
+      expect(box.y).toBe(first.top)
+      expect(box.x).toBeGreaterThan(Math.max(first.right, second.right))
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+    }
+  }
+}
+
 async function reviewBooking({ id, page, data, session, open, tab, click, time }) {
   await time('13:00')
   const client = data.clients.find(row => row.id === session.clientId)
@@ -45,6 +74,7 @@ async function reviewBooking({ id, page, data, session, open, tab, click, time }
     }
     return
   }
+  Object.assign(data.sessions.find(item => item.id === 's2'), { status: 'not_planned', exercisePlan: [] })
   await open('sessions/s1')
   const panel = page.locator('.session-overview-panel')
   const badge = panel.locator('.status-badge').filter({ hasText: /pending/i })
@@ -84,7 +114,7 @@ async function reviewUndo({ id, data, session, page, open, tab, click }) {
   await page.evaluate(() => { location.hash = '/messages' })
   await click('Open Package deactivated · ' + client.name)
   const message = page.locator('.message-detail-modal')
-  await expect(message).toContainText('3 upcoming sessions deleted')
+  await expect(message).toContainText(`You deactivated ${client.name}’s package and deleted 3 upcoming sessions.`)
   await expect(message.getByRole('button', { name: 'Mark as Unread', exact: true })).toBeVisible()
   await expect(page.locator('.notification-info')).toHaveCount(0)
   const undo = message.getByRole('button', { name: /^Undo / })

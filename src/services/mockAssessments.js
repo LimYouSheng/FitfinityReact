@@ -45,7 +45,7 @@ function store(context, index, formId, answers, event) {
 function healthNotice(db, { client, staff }, title, management = false) {
   const trainerIds = clientPackages(client).length
     ? clientPackageTrainers(client, db.trainers).map(row => row.id) : [client.trainerId].filter(Boolean)
-  appendSavedEditMessage(db, { management, actor: management || trainerIds.includes(staff.trainerId) ? staff : undefined, trainerIds, clientId: client.id, kind: 'health_update',
+  appendSavedEditMessage(db, { management, actorName: staff.name, actorId: staff.id, actor: management || trainerIds.includes(staff.trainerId) ? staff : undefined, trainerIds, clientId: client.id, kind: 'health_update',
     title: `${title} · ${client.name}`, body: `Updated by ${staff.name}` })
 }
 

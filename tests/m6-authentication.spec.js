@@ -39,9 +39,10 @@ test('completed MFA loads independently of a pending anonymous account read', as
 })
 
 test('real-mode temporary password, MFA enrollment, account reload and cookie logout', async ({ page, context, staffApi }) => {
+  const suffix = test.info().project.name === 'tablet' ? '-ipad.webmanifest' : '.webmanifest'
   await page.goto(staffApi.origin + '/?install=trainer')
   await expect(page).toHaveTitle('Fitfinity Trainer')
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-trainer.webmanifest')
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-trainer' + suffix)
   await expect(page.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'Fitfinity Trainer')
   await passwordSignIn(page)
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
@@ -55,7 +56,7 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await verifyAuthenticator(page)
   await expect(page.getByText('owner@example.test', { exact: true })).toBeVisible()
   await expect(page).toHaveTitle('Fitfinity Owner')
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-owner.webmanifest')
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-owner' + suffix)
   await expect(page.getByText('Reset Demo', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
   expect(await page.evaluate(() => document.cookie)).not.toContain('staff-session')

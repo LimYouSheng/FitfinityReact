@@ -334,7 +334,7 @@ export const sessionService = {
         clientId: session.clientId,
         trainerId: trainer.id,
         recipientTrainerId: trainer.id, title: `Session time updated: ${client?.name ?? session.id}`,
-        body: `${trainer.name} updated the session directly from ${isOpenSession(previous) ? 'Date/time not set' : `${previous.date} ${previous.from}–${previous.to}`} to ${next.date} ${next.from}–${next.to}.`,
+        body: `${slotText(previous)} → ${slotText(next)}\nUpdated by ${trainer.name}`,
         kind: 'session_time_update',
         readBy: {},
       })
@@ -592,6 +592,7 @@ export const sessionService = {
         : input.method === 'signature' ? ['session_completed', 'Session completed'] : ['session_no_show', 'Late / No-show']
       const trainer = db.trainers.find(row => row.id === session.trainerId)
       const lines = [`${formatDate(session.date)} · ${session.from}–${session.to}`, `Trainer · ${trainer.name}`]
+      if (session.sessionNumber) lines.push(`Session · ${session.sessionNumber}`)
       if (correcting) lines.push('Late / No-show changed to Completed.')
       appendSavedEditMessage(db, {
         kind, title: `${title} · ${client.name}`, body: lines.join('\n'), actorName: recordedBy.name,

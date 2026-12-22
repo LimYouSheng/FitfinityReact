@@ -1,10 +1,16 @@
 # Fitfinity current progress and handover
 
-*Last updated · 21 December 2026, 20:39 SGT*
+*Last updated · 22 December 2026, 08:28 SGT*
 
 ## Current work
 
-[PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250) merged as `3b3b97c5`. Main verification passed. The developer [release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50793461295) installed the new frontend and API version 31 with unchanged schema `20261221_0072`. Treat the API as paused until recovery verifies positive capacity, public health, finalization and cleanup. See the [recovery evidence](docs/journey.md#developer-capacity-recovery-after-pr-250) and [operator steps](docs/deployment/workflows/manual.md#restore-an-available-capacity-change). Check the six post-release items below after recovery.
+Branch `fix/phone-session-layout` starts at `bff49941`. The [phone session layout](docs/business-rules.md#product-requirements) and [plain-English Messages](docs/code-owners/notifications.md#inbox-wording) are implemented locally. The inbox and detail share reader-specific wording in both the demo and connected app. New attendance receipts include the session number at sign-off. Existing receipts keep the recorded facts. No database backfill, recipient changes or provider setup are needed for this presentation change.
+
+UAT-089 remains open. The installed iPad app rotated and showed the portrait prompt during physical testing. The branch corrects the iPad manifest to request landscape. Safari lacks support for the orientation settings described in [technical behavior](docs/code-owners/technical-behavior.md). A passing prompt test only confirms draft protection. The requirement to keep the display fixed remains unmet. [App diagnostics](docs/runbook.md#installed-app-return-diagnostics) now records the selected manifest variant, detected orientation and outcomes of native requests during opt-in recording.
+
+The focused checks pass with the updated schedule and package message assertions. Check the full GitHub CI results for this branch before merge. Deployment and installed-device verification remain pending. See [local evidence](docs/journey.md#messages-and-ipad-installation).
+
+The developer API is serving version 31 from [PR #250](https://github.com/LimYouSheng/FitfinityReact/pull/250). [Protected recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50804643444) completed after [PR #251](https://github.com/LimYouSheng/FitfinityReact/pull/251), with verified health and cleanup. See the [recovery evidence](docs/journey.md#developer-capacity-recovery-after-pr-250). The six post-release checks below remain open.
 
 ### Release verification
 
@@ -39,7 +45,7 @@ Reconcile the [first-install scripts and GitHub credentials](docs/deployment/mas
 
 ### Interaction and permission work
 
-1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch does not change orientation handling. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Check allowed and blocked Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
+1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. This branch changes the iPad installation request only. The installed phone currently remains interactive if the portrait request fails. On the installed iPad check for the blocking portrait prompt. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Check allowed and blocked Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
 2. Track device delivery and sharing in the [six release checks](#outstanding-after-the-next-developer-deployment). Verify the five-minute provider window without replaying inbox history.
 3. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 

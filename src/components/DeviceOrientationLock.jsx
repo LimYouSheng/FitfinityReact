@@ -1,4 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
+import { isIPad } from '../app/installPrompt.js'
+import { observeRotation } from '../app/returnDiagnostics.js'
 import ModalPortal from './ModalPortal.jsx'
 
 // A keyboard or a narrow Split View changes the viewport without rotating the iPad.
@@ -14,16 +16,28 @@ export default function DeviceOrientationLock() {
     const touchDevice = window.matchMedia('(pointer: coarse)').matches ||
       (navigator.maxTouchPoints > 0 && (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel'))
     if (!touchDevice) return
-    const tablet = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 0)
+    const tablet = isIPad()
     const required = tablet ? 'landscape' : 'portrait'
     const orientation = window.screen.orientation
     const standalone = window.matchMedia('(display-mode: standalone)')
+    const isInstalled = () => standalone.matches || navigator.standalone === true
+    const report = observeRotation(() => ({
+      target: required, installed: isInstalled(),
+      actual: isPortrait(orientation) ? 'portrait' : 'landscape',
+      lock: typeof orientation?.lock === 'function' ? 'available' : 'unsupported',
+    }))
     const update = (requestLock = true) => {
-      const installed = standalone.matches || navigator.standalone === true
+      const installed = isInstalled()
+      report.changed()
       setRotate(installed && tablet && isPortrait(orientation))
       if (!installed || !requestLock || typeof orientation?.lock !== 'function' || document.hidden) return
-      try { Promise.resolve(orientation.lock(required)).catch(() => {}) }
-      catch { /* The installed iPad prompt also works without a native lock. */ }
+      const finish = report.request()
+      try {
+        Promise.resolve(orientation.lock(required)).then(
+          () => finish?.('resolved'),
+          error => finish?.('rejected', error),
+        )
+      } catch (error) { finish?.('rejected', error) }
     }
     const refresh = () => update()
     const changed = () => update(!orientation?.type?.startsWith(required))
@@ -39,6 +53,7 @@ export default function DeviceOrientationLock() {
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     return () => {
+      report.disconnect()
       orientation?.removeEventListener?.('change', changed)
       window.removeEventListener('orientationchange', changed)
       window.removeEventListener('resize', resized)

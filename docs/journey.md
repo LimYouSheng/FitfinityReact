@@ -1,6 +1,40 @@
 # Fitfinity complete journey
 
-*Last updated · 21 December 2026, 20:39 SGT*
+*Last updated · 22 December 2026, 08:28 SGT*
+
+## Phone layout and Messages verification
+
+*22 December 2026 · Before publication*
+
+The final local recheck passed 231 frontend cases, five phone and four tablet browser cases, six light and dark phone Oracle cases and 22 code health checks. The phone cases checked the status pills and actions at 320, 384, 390 and 430 pixels. All three builds passed service worker checks. The unit inventory now contains 2,146 cases in 204 files. All 94 changed reference images had subsequent successful comparisons. Full application and visual execution belongs to the GitHub run for this revision.
+
+## Rotation diagnostics
+
+*22 December 2026 · Local verification*
+
+Three new tests reproduced the missing rotation evidence. The existing opt-in report now records rotation and native lock results. All 39 focused component and diagnostics tests passed. The three account visual checks passed after review of the new instructions. The iPad case verifies the signed-in role variant and the copied rotation history. The built app also passed start, read and clear in WebKit with an iPad browser profile. That browser exposed no lock method. Physical Home Screen testing is still required for UAT-089.
+
+## Messages and iPad installation
+
+*22 December 2026 · Local review*
+
+The signed-in inbox previously displayed the subject alone. A purchase test failed on the missing sentence before the change. The demo and live UI now render a sentence using the projected recipient copy. The actor and assigned Trainer are separate. The first implementation dropped the timestamp on a legacy reassignment receipt. The regression now verifies the original private wording and absence of client links. Attendance records capture the session number when the booking is signed. Existing messages are unchanged in storage. The updated visual examples cover both a package addition and an attendance correction. An expired Undo in the loading fixture now uses a package session deletion.
+
+An installed iPad showed the blocking prompt in portrait. The previous common install manifest requested portrait while the runtime requested landscape. The default and three role-specific iPad manifests now request landscape. The app keeps the prompt because a browser may decline the native lock. Verify the actual iPad with system rotation enabled after deployment.
+
+Local checks covered 307 frontend tests, 31 isolated PostgreSQL cases and 21 Chromium and WebKit browser cases. All three app builds passed the service-worker and manifest checks. The browser cases exercise root and subdirectory offline shells and Trainer-to-Owner installation metadata during sign-in. They cannot confirm the physical display lock or live alert delivery.
+
+The 54 dark and 24 light inbox Oracle cases passed after review, alongside nine regression cases covering loading and loaded messages. The unit inventory now requires 2,143 cases in 204 files. Discovery confirmed those totals. The 235 quality-checker tests, lint, code health, Python lint and formatting, API-reference checks and whitespace checks passed. These were focused local checks. Full GitHub CI and installed-device verification are pending.
+
+The weekly schedule test and the shared package deactivation helper failed because they still expected the full subject as visible text. Both now check the accessible subject, visible heading and exact sentence. All four affected scenarios passed on desktop, phone and tablet emulation. Another 18 desktop checks passed across inbox navigation, renewal reminders, booking receipts, role restrictions and interrupted reads. Discovery found 1,731 backend tests, 1,194 simulator cases, 498 API browser cases, three master journeys and 1,482 visual comparisons. The Oracle reference list matched both themes on all three devices.
+
+## Phone session layout
+
+*22 December 2026 · Local review*
+
+The phone Sessions list now aligns time and package progress on the right. Management sees the trainer and a full-width client name. Trainers see a shorter row. The previous Not planned overview put 5 px between the first two badges and 12 px before the third. The phone checks reproduce this difference, then check 6 px gaps and the top of both action buttons for client, trainer and combined onboarding states. The Planned reference remains unchanged. The list references cover both roles, long names and both themes.
+
+Local verification covered 38 units, 33 browser cases and 51 visual cases. The untouched base reproduced neither of the wider-screen time rendering differences. Retaining the original time text nodes restored those exact comparisons. The API fixture used an older bundle and one local tablet navigation received HTTP 404 during a rebuild. Both passed with stable rebuilt assets. A second tablet scheduling case passed alone in 15.3 seconds under the original 30-second limit. Local WebKit used the workspace graphics library after direct load and browser checks because the system library inventory omitted it. No CI settings changed.
 
 ## Developer capacity recovery after PR #250
 
@@ -9,6 +43,8 @@
 [Coordinator 50793461295](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50793461295) reached `resume-inspect` with an available capacity change. An S3 HeadObject command hit its 60-second local process deadline. Lambda capacity was still zero against a prior value of 10. The public index matched the release, while live and ready returned HTTP 500. The database schema was current and the snapshot was available.
 
 [Recovery 50801526723](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50801526723) stopped before any provider stage. The 397,374,392-byte archive contained two copies of the build workspace. The original run remains the recovery input. Offline replay reproduced the original rejection and verified the corrected reader against all 46 frontend files, the saved manifest and the public index. Recheck the private journal, change set and live state through the protected recovery workflow.
+
+[PR #251](https://github.com/LimYouSheng/FitfinityReact/pull/251) merged as `bff49941`. On 21 December at 21:22 SGT, [recovery 50804643444](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50804643444) verified version 31, restored capacity of 10 and healthy public endpoints. The receipt recorded unchanged schema `20261221_0072`. Maintenance finalized and the temporary schema observer reached DELETE_COMPLETE. The effective interruption was about 84 minutes.
 
 ## Progress report screenshot readiness
 

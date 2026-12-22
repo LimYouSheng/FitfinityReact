@@ -39,7 +39,7 @@ export const remunerationService = {
       const sessions = approved.reduce((sum, row) => sum + row.sessions, 0)
       db.messages.push({
         id: `remuneration-batch-${cycle}-${approved[0].trainerId}`, recipientRole: 'owner',
-        remunerationCycle: cycle, kind: 'remuneration_batch', title: 'Remuneration approved',
+        actorName: manager.name, actorId: manager.id, remunerationCycle: cycle, kind: 'remuneration_batch', title: 'Remuneration approved',
         body: approvalText(approved[0].cycle, sessions, manager, approved.length),
         status: 'approved', createdAt: approved[0].approvedAt, readBy: { [manager.id]: { readAt: approved[0].approvedAt } },
       })
@@ -67,7 +67,7 @@ function saveApproval(db, cycle, trainerId, revision, manager, batch = false) {
   const approvedAt = new Date().toISOString()
   const record = { ...draft, status: 'Approved', approvedAt, approvedBy: manager.id }
   db.remunerationApprovals = [...(db.remunerationApprovals ?? []), record]
-  const base = { trainerId, remunerationCycle: cycle, title: 'Remuneration approved',
+  const base = { actorId: manager.id, actorName: manager.name, trainerId, remunerationCycle: cycle, title: 'Remuneration approved',
     body: approvalText(draft.cycle, draft.sessions, manager),
     kind: 'remuneration_approval', status: 'approved', createdAt: approvedAt, readBy: {} }
   if (!batch) db.messages.push({ ...base, id: `remuneration-approved-${cycle}-${trainerId}-owner`, title: `Remuneration approved · ${draft.trainerName}`, recipientRole: 'owner', readBy: { [manager.id]: { readAt: approvedAt } } })

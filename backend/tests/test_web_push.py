@@ -534,6 +534,7 @@ def test_attendance_notifies_management_once(
             notice = session.get(Message, sent[index]["id"])
             assert notice.session_id == identity and notice.kind == event
             assert notice.title.startswith(title + " · ")
+            assert "Session · 1" in notice.body.splitlines()
             assert notice.actor_id == actor.user_id
             assert session.scalar(select(Message).where(scope(actor), Message.id == notice.id))
             other = Principal(uuid4(), "Unassigned", "trainer", uuid4())

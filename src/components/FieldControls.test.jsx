@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import SelectField from './SelectField.jsx'
 import Field from './OnboardingField.jsx'
 import DateField from './DateField.jsx'
+import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics } from '../app/returnDiagnostics.js'
 import DeviceOrientationLock from './DeviceOrientationLock.jsx'
 import SuggestionField from './SuggestionField.jsx'
 import AppShell from './AppShell.jsx'
@@ -33,7 +34,7 @@ function EditingShell({ children, modal = false, onOutside = () => {} }) {
 
 const renderFields = (children, props) => render(<ActionConfirmationProvider><EditGuardProvider><EditingShell {...props}>{children}</EditingShell></EditGuardProvider></ActionConfirmationProvider>)
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); clearReturnDiagnostics(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 it('opens the app option menu, cancels the native picker, chooses with pointer/keyboard and closes outside', async () => {
   function Form({ initial = 'one' }) {
@@ -443,4 +444,71 @@ it('lets keyboard users enter bounded search and return to options without openi
   expect(screen.getByRole('dialog', { name: 'Bounded packages' })).toBeInTheDocument()
   fireEvent.keyDown(select, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Bounded packages' })).toBeNull()
+})
+
+function diagnosticIPad(lock) {
+  const orientation = Object.assign(new EventTarget(), { type: 'landscape-primary', lock })
+  vi.stubGlobal('screen', { orientation })
+  vi.stubGlobal('navigator', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5, standalone: true })
+  render(<DeviceOrientationLock />)
+  return orientation
+}
+
+function rotations() {
+  return readReturnDiagnostics().rows.filter(row => row.event === 'orientation').map(row => row.rotation)
+}
+
+it('captures unsupported iPad rotation on opt-in, without logging the account, URL or keyboard resizes', () => {
+  const link = document.createElement('link')
+  link.rel = 'manifest'
+  link.href = '/private/manifest-owner-ipad.webmanifest?private=123'
+  document.head.append(link)
+  try {
+    const orientation = diagnosticIPad()
+    expect(rotations()).toEqual([])
+    enableReturnDiagnostics()
+    expect(rotations()).toEqual([{
+      target: 'landscape', actual: 'landscape', installed: true, manifest: 'ipad-role', lock: 'unsupported',
+    }])
+    act(() => window.dispatchEvent(new Event('resize')))
+    act(() => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
+    expect(rotations().map(row => row.actual)).toEqual(['landscape', 'portrait'])
+    expect(JSON.stringify(readReturnDiagnostics())).not.toMatch(/private|owner|webmanifest/)
+    expect(screen.getByRole('dialog', { name: 'Rotate your iPad' })).toBeVisible()
+    clearReturnDiagnostics()
+    act(() => window.dispatchEvent(new Event('focus')))
+    expect(rotations()).toEqual([])
+  } finally { link.remove() }
+})
+
+it('distinguishes a resolved lock followed by rotation from a rejected lock without changing request counts', async () => {
+  const lock = vi.fn().mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new DOMException('private details', 'NotSupportedError'))
+    .mockImplementationOnce(() => { throw new Error('private details') })
+  enableReturnDiagnostics()
+  const orientation = diagnosticIPad(lock)
+  await act(async () => {})
+  await act(async () => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
+  expect(rotations().map(row => [row.actual, row.lock])).toEqual([
+    ['landscape', 'available'], ['landscape', 'requested'], ['landscape', 'resolved'],
+    ['portrait', 'available'], ['portrait', 'requested'], ['portrait', 'rejected'],
+  ])
+  expect(rotations().at(-1)).toMatchObject({ request: 2, reason: 'NotSupportedError' })
+  act(() => window.dispatchEvent(new Event('focus')))
+  expect(rotations().at(-1)).toMatchObject({ request: 3, lock: 'rejected', reason: 'Other' })
+  expect(lock).toHaveBeenCalledTimes(3)
+  expect(JSON.stringify(readReturnDiagnostics())).not.toContain('private details')
+})
+
+it('ignores a late orientation result after Stop and clear even if a new recording starts', async () => {
+  let resolve
+  const lock = vi.fn(() => new Promise(done => { resolve = done }))
+  enableReturnDiagnostics()
+  diagnosticIPad(lock)
+  expect(rotations().at(-1)).toMatchObject({ lock: 'requested', request: 1 })
+  clearReturnDiagnostics()
+  enableReturnDiagnostics()
+  await act(async () => resolve())
+  expect(lock).toHaveBeenCalledTimes(1)
+  expect(rotations().map(row => row.lock)).toEqual(['available'])
 })

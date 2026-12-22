@@ -88,7 +88,9 @@ test('API completed cover retains acknowledgement history but ends temporary cli
 test('API Open session remains visible without a fabricated date or sequence', async ({ page, staffApi }) => {
   await open(page, staffApi)
   await page.goto(`${staffApi.origin}/#/sessions`)
-  await expect(page.getByText('Date/time not set', { exact: true })).toBeVisible()
+  const phone = page.viewportSize().width <= 550
+  await expect(page.getByText(phone ? 'Date & time not set' : 'Date/time not set', { exact: true })).toBeVisible()
+  if (phone) await expect(page.locator('.open-session-row .session-time')).toHaveText('Open session')
   await page.getByRole('button', { name: /with date\/time not set/ }).click()
   await expect(page.locator('main')).toContainText('Open session')
   await expect(page.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()

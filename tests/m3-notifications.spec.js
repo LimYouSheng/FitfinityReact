@@ -183,7 +183,7 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
   await button(banner(page), 'View message').click()
   const detail = page.getByRole('dialog', { name: 'Client details saved: Amanda Lim' })
   await expect(detail).toBeVisible()
-  await expect(detail).toContainText('Updated by Marcus Tan')
+  await expect(detail).toContainText('Marcus Tan updated Amanda Lim’s phone number.')
   await expect(banner(page)).toHaveCount(0)
   await button(detail, 'Close message').click()
   await expect(detail).toHaveCount(0)
