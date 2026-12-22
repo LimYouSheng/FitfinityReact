@@ -35,6 +35,6 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
   return <AssessmentDialog key={mode} definition={definition} person={displayPerson} record={draft} assessor={viewer.name}
     timeZone={timeZone} saveDisabled={saveDisabled} readOnly={!editing} onSave={save(current?.status === 'filled' ? 'correction' : 'completed')} onEditFilled={!editing && editable && current?.status==='filled' ? ()=>setMode('edit') : undefined} onSaveDraft={editing && current?.status!=='filled' ? save('draft') : undefined}
     fileActions={exchange && services.exportAssessmentPdfs ? locked => <AssessmentPdfExchange
-      person={review.person} definition={definition} services={services} disabled={locked || saveDisabled}
-      onSaved={() => { onClose(); onSaved() }} /> : undefined} guardUncertain actions={actions} onClose={close} />
+      person={review.person} definition={definition} services={services} disabled={locked} verifying={saveDisabled}
+      onSaved={async () => { await onSaved(); onClose() }} /> : undefined} guardUncertain actions={actions} onClose={close} />
 }

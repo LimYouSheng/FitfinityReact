@@ -2,7 +2,7 @@ import useSessionLayout from './useSessionLayout.js'
 import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import { clientPending } from '../../app/clientActivity.js'
 import { trainerPending } from '../../app/status.js'
-import RecordLink from '../../components/RecordLink.jsx'
+import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import { isOpenSession, sessionSequence } from '../../app/sessionRules.js'
@@ -14,6 +14,21 @@ import { hasSessionAcknowledgement } from '../../app/signature.js'
 import { formatDate, weekday } from '../../utils/date.js'
 
 const headerLayout = '(min-width: 820px) and (orientation: landscape), (min-width: 1100px)'
+
+function SessionPerson({ label, editing, open, children }) {
+  const caption = <span className="session-fact-label">{label}</span>
+  if (editing) return <div className="session-overview-item">
+    {caption}
+    <div className="session-overview-value">{children}</div>
+  </div>
+  return <button type="button" className="session-overview-item" aria-label={`View ${label}`} disabled={!open} onClick={open}>
+    {caption}
+    <span className="session-overview-value">
+      {children}
+      <span className="action-icon record-link"><ControlIcon name="next" /></span>
+    </span>
+  </button>
+}
 
 export default function SessionOverview({ scheduleAllowed = true, loading = false, children, session, client, trainer, trainers, purchased, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
@@ -79,29 +94,21 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
 
       {!inHeader && onboarding && <div className="session-onboarding-status">{onboarding}</div>}
       <div className="session-overview-grid">
-        <div className="session-overview-item">
-          <span className="session-fact-label">Client</span>
-          <div className="session-overview-value">
-            <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
-            {!loading && <SessionClientBadge label={sessionClientLabel(client)} />}
-            {activeEditor !== 'details' && <RecordLink aria-label="View Client" disabled={!onOpenClient} onClick={onOpenClient} />}
-          </div>
-        </div>
+        <SessionPerson label="Client" editing={activeEditor === 'details'} open={loading ? undefined : onOpenClient}>
+          <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
+          {!loading && <SessionClientBadge label={sessionClientLabel(client)} />}
+        </SessionPerson>
 
-        <div className="session-overview-item">
-          <span className="session-fact-label">Trainer</span>
-          <div className="session-overview-value">
-            {activeEditor === 'details' ? (
-              <SelectField onOpen={schedule.loadTrainers} aria-label={isOwner ? 'Session trainer' : 'Requested replacement trainer'}
-                disabled={saving || uncertain || (!isOwner && schedule.timeChanged)} value={detailsDraft.trainerId} onChange={updateField('trainerId')}>
-                {!options.some(item => item.id === trainer.id) && <option value={trainer.id}>{trainer.name}</option>}
-                {schedule.loadingTrainers && <option disabled value="">Loading trainers…</option>}
-                {options.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </SelectField>
-            ) : <strong>{loading ? <LoadingIndicator label="Loading trainer…" /> : trainer.name}</strong>}
-            {activeEditor !== 'details' && <RecordLink aria-label="View Trainer" disabled={!onOpenTrainer} onClick={onOpenTrainer} />}
-          </div>
-        </div>
+        <SessionPerson label="Trainer" editing={activeEditor === 'details'} open={loading ? undefined : onOpenTrainer}>
+          {activeEditor === 'details' ? (
+            <SelectField onOpen={schedule.loadTrainers} aria-label={isOwner ? 'Session trainer' : 'Requested replacement trainer'}
+              disabled={saving || uncertain || (!isOwner && schedule.timeChanged)} value={detailsDraft.trainerId} onChange={updateField('trainerId')}>
+              {!options.some(item => item.id === trainer.id) && <option value={trainer.id}>{trainer.name}</option>}
+              {schedule.loadingTrainers && <option disabled value="">Loading trainers…</option>}
+              {options.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </SelectField>
+          ) : <strong>{loading ? <LoadingIndicator label="Loading trainer…" /> : trainer.name}</strong>}
+        </SessionPerson>
 
         <div className="session-overview-item">
           <span className="session-fact-label">Date & time</span>

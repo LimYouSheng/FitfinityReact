@@ -1,16 +1,18 @@
 # Fitfinity current progress and handover
 
-*Last updated · 22 December 2026, 14:41 SGT*
+*Last updated · 22 December 2026, 17:49 SGT*
 
 ## Current work
 
-[PR #252](https://github.com/LimYouSheng/FitfinityReact/pull/252) is live on developer. The [coordinated release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50981536624) verified resume, health and cleanup. Check the [phone session layout](docs/business-rules.md#product-requirements), [plain-English Messages](docs/code-owners/notifications.md#inbox-wording), maintenance screen and [reconnection fix](docs/journey.md#first-offline-frame) on installed devices.
+Branch `fix/session-rows-health-form-refresh` starts at `67cc4223`. The [Session Overview fields and form exchange](docs/journey.md#session-profile-buttons-and-health-form-refresh) are implemented locally. Run GitHub CI on the reviewed branch before merge. Verify native sharing, return from the file picker and the inline import spinner on installed devices after release.
 
-Branch `fix/onefitfinity-delivery-brand` corrects [nine push notifications](docs/journey.md#onefitfinity-device-notification-wording). Release the corrected API and verify OneFitfinity on the Owner’s lock screen before customer handover. Both [Cognito templates](docs/journey.md#developer-cognito-email-update) already use OneFitfinity on developer. Inbox delivery, live push switches, the [five and ten trainer capacity check](docs/security/security-infrastructure.md#8-availability-and-denial-of-service-limits) and the post-release checks below remain open.
+[PR #253](https://github.com/LimYouSheng/FitfinityReact/pull/253) corrected [nine push notifications](docs/journey.md#onefitfinity-device-notification-wording). The [developer workflow](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51007756788) succeeded. Verify OneFitfinity on the Owner’s lock screen before customer handover. Both [Cognito templates](docs/journey.md#developer-cognito-email-update) already use OneFitfinity on developer. Inbox delivery, live push switches, the [five and ten trainer capacity check](docs/security/security-infrastructure.md#8-availability-and-denial-of-service-limits) and the post-release checks below remain open.
 
 UAT-089 remains open. The installed iPad app rotated and showed the portrait prompt during physical testing. The installed app uses the iPad manifest to request landscape. Safari lacks support for the orientation settings described in [technical behavior](docs/code-owners/technical-behavior.md). A passing prompt test only confirms draft protection. The requirement to keep the display fixed remains unmet. [App diagnostics](docs/runbook.md#installed-app-return-diagnostics) now records the selected manifest variant, detected orientation and outcomes of native requests during opt-in recording.
 
 ### Release verification
+
+Check the [phone session layout](docs/business-rules.md#product-requirements), [plain-English Messages](docs/code-owners/notifications.md#inbox-wording), maintenance screen and [reconnection fix](docs/journey.md#first-offline-frame) on installed devices.
 
 - All periods keeps Open first, then unfinished sessions earliest first and closed sessions latest first. The session page and PDF distinguish plans, completions and no-shows. Check the [export rules](docs/api-contract/reporting-and-operations.md#session-export) when testing corrections and saved summaries.
 - The main Clients list omits row badges. Status filters, Assigned Clients and profile indicators remain available.

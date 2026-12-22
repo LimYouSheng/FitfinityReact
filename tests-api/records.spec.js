@@ -51,12 +51,30 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   await expect(toolbar.getByRole('button', { name: 'Imported PDF History' })).toHaveCount(0)
   await expect(toolbar.locator('button svg')).toHaveCount(2)
   await toolbar.scrollIntoViewIfNeeded()
+  // Observe even transient loading frames that a final-state assertion would miss.
+  const health = await page.locator('.health-assessments').evaluateHandle(panel => {
+    const grid = panel.querySelector('.assessment-grid')
+    let shimmer = false
+    const observer = new MutationObserver(() => {
+      if (panel.querySelector('.resource-loading')) shimmer = true
+    })
+    observer.observe(panel, { childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      return { shimmer, sameGrid: grid.isConnected && grid === panel.querySelector('.assessment-grid') }
+    }
+  })
   const { files } = await (await exportResult).json()
   await page.getByRole('button', { name: 'Share All 11 Forms', exact: true }).click()
   expect(files).toHaveLength(11)
   const original = files.find(file => file.filename === '35_Static_Balance_Assessment_Form.pdf')
   const modal = page.getByRole('dialog')
   await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeVisible()
+  // Returning from the system share sheet causes a foreground session check.
+  const verified = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  expect((await verified).ok()).toBe(true)
+  await expect(modal.getByRole('button', { name: 'Download All as ZIP' })).toBeEnabled()
   const close = () => modal.getByRole('button', { name: 'Close dialog', exact: true }).click()
   await close()
   await toolbar.getByRole('button', { name: 'Share All 11 Forms' }).click()
@@ -78,7 +96,10 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   expect(stored.content === original.content).toBe(true)
   // A blank returned form must not create answers or mark this assessment complete.
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
-  await page.getByRole('button', { name: 'Static Balance — Draft', exact: true }).click()
+  const imported = page.getByRole('button', { name: 'Static Balance — Draft', exact: true })
+  await expect(imported).toBeEnabled()
+  expect(await health.evaluate(finish => finish())).toEqual({ shimmer: false, sameGrid: true })
+  await imported.click()
   await dialog.getByRole('button', { name: 'Resume Draft', exact: true }).click()
   await expect(dialog.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })).toHaveValue('')
   await dialog.getByRole('button', { name: 'Save as Draft', exact: true }).click()

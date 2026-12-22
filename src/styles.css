@@ -1067,6 +1067,9 @@ body .auth-card .auth-setup .setup-key{filter:none;appearance:none;border:0;marg
   padding:12px 0;
   border-top:1px solid var(--rule);
 }
+button.session-overview-item{appearance:none;background:transparent;color:inherit;text-align:start;border:0;border-radius:0}
+button.session-overview-item:enabled:hover .record-link{color:var(--blue)}
+button.session-overview-item:disabled .record-link{opacity:.6}
 .session-overview-item:nth-child(-n+2){border-top:0}
 .session-overview-item:nth-last-child(-n+2){padding-bottom:0}
 .session-overview-value{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
@@ -3400,7 +3403,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .record-panel>.list-heading>.filter-toggle{order:2;max-width:34%}
 @container(max-width:305px){.record-panel>.list-heading{column-gap:7px}}
 /* Neutral actions. Keep status indicators and large creation actions distinct. */
-body :where(main, [role=dialog], .modal-card) button:not(.record-create>button,.calendar-date,.calendar-agenda-date,:where(.approval-group h3 button)):not(:has(.status-badge,.message-count,.user-avatar,.calendar-event-status,.avatar)),body .calendar-modes,body .select-field-options,body .exercise-picker-menu{filter:grayscale(1)}
+body :where(main, [role=dialog], .modal-card) button:not(.record-create>button,.calendar-date,.calendar-agenda-date,:where(.approval-group h3 button,.session-overview-item)):not(:has(.status-badge,.message-count,.user-avatar,.calendar-event-status,.avatar)),body .session-overview-item .record-link,body .calendar-modes,body .select-field-options,body .exercise-picker-menu{filter:grayscale(1)}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary,.text-action,.danger-button,.secondary-button,.pencil-button):not(.record-create>button,.calendar-modes button){background:light-dark(#f5f5f5,#242424);color:light-dark(#222,#f0f0f0);border-color:light-dark(#c7cbd2,#505050)}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary):not(.record-create>button):enabled{background:light-dark(#292929,#e4e4e4);color:light-dark(white,#181818);border-color:transparent}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.secondary-button,.text-action,.danger-button,.onboarding-button):disabled:not(.calendar-modes button){background:light-dark(#eee,#1c1c1c);border-color:light-dark(#ccc,#373737);color:light-dark(#666,#989898)}

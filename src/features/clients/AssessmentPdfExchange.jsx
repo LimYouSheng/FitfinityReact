@@ -8,12 +8,15 @@ import { browserReportService, reportShareError } from '../../services/reportSer
 import useAssessmentArchive from './useAssessmentArchive.js'
 import { encodeFormFiles } from '../../utils/formPdfFiles.js'
 
-export default function AssessmentPdfExchange({ person, definition, services, disabled, onSaved, onEditChange, autoPrepare = true }) {
+export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onEditChange, autoPrepare = true }) {
   const input = useRef(null)
   const [state, setState] = useState(null)
   const [action, setAction] = useState(null)
   const busy = action !== null
-  const locked = disabled || busy || Boolean(state)
+  // Returning from a native share sheet rechecks access. Keep the prepared
+  // dialog mounted, but allow no file actions until that check settles.
+  const blocked = disabled || verifying || busy
+  const locked = blocked || Boolean(state)
   const [error, setError] = useState('')
   const live = useRef(true)
   const [recovered, setRecovered] = useState(false)
@@ -30,7 +33,7 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   if (disabled && state?.mode === 'export') setState(null)
   useEffect(() => { onEditChange?.(Boolean(state)); return () => onEditChange?.(false) }, [state, onEditChange])
   const perform = async (name, work) => {
-    if (busy || disabled) return
+    if (blocked) return
     setAction(name)
     setError('')
     try { await work() }
@@ -58,11 +61,13 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   const save = () => perform('save', async () => {
     try {
       await services.importAssessmentPdfs(state.input)
-      if (live.current) { setState(null); onSaved() }
     } catch (failure) {
       if (live.current && !(failure.status >= 400 && failure.status < 500)) setState(value => ({ ...value, uncertain: true }))
       throw failure
     }
+    if (!live.current) return
+    await onSaved()
+    if (live.current) setState(null)
   })
   const close = () => { if (!busy) { setState(null); setError('') } }
   let canShare = false
@@ -87,17 +92,19 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     {state?.mode === 'export' && <ConfirmDialog open title={`Share forms · ${person.name}`} hideConfirm cancelLabel={null} cancelDisabled={busy} onCancel={close}>
       <p>Fill in the PDFs digitally and return them with the original filenames.</p>
       <div className="inline-actions">
-        {canShare && <button data-action-size="assessment" type="button" className="primary-button" disabled={busy} onClick={() => perform('share', async () => {
+        {canShare && <button data-action-size="assessment" type="button" className="primary-button" disabled={blocked} onClick={() => perform('share', async () => {
           try { await navigator.share({ files: state.files }) }
           catch (failure) { if (failure.name !== 'AbortError') throw new Error(reportShareError(failure, 'assessment'), { cause: failure }) }
-        })}>{action === 'share' ? <BusyLabel>Sharing</BusyLabel> : 'Share All 11 PDFs'}</button>}
-        <button data-action-size="assessment" type="button" className="secondary-button" disabled={busy} onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">Download ZIP</button>
+        })}>{action === 'share' ? <BusyLabel>Sharing</BusyLabel> : verifying ? <BusyLabel>Share All 11 PDFs</BusyLabel> : 'Share All 11 PDFs'}</button>}
+        <button data-action-size="assessment" type="button" className="secondary-button" disabled={blocked} onClick={() => browserReportService.download(state.archive)} aria-label="Download All as ZIP">
+          {verifying && !canShare ? <BusyLabel>Download ZIP</BusyLabel> : 'Download ZIP'}
+        </button>
       </div>
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'import' && <ConfirmDialog explicitClose open title={`Import forms · ${person.name}`}
       busyLabel={action === 'save' && 'Saving'} confirmLabel={state.uncertain ? 'Check Original Import' : 'Import'}
-      confirmDisabled={busy || disabled || state.preview?.rows.some(row => row.status === 'blocked')}
+      confirmDisabled={blocked || state.preview?.rows.some(row => row.status === 'blocked')}
       cancelDisabled={busy} onConfirm={save} onCancel={close}>
       {state.uncertain ? <FailureFeedback error="Check the original import before trying again." /> : <>
         <p>Each PDF replaces all answers, including blanks, and saves the form as a draft.</p>
