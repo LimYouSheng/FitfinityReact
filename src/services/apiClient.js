@@ -90,7 +90,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       // Classify boot reads only. A failed write must retain its original recovery rules.
       if (boundedRead && [500, 502, 503, 504].includes(response.status) &&
         !response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
-        throw new ApiError('SERVICE_UNAVAILABLE', 'Fitfinity is temporarily unavailable.', response.status)
+        throw new ApiError('SERVICE_UNAVAILABLE', 'OneFitfinity is temporarily unavailable.', response.status)
       }
       if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new ApiError('API_RESPONSE', 'The staff service returned an unreadable response.')
       result = await response.json()
@@ -122,7 +122,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
         throw new ApiError(code, 'This record is no longer available to you. Reopen the list to check your access.', response.status, requestId)
       }
       if (boundedRead && [500, 502, 503, 504].includes(response.status) && !detail?.code) {
-        throw new ApiError('SERVICE_UNAVAILABLE', 'Fitfinity is temporarily unavailable.', response.status, requestId)
+        throw new ApiError('SERVICE_UNAVAILABLE', 'OneFitfinity is temporarily unavailable.', response.status, requestId)
       }
       if (code === 'SESSION_EXPIRED') clear()
       throw new ApiError(code, message, response.status, requestId)

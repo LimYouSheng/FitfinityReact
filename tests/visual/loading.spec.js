@@ -12,7 +12,7 @@ for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin'
     } else if (state.startsWith('update')) {
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(page.locator('.loading-mark-layers,.resource-loading-bar')).toHaveCount(0)
-      const reload = page.getByRole('button', { name: 'Update ready. Reload Fitfinity' })
+      const reload = page.getByRole('button', { name: 'Update ready. Reload OneFitfinity' })
       await expect(reload).toHaveCount(state === 'update' ? 1 : 0)
       if (state === 'update-progress') await expect(page.getByRole('progressbar')).toHaveAttribute('value', '24')
       if (state === 'update-checking') await expect(page.locator('.saving-spinner')).toBeVisible()

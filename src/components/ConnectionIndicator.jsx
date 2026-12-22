@@ -6,7 +6,7 @@ import BusyLabel from './BusyLabel.jsx'
 
 function UpdateIndicator() {
   const status = useContext(UpdateStatus)
-  if (status === 'ready') return <button type="button" className="app-reload" aria-label="Update ready. Reload Fitfinity"
+  if (status === 'ready') return <button type="button" className="app-reload" aria-label="Update ready. Reload OneFitfinity"
     onClick={() => window.dispatchEvent(new Event(RELOAD_APP))}>
     <ControlIcon name="refresh" />
     <span className="update-copy"><strong>Update ready</strong><span className="update-tap">Tap to reload</span><span className="update-click">Click to reload</span></span>

@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 22 December 2026, 07:37 SGT*
+*Last updated · 22 December 2026, 09:29 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -377,7 +377,7 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 >
 > On iPhone or iPad, open your role link in Safari → Share → Add to Home Screen. Open the app from your Home Screen and sign in.
 >
-> Fitfinity Owner · Fitfinity Admin · Fitfinity Trainer
+> OneFitfinity Owner · OneFitfinity Admin · OneFitfinity Trainer
 >
 > On Android, you can also install the app from Chrome → Install app.
 >

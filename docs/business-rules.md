@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 22 December 2026, 07:37 SGT*
+*Documentation review · 22 December 2026, 09:29 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -15,6 +15,7 @@ Use these rules alongside the numbered requirements below. Confirm the enabled a
 | Authentication and recovery | Persistent sign-in with a maximum 10-year application/Cognito lifetime and password-free app-managed MFA every 24 hours (BR-007). Brief app switching preserves the page, pending verification and valid login; checks run without full loaders. More than30minutes away in the installed app returns Home without signing out. Explicit sign-out, revocation or invalid/expired credentials can end access; connection loss alone cannot. Existing shorter issued sessions require one fresh sign-in after activation. Live policy activation remains pending. |
 | Session completion | For attended sessions require client and assigned Trainer signatures. For late / no-show retain the Trainer signature and reason. A client correction preserves that evidence and consumes no additional credit. See [BR-043](#br-043). |
 | Client email | Email is optional for client creation. Continuing General Details without it warns that no welcome or package-credit updates will be received until email is supplied; historical emails are not sent later. This does not make trainer login email optional. |
+| App name | Use OneFitfinity in the portal, maintenance notices, updates, recording guidance and installation links. Append Owner, Admin or Trainer to the install name for a known role. Use OneFitfinity Staff without a role. Installation names grant no permissions. |
 | Tablet and presentation | Installed Android phones request portrait. The iPad Home Screen app requests landscape in its manifest and at runtime. If iPadOS rotates the display to portrait, keep the draft and block interaction until landscape returns. The app cannot override system rotation settings. Browser tabs and desktop windows support either orientation. Use the same custom dropdowns on phones and iPads, including calendar month/year, without native overlay duplication. The installed PWA name is OneFitfinity Staff. Keep client/trainer name visible after creation step1; display dates as DD/MM/YYYY. |
 | Maintenance presentation | For confirmed maintenance, show a gear with the non-ripple loader and “Maintenance in progress. Please wait—we’ll reconnect automatically.” No Retry button; recover when service returns. Distinguish maintenance from connectivity and authentication failures. |
 | Button/calendar presentation | Use regular button text. Both calendar roles use the same Monday-first monthly grid, top divider and count badges. |

@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 08:32 SGT*
+*Last updated · 22 December 2026, 09:29 SGT*
+
+## OneFitfinity branding and PR 252 regression checks
+
+*22 December 2026 · Local verification*
+
+The [tablet trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50935995481/job/157241695007) showed a click at the previous Save position as the banner finished its exit animation. The test now verifies dismissal and zero reserved height before editing. The [visual artifacts](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50935995380) showed the sentence previews behind open dialogs, the revised message details and the compact phone session placeholder. Review included all 40 failed references and the video fixture header. No thresholds or timeouts changed.
+
+The old manifest failed the OneFitfinity Owner check and eight component tests rejected stale labels. The revised builds passed all three PWA verifiers. Local checks passed 107 frontend tests, 16 offline provisioning tests, 33 Chromium and WebKit browser cases, and 63 strict visual comparisons including the 40 previous failures. The 69 video fixture scenarios also rendered for separate review. No live templates changed.
+
+A local Trainer browser exercise used synthetic responses with read caching and a simulated socket. One scheduled session produced 21 REST calls from signed-out entry through Dashboard, zero additional calls for the prepared session list and detail, and 18 on a full detail reload. The live developer stage had a shared five-per-second target and a burst of ten. The browser exercise measures request counts only. Simultaneous user capacity remains unverified.
 
 ## PR 252 development dependency audit
 

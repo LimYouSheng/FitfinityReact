@@ -30,7 +30,7 @@ export function verifyPwaBuild(directory, base) {
   assert.equal(manifest.name, 'OneFitfinity Staff')
   assert.equal(manifest.short_name, 'OneFitfinity Staff')
   for (const role of ['owner', 'admin', 'trainer']) {
-    const name = 'Fitfinity ' + role[0].toUpperCase() + role.slice(1)
+    const name = 'OneFitfinity ' + role[0].toUpperCase() + role.slice(1)
     const roleFile = 'manifest-' + role + '.webmanifest'
     const variant = JSON.parse(readFileSync(join(root, roleFile), 'utf8'))
     const id = './?install=' + role

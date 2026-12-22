@@ -24,10 +24,10 @@ export function BeforeVerification({ hasWorkspace, children }) {
 }
 
 const notices = {
-  current: 'You’re using the latest version of Fitfinity.',
+  current: 'You’re using the latest version of OneFitfinity.',
   failed: 'Couldn’t finish the update. Please try again later.',
-  windows: 'Close the other Fitfinity windows, then tap Reload.',
-  deferred: 'Finish your current task before reloading Fitfinity.',
+  windows: 'Close the other OneFitfinity windows, then tap Reload.',
+  deferred: 'Finish your current task before reloading OneFitfinity.',
 }
 
 export default function AppUpdateGate({ children, enabled = import.meta.env.PROD, reload = reloadApp }) {
@@ -52,7 +52,7 @@ export default function AppUpdateGate({ children, enabled = import.meta.env.PROD
     return () => controller.abort()
   }, [enabled, reload])
   const updating = status === 'updating'
-  const loader = <main className="account-loading"><LoadingIndicator variant="page" label={updating ? 'Updating Fitfinity' : 'Loading staff portal…'} caption={navigator.onLine === false ? 'Checking your connection…' : undefined} /></main>
+  const loader = <main className="account-loading"><LoadingIndicator variant="page" label={updating ? 'Updating OneFitfinity' : 'Loading staff portal…'} caption={navigator.onLine === false ? 'Checking your connection…' : undefined} /></main>
   if (starting) return loader
   return <UpdateStatus.Provider value={status}>
     <VerificationCheck.Provider value={enabled ? check : null}>{children}</VerificationCheck.Provider>

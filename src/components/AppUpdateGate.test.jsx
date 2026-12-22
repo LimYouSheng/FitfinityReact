@@ -52,7 +52,7 @@ function setup({ edit, waiting = false, firstInstall = false, slow, update } = {
   }
   return { workers, worker, reg, reload, prepare, root, message, install, installed, control }
 }
-const reloadButton = () => screen.getByRole('button', { name: 'Update ready. Reload Fitfinity' })
+const reloadButton = () => screen.getByRole('button', { name: 'Update ready. Reload OneFitfinity' })
 const lockAccount = () => fireEvent(window, new Event('lock-test'))
 const resume = () => fireEvent(document, new Event('visibilitychange'))
 afterEach(() => {
@@ -179,7 +179,7 @@ it.each(['Owner details', 'Session recording'])('preserves %s on an attempted re
   install()
   installed()
   fireEvent.click(reloadButton())
-  expect(screen.getByText('Finish your current task before reloading Fitfinity.')).toBeVisible()
+  expect(screen.getByText('Finish your current task before reloading OneFitfinity.')).toBeVisible()
   expect(worker.postMessage).not.toHaveBeenCalled()
   lockAccount()
   expect(await screen.findByText('Verify account')).toBeVisible()
@@ -237,7 +237,7 @@ it('answers a manual check during an automatic check with one request and an inl
   fireEvent(window, new Event(CHECK_APP_UPDATE))
   expect(screen.getByText('Checking').querySelector('.saving-spinner')).toBeVisible()
   await act(async () => finish())
-  expect(screen.getByText('You’re using the latest version of Fitfinity.')).toBeVisible()
+  expect(screen.getByText('You’re using the latest version of OneFitfinity.')).toBeVisible()
   expect(reg.update).toHaveBeenCalledOnce()
 })
 

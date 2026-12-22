@@ -274,7 +274,7 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
     await button(page, 'Stop').click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   } else {
-    await expect(page.getByRole('alert')).toContainText('cannot record in Fitfinity')
+    await expect(page.getByRole('alert')).toContainText('cannot record in OneFitfinity')
     await field(page, `Attach video for ${exercise}`).setInputFiles('tests/fixtures/tone-one-second.webm')
     await finishPreparation(page)
   }

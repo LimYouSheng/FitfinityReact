@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 22 December 2026, 08:14 SGT*
+*Documentation review · 22 December 2026, 09:29 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -69,7 +69,7 @@ For a second pass, create a Trainer without availability and a client without a 
 | --- | --- | --- | --- | --- |
 | UAT-001 | Open Sign in in a browser. Check Install OneFitfinity under Forgot password? and dismiss the offer or instructions. Check that an installed window hides Install. Sign in. Refresh the page. Sign out, then press Back. Also leave an unsaved Remarks draft, sign into a designated Admin account in another tab, and return to the original tab while navigating. | You see only your permitted information. Private pages do not return after sign-out. The original tab settles on the verified replacement account without remaining on a loading screen; the Owner draft is unavailable to Admin. | | |
 | UAT-002 | Try a wrong password, wrong code and expired code. Then sign in correctly. | Clear errors appear. Correct details let you sign in; another person’s information never appears. | | |
-| UAT-003 | For an approved fresh Owner, check for one “Your OneFitfinity staff account” email with the correct portal, seven-day temporary password, Microsoft Authenticator instructions and Fitfinity Owner link. Use that invitation for initial setup. Keep credentials out of evidence. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
+| UAT-003 | For an approved fresh Owner, check for one “Your OneFitfinity staff account” email with the correct portal, seven-day temporary password, Microsoft Authenticator instructions and OneFitfinity Owner link. Use that invitation for initial setup. Keep credentials out of evidence. Try fewer than 15 characters, a space, then a valid 15–128-character password. | Invalid passwords are rejected. A valid password works. Authenticator setup cannot be skipped. | | |
 | UAT-004 | Change your password: try the wrong current password, mismatched confirmation, then correct details. Sign in again. | Only the valid change succeeds. Your new password works at the next sign-in. | | |
 | UAT-005 | Use Forgot Password for your designated developer account. Read the actual email in your test inbox. Try an invalid/expired code, then the valid code and a new password. | Only valid recovery changes the password. Sign-in shows a single dismissible success banner at the top and no duplicate under the logo. The authenticator is still required. | | |
 | UAT-006 | Open Create Admin and cancel. Repeat using a designated test inbox, save once, then open the actual invitation and complete sign-in. Ask Admin/Trainer to check that they cannot create Admins. | Cancel creates nothing. One Admin account and intended invitation are created. Recipient can complete real sign-in. Other roles cannot create Admins. | | |
@@ -329,8 +329,8 @@ Record the iPad model, iPadOS version, test accounts and deployed revision above
 
 | Check | Expected result | Result / remarks |
 | --- | --- | --- |
-| In Safari, open the staff portal with `?install=owner`, then use Share → Add to Home Screen. Repeat from Safari with `?install=trainer`. Keep Open as Web App on if offered. | Record the suggested names **before** editing. Expect Fitfinity Owner and Fitfinity Trainer and two launchable icons. If a label is wrong, record the failure before trying a manual name. | |
-| Check the Admin link in Safari while signed out. Open the ordinary portal link separately. | The Admin link suggests Fitfinity Admin. The ordinary signed-out link suggests OneFitfinity Staff. No link signs anyone in. | |
+| In Safari, open the staff portal with `?install=owner`, then use Share → Add to Home Screen. Repeat from Safari with `?install=trainer`. Keep Open as Web App on if offered. | Record the suggested names **before** editing. Expect OneFitfinity Owner and OneFitfinity Trainer and two launchable icons. If a label is wrong, record the failure before trying a manual name. | |
+| Check the Admin link in Safari while signed out. Open the ordinary portal link separately. | The Admin link suggests OneFitfinity Admin. The ordinary signed-out link suggests OneFitfinity Staff. No link signs anyone in. | |
 | Open the first icon and sign in as Owner. Open the second and sign in as Trainer. Switch between them, close both and relaunch in reverse order within the session lifetime. | Check the account and avatar every time. The Owner can manage staff. The Trainer sees assigned clients and can sign only assigned sessions. Neither copy inherits the other account's access. | |
 | With device alerts configured, trigger a message private to each test account. Open each notification from the lock screen. | Each alert opens the correct inbox after any required verification. Check for crossed banners, messages or cached records. Mark blocked if alerts are unavailable. | |
 | Sign out of the Trainer copy. Reopen both, then repeat in the other direction after signing back in. | Only the selected copy signs out. If iPadOS shares sessions or combines the icons, record the result and use Safari for one account and an installed copy for the other. | |

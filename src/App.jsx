@@ -120,7 +120,7 @@ function PortalUnavailable({ recovery = 'admin' }) {
       <path d="m5 19 .1-.1"/>
     </svg>
     <h1>{errorCode === 'MAINTENANCE' ? 'Maintenance in progress' : 'Temporarily unavailable'}</h1>
-    <p>{errorCode === 'MAINTENANCE' ? 'We’re updating Fitfinity.' : 'Fitfinity may be undergoing maintenance.'} We’ll reconnect automatically.</p>
+    <p>{errorCode === 'MAINTENANCE' ? 'We’re updating OneFitfinity.' : 'OneFitfinity may be undergoing maintenance.'} We’ll reconnect automatically.</p>
   </section>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
   return <main className={checkingConnection ? 'account-loading' : 'account-entry'}><FailureFeedback error={{ message: error, code: errorCode }} reading retained={checkingConnection} />{checkingConnection && <LoadingIndicator variant="page" label="Checking your connection…" caption="Checking your connection…" />}{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
 }

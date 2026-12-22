@@ -35,7 +35,7 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
     failed(message)
   }
   function interrupt() {
-    fail('Camera interrupted. Nothing was saved. Keep Fitfinity open and record again.')
+    fail('Camera interrupted. Nothing was saved. Keep OneFitfinity open and record again.')
   }
   function hidden() { if (document.hidden) interrupt() }
   function finish() {
@@ -112,7 +112,7 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
   }
   async function connect() {
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder || !canvas.captureStream) {
-      return fail('This browser cannot record in Fitfinity. Use Attach to choose a saved video.')
+      return fail('This browser cannot record in OneFitfinity. Use Attach to choose a saved video.')
     }
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('pagehide', interrupt)
