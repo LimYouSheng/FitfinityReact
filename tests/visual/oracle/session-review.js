@@ -155,6 +155,7 @@ export async function sessionReview(ui) {
   }
   await page.goto('/tests/visual/oracle/portal.html?state=' + id)
   await expect(page.getByRole('heading')).toHaveText(id === 319 ? 'Maintenance in progress' : 'Temporarily unavailable')
-  await expect(page.getByRole('status')).toContainText('reconnect automatically')
+  const notice = id === 319 ? 'We’re updating OneFitfinity.' : 'OneFitfinity may be undergoing maintenance.'
+  await expect(page.getByRole('status')).toContainText(notice + ' We’ll reconnect automatically.')
   await expect(page.locator('.resource-loading, .loading-mark-layers')).toHaveCount(0)
 }

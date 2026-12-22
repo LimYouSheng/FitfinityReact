@@ -1,6 +1,6 @@
 # Transactional email setup
 
-*Documentation review · 22 December 2026, 09:29 SGT*
+*Documentation review · 22 December 2026, 09:53 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
@@ -31,7 +31,9 @@ Cognito sends one shared [invitation template](../../backend/infrastructure/cogn
 
 The [build](../../vite.config.js) generates three manifests from the shared settings with distinct IDs and launch URLs. They share a service worker scope. The [portal](../../src/app/installPrompt.js) updates the manifest, document title and Apple Home Screen title. An installed copy retains its launch label. The operating system controls the final name and storage isolation. Verify [separate iPad installations](../uat/owner.md#two-home-screen-apps-on-one-physical-ipad) before relying on simultaneous logins. Existing icons may retain their original name.
 
-Deploy the portal first, then review the Cognito stack update for the invitation text. Keep the configured sender and staff URL unchanged. Changing this CloudFormation template does not update an existing pool until its reviewed stack update is applied. The 29 November operator receipt verified the live immutable string `custom:staff_id`, admin-only creation, portal link and username/password placeholders with the default sender retained; the later PWA copy is not yet deployed. A subsequent designated trainer attempt reached an enabled `FORCE_CHANGE_PASSWORD` account but reported unconfirmed invitation delivery. CloudTrail subsequently confirmed SUPPRESS succeeded and RESEND failed with InvalidParameterException (“Username should be an email.”): the adapter supplied the internal username. The source repair uses the validated email; it does not resend an existing unknown receipt. Delivery remains unaccepted until a separately controlled recovery, without recreating the account or changing the sender.
+Deploy the portal first, then compare the installed pool with the [two-template candidate](workflows/manual.md#delivery-setup-and-verification). Keep the sender, staff URL, pool and client unchanged. Preserve JSON Unicode escapes when uploading. Inspect the stored change-set template after decoding and compare it with the intended HTML, including punctuation and placeholders. Reject any substitution or unrelated property change. If both live templates match, proceed directly to authorized delivery checks.
+
+For the developer pool, see the [verified installation](../journey.md#developer-cognito-email-update). Confirm delivery separately. When investigating an invitation, distinguish a suppressed account creation from the subsequent send. Cognito requires the validated email for RESEND. Check the original result before authorizing any replacement.
 
 
 ## Events

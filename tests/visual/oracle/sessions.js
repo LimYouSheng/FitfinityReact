@@ -1,3 +1,4 @@
+import { chooseVideo } from '../video-picker.js'
 import { expect } from '@playwright/test'
 import { assertAttendanceReceipt, dismissOwnConfirmation } from '../assert-layout.js'
 import { drawSignature } from '../../drawSignature.js'
@@ -86,7 +87,9 @@ export async function video(ui) {
     }
   }
   if (id === 74 || id === 186) {
-    await field('Attach video for Dumbbell Row').setInputFiles('tests/fixtures/silent-one-second.webm')
+    const file = 'tests/fixtures/silent-one-second.webm'
+    if (id === 74) await chooseVideo(page, file)
+    else await field('Attach video for Dumbbell Row').setInputFiles(file)
     await expect(page.getByText(id === 74 ? /Saving video/ : /Save not done/).first()).toBeVisible()
   }
   if (id === 75 || id === 76) await expect(button('Play video')).toBeVisible()

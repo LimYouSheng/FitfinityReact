@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 09:29 SGT*
+*Last updated · 22 December 2026, 09:55 SGT*
+
+## Oracle branding and video file picker
+
+*22 December 2026 · Local verification*
+
+The [strict comparison](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50945133740) on `4b4056b4` found 72 outdated Oracle references. The previous check covered the video regression fixture but missed the separate Oracle images. Ten video states and two maintenance states displayed the old name in each theme across desktop, iPad and phone. Six Saving captures also had a focus outline when the test attached a file directly. The Oracle and video regression now open the picker using the visible Attach control for this state. Both outage states assert the full OneFitfinity message. All 72 affected comparisons and three video Saving cases reported a pass locally. The [application workflow](https://github.com/LimYouSheng/FitfinityReact/actions/runs/50945133641) passed on the preceding head. The new references require fresh GitHub verification.
+
+## Developer Cognito email update
+
+*22 December 2026 · 09:45 SGT*
+
+The developer Cognito stack applied the staff invitation and verification code templates from `4b4056b4` in place. The first preview replaced Unicode punctuation with question marks. It was discarded without execution. The JSON-escaped change set `onefitfinity-email-4b4056b4-mxy1h1n9-utf8` matched both templates and changed only the two email properties. CloudFormation reported UPDATE_COMPLETE. The live HTML, subjects, role links, code and temporary credential placeholders matched. The existing staff pool, password policy, seven-day invitation validity, authenticator requirement and sender remained in place. No email was sent. Inbox delivery and password recovery still need a controlled check.
 
 ## OneFitfinity branding and PR 252 regression checks
 
