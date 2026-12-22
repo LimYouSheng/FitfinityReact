@@ -1726,7 +1726,19 @@ test('Session Details follows the approved internal section order', async ({ pag
   expect(factLabels).toEqual(['Client', 'Trainer', 'Date & time', 'Package details'])
 
   const clientName = await page.getByText('Amanda Lim', { exact: true }).first().boundingBox()
-  const viewClient = await page.getByRole('button', { name: 'View Client' }).boundingBox()
+  for (const label of ['Client', 'Trainer']) {
+    const row = page.getByRole('button', { name: 'View ' + label, exact: true })
+    await expect(row.locator('.session-fact-label')).toHaveText(label)
+    await expect(row.locator('strong')).toBeVisible()
+    await expect(row.locator('.record-link')).toBeVisible()
+    await row.scrollIntoViewIfNeeded()
+    expect(await row.evaluate(button => {
+      const rect = button.getBoundingClientRect()
+      return [rect.left + 4, rect.right - 4].every(x => [rect.top + 4, rect.bottom - 4].every(y =>
+        document.elementFromPoint(x, y)?.closest('button') === button))
+    })).toBe(true)
+  }
+  const viewClient = await page.getByRole('button', { name: 'View Client' }).locator('.record-link').boundingBox()
   expect(Math.abs((clientName.y + clientName.height / 2) - (viewClient.y + viewClient.height / 2))).toBeLessThanOrEqual(4)
 
   const title = await page.getByRole('heading', { name: 'Session Overview' }).boundingBox()

@@ -1,9 +1,10 @@
+import { File as NodeFile } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import ClientAssessmentWorkspace from './ClientAssessmentWorkspace.jsx'
 
-vi.mock('../../hooks/usePortalActions.js', () => ({ default: () => ({ runAction: operation => operation() }) }))
+vi.mock('../../hooks/usePortalActions.js', () => ({ default: () => ({ runAction: operation => operation(), reload: vi.fn() }) }))
 afterEach(cleanup)
 const client = { id: 'client', version: 1, status: 'active', people: [{ id: 'person', version: 1, name: 'Client', birthday: '1990-01-01' }] }
 const viewer = { name: 'Owner', role: 'owner' }
@@ -22,14 +23,61 @@ it('retains edited answers across directory and unrelated notes refreshes withou
   expect(services.readClientAssessments).toHaveBeenCalledTimes(1)
 })
 
-it('retires open private forms immediately when the login generation changes', async () => {
+it('keeps confirmed form statuses during import refresh and retires private forms on login change', async () => {
   let resolve
   const pending = new Promise(done => { resolve = done })
-  const services = { readClientAssessments: vi.fn().mockResolvedValueOnce(records).mockReturnValueOnce(pending), clientService: {} }
+  let refresh
+  const afterImport = new Promise(done => { refresh = done })
+  let refreshSingle
+  const afterSingle = new Promise(done => { refreshSingle = done })
+  const services = {
+    readClientAssessments: vi.fn().mockResolvedValueOnce(records).mockReturnValueOnce(afterImport)
+      .mockReturnValueOnce(afterSingle).mockReturnValueOnce(pending),
+    clientService: {}, exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue({ pending: null }),
+    reviewAssessmentPdfs: vi.fn().mockResolvedValue({ expected: 'a'.repeat(64), rows: [{ formId: 'balance', title: 'Static Balance', status: 'replace' }] }),
+    importAssessmentPdfs: vi.fn().mockResolvedValue({ saved: ['balance'] }),
+  }
   const onEditChange = vi.fn()
   const view = generation => <ActionConfirmationProvider><ClientAssessmentWorkspace client={client} viewer={viewer} services={services} generation={generation} timeZone="Asia/Singapore" onEditChange={onEditChange} /></ActionConfirmationProvider>
   const { rerender } = render(view(1))
-  fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Not filled', exact: true }))
+  const balance = await screen.findByRole('button', { name: 'Static Balance — Not filled' })
+  const file = new NodeFile(['%PDF-test'], '35_Static_Balance_Assessment_Form.pdf', { type: 'application/pdf' })
+  fireEvent.change(screen.getByLabelText('Import returned assessment PDFs'), { target: { files: [file] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Import', exact: true }))
+  await waitFor(() => expect(services.readClientAssessments).toHaveBeenCalledTimes(2))
+  expect(services.importAssessmentPdfs).toHaveBeenCalledOnce()
+  expect(balance).toBeInTheDocument()
+  expect(balance).toBeDisabled()
+  expect(screen.getByText('0 of 11 filled')).toBeVisible()
+  expect(screen.queryByLabelText('Loading filled assessment count…')).toBeNull()
+  const review = screen.getByRole('dialog')
+  expect(review.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  expect(review.querySelector('.saving-spinner')).toBeVisible()
+  const saving = review.querySelector('.saving-spinner').closest('button')
+  expect(saving).toBeDisabled()
+  fireEvent.click(saving)
+  expect(services.importAssessmentPdfs).toHaveBeenCalledOnce()
+  expect(document.querySelector('.assessment-grid .resource-loading')).toBeNull()
+  const imported = { ...records, people: [{ ...records.people[0], assessments: {
+    balance: { status: 'draft', revisionId: 'imported', answers: { eyes_open_1: 12 }, date: records.businessDate },
+  } }] }
+  await act(async () => refresh(imported))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Static Balance — Draft' })).toBe(balance)
+  expect(balance).toBeEnabled()
+  fireEvent.click(balance)
+  const form = screen.getByRole('dialog', { name: 'Static Balance' })
+  fireEvent.change(form.querySelector('input[type=file]'), { target: { files: [file] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Import', exact: true }))
+  await waitFor(() => expect(services.readClientAssessments).toHaveBeenCalledTimes(3))
+  expect(form).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Import forms · Client' }).querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelector('.client-assessments .resource-loading')).toBeNull()
+  await act(async () => refreshSingle(imported))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(services.importAssessmentPdfs).toHaveBeenCalledTimes(2)
+  fireEvent.click(balance)
+  expect(screen.getByRole('dialog', { name: 'Static Balance' })).toBeVisible()
   rerender(view(2))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('button', { name: 'Static Balance — Loading', exact: true })).toBeDisabled()

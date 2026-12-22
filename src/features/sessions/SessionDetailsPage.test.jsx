@@ -136,8 +136,15 @@ it('keeps inactive client sessions viewable while blocking edit, signature, requ
     for (const button of screen.queryAllByRole('button', { name: /^(Edit|Request Time Change|Request Trainer Change)$/ })) expect(button).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Client Sign', exact: true })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export Summary' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'View Client' }))
-    expect(props.onOpenClient).toHaveBeenCalledTimes(1)
+    for (const [label, name, open] of [['Client', client.name, props.onOpenClient], ['Trainer', trainer.name, props.onOpenTrainer]]) {
+      const row = screen.getByRole('button', { name: 'View ' + label })
+      expect(row).toHaveClass('session-overview-item')
+      const elements = [row.querySelector('.session-fact-label'), row.querySelector('strong'), row.querySelector('svg'), row]
+      expect(elements[0]).toHaveTextContent(label)
+      expect(elements[1]).toHaveTextContent(name)
+      for (const target of elements) fireEvent.click(target)
+      expect(open).toHaveBeenCalledTimes(elements.length)
+    }
     expect(props.onAcknowledge).not.toHaveBeenCalled()
     cleanup()
   }

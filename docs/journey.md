@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 14:41 SGT*
+*Last updated · 22 December 2026, 17:49 SGT*
+
+## Session profile buttons and health form refresh
+
+*22 December 2026*
+
+The [branding PR](https://github.com/LimYouSheng/FitfinityReact/pull/253) merged as `67cc4223`. Its [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51002859148) and [developer workflow](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51007756788) succeeded. Device delivery remains a separate check.
+
+Only the chevrons opened client and trainer records. Each field now uses a single native button with the same permitted destination. The first strict comparison caught grayscale filtering on the labels and names. Restricting that filter to the chevrons restored the existing desktop, iPad and phone baselines.
+
+The import dialog closed on write confirmation and cleared the form grid before the next read. A delayed response reproduced both the flash and the early close. Batch and individual imports now hold the inline spinner through the read. A returning share dialog keeps its prepared files and blocks actions while access is rechecked. An account change still retires private data.
+
+The [database walkthrough](../tests-api/records.spec.js) verified focus return, a single export, no grid replacement or loading bars during exchange, retained originals and draft persistence across all three browser profiles. Native share sheets and file pickers still need physical verification.
 
 ## OneFitfinity device notification wording
 

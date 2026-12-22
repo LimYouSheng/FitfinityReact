@@ -67,7 +67,9 @@ test('API session list search and period survive detail Back and reload', async 
 test('API active cover opens limited client names without exposing a full profile', async ({ page, staffApi }) => {
   await open(page, staffApi, 'trainer', true)
   await page.goto(`${staffApi.origin}/#/sessions/${directoryId(30)}`)
-  await page.getByRole('button', { name: 'View Client', exact: true }).click()
+  const clientRow = page.getByRole('button', { name: 'View Client', exact: true })
+  await expect(clientRow).toBeEnabled()
+  await clientRow.locator('.session-fact-label').click()
   const dialog = page.getByRole('dialog', { name: 'Session Client' })
   await expect(dialog).toContainText('Covered First'); await expect(dialog).toContainText('Covered Second')
   await expect(dialog).not.toContainText('Health')
