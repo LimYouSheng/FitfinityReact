@@ -548,7 +548,8 @@ it.each([
   expect(screen.getByRole('heading', { name: title })).toBeVisible()
   expect(document.querySelector('.maintenance-state svg')).toBeVisible()
   expect(document.querySelector('.resource-loading')).toBeNull()
-  expect(screen.getByText(/reconnect automatically/)).toBeVisible()
+  const notice = title === 'Maintenance in progress' ? 'We’re updating OneFitfinity.' : 'OneFitfinity may be undergoing maintenance.'
+  expect(screen.getByText(notice + ' We’ll reconnect automatically.')).toBeVisible()
   state.outage = null
   await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
   expect(document.querySelector('.maintenance-state')).toBeNull()

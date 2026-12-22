@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 21 December 2026, 17:12 SGT*
+*Last updated · 22 December 2026, 09:29 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -65,22 +65,19 @@ Read each row by **who saved the purchase**, then by **who received the work**. 
 
 A Trainer adding an initial package as part of client creation triggers the combined client alert. A Trainer adding a purchase to an existing client triggers only the package alert. One purchase produces one Message per eligible reader, including the initial client and all generated bookings. Send one client email per eligible address through the existing path. A later purchase belongs to the Trainer on that purchase, even if another Trainer has an active package for the same client. Buying a package never triggers the low-credit reminder.
 
-**Example for the Owner and Admin**
+**Owner or another Admin**
 
-> **Package added · Amanda Lim**<br>
-> 12 sessions · 90 days<br>
-> 05/10/2026 – 02/01/2027<br>
-> Added by Jamie Tan (Admin)<br>
-> Package Trainer · Marcus Tan
+> **Package added**<br>
+> Jamie Tan added a 12-session package for Amanda Lim and assigned it to Marcus Tan.<br>
+> Validity · 05/10/2026 – 02/01/2027
 
-**Example for the assigned Trainer**
+**Assigned Trainer**
 
-> **Package assigned to you · Amanda Lim**<br>
-> 12 sessions · 90 days<br>
-> 05/10/2026 – 02/01/2027<br>
-> Added by Jamie Tan (Admin)
+> **Package assigned to you**<br>
+> Jamie Tan added a 12-session package for Amanda Lim and assigned it to you.<br>
+> Validity · 05/10/2026 – 02/01/2027
 
-Use “New client and package” for a combined creation. If Marcus adds his own purchase, management sees “Added by Marcus Tan (Trainer)” and “Package Trainer · Marcus Tan”. His copy says “You added this package”. Keep the original actor after a reassignment. Existing purchases use “Package added” for a subsequent purchase, including a renewal. A separate renewal label would require an explicit distinction from a second concurrent package.
+Use “New client and package” for a combined creation. If Marcus adds his own purchase, management sees Marcus as both actor and assigned Trainer. His copy says “You added a 12-session package for Amanda Lim.” Keep the original actor after a reassignment. Use “Package added” for a subsequent purchase because the receipt does not distinguish renewal from a second concurrent package.
 
 #### Changes to existing packages
 
@@ -140,6 +137,24 @@ Approve All gives management one batch summary and each Trainer a private result
 4. Keep a second authorised screen open while replacing a plan. A silent reader must see fresh data without getting a Message or losing a draft. Test active and background windows, disconnection and reconnection.
 5. Keep device permissions off by default for new roles and events. Test the actor exclusion, recipient lookup, per-role flags, service worker and real device delivery separately. After deployment compare all 35 supported keys and their individual role flags with the approved policy.
 
+## Inbox wording
+
+The [inbox formatter](../../src/features/messages/messageCopy.js) uses only the receipt already filtered for the signed-in reader. Use a short heading and one sentence explaining who did what. Show the sentence in the list and again when opened, followed by useful supporting details. Keep the dashboard renewal preview compact. The original title still identifies a record for search, accessible controls and pinning.
+
+- Use “You” when the recorded actor ID matches the reader. Use the recorded actor name for peers. Keep the staff member who made the change distinct from the assigned Trainer.
+- Show the previous and new times, the permission granted or removed, or the number of sessions affected when recorded. List multiple permission changes below the sentence. Use the session number recorded at sign-off. An older receipt without a number uses the client name alone.
+- Keep legacy details if the event cannot be identified. Never supply a missing fact from the current profile or booking. Outgoing Trainers get only their private removal notice. Keep amounts, contact values, health answers and secrets out of previews.
+- The tables below identify the source receipt fields and channel-specific text. Apply the sentence only in signed-in Messages. Preserve the existing actors, audience, read state, Undo eligibility, banner, lock-screen and email rules.
+
+| Reader | Heading | Sentence |
+| --- | --- | --- |
+| Owner | New client and package | Jamie Tan added Amanda Lim and assigned the 12-session package to Marcus Tan. |
+| Assigned Trainer | New client and package | Jamie Tan added Amanda Lim and assigned the 12-session package to you. |
+| Admin who added the package | Package added | You added a 12-session package for Amanda Lim and assigned it to Marcus Tan. |
+| Affected Trainer | Permissions updated | Chau granted you permission to manage client packages. |
+| Owner or Admin | Attendance corrected | Marcus Tan changed Amanda Lim’s attendance from Late / No-show to Completed. |
+| Session Trainer | Session updated | Chau moved Amanda Lim’s session from 14:00 to 16:00 on 28/12/2026. |
+
 ## Approved session wording
 
 Use the [approved policy](#approved-message-policy) for the audience. These examples distinguish the confirmation on the acting device from incoming Messages.
@@ -157,11 +172,11 @@ The [direct transfer flow](#direct-booking-transfer) keeps the previous Trainer�
 | Trainer completes session | Session completed. |
 | No-show | No-show recorded. |
 
-Use DD/MM/YYYY and 24-hour times. Show the date and time on their own line above the sentence or transfer details. Braces denote values from the committed transfer.
+Use DD/MM/YYYY and 24-hour times. Keep the full date and time below the sentence when the recipient can see the slot. Braces denote values from the committed transfer.
 
-| Reader | Message title | Slot | Message body |
+| Reader | Receipt title | Slot | Transfer facts |
 | --- | --- | --- | --- |
-| Incoming Trainer | Session assigned · {client} | New | {actor} assigned this session to you. |
+| Incoming Trainer | Session assigned | New | {actor} reassigned {client}’s session to you. |
 | Outgoing Trainer | Session reassigned | Previous | This session is no longer assigned to you. |
 | Owner or authorized Admin | Session reassigned · {client} | New | {previous Trainer} → {incoming Trainer} |
 
@@ -195,9 +210,9 @@ Combine a new client, the initial package and generated bookings into one notifi
 | Delete upcoming sessions | Upcoming sessions deleted. |
 | Undo deletion | Upcoming sessions restored. |
 
-Use actual dates, package terms, staff names and affected counts in the authorized inbox. The following examples use synthetic records.
+Use actual dates, package terms, staff names and affected counts in the authorized inbox. These synthetic examples show stored facts before [inbox wording](#inbox-wording).
 
-| Event or reader | Message title | Body lines |
+| Event or reader | Receipt title | Source details |
 | --- | --- | --- |
 | Trainer creates a client without a package | New client · Amanda Lim | Package pending<br>Created by Marcus Tan (Trainer) |
 | Owner or Admin sees a new client with a package | New client and package · Amanda Lim | 12 sessions · 90 days<br>05/10/2026 – 02/01/2027<br>Added by Jamie Tan (Admin)<br>Package Trainer · Marcus Tan |
@@ -257,7 +272,7 @@ Use the recorded approver or editor's name, including an authorized Admin. Keep 
 
 Use the committed cycle dates and completed session count. For Approve All, count only the Trainers and sessions in the approved batch. Use singular wording for a count of one.
 
-| Reader and event | Message title | Body lines | Action |
+| Reader and event | Receipt title | Source details | Action |
 | --- | --- | --- | --- |
 | Affected Trainer, rates changed | Session rates updated | Changed · {rate categories}<br>Updated by {editor}<br>View your profile to check your new rates. | — |
 | Management, rates changed | Session rates updated · {trainer} | Changed · {rate categories}<br>Updated by {editor} | — |
@@ -296,7 +311,7 @@ See [channels](#channels-by-recipient) and [authorisation](#current-messages-aud
 
 When an Owner changes an Admin's Danger Zone grants, confirm **Update permissions?** with “This will sign {admin} out on all devices.” and **Cancel** / **Save**. Use the actual editor's name in Messages. Offer links only to authorized destinations. Keep the Owner's copy about an Admin private from other Admins.
 
-| Reader and event | Message title | Body lines | Action |
+| Reader and event | Receipt title | Source details | Action |
 | --- | --- | --- | --- |
 | New Trainer, availability missing | Welcome to OneFitfinity | Add your availability to start receiving session assignments. | View Availability |
 | New Trainer, setup complete | Welcome to OneFitfinity | Your profile is ready for client assignments. | — |
@@ -362,7 +377,7 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 >
 > On iPhone or iPad, open your role link in Safari → Share → Add to Home Screen. Open the app from your Home Screen and sign in.
 >
-> Fitfinity Owner · Fitfinity Admin · Fitfinity Trainer
+> OneFitfinity Owner · OneFitfinity Admin · OneFitfinity Trainer
 >
 > On Android, you can also install the app from Chrome → Install app.
 >

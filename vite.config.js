@@ -13,6 +13,11 @@ function installManifests() {
     const manifest = { ...defaults, id, name, short_name: name, start_url: id + '#/dashboard' }
     return ['manifest-' + role + '.webmanifest', JSON.stringify(manifest)]
   }))
+  // Preserve the installation identity and launch route across device variants.
+  for (const [file, source] of [['manifest.webmanifest', JSON.stringify(defaults)], ...files]) {
+    files.set(file.replace('.webmanifest', '-ipad.webmanifest'),
+      JSON.stringify({ ...JSON.parse(source), orientation: 'landscape' }))
+  }
   return {
     name: 'fitfinity-install-manifests',
     generateBundle() {

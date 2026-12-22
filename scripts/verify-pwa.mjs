@@ -30,12 +30,18 @@ export function verifyPwaBuild(directory, base) {
   assert.equal(manifest.name, 'OneFitfinity Staff')
   assert.equal(manifest.short_name, 'OneFitfinity Staff')
   for (const role of ['owner', 'admin', 'trainer']) {
-    const name = 'Fitfinity ' + role[0].toUpperCase() + role.slice(1)
+    const name = 'OneFitfinity ' + role[0].toUpperCase() + role.slice(1)
     const roleFile = 'manifest-' + role + '.webmanifest'
     const variant = JSON.parse(readFileSync(join(root, roleFile), 'utf8'))
     const id = './?install=' + role
     assert.deepEqual(variant, { ...manifest, id, name, short_name: name, start_url: id + '#/dashboard' })
     assert.ok(resources.includes(base + roleFile))
+  }
+  for (const suffix of ['', '-owner', '-admin', '-trainer']) {
+    const read = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
+    const file = 'manifest' + suffix + '-ipad.webmanifest'
+    assert.deepEqual(read(file), { ...read('manifest' + suffix + '.webmanifest'), orientation: 'landscape' })
+    assert.ok(resources.includes(base + file))
   }
   const checkAsset = value => {
     const url = new URL(value, `${origin}${base}`)

@@ -64,8 +64,12 @@ async function deleteBatch(page, isMobile) {
   await waitForPortal(page)
   expect((await read(page)).sessions).toHaveLength(0)
   await messages(page)
-  const row = page.locator('.message-title-row').filter({ hasText: 'Package deactivated · Postpone Client' })
+  const row = page.locator('.message-title-row').filter({
+    has: page.getByRole('button', { name: 'Open Package deactivated · Postpone Client', exact: true }),
+  })
   await expect(row).toHaveCount(1)
+  await expect(row.getByText('Package deactivated', { exact: true })).toBeVisible()
+  await expect(row.getByText('You deactivated Postpone Client’s package and deleted 3 upcoming sessions.', { exact: true })).toBeVisible()
   return row
 }
 const postponedRow = page => page.locator('.message-title-row').filter({ has: page.getByRole('button', { name: 'Open Session postponed · Postpone Client', exact: true }) })
@@ -396,7 +400,8 @@ for (const actor of ['u-owner', 'u-marcus']) for (const entry of ['upcoming', 'a
   await page.reload(); await waitForPortal(page)
   const rows = page.locator('.open-session-row')
   await expect(rows).toHaveCount(2)
-  await expect(rows.first()).toContainText('Date/time not set')
+  const compactList = entry === 'all' && page.viewportSize().width <= 550
+  await expect(rows.first()).toContainText(compactList ? 'Date & time not set' : 'Date/time not set')
   await expect(rows.first()).toContainText('Open session')
   await expect(rows.first()).not.toContainText('Session 1 /')
   await activate(rows.first().getByRole('button', { name: /View/ }), isMobile)

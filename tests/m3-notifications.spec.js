@@ -84,6 +84,9 @@ test('M3 top save banner survives the created profile, stays below navigation an
     }
   }
   await button(page, 'Dismiss notification').click()
+  // The exiting banner still reserves its height. Verify the form has its final position before editing.
+  await expect(banner(page)).toHaveCount(0)
+  await expect(page.locator('html')).toHaveCSS('--notification-height', '0px')
   await button(page, 'Edit Exercise').click()
   await page.getByLabel('Description', { exact: true }).fill('Banner save check')
   await confirm(page, 'Save Exercise')
@@ -183,7 +186,7 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
   await button(banner(page), 'View message').click()
   const detail = page.getByRole('dialog', { name: 'Client details saved: Amanda Lim' })
   await expect(detail).toBeVisible()
-  await expect(detail).toContainText('Updated by Marcus Tan')
+  await expect(detail).toContainText('Marcus Tan updated Amanda Lim’s phone number.')
   await expect(banner(page)).toHaveCount(0)
   await button(detail, 'Close message').click()
   await expect(detail).toHaveCount(0)

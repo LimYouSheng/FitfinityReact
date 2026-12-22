@@ -5,6 +5,11 @@ import { installNames } from './installNames.js'
 let deferred
 let installed = false
 
+// Desktop-mode Safari identifies an iPad as a touch-capable Mac.
+export function isIPad(device = navigator) {
+  return /iPad/.test(device.userAgent) || (device.platform === 'MacIntel' && device.maxTouchPoints > 1 && !/iPhone|iPod/.test(device.userAgent))
+}
+
 // Each Home Screen copy keeps its own launch name. In a browser a verified
 // session takes precedence over the invitation's public, allowlisted hint.
 export function setInstallName(verifiedRole) {
@@ -13,7 +18,7 @@ export function setInstallName(verifiedRole) {
   const hint = Object.keys(installNames).find(role => location.search === '?install=' + role)
   const role = isInstalled() || !Object.hasOwn(installNames, verifiedRole) ? hint : verifiedRole
   const name = role ? installNames[role] : 'OneFitfinity Staff'
-  const path = import.meta.env.BASE_URL + (role ? 'manifest-' + role + '.webmanifest' : 'manifest.webmanifest')
+  const path = import.meta.env.BASE_URL + 'manifest' + (role ? '-' + role : '') + (isIPad() ? '-ipad' : '') + '.webmanifest'
   if (link.getAttribute('href') === path) return
   deferred = null
   document.title = name

@@ -54,7 +54,13 @@ export function mutateSessionRecords(actor, operation, mutator) {
   }, db => {
     const existingIds = new Set(before.messages.map(message => message.id))
     for (const message of db.messages) {
-      if (existingIds.has(message.id) || !messageVisibleTo(staff, message)) continue
+      if (existingIds.has(message.id)) continue
+      // Record the signed-in actor even for notices delivered only to another role.
+      if (message.kind !== 'renewal') {
+        message.actorId ??= staff.id
+        message.actorName ??= staff.name
+      }
+      if (!messageVisibleTo(staff, message)) continue
       // Role-specific notices can share their initial template. Keep each receipt private.
       message.readBy = { ...message.readBy, [staff.id]: { readAt: message.createdAt } }
     }

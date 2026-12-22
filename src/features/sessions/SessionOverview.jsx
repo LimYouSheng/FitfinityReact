@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import useSessionLayout from './useSessionLayout.js'
 import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import { clientPending } from '../../app/clientActivity.js'
 import { trainerPending } from '../../app/status.js'
@@ -14,12 +14,6 @@ import { hasSessionAcknowledgement } from '../../app/signature.js'
 import { formatDate, weekday } from '../../utils/date.js'
 
 const headerLayout = '(min-width: 820px) and (orientation: landscape), (min-width: 1100px)'
-const hasHeaderSpace = () => window.matchMedia(headerLayout).matches
-function watchHeaderLayout(update) {
-  const media = window.matchMedia(headerLayout)
-  media.addEventListener('change', update)
-  return () => media.removeEventListener('change', update)
-}
 
 export default function SessionOverview({ scheduleAllowed = true, loading = false, children, session, client, trainer, trainers, purchased, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
@@ -27,7 +21,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
   const pendingClient = !loading && clientPending(client)
   const pendingTrainer = !loading && (trainer.onboardingPending || trainerPending(trainer))
   const pendingPeople = pendingClient && pendingTrainer ? 'Client & trainer' : pendingClient ? 'Client' : pendingTrainer ? 'Trainer' : ''
-  const inHeader = useSyncExternalStore(watchHeaderLayout, hasHeaderSpace, () => false)
+  const inHeader = useSessionLayout(headerLayout)
   const onboarding = pendingPeople && <StatusBadge tone="amber">{pendingPeople} pending</StatusBadge>
   const options = schedule.eligible ?? trainers
   const uncertain = isOwner ? bookingUncertain : schedule.requestUncertain
@@ -41,7 +35,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
 
   return (
     <Panel className={`session-section session-overview-panel ${isOwner ? 'owner' : 'trainer'} ${activeEditor === 'details' || requestKind ? 'editing-section' : ''}`}>
-      <div className="section-head">
+      <div className="section-head" data-session-status={session.status}>
         <h2>Session Overview</h2>
         <div className={`session-status-groups ${pendingChanges.length ? 'has-pending' : ''}`}>
           <div className="session-overview-statuses" aria-label="Session status summary">

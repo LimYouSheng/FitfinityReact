@@ -39,10 +39,11 @@ test('completed MFA loads independently of a pending anonymous account read', as
 })
 
 test('real-mode temporary password, MFA enrollment, account reload and cookie logout', async ({ page, context, staffApi }) => {
+  const suffix = test.info().project.name === 'tablet' ? '-ipad.webmanifest' : '.webmanifest'
   await page.goto(staffApi.origin + '/?install=trainer')
-  await expect(page).toHaveTitle('Fitfinity Trainer')
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-trainer.webmanifest')
-  await expect(page.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'Fitfinity Trainer')
+  await expect(page).toHaveTitle('OneFitfinity Trainer')
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-trainer' + suffix)
+  await expect(page.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'OneFitfinity Trainer')
   await passwordSignIn(page)
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
   await page.getByLabel('New password', { exact: true }).fill('long-lowercase-passphrase')
@@ -54,8 +55,8 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await expect(page.getByRole('alert')).toHaveText('Incorrect verification code. Try again.')
   await verifyAuthenticator(page)
   await expect(page.getByText('owner@example.test', { exact: true })).toBeVisible()
-  await expect(page).toHaveTitle('Fitfinity Owner')
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-owner.webmanifest')
+  await expect(page).toHaveTitle('OneFitfinity Owner')
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-owner' + suffix)
   await expect(page.getByText('Reset Demo', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
   expect(await page.evaluate(() => document.cookie)).not.toContain('staff-session')
@@ -69,7 +70,7 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
-  await expect(page).toHaveTitle('Fitfinity Trainer')
+  await expect(page).toHaveTitle('OneFitfinity Trainer')
   expect(staffApi.state.mutations.at(-1)).toMatchObject({ path: '/auth/sign-out', keys: ['allSessions'], csrf: 'a'.repeat(64) })
 })
 
@@ -155,7 +156,7 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   await page.reload()
   const outage = page.getByRole('status').filter({ has: page.getByRole('heading', { name: 'Temporarily unavailable', exact: true }) })
   await expect(outage).toBeVisible()
-  await expect(outage).toContainText('We’ll reconnect automatically.')
+  await expect(outage).toContainText('OneFitfinity may be undergoing maintenance. We’ll reconnect automatically.')
   await expect(page.getByText('Waiting for content…', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Amanda Lim', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Demo password:', { exact: false })).toHaveCount(0)

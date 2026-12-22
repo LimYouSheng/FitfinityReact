@@ -1,6 +1,6 @@
 # Fitfinity operations runbook
 
-*Documentation review · 21 December 2026, 14:55 SGT*
+*Documentation review · 22 December 2026, 09:29 SGT*
 
 For authorised operators of the developer AWS environment and future production releases. This Runbook owns routine operations, monitoring, incidents and dependency maintenance; [Deployment](deployment/index.md) owns setup, release, recovery, configuration and infrastructure inventory. Treat draft operational proposals as unapproved. [Security infrastructure](security/security-infrastructure.md) maps controls and remaining layers. This document does not claim that current source is deployed or planned monitoring is active. Confirm the target account, environment and deployed revision before acting. [Progress](../PROGRESS.md) owns current evidence and pending work, [Business rules](business-rules.md) owns rules, and [Development](development.md) owns local setup and verification commands.
 
@@ -189,7 +189,7 @@ Failed metadata/preparation retains the original File while the dialog stays ope
 
 When opening an installed app, the weightlifting loader stays visible while Fitfinity checks for a replacement. This includes downloading a newly available version. In one connected window it can apply the update and reload once before sign-in or daily verification. It prepares private views after verification. The same check runs before a new daily verification prompt on a returning workspace, even if the last check was less than an hour ago. The workspace locks immediately. Returning from Authenticator to a prompt already on screen preserves the code entry.
 
-An ordinary authenticated return keeps the current screen. Automatic checks on these returns are limited to once an hour. During a download, the header shows **Updating** with file progress, then **Reload**. Connection alerts take priority. An edit, recording, open dialog, pending save or second window prevents automatic switching on return. If a check fails or takes over 15 seconds, continue on the current version. Finish your work and close other Fitfinity windows before using **Reload**. The separate Account page retains **Check for updates**. Avoid clearing app data or reinstalling.
+An ordinary authenticated return keeps the current screen. Automatic checks on these returns are limited to once an hour. During a download, the header shows **Updating** with file progress, then **Reload**. Connection alerts take priority. An edit, recording, open dialog, pending save or second window prevents automatic switching on return. If a check fails or takes over 15 seconds, continue on the current version. Finish your work and close other OneFitfinity windows before using **Reload**. The separate Account page retains **Check for updates**. Avoid clearing app data or reinstalling.
 
 A window still running an older release keeps its existing update interface until it has loaded this version. Save any changes and close all app windows before reopening if necessary. Physical iPad and Samsung acceptance remains separate from local browser evidence.
 
@@ -197,8 +197,15 @@ To investigate a brief shimmer, open **App diagnostics** in the profile menu and
 
 ## Installed-app return diagnostics
 
-Avatar (top right) → App diagnostics → Start recording. This shared menu entry is available to Owner, Admin and Trainer without navigating away from the current page. Switch to another app and return; reopen the panel, then Copy report. The report is local only. Compare page IDs: a new ID identifies a new document; an unchanged ID with a brand-loader event indicates a loader remount within that document. discarded:true confirms browser discard; false/unsupported does not exclude another relaunch cause. Session/preparation durations and cumulative cache read hit/miss counts help distinguish repeated preparation from a retained page. No event alone proves Android battery management caused a restart. Use Stop and clear after review. Recording expires after24hours and retains at most100 entries; expired data is removed on next diagnostic access. It neither changes login/cache behavior nor uploads evidence. Physical-device reproduction remains required.
+Select **Avatar → App diagnostics → Start recording**. All staff roles can record without leaving their page. Starting again clears the previous recording. The report stays on the device for up to 24 hours and retains the latest 100 events. Expired data is removed on the next diagnostic access. Only share the copied report with the intended reviewer. Use **Stop and clear** after review.
 
+**App returns.** Switch apps, return, reopen the panel and select **Copy report**. A different page ID identifies a new document. The same ID with a brand-loader event indicates a loader remount. `discarded:true` confirms browser discard. Other values do not rule out a relaunch. Compare preparation times and cache hits and misses before attributing a restart to Android battery management.
+
+**iPad rotation.** Start in landscape in the installed app with system Rotation Lock off. Close the panel, switch apps and return to exercise the normal lock request. Turn to portrait, turn back to landscape and reopen the panel. Select **Copy report** without restarting recording. Record whether the screen moved and whether the prompt appeared.
+
+- Each `orientation` row contains the app's target, the orientation it detected, installed mode and the manifest variant linked by the page. The variant cannot verify which settings iPadOS applied at installation.
+- `unsupported` means the browser did not expose the lock method. `available` only confirms the method exists. Match `requested` with `resolved` or `rejected` by page and request number. A rejection includes a general error category.
+- A resolved request followed by portrait on the same page means the app detected rotation after acceptance. A prompt protects the draft. The fixed-display requirement remains open if the screen turned.
 
 ## Performance diagnosis before capacity changes
 

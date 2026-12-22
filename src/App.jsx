@@ -120,13 +120,13 @@ function PortalUnavailable({ recovery = 'admin' }) {
       <path d="m5 19 .1-.1"/>
     </svg>
     <h1>{errorCode === 'MAINTENANCE' ? 'Maintenance in progress' : 'Temporarily unavailable'}</h1>
-    <p>{errorCode === 'MAINTENANCE' ? 'We’re updating Fitfinity.' : 'Fitfinity may be undergoing maintenance.'} We’ll reconnect automatically.</p>
+    <p>{errorCode === 'MAINTENANCE' ? 'We’re updating OneFitfinity.' : 'OneFitfinity may be undergoing maintenance.'} We’ll reconnect automatically.</p>
   </section>{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
   return <main className={checkingConnection ? 'account-loading' : 'account-entry'}><FailureFeedback error={{ message: error, code: errorCode }} reading retained={checkingConnection} />{checkingConnection && <LoadingIndicator variant="page" label="Checking your connection…" caption="Checking your connection…" />}{recovery === 'trainer' && trainerCreation ? <CreationRecovery creation={trainerCreation} noun="trainer" /> : recovery === 'client' && clientCreation ? <CreationRecovery creation={clientCreation} /> : adminCreation && <AdminCreationRecovery creation={adminCreation} />}</main>
 }
 
 function PortalWorkspace({ userId, onViewExpired }) {
-  const { snapshot, error, errorCode, adminCreation, clientCreation, trainerCreation } = usePortalData()
+  const { snapshot, adminCreation, clientCreation, trainerCreation } = usePortalData()
   // Same-account background failures preserve the mounted page and navigation.
   const { clear } = useNotifications()
   const navigation = useAppNavigation(userId, clear, onViewExpired)
@@ -145,7 +145,9 @@ function PortalWorkspace({ userId, onViewExpired }) {
     if (navigation.path !== 'trainers/new' && !trainerCreation?.getSnapshot().form?.submitted) trainerCreation?.reset()
   }, [navigation.path, trainerCreation])
   if (!snapshot) return <PortalUnavailable recovery={navigation.path === 'clients/new' ? 'client' : navigation.path === 'trainers/new' ? 'trainer' : 'admin'} />
-  return <>{error && <FailureFeedback error={{ message: error, code: errorCode }} reading retained />}<StaffPortal navigation={navigation} /></>
+  // The provider already recorded this outage. Reporting it again after render
+  // can invalidate a retry started on the first offline frame.
+  return <StaffPortal navigation={navigation} />
 }
 
 function StaffPortal({ navigation }) {

@@ -1,3 +1,4 @@
+import { Profiler } from 'react'
 import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -17,11 +18,12 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-function show(route = 'dashboard', { admin = false, services } = {}) {
+function show(route = 'dashboard', { admin = false, services, onRender } = {}) {
   window.history.replaceState({}, '', `/#${route}`)
   if (admin) mockDb.mutate(db => { db.users.push({ id: 'test-admin', name: 'Operations Admin', email: 'admin@example.test', role: 'admin', status: 'active' }) })
   localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: admin ? 'test-admin' : 'u-owner', expiresAt: Date.now() + 3600000 }))
-  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  const app = <NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>
+  render(onRender ? <Profiler id="portal" onRender={onRender}>{app}</Profiler> : app)
 }
 async function openAdminCreationFromSystem() {
   const navigation = within(screen.getByRole('navigation', { name: 'Portal navigation' }))
@@ -177,7 +179,7 @@ it('renders the live Admin directory without expecting hidden rate fields or ena
 })
 
 
-function recoveryApp(route = 'owner-profile/create-admin') {
+function recoveryApp(route = 'owner-profile/create-admin', onRender) {
   const state = { unavailable: false, token: sessionInfo().csrfToken, user: sessionInfo().user, posts: [], post: async () => { throw new Error('Interrupted response') } }
   const fetchImpl = vi.fn(async (url, request) => {
     if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
@@ -195,7 +197,7 @@ function recoveryApp(route = 'owner-profile/create-admin') {
     }
     throw new Error(`Unexpected request: ${url}`)
   })
-  show(route, { services: createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl }) })
+  show(route, { onRender, services: createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl }) })
   return state
 }
 function fillRecoveryAdmin() {
@@ -219,6 +221,28 @@ async function recover(state) {
   await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } })) })
   await screen.findByRole('dialog', { name: /^Add Admin/ })
 }
+it('accepts a retry started on the first offline frame without repeating the outage', async () => {
+  // Start navigation after the indicator commits but before passive effects run.
+  let retried = false
+  const state = recoveryApp(undefined, () => {
+    if (retried || !document.querySelector('[role="status"][aria-label="No connection"]')) return
+    retried = true
+    window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } }))
+  })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
+  const field = screen.getByLabelText('Staff name')
+  fireEvent.change(field, { target: { value: 'Unsaved Admin' } })
+  state.directoryRead = vi.fn(async () => jsonResponse(directoryData()))
+    .mockRejectedValueOnce(new TypeError('Connection interrupted'))
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
+  expect(retried).toBe(true)
+  expect(state.directoryRead).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('status', { name: 'No connection' })).toBeNull()
+  expect(screen.getByRole('status', { name: 'Connection restored' })).toBeVisible()
+  expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
+  expect(state.posts).toHaveLength(0)
+})
+
 it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a %s refresh outage and re-verifies its Owner', async event => {
   const state = recoveryApp()
   await screen.findByRole('dialog', { name: /^Add Admin/ })

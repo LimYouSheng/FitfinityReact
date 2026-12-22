@@ -339,7 +339,7 @@ it('keeps read actions inside the detail and filters the list without changing r
   expect(screen.queryByRole('button', { name: /Mark as/ })).toBeNull()
   for (const [tab, titles] of [['Unread', [message.title]], ['Read', ['Old message']], ['All', [message.title, 'Old message']]]) {
     fireEvent.click(screen.getByRole('tab', { name: tab }))
-    expect(screen.getAllByRole('article').map(row => within(row).getByRole('button', { name: /^Open / }).textContent)).toEqual(titles)
+    expect(screen.getAllByRole('article').map(row => within(row).getByRole('button', { name: /^Open / }).querySelector('strong').textContent)).toEqual(titles)
   }
   expect(onMarkRead).not.toHaveBeenCalled()
 })
@@ -420,4 +420,20 @@ it('opens only the private transfer notice with no link or Undo even when previo
   expect(dialog.queryByRole('button', { name: /undo|session|client|trainer/i })).toBeNull()
   await actor.click(dialog.getByRole('button', { name: 'Close message' }))
   expect(markRead).toHaveBeenCalledExactlyOnceWith(removed.id)
+})
+
+it('explains the purchase in the inbox and once in the opened message, with validity underneath', async () => {
+  const purchase = { ...message, kind: 'client_created', status: undefined, actorId: 'admin', actorName: 'Jamie Tan',
+    title: 'New client and package · Amanda Lim',
+    body: '12 sessions · 90 days\n21/12/2026 – 20/03/2027\nAdded by Jamie Tan (Admin)\nPackage Trainer · Marcus Tan' }
+  render(<MessagesPage user={{ id: 'owner', role: 'owner' }} messages={[purchase]} onMarkRead={vi.fn()} />)
+  const sentence = 'Jamie Tan added Amanda Lim and assigned the 12-session package to Marcus Tan.'
+  const button = screen.getByRole('button', { name: 'Open ' + purchase.title })
+  expect(button).toHaveAccessibleDescription(sentence)
+  expect(within(button).getByText(sentence)).toBeVisible()
+  fireEvent.click(button)
+  const detail = screen.getByRole('dialog', { name: purchase.title })
+  expect(within(detail).getByText(sentence)).toBeVisible()
+  expect(detail).toHaveTextContent('Validity · 21/12/2026 – 20/03/2027')
+  expect(detail).not.toHaveTextContent('Added by')
 })

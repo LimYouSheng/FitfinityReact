@@ -1,3 +1,4 @@
+import useSessionLayout from './useSessionLayout.js'
 import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
@@ -18,7 +19,53 @@ import { formatDate, weekday } from '../../utils/date.js'
 import usePagination from '../../hooks/usePagination.js'
 import DateFilterField from '../../components/DateFilterField.jsx'
 
+function SessionFields({ session, client, trainer, phone }) {
+  const open = isOpenSession(session)
+  const date = open ? (phone ? 'Date & time not set' : 'Date/time not set') : formatDate(session.date)
+  const day = open ? '' : weekday(session.date)
+  const name = (
+    <div className="session-client-name">
+      <strong className="compact-primary">{client?.name ?? 'Unknown client'}</strong>
+      <SessionClientBadge label={sessionClientLabel(client)} />
+    </div>
+  )
+  const showTrainer = trainer != null
+  const coach = showTrainer && <span className="compact-secondary session-coach">Trainer: {trainer}</span>
+
+  if (phone) {
+    const clock = <strong className="session-time">{open ? 'Open session' : `${session.from}–${session.to}`}</strong>
+    const count = open
+      ? `${session.packageTotal} ${session.packageTotal === 1 ? 'session' : 'sessions'}`
+      : `${sessionSequence(session)}/${session.packageTotal}`
+    return (
+      <>
+        <div className="session-client-cell">{name}{!showTrainer && clock}</div>
+        <div className="session-date-cell">
+          <span className="session-day">{day && `${day.slice(0, 3)}, `}<span className="compact-primary">{date}</span></span>
+          {showTrainer && clock}
+          {coach}
+          <span className="compact-secondary session-number">{count}</span>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <div className="session-date-cell">
+        <div className="session-date-line">
+          <strong className="compact-primary">{date}</strong>
+          <span className="compact-secondary session-number">{sessionSequence(session)} / {session.packageTotal}</span>
+        </div>
+        <span className="compact-secondary">{open ? 'Schedule this open session' : <>{day}<span className="session-time">{session.from}–{session.to}</span></>}</span>
+      </div>
+      <div className="session-client-cell">{name}{coach}</div>
+    </>
+  )
+}
+
 export default function SessionsPage({ user, sessions, clients, trainers, today, onOpen, readPage, revision }) {
+  const phone = useSessionLayout('(max-width: 550px)')
   const showTrainer = managesOperations(user)
   const calendarPending = usePendingResource('calendar')
   const [query, setQuery] = usePageState('SessionsPage.query', '')
@@ -134,22 +181,8 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
           {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong>{showTrainer && <span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span>}</div><div className="session-action-cell"><RecordLink className="compact-view session-view-button" disabled aria-label="View session" /></div></article>}
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
-                <div className="session-date-cell">
-                  <div className="session-date-line">
-                    <strong className="compact-primary">{isOpenSession(session) ? 'Date/time not set' : formatDate(session.date)}</strong>
-                    <span className="compact-secondary session-number">{sessionSequence(session)} / {session.packageTotal}</span>
-                  </div>
-                  <span className="compact-secondary">{isOpenSession(session) ? 'Schedule this open session' : <>{weekday(session.date)}<span className="session-time">{session.from}–{session.to}</span></>}</span>
-                </div>
-
-                <div className="session-client-cell">
-                  <div className="session-client-name">
-                    <strong className="compact-primary">{clientName(session.clientId)}</strong>
-                    <SessionClientBadge label={sessionClientLabel(pageClients.find(client => client.id === session.clientId))} />
-                  </div>
-                  {showTrainer && <span className="compact-secondary">Trainer: {trainerName(session.trainerId)}</span>}
-                </div>
-
+                <SessionFields session={session} phone={phone} client={pageClients.find(client => client.id === session.clientId)}
+                  trainer={showTrainer ? trainerName(session.trainerId) : null} />
                 <div className="session-action-cell">
                   <RecordLink
                     className="compact-view session-view-button"

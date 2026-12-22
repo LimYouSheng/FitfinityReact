@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 21 December 2026, 15:21 SGT*
+*Documentation review · 22 December 2026, 07:37 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -192,7 +192,7 @@ Session["Sessions feature"]
   Session --> Attribution["api/session_attribution.py + models/session_attribution.py<br/>Original, assigned and performed Trainer evidence"]
 ```
 
-Source owners: [session list](../../src/features/sessions/SessionsPage.jsx), [session details](../../src/features/sessions/SessionDetailsPage.jsx), [schedule interaction](../../src/features/sessions/useSessionSchedule.js), [change dialogs](../../src/features/sessions/SessionChangeDialogs.jsx).
+Source owners: [session list](../../src/features/sessions/SessionsPage.jsx), [responsive layout](../../src/features/sessions/useSessionLayout.js), [status and booking controls](../../src/features/sessions/SessionOverview.jsx), [session details](../../src/features/sessions/SessionDetailsPage.jsx), [schedule interaction](../../src/features/sessions/useSessionSchedule.js), [change dialogs](../../src/features/sessions/SessionChangeDialogs.jsx).
 
 Source owners: [session reads](../../backend/app/api/session_reads.py), [attribution](../../backend/app/api/session_attribution.py).
 
@@ -272,7 +272,7 @@ Session-review navigation is owned by [relatedMessageLinks](../../src/features/m
 
 The [notification map](notifications.md) covers Trainer notices. [Email notices](../../backend/app/email_notices.py) binds a private receipt to the reservation. [Email changes](../../backend/app/api/email_changes.py) handles reservations and Owner self-service. [Trainer verification](../../backend/app/api/trainer_email_verification.py) binds each code to its target, validates the acting session and commits only after provider readback.
 
-Source owners: [inbox](../../src/features/messages/MessagesPage.jsx), [request review](../../src/features/messages/RequestReview.jsx), [Undo UI](../../src/features/messages/MessageUndo.jsx), [remuneration commands](../../src/services/apiRemuneration.js), [content workspace](../../src/features/content/ApiContentWorkspace.jsx).
+Source owners: [inbox](../../src/features/messages/MessagesPage.jsx), [recipient wording](../../src/features/messages/messageCopy.js), [request review](../../src/features/messages/RequestReview.jsx), [Undo UI](../../src/features/messages/MessageUndo.jsx), [remuneration commands](../../src/services/apiRemuneration.js), [content workspace](../../src/features/content/ApiContentWorkspace.jsx).
 
 Source owners: [message state](../../backend/app/api/messages.py), [renewal dismissal](../../backend/app/api/renewal_dismissal.py), [remuneration](../../backend/app/api/remuneration.py), [content](../../backend/app/api/content.py).
 

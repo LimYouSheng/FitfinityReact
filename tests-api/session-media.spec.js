@@ -126,7 +126,7 @@ test('camera cancellation or unavailable notice, MP4 attachment, playback and re
     expect(await dialog.locator('.camera-preview video').evaluate(video => video.srcObject.getAudioTracks().length)).toBe(0)
     await dialog.getByRole('button', { name: 'Cancel' }).click()
   } else {
-    await expect(page.getByRole('alert')).toContainText('cannot record in Fitfinity')
+    await expect(page.getByRole('alert')).toContainText('cannot record in OneFitfinity')
   }
   await expect(camera).toBeVisible()
   expect(await read(page, path)).toBeNull()

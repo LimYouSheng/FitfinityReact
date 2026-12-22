@@ -130,6 +130,16 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     await screenshot(page, 'account-diagnostics')
     await page.getByRole('button', { name: 'Start recording', exact: true }).click()
     const original = JSON.parse(await page.getByLabel('Diagnostic report').inputValue())
+    if (test.info().project.name === 'ipad') {
+      await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest-owner-ipad.webmanifest')
+      expect(original.rows.find(row => row.event === 'orientation')?.rotation).toMatchObject({
+        target: 'landscape', actual: 'landscape', installed: false, manifest: 'ipad-role', lock: 'unsupported',
+      })
+      await page.evaluate(() => {
+        screen.orientation.type = 'portrait-primary'
+        screen.orientation.dispatchEvent(new Event('change'))
+      })
+    }
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.diagnosticCopy = text } } })
       window.dispatchEvent(new Event('focus'))
@@ -137,6 +147,10 @@ for (const route of routes) test(`page ${route}`, async ({ page }) => {
     await page.getByRole('button', { name: 'Copy report', exact: true }).click()
     const copied = await page.evaluate(() => JSON.parse(window.diagnosticCopy))
     expect(copied.rows.some(row => row.event === 'focus')).toBe(true)
+    if (test.info().project.name === 'ipad') {
+      expect(copied.rows.filter(row => row.event === 'orientation').map(row => row.rotation.actual))
+        .toEqual(['landscape', 'portrait'])
+    }
 
     await page.reload()
     await page.getByRole('button', { name: 'Open profile menu' }).click()

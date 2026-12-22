@@ -194,14 +194,14 @@ it('explains unsupported in-app recording and still accepts an attachment', asyn
   const saved = setup()
   vi.stubGlobal('MediaRecorder', undefined)
   fireEvent.click(screen.getByLabelText('Record new video for Squat'))
-  expect(screen.getByText(/cannot record in Fitfinity/)).toBeVisible()
+  expect(screen.getByText(/cannot record in OneFitfinity/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const file = new File(['camera-original'], 'camera.mp4', { type: 'video/mp4' })
   prepareExerciseVideo.mockRejectedValue(new Error('Encoder unavailable'))
   fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
   expect(await screen.findByText('0:01 attached')).toBeVisible()
-  expect(screen.queryByText(/cannot record in Fitfinity/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/cannot record in OneFitfinity/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
   await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(file, expect.objectContaining({
     processingStatus: 'deferred', audioIncluded: null, source: 'attached',

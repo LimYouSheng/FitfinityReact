@@ -2,7 +2,8 @@
 const key = 'fitfinity.return-diagnostics'
 const lifetime = 24 * 60 * 60 * 1000
 const page = globalThis.crypto?.randomUUID?.() ?? String(Date.now())
-let recording = false
+// Each recording has its own identity so late promises cannot enter a new report.
+let recording = null
 let shimmerObserver
 
 // Record the appearance of a visible placeholder once per group. Never store
@@ -36,15 +37,63 @@ function save(value) {
 }
 export function readReturnDiagnostics() { return read() }
 export function recordReturnEvent(event, duration) {
+  append(event, duration)
+}
+function append(event, duration, rotation) {
   if (!recording) return
   const value = read()
-  if (!value.until) { recording = false; stopObserving(); return }
+  if (!value.until) { recording = null; stopObserving(); return }
   const row = { at: new Date().toISOString(), page, event, ...counters }
   if (Number.isFinite(duration)) row.durationMs = Math.round(duration)
+  if (rotation) row.rotation = rotation
   value.rows.push(row)
   value.rows = value.rows.slice(-100)
   save(value)
 }
+// Use the current document's manifest variant only. Never include its URL or role.
+function manifestVariant() {
+  const file = document.querySelector('link[rel="manifest"]')?.getAttribute('href')?.split(/[?#]/)[0].split('/').pop()
+  const match = /^manifest(-owner|-admin|-trainer)?(-ipad)?\.webmanifest$/.exec(file)
+  if (!match) return 'unknown'
+  return (match[2] ? 'ipad' : 'standard') + (match[1] ? '-role' : '-default')
+}
+
+const lockErrors = new Set(['AbortError', 'InvalidStateError', 'NotAllowedError', 'NotSupportedError', 'SecurityError', 'TypeError'])
+let rotationProbe
+
+// Observe the app's existing calls. Starting a recording never requests a lock.
+export function observeRotation(snapshot) {
+  let previous
+  let sequence = 0
+  const state = () => ({ ...snapshot(), manifest: manifestVariant() })
+  function changed() {
+    if (!recording) return
+    const current = state()
+    const key = JSON.stringify(current)
+    if (key === previous) return
+    previous = key
+    append('orientation', undefined, current)
+  }
+  function request() {
+    if (!recording) return
+    const session = recording
+    const request = ++sequence
+    append('orientation', undefined, { ...state(), lock: 'requested', request })
+    return (lock, error) => {
+      if (recording !== session || rotationProbe !== start) return
+      const result = { ...state(), lock, request }
+      if (lock === 'rejected') result.reason = lockErrors.has(error?.name) ? error.name : 'Other'
+      append('orientation', undefined, result)
+    }
+  }
+  function start() {
+    previous = undefined
+    changed()
+  }
+  rotationProbe = start
+  return { changed, request, disconnect() { if (rotationProbe === start) rotationProbe = undefined } }
+}
+
 export function countReturnCache(hit) { if (recording) counters[hit ? 'hit' : 'miss']++ }
 function boot(event = 'page-start') {
   recordReturnEvent(event)
@@ -54,19 +103,20 @@ function boot(event = 'page-start') {
 }
 export function enableReturnDiagnostics() {
   if (!save({ until: Date.now() + lifetime, rows: [] })) return false
-  recording = true
+  recording = {}
   observeShimmers()
   counters = { hit: 0, miss: 0 }
   boot('recording-start')
+  rotationProbe?.()
   return true
 }
 export function clearReturnDiagnostics() {
-  recording = false
+  recording = null
   stopObserving()
   try { localStorage.removeItem(key) } catch { /* Storage may be disabled. */ }
 }
 export function startReturnDiagnostics() {
-  recording = Boolean(read().until)
+  recording = read().until ? {} : null
   observeShimmers()
   boot()
   const visibility = () => recordReturnEvent(document.hidden ? 'hidden' : 'visible')

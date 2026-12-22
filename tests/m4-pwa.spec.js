@@ -95,8 +95,14 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       await controlled(page, release)
       const keys = await cacheKeys(page, release.cache)
       expect(keys).toContain(release.base)
-      await expect(page).toHaveTitle('Fitfinity Owner')
-      await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', release.base + 'manifest-owner.webmanifest')
+      await expect(page).toHaveTitle('OneFitfinity Owner')
+      const ipad = test.info().project.name === 'tablet'
+      const file = release.base + (ipad ? 'manifest-owner-ipad.webmanifest' : 'manifest-owner.webmanifest')
+      await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', file)
+      expect(keys).toContain(file)
+      expect(await page.evaluate(async url => (await fetch(url)).json(), file)).toMatchObject({
+        orientation: ipad ? 'landscape' : 'portrait', name: 'OneFitfinity Owner', id: './?install=owner',
+      })
       for (const role of ['owner', 'admin', 'trainer']) {
         expect(keys).toContain(release.base + 'manifest-' + role + '.webmanifest')
       }
@@ -138,8 +144,8 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       // The URL can suggest a name but it cannot change the active Owner's permissions.
       await reopened.goto(release.url + '?install=trainer#/dashboard')
       await expect(reopened.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
-      await expect(reopened).toHaveTitle('Fitfinity Owner')
-      await expect(reopened.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'Fitfinity Owner')
+      await expect(reopened).toHaveTitle('OneFitfinity Owner')
+      await expect(reopened.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'OneFitfinity Owner')
       expect(await cacheKeys(reopened, release.cache)).toEqual(keys)
       await reopened.close()
     })
@@ -169,15 +175,15 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(true)
       await expect(information.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
       expect(await page.evaluate(() => caches.keys())).toEqual(expect.arrayContaining([release.cache, release.nextCache, 'unrelated-feature-cache']))
-      const reload = page.getByRole('button', { name: 'Update ready. Reload Fitfinity' })
+      const reload = page.getByRole('button', { name: 'Update ready. Reload OneFitfinity' })
       await expect(reload).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await reload.click()
-      await expect(page.getByText('Finish your current task before reloading Fitfinity.')).toBeVisible()
+      await expect(page.getByText('Finish your current task before reloading OneFitfinity.')).toBeVisible()
       await expect(information.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
       await information.getByRole('button', { name: 'Cancel', exact: true }).click()
       await reload.click()
-      await expect(page.getByText('Close the other Fitfinity windows, then tap Reload.')).toBeVisible()
+      await expect(page.getByText('Close the other OneFitfinity windows, then tap Reload.')).toBeVisible()
       expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(true)
       expect(await page.evaluate(() => caches.keys())).toContain(release.cache)
       await expect(reload).toBeEnabled()
@@ -215,7 +221,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       await controlled(page, release)
       release.state.version = 2
       await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update() })
-      await expect(page.getByRole('button', { name: 'Update ready. Reload Fitfinity' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Update ready. Reload OneFitfinity' })).toBeVisible()
       await page.reload({ waitUntil: 'commit' })
       await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
       await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain(release.cache)
@@ -280,7 +286,7 @@ for (const mountBase of ['/', '/FitfinityReact/']) {
       let reloads = 0
       // Hash-route restoration also emits framenavigated; count document requests only.
       page.on('request', request => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) reloads++ })
-      await Promise.all([page.waitForEvent('domcontentloaded'), page.getByRole('button', { name: 'Update ready. Reload Fitfinity', exact: true }).click()])
+      await Promise.all([page.waitForEvent('domcontentloaded'), page.getByRole('button', { name: 'Update ready. Reload OneFitfinity', exact: true }).click()])
       await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
       expect(reloads).toBe(1)
       expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(false)

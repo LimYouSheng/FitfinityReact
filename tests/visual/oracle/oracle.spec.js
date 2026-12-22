@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { themeScreens } from './inventory.js'
 import { mockPhysicalOrientation } from '../../fixtures.js'
 import { assertPopupHeader } from '../assert-layout.js'
-import { sessionReview } from './session-review.js'
+import { checkPhoneSessionStatus, sessionReview } from './session-review.js'
 import { scenario } from './scenario.js'
 import { account, directory, onboarding } from './profiles.js'
 import { checkSignOut, security } from './security.js'
@@ -64,6 +64,9 @@ for (const screen of themeScreens(theme)) {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     }
     await expect(page).toHaveScreenshot(screen.filename, { fullPage })
+    if (test.info().project.name === 'phone' && [297, 299, 301].includes(state)) {
+      await checkPhoneSessionStatus(page)
+    }
     if (state === 323 || state === 325) {
       const info = page.getByRole('button', { name: 'About Manage Health Forms', exact: true })
       if (state === 325 && test.info().project.name === 'ipad') {

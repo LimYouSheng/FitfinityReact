@@ -1,6 +1,6 @@
 # Security infrastructure
 
-*Documentation review · 20 December 2026, 22:08 SGT*
+*Documentation review · 22 December 2026, 09:29 SGT*
 
 The owner-journey candidate retains the configured server session lifetime, revocation, role and CSRF checks. A cryptographically valid expired access token is distinguished from an invalid token so the browser can refresh a still-valid session. A busy refresh permits a later attempt; uncertain refresh failures retain the existing block. The single-job release uses the existing dedicated OIDC roles, not a merged broad role, and still requires protected-environment approval and exact-source CI/CodeQL. No new IAM, Cognito, clinical storage or email activation is included.
 
@@ -167,6 +167,10 @@ Encryption has separate layers: verified TLS in transit, prepared RDS/S3 encrypt
 [Forward migrations](../../backend/migrations) preserve applied history and refuse destructive evidence loss where required. Retention, lawful deletion, backup access, recovery-point consistency and measured RPO/RTO remain operational work. Restore in isolation, fence obsolete writers and reconcile media/identity/provider effects before reopening. The [restore runbook](../deployment/workflows/index.md#7-data-protection-and-restore) owns the procedure; no alternate host or database is claimed as a ready hot standby.
 
 ## 8. Availability and denial-of-service limits
+
+The [staff REST stage](../../backend/infrastructure/hosting_design.py) has one shared `ANY /{proxy+}` method. Its target is five requests per second with a burst capacity of ten across all staff. Static files and WebSocket frames use separate paths. Establishing a socket ticket and refreshing app data use the shared REST budget. [API Gateway throttling](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html) can return HTTP 429 before the API function runs.
+
+Before client launch, model five and ten trainers signing in, reloading sessions, switching back to a warm app and saving at the same time. Use an isolated test deployment with synthetic data and separate approval for load generation. Count calls by second, distinguish gateway 429s from Lambda throttles and deployment pauses, and check latency, database connections and write integrity. Minute totals alone cannot establish burst capacity. Review both the hosting template and its operator checks when changing the rate or burst.
 
 Request-size and schema bounds, authentication attempt limits, finite database pools, statement/lock timeouts and bounded cleanup batches constrain specific work. Prepared WAF/IP rules and API Gateway throttling add another layer when actually deployed. They do not establish tenant fairness, adequate capacity or immunity to credential attacks and costly valid requests.
 

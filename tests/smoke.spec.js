@@ -407,7 +407,9 @@ test('assigned trainer can edit fixed weekly schedule directly', async ({ page }
   await expect(page.getByRole('heading', { name: 'Welcome back, Chau' })).toBeVisible()
 
   await clickMessages(page)
-  await expect(page.getByText('Weekly schedule updated · Amanda Lim')).toBeVisible()
+  const notice = page.getByRole('button', { name: 'Open Weekly schedule updated · Amanda Lim', exact: true })
+  await expect(notice.getByText('Weekly schedule updated', { exact: true })).toBeVisible()
+  await expect(notice.getByText('Marcus Tan updated Amanda Lim’s weekly schedule and moved 9 sessions.', { exact: true })).toBeVisible()
 })
 
 test('message becomes read on close and retains consistent row styling', async ({ page }) => {
@@ -878,7 +880,12 @@ test('client, trainer and session lists share row metrics and middle column posi
     expect(client.y + client.height).toBeLessThanOrEqual(date.y)
     expect(client.x + client.width).toBeLessThanOrEqual(arrow.x)
     await expect(first.locator('.session-client-cell .compact-primary')).toHaveCSS('font-size', expected[3])
-    await expect(first.locator('.session-client-cell .compact-secondary')).toHaveCSS('font-size', expected[4])
+    await expect(first.locator('.session-coach')).toHaveCSS('font-size', expected[4])
+    const time = await first.locator('.session-time').boundingBox()
+    const count = await first.locator('.session-number').boundingBox()
+    expect(time.x + time.width).toBeCloseTo(count.x + count.width)
+    await expectSameRow([first.locator('.session-day'), first.locator('.session-time')])
+    await expectSameRow([first.locator('.session-coach'), first.locator('.session-number')])
   } else {
     expect(await rows.first().evaluate(metrics)).toEqual(expected)
     const middle = await page.locator('.session-compact-grid.compact-list-head span').nth(1).boundingBox()
@@ -898,6 +905,12 @@ test('trainer session list includes only that trainer sessions', async ({ page }
 
   const list = page.getByLabel('Session list')
   await expect(list.getByText('Amanda Lim', { exact: true }).first()).toBeVisible()
+  if (page.viewportSize().width <= 550) {
+    const first = list.locator('.session-list-row').first()
+    await expect(list.getByText(/^Trainer:/)).toHaveCount(0)
+    await expectSameRow([first.locator('.session-client-name'), first.locator('.session-time')])
+    await expectSameRow([first.locator('.session-day'), first.locator('.session-number')])
+  }
   await expect(list.getByText('Daniel & Mei Wong', { exact: true })).toHaveCount(0)
   await expect(list.getByText('Farah Noor', { exact: true })).toHaveCount(0)
 })

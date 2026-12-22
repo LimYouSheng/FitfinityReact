@@ -1,3 +1,4 @@
+import { messageCopy } from './messageCopy.js'
 import { onOverlayTraversal } from '../../app/historyTraversal.js'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
@@ -32,6 +33,33 @@ import { filterMessages, messageCategory, MESSAGE_CATEGORIES } from './messageFi
 import { orderMessages } from './messageOrdering.js'
 import { relatedMessageLinks } from './messageLinks.js'
 import { formatDayMonth, formatTimestamp } from '../../utils/date.js'
+
+function MessageTitle({ message, user, embedded }) {
+  const copy = embedded ? null : messageCopy(message, user)
+  const title = embedded ? message.title.replace(/^Renewal follow-up(?: ·|:)\s*/i, '') || message.title : copy.heading
+  return <div className="message-title-content">
+    <button type="button" className="message-title-button" aria-label={'Open ' + message.title}
+      aria-describedby={copy?.sentence ? 'summary-' + message.id : undefined}
+      title={embedded ? message.title : undefined}>
+      <strong>{title}</strong>
+      {copy?.sentence && <span className="message-summary" id={'summary-' + message.id}>{copy.sentence}</span>}
+    </button>
+  </div>
+}
+
+function MessageText({ message, copy, reviewing }) {
+  if (message.request) {
+    // Historical requests retain their structured comparison and decision controls.
+    const body = message.body
+    if (!body || ['Please review this change.', 'The booking stays unchanged until approval.'].includes(body)) return null
+    return <p>{reviewing && body.startsWith('Requested by ') ? body.split('\n')[0] : body}</p>
+  }
+  const { sentence, details } = copy
+  return <>
+    {sentence && <p>{sentence}</p>}
+    {details && <p>{details}</p>}
+  </>
+}
 
 function ReminderDetails({ message, timeZone = 'Asia/Singapore' }) {
   const details = message.body?.match(/^\d+ \/ \d+ sessions used\n(\d+ sessions? remaining)\nExpiry · (\d{2}\/\d{2}\/\d{4})(?:\n|$)/)
@@ -283,6 +311,7 @@ export function MessageInbox({
     surface: '.message-detail-modal',
   })
 
+  const selectedCopy = selected && !selected.loading ? messageCopy(selected, user) : null
   const reviewing = selected && requestTypes.includes(selected.request?.type) &&
     (managesOperations(user) || selected.request.trainerId === user.trainerId)
   const readAction = selected && (
@@ -352,16 +381,7 @@ export function MessageInbox({
               onClick={() => openMessage(message)}
             >
               {!embedded && <button type="button" className="flag-action" aria-pressed={pins.includes(message.id)} title={pins.includes(message.id)?'Unpin message':'Pin message'} aria-label={(pins.includes(message.id)?'Unpin ':'Pin ')+message.title} onClick={event=>{event.stopPropagation();togglePin(message.id)}}><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" fill={pins.includes(message.id)?'currentColor':'none'}><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0z"/></svg></button>}
-              <div className="message-title-content">
-              <button
-                type="button"
-                className="message-title-button"
-                aria-label={`Open ${message.title}`}
-                title={embedded ? message.title : undefined}
-              >
-                <strong>{embedded ? message.title.replace(/^Renewal follow-up(?: ·|:)\s*/i, '') || message.title : message.title}</strong>
-              </button>
-              </div>
+              <MessageTitle message={message} user={user} embedded={embedded} />
 
               {embedded && <span className="reminder-date"><ReminderDetails message={message} timeZone={timeZone} /><ControlIcon name="next" /></span>}
               {!embedded && <time className="message-title-time" dateTime={message.createdAt}>
@@ -406,7 +426,7 @@ export function MessageInbox({
               aria-label={selected.loading ? 'Message' : selected.title}
             >
               <div className="modal-head">
-                <h2>{selected.loading ? <LoadingIndicator label="Loading message title…" /> : selected.title}</h2>
+                <h2>{selected.loading ? <LoadingIndicator label="Loading message title…" /> : selectedCopy.heading}</h2>
                 {reviewing && <RequestStatusBadge message={selected} />}
 
                 <button
@@ -432,7 +452,8 @@ export function MessageInbox({
 
                 {selectedDetail?.error && <FailureFeedback error={selectedDetail.error} onRecover={direct?.retry} reading retained />}
                 {selected.loading ? <LoadingIndicator label="Loading message content…" /> :
-                  proposalId ? <AdminApprovalInbox key={proposalId} subject={proposalId} services={adminApprovalServices} user={user} /> : selected.body && !(selected.request && ['Please review this change.', 'The booking stays unchanged until approval.'].includes(selected.body)) && <p>{reviewing && selected.body.startsWith('Requested by ') ? selected.body.split('\n')[0] : selected.body}</p>}
+                  proposalId ? <AdminApprovalInbox key={proposalId} subject={proposalId} services={adminApprovalServices} user={user} /> :
+                    <MessageText message={selected} copy={selectedCopy} reviewing={reviewing} />}
                 {selected.cancelledAt && selected.cancelledBy && <p>
                   Cancelled by {selected.cancelledBy.name} · <time dateTime={selected.cancelledAt}>{formatTimestamp(selected.cancelledAt, timeZone)}</time>
                 </p>}

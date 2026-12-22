@@ -18,6 +18,8 @@ function requestFor(data, session, id) {
 
 export async function inbox({ id, data, open, session, page, click, field }) {
   const [kind, title, body] = ({
+    79: ['client_created', 'New client and package · Amanda Lim', '12 sessions · 90 days\n02/09/2026 – 30/11/2026\nAdded by Jamie Tan (Admin)\nPackage Trainer · Marcus Tan'],
+    80: ['session_corrected', 'Attendance corrected · Amanda Lim', '02/09/2026 · 18:00–19:00\nTrainer · Marcus Tan\nSession · 4\nLate / No-show changed to Completed.'],
     90: ['renewal', 'Renewal follow-up · Amanda Lim', '10 / 12 sessions used\n2 sessions remaining\nExpiry · 14/11/2026\nTrainer · Marcus Tan'],
     91: ['session', 'Session update · Amanda Lim', 'The latest session update is available.'],
     92: ['remuneration_approval', 'Remuneration approved', '16/08/2026 – 15/09/2026\n3 completed sessions\nApproved by Chau'],
@@ -26,6 +28,7 @@ export async function inbox({ id, data, open, session, page, click, field }) {
   const request = kind === 'schedule_request' ? requestFor(data, session, id) : undefined
   const read = id === 84 || id === 89
   data.messages.push({ id: 'review', createdAt: '2026-09-02T14:25:00+08:00', title, body, kind,
+    ...([79, 80, 92].includes(id) ? { actorId: id === 92 ? 'u-owner' : 'u-admin', actorName: id === 92 ? 'Chau' : 'Jamie Tan' } : {}),
     ...(id === 92 ? { recipientTrainerId: 't1', trainerId: 't1', remunerationCycle: '2026-09' } : { recipientRole: 'owner', ...(id === 90 || id === 91 ? { clientId: 'c1', trainerId: 't1', ...(id === 91 && { sessionId: 's1' }) } : {}) }),
     status: request ? 'pending' : id === 92 ? 'approved' : undefined, request, readBy: read ? { 'u-owner': {} } : {} })
   data.messages.push({ id: 'read', kind: 'session', title: 'Session reviewed', body: 'Session saved.',
@@ -34,6 +37,13 @@ export async function inbox({ id, data, open, session, page, click, field }) {
   if (id === 80 || id === 81 || read) await page.getByRole('tab', { name: id === 80 ? 'Unread' : 'Read', exact: true }).click()
   if (id === 82 || id === 83) await click('Message filters')
   if (id === 83) await field('Message category').selectOption('approvals')
+  if (id === 79 || id === 80) {
+    const sentence = id === 79 ? 'Jamie Tan added Amanda Lim and assigned the 12-session package to Marcus Tan.'
+      : 'Jamie Tan changed Amanda Lim’s attendance from Late / No-show to Completed.'
+    const summary = page.getByText(sentence, { exact: true })
+    await expect(summary).toBeVisible()
+    expect(await summary.evaluate(node => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight)).toBe(true)
+  }
   if (id < 84) return
   await click('Open ' + title)
   await expect(page.getByRole('dialog', { name: title })).toBeVisible()
