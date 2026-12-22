@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 22 December 2026, 09:29 SGT*
+*Last updated · 22 December 2026, 14:33 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -184,7 +184,7 @@ For a previously undated session, keep the private undated notice. Keep the outg
 
 | Optional push recipient | Title | Body |
 | --- | --- | --- |
-| Incoming Trainer | New session assigned | Open Fitfinity to view your updated schedule. |
+| Incoming Trainer | New session assigned | Open OneFitfinity to view your updated schedule. |
 | Outgoing Trainer | Session reassigned | A session has been removed from your schedule. |
 
 ## Trainer and Admin approvals
@@ -225,10 +225,10 @@ Use actual dates, package terms, staff names and affected counts in the authoriz
 
 | Optional push event | Title | Body |
 | --- | --- | --- |
-| Trainer creates a client, with or without a package | New client | A trainer added a client. Open Fitfinity to review. |
-| New assignment | New client assigned | Open Fitfinity to view your new client. |
+| Trainer creates a client, with or without a package | New client | A trainer added a client. Open OneFitfinity to review. |
+| New assignment | New client assigned | Open OneFitfinity to view your new client. |
 | Assignment removed | Client reassigned | A client has been removed from your assignments. |
-| Package added | New package added | Open Fitfinity to view your updated schedule. |
+| Package added | New package added | Open OneFitfinity to view your updated schedule. |
 | Schedule changed | Schedule updated | Your upcoming sessions have changed. |
 | Client deactivated | Client deactivated | Your client assignments have changed. |
 | Package deactivated | Package deactivated | Your upcoming sessions have changed. |
@@ -284,7 +284,7 @@ Owners see management notices. Admins need Manage Trainer Rates for rates and Ma
 
 | Optional push to the affected Trainer only | Body |
 | --- | --- |
-| Session rates updated | Open Fitfinity to view your new rates. |
+| Session rates updated | Open OneFitfinity to view your new rates. |
 | Remuneration approved | Your remuneration is ready to view. |
 
 ## Account, permissions and security
@@ -326,7 +326,7 @@ A reset can close sessions before delivery. After sign-in, the affected account 
 
 | Optional push to the affected active account only | Body |
 | --- | --- |
-| Permissions updated | Sign in to Fitfinity to review your access. |
+| Permissions updated | Sign in to OneFitfinity to review your access. |
 
 Apply the [device controls](#device-controls) even when a change forces sign-out. Skip revoked or detached devices. Never replay on sign-in. Exclude credentials, codes and email addresses from lock screens. No push for deactivated accounts, successful logins or daily verification.
 
@@ -656,6 +656,8 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 The [API](../../backend/app/api/messages.py) enforces access in SQL. The [demo](../../src/app/adminProjection.js) checks the simulated actor and grants. Only the API stages external delivery. Test that revoking access after a write prevents dispatch even when the Message already has a personal receipt. A successful inbox read, a socket signal and a provider accepting a push are separate observations. Verify the locked device independently.
 
 ## Device alerts
+
+Use **OneFitfinity** whenever a lock-screen alert or email names the company. The service worker displays the title and body sent by the API. Check the [push registry](../../backend/app/alerts.py) and [rendered email](../../backend/tests/test_transactional_email.py) together when reviewing wording.
 
 Flags default to off. Check the deployed policy separately. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. Leave unlisted roles off. Each listed role still requires access to the event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. A package Undo that changes assigned work may trigger a schedule alert. A routine local save alone does not warrant a device alert.
 

@@ -175,7 +175,7 @@ def test_owner_edit_notifies_only_active_admin_once(
     assert len(client.put_item.call_args.kwargs["Item"]["channels"]["SS"]) == 2
     client.reset_mock()
     assert sent[0]["title"] == "Permissions updated" and sent[0]["binding"] == binding["binding"]
-    assert sent[0]["body"] == "Sign in to Fitfinity to review your access."
+    assert sent[0]["body"] == "Sign in to OneFitfinity to review your access."
     first = feed(api, owner_start["cursor"])
     assert first["messages"] == []
     with domain_db.transaction() as session:
@@ -227,7 +227,9 @@ def test_terminal_problem_is_private_even_for_owner(api, domain_db, graph, state
 
 
 def test_flags_must_be_explicit_and_cannot_broaden_roles():
-    for event, (roles, _, _) in EVENTS.items():
+    for event, (roles, title, body) in EVENTS.items():
+        for copy in (title, body):
+            assert "fitfinity" not in copy.replace("OneFitfinity", "").casefold(), event
         for role in ("admin", "trainer", "owner", "client"):
             assert enabled({event: {role: True}}, event, role) == (role in roles)
             for flags in ({}, {event: {role: 1}}, {event: True}, {event: {role: False}}):
@@ -468,7 +470,7 @@ def test_owner_gets_one_private_alert_for_trainer_created_client(
             created = create(session, actor, key, CreateClient.model_validate(payload))
     assert len(sent) == 1
     assert sent[0]["title"] == "New client"
-    assert sent[0]["body"] == "A trainer added a client. Open Fitfinity to review."
+    assert sent[0]["body"] == "A trainer added a client. Open OneFitfinity to review."
     assert feed(api, cursor)["messages"] == [sent[0]["id"]]
     with domain_db.transaction() as session:
         message = session.get(Message, sent[0]["id"])
