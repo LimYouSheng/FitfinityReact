@@ -89,7 +89,9 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
       const history = isSessionHistory(session, today)
       if (period === 'upcoming' && history) return false
       if (period === 'history' && !history) return false
-      if (statusFilter && session.status !== statusFilter) return false
+      if (statusFilter === 'not_completed') {
+        if (!['planned', 'not_planned'].includes(session.status)) return false
+      } else if (statusFilter && session.status !== statusFilter) return false
       if (!isOpenSession(session) && fromDate && session.date < fromDate) return false
       if (!isOpenSession(session) && toDate && session.date > toDate) return false
 
@@ -147,6 +149,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
               <option value="">All status</option>
               <option value="not_planned">Not planned</option>
               <option value="planned">Planned</option>
+              <option value="not_completed">Not completed</option>
               <option value="completed">Completed</option>
             </SelectField>
           </label>

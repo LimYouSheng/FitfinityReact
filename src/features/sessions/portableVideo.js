@@ -1,5 +1,5 @@
 import { BlobSource, BufferTarget, Conversion, Input, MP4, Mp4OutputFormat, Output, QTFF, WEBM, canEncodeAudio } from 'mediabunny'
-import { MAX_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS } from '../../app/video.js'
+import { MAX_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, preparedVideoRates } from '../../app/video.js'
 
 const formatTag = 'OneFitfinity MP4 v1'
 let audioEncoder
@@ -31,7 +31,7 @@ async function inspect(input) {
 }
 
 /** Remux compatible tracks, rebuilding the timeline from packets rather than trusting recorder headers. */
-export async function portableVideo(blob, signal) {
+export async function portableVideo(blob, signal, { forSave = false } = {}) {
   signal?.throwIfAborted()
   if (!blob.size || blob.size > MAX_EXERCISE_VIDEO_BYTES) throw new Error('Invalid recording size.')
   const input = inputFor(blob)
@@ -48,13 +48,15 @@ export async function portableVideo(blob, signal) {
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
     const copyVideo = avc && Math.max(width, height) <= 1920 && Math.min(width, height) <= 1080
     const scale = Math.min(1, 1280 / Math.max(width, height), 720 / Math.min(width, height))
+    // A converted capture over 5 MiB would fall back to WebM and need conversion on every export.
+    const rates = forSave ? preparedVideoRates(duration, Boolean(audio)) : null
     const videoOptions = copyVideo ? { codec: 'avc' } : {
-      codec: 'avc', bitrate: 780000, keyFrameInterval: 2, forceTranscode: true,
+      codec: 'avc', bitrate: rates?.videoBitsPerSecond ?? 780000, keyFrameInterval: 2, forceTranscode: true,
       width: Math.ceil(width * scale / 2) * 2, height: Math.ceil(height * scale / 2) * 2, fit: 'contain',
     }
     job = await Conversion.init({
       input, output, tracks: 'primary', video: videoOptions, showWarnings: false,
-      audio: aac ? { codec: 'aac' } : { codec: 'aac', bitrate: 96000, numberOfChannels: Math.min(2, await audio.getNumberOfChannels()), sampleRate: 48000 },
+      audio: aac ? { codec: 'aac' } : { codec: 'aac', bitrate: rates?.audioBitsPerSecond ?? 96000, numberOfChannels: Math.min(2, await audio.getNumberOfChannels()), sampleRate: 48000 },
       tags: { creationTime: null, comment: formatTag },
     })
     if (!job.isValid || !job.utilizedTracks.includes(video) || (audio && !job.utilizedTracks.includes(audio))) {

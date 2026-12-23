@@ -2,7 +2,7 @@ import { recordReturnEvent } from '../../app/returnDiagnostics.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import PdfAction from '../../components/PdfAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { browserReportService, reportShareError } from '../../services/reportService.js'
 import useAssessmentArchive from './useAssessmentArchive.js'
@@ -12,15 +12,17 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   const input = useRef(null)
   const [state, setState] = useState(null)
   const [action, setAction] = useState(null)
+  const [waiting, setWaiting] = useState(null)
   const busy = action !== null
   // Returning from a native share sheet rechecks access. Keep the prepared
   // dialog mounted, but allow no file actions until that check settles.
   const blocked = disabled || verifying || busy
-  const locked = blocked || Boolean(state)
+  const locked = Boolean(disabled || busy || waiting || state)
+  const spinner = waiting?.name ?? action
   const [error, setError] = useState('')
   const live = useRef(true)
   const [recovered, setRecovered] = useState(false)
-  const archive = useAssessmentArchive({ person, services, enabled: !disabled, idle: autoPrepare && !definition && recovered && !locked })
+  const archive = useAssessmentArchive({ person, services, enabled: !disabled, idle: autoPrepare && !definition && recovered && !locked && !verifying })
   useEffect(() => {
     live.current = true
     services.recoverAssessmentPdfImport().then(value => {
@@ -41,13 +43,17 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     finally { if (live.current) setAction(null) }
   }
   const prepare = () => perform('export', async () => {
+    recordReturnEvent('pdf-export-request')
     const result = await archive.prepare()
-    if (definition && result) {
+    if (!live.current) return
+    if (!result) throw new Error('The forms changed. Try exporting again.')
+    recordReturnEvent('pdf-export-ready')
+    if (definition) {
       const file = result.files.find(item => item.name === definition.source)
       if (!file) throw new Error('This form was missing from the returned PDFs.')
       return browserReportService.download(file)
     }
-    if (live.current && result) setState({ mode: 'export', ...result })
+    setState({ mode: 'export', ...result })
   })
   const review = files => perform('import', async () => {
     if (definition && (files.length !== 1 || files[0].name !== definition.source)) throw new Error('Choose the original PDF for this form.')
@@ -58,6 +64,45 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     if (definition && preview.rows?.some(row => row.formId !== definition.id)) throw new Error('The returned PDF does not match this form.')
     if (live.current) setState({ mode: 'import', input: { ...input, expected: preview.expected }, preview })
   })
+  // Android can report focus before the picker delivers its files. Only defer
+  // preparation, never the native gesture, the share itself or a confirmed write.
+  const start = (name, files) => {
+    if (locked) return
+    if (verifying) {
+      recordReturnEvent('pdf-wait-access')
+      setError('')
+      setWaiting({ name, files })
+    } else if (files) void review(files)
+    else void prepare()
+  }
+  const resume = useEffectEvent(() => {
+    setWaiting(null)
+    if (waiting.files) void review(waiting.files)
+    else void prepare()
+  })
+  useEffect(() => {
+    if (!waiting) return
+    const cancel = () => {
+      setWaiting(null)
+      setError('Could not verify access to the forms. Please try again.')
+    }
+    if (disabled || state) return cancel()
+    if (!verifying) return resume()
+    const timer = setTimeout(cancel, 10000)
+    return () => clearTimeout(timer)
+  }, [waiting, verifying, disabled, state])
+  const openPicker = () => {
+    archive.discard()
+    recordReturnEvent('pdf-picker-open')
+    try {
+      // WebKit can silently ignore showPicker() on a hidden file input.
+      if (navigator.userActivation?.isActive === false) throw new Error('Tap required')
+      input.current.click()
+    } catch {
+      recordReturnEvent('pdf-picker-failed')
+      setError('Could not open the file picker. Tap Import again.')
+    }
+  }
   const save = () => perform('save', async () => {
     try {
       await services.importAssessmentPdfs(state.input)
@@ -74,18 +119,14 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   try { canShare = Boolean(state?.files && navigator.share && navigator.canShare?.({ files: state.files })) } catch { /* Download remains available. */ }
   return <div className="assessment-pdf-exchange">
     <div ref={archive.toolbar} className="assessment-pdf-actions" role="group" aria-label="Assessment PDFs">
-      <PdfAction label={definition ? 'Export this form' : 'Share All 11 Forms'} title={definition ? 'Export this form' : 'Export all 11 forms'} disabled={locked} busy={action === 'export'} onClick={prepare} />
-      <PdfAction icon="import" label={definition ? 'Import this form' : 'Import Forms'} disabled={locked} busy={action === 'import'} onClick={() => {
-        archive.discard()
-        recordReturnEvent('pdf-picker-open')
-        input.current?.click()
-      }} />
+      <PdfAction label={definition ? 'Export this form' : 'Share All 11 Forms'} title={definition ? 'Export this form' : 'Export all 11 forms'} disabled={locked} busy={spinner === 'export'} onClick={() => start('export')} />
+      <PdfAction icon="import" label={definition ? 'Import this form' : 'Import Forms'} disabled={locked} busy={spinner === 'import'} onClick={openPicker} />
       <input ref={input} hidden autoComplete="off" type="file" multiple={!definition} accept="application/pdf,.pdf" aria-label="Import returned assessment PDFs" disabled={locked}
         onChange={event => {
           recordReturnEvent('pdf-picker-return')
           const files = Array.from(event.target.files ?? [])
           event.target.value = ''
-          if (files.length) void review(files)
+          if (files.length) start('import', files)
         }} />
     </div>
     {error && !state && <FailureFeedback error={error} />}

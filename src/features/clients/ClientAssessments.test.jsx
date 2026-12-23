@@ -112,14 +112,17 @@ it('locks prefilled headers, blocks blank balance Save and allows an explicitly 
 
 it('keeps couple records and their prefilled identities independent', () => {
   render(<Harness />); open(); fill(); fireEvent.click(actions().getByRole('button', { name: 'Complete', exact: true }))
-  fireEvent.click(screen.getByRole('button', { name: 'Beta' }))
+  const person = screen.getByRole('combobox', { name: 'Select client' })
+  expect(person).toHaveDisplayValue('Alpha')
+  fireEvent.change(person, { target: { value: '1' } })
+  expect(person).toHaveDisplayValue('Beta')
   expect(screen.getAllByRole('button', { name: /— Not filled$/ })).toHaveLength(11)
   open()
   expect(within(document.querySelector('.assessment-metadata')).getByText('Beta')).toBeVisible()
   expect(within(document.querySelector('.assessment-metadata')).queryByText('04/03/1992')).toBeNull()
   expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveValue(null)
   fireEvent.click(actions().getByRole('button', { name: 'Cancel', exact: true }))
-  fireEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+  fireEvent.change(person, { target: { value: '0' } })
   expect(card('Static Balance — Filled')).toBeVisible()
 })
 

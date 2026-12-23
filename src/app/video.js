@@ -4,6 +4,14 @@ export const MAX_EXERCISE_VIDEO_BYTES = 10 * 1024 * 1024
 export const MAX_PREPARED_EXERCISE_VIDEO_BYTES = 5 * 1024 * 1024
 export const MAX_EXERCISE_VIDEO_SECONDS = 60
 
+/** Leave room for container overhead and encoder overshoot within the prepared file limit. */
+export function preparedVideoRates(duration, includeAudio) {
+  const total = Math.floor(MAX_PREPARED_EXERCISE_VIDEO_BYTES * 8 * 0.85 / duration)
+  const audioBitsPerSecond = includeAudio ? 64000 : 0
+  const videoBitsPerSecond = Math.min(600000, Math.max(180000, total - audioBitsPerSecond))
+  return includeAudio ? { videoBitsPerSecond, audioBitsPerSecond } : { videoBitsPerSecond }
+}
+
 export function exerciseVideoExpiresAt(video, retentionDays) {
   const recordedExpiry = Date.parse(video?.expiresAt)
   if (Number.isFinite(recordedExpiry)) return new Date(recordedExpiry).toISOString()

@@ -1,6 +1,40 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 18:05 SGT*
+*Last updated · 23 December 2026, 15:34 SGT*
+
+## Profile and recording branch verification
+
+*23 December 2026*
+
+The [unit gate](../scripts/verify-test-results.mjs) rejected the successful local run because the recording tests added four cases and one file. Discovery and execution both found 2,151 tests in 205 files. The gate now checks those exact totals. Its negative fixtures cover the old count, missing files, missing cases and skips.
+
+Turning a pending notice into a button applied the global grayscale filter to its border. The locked Trainer view differed on all three devices in both themes. Informational [profile shortcuts](../src/components/PendingGuidance.jsx) retain their notice styling. The six comparisons passed against the unchanged references. The [Oracle scenario](../tests/visual/oracle/profiles.js) also checks for an accessible button.
+
+The [11-form walkthrough](../tests/assessment-onboarding.spec.js) exceeded 30 seconds on local Linux WebKit with two workers and again with the single worker used by CI. The single-worker traces reached the final phone form and the tenth tablet form. Reopening by keyboard alone brought the phone to 27.1 seconds but the tablet still timed out at reload. The first form now uses pointer controls, then the remaining forms use keyboard activation and reopen from restored focus. All saves, answers, status checks and persistence checks stay in the same journey. Desktop, phone and tablet completed in 10.6, 19.8 and 24.5 seconds respectively. Hosted macOS and physical-device results remain separate.
+
+## Recording conversion before upload
+
+*23 December 2026*
+
+A synthetic one-minute WebM produced an MP4 over 5 MiB. The app kept the WebM and repeated conversion when preparing the summary. The [recording tests](../src/features/sessions/recordingFormat.test.js) caught the old 780 kbps video target with and without audio. New saves use the existing duration-based recording budget and retain the actual size check. Previously saved WebMs remain unchanged.
+
+A local Chromium run used synthetic clips and local media endpoints. The 30, 55 and 60 second samples produced reusable H.264 MP4s with AAC audio. With two copies of the one-minute portrait sample, Export Summary to Share files took 29.06 seconds from WebM and 0.23 seconds from saved MP4. The square 720 × 720 sample took 17.04 and 0.21 seconds respectively. These single runs isolate preparation and exclude live network and physical Samsung A07 performance.
+
+## Couple profile selection
+
+*23 December 2026*
+
+The profile originally read the combined name, primary contact and account type for both people. [General Information](../src/features/clients/ClientGeneralInformation.jsx) and [Health & Assessments](../src/features/clients/ClientAssessments.jsx) now share a dropdown. The [profile test](../tests/m4-client-packages.spec.js) checks that each person retains their own details while sessions and the package stay unchanged. The [assessment walkthrough](../tests/assessment-onboarding.spec.js) covers a named reminder and switching between separate answers. Mobile Chromium also exported and reimported one partner’s test PDF without changing the other partner’s status.
+
+## Profile shortcuts, session filter and mobile file handling
+
+*23 December 2026*
+
+The [profile guidance](../src/components/PendingGuidance.jsx) now selects the named partner even if the first person has finished every form. The Trainer availability reminder leads to Availability or Permissions. The [session page](../backend/app/api/portal_session_page.py) and demo both support Not completed within the selected period.
+
+Tests reproduced a lost Share tap and a lost returned file during access verification. The [exchange controls](../src/features/clients/AssessmentPdfExchange.jsx) now wait for access before preparing files or previewing answers. During testing, WebKit ignored an attempted change to `showPicker()`. The direct file input click worked across the tested profiles. The [browser test](../tests/assessment-onboarding.spec.js) dismisses the creation banner before scrolling to avoid trying to press an inert, expiring notice.
+
+[Session export](../src/features/sessions/useSessionAttachments.js) overlaps one additional selected recording read with processing, retains one encoder and records separate timings in opt-in diagnostics. The tests cover ordered attachments, expiration, retry and deselection. Mobile Chromium completed a synthetic export and reimport. The physical A07 cause and elapsed time remain unverified.
 
 ## Session profile buttons and health form refresh
 

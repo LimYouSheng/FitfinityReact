@@ -34,8 +34,13 @@ describe('exercise library service boundary', () => {
     expect(mockDb.read().messages.filter(message => message.exerciseId === created.id)).toHaveLength(3)
     expect(mockDb.read().sessions).toEqual(before.sessions)
   })
-  it('creates one entry and an owner-only unread message without altering sessions', async () => {
+  it('records the author’s receipt at message creation without changing sessions', async () => {
     const before = mockDb.read()
+    // Make a second clock read observable even when the save takes less than a millisecond.
+    let tick = Date.now()
+    vi.stubGlobal('Date', class extends Date {
+      constructor(...args) { super(...(args.length ? args : [tick++])) }
+    })
     const saved = await service.save({ draft, mediaFile: photo() }, owner)
     const after = mockDb.read()
     expect(after.exerciseLibrary).toHaveLength(50)
@@ -44,9 +49,11 @@ describe('exercise library service boundary', () => {
     expect(media.save).toHaveBeenCalledOnce()
     expect(after.sessions).toEqual(before.sessions)
     expect(after.messages).toHaveLength(before.messages.length + 1)
-    expect(after.messages.at(-1)).toMatchObject({ exerciseId: saved.id, recipientRole: 'owner', readBy: {} })
-    expect(after.messages.at(-1)).not.toHaveProperty('clientId')
-    expect(after.messages.at(-1)).not.toHaveProperty('recipientTrainerId')
+    const notice = after.messages.at(-1)
+    expect(notice).toMatchObject({ exerciseId: saved.id, recipientRole: 'owner', createdAt: expect.any(String) })
+    expect(notice.readBy).toEqual({ [owner.id]: { readAt: notice.createdAt } })
+    expect(notice).not.toHaveProperty('clientId')
+    expect(notice).not.toHaveProperty('recipientTrainerId')
     expect(service.getAll(trainer).some(item => item.id === saved.id)).toBe(true)
   })
   it('rejects trainer, forged and inactive identities before storing attachments', async () => {

@@ -502,6 +502,11 @@ def test_session_pages_filter_before_pagination_and_keep_complete_minimal_labels
     expected = [rows[-1], *rows[2:-1], rows[1], rows[0]]
     assert [row["id"] for row in ordered] == [row["id"] for row in expected]
     assert ordered[0]["scheduleState"] == "open"
+    unfinished = api.get("/api/portal/sessions", params={**filters, "status": "not_completed"})
+    assert unfinished.status_code == 200, unfinished.text
+    assert unfinished.json()["total"] == 10
+    assert unfinished.json()["pageCount"] == 1
+    assert unfinished.json()["value"]["sessions"] == ordered[:10]
     assert [row["status"] for row in ordered[10:]] == ["completed", "completed"]
     filtered = api.get(
         "/api/portal/sessions",

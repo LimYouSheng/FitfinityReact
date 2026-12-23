@@ -48,11 +48,18 @@ function setup(loadRecording = vi.fn(async id => clip(id)), role = 'trainer', di
   fireEvent.click(button('Export Summary'))
   return { ...view, share, service, services, loadRecording }
 }
-afterEach(() => { cleanup(); delete navigator.share; delete navigator.canShare; vi.restoreAllMocks() })
+afterEach(() => { portableVideo.mockClear(); cleanup(); delete navigator.share; delete navigator.canShare; vi.restoreAllMocks() })
 
 it.each(['owner', 'trainer', 'admin'])('prepares the reviewed PDF and three recordings on open for %s, sharing only on tap', async role => {
+  const encoding = Promise.withResolvers()
+  portableVideo.mockImplementationOnce(() => encoding.promise)
   const { services, share, service, loadRecording } = setup(vi.fn(async id => clip(id, { Row: 'video/webm', Squat: 'video/quicktime', Curl: 'video/mp4' }[id])), role)
   expect(screen.getByRole('dialog')).toBeVisible()
+  await waitFor(() => expect(loadRecording).toHaveBeenCalledWith('Squat', true))
+  expect(loadRecording).toHaveBeenCalledTimes(2)
+  expect(portableVideo).toHaveBeenCalledOnce()
+  expect(share).not.toHaveBeenCalled()
+  await act(async () => encoding.resolve(clip('Row').blob))
   await ready()
   expect(services.prepareReportSharing).toHaveBeenCalledWith(expect.objectContaining({ background: true, videoIds: ['Row', 'Squat', 'Curl'] }))
   expect(service.sessionFile).toHaveBeenCalledWith({ summary: 'Reviewed', videos: ['Row', 'Squat', 'Curl'] })

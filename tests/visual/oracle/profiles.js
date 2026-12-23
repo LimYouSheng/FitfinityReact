@@ -244,7 +244,8 @@ export async function directory(ui) {
     if (id !== 138) {
       await openTrainerProfile(open, page)
       await expect(page.locator('.pending-guidance')).toBeVisible()
-      if (id === 110) await expect(page.getByText('Ask the Owner to enable Manage Schedules')).toBeVisible()
+      const guidance = id === 110 ? 'Ask the Owner to enable Manage Schedules' : 'Save your first availability slot'
+      await expect(page.getByRole('button', { name: guidance, exact: true })).toBeVisible()
       return
     }
   }

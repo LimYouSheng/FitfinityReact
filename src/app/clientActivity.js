@@ -23,7 +23,7 @@ export function pendingIntake(client) {
   const counts = client.intakeRemaining ?? (client.intakePending === undefined && client.people?.length
     ? client.people.map(remainingForms) : null)
   const people = counts?.flatMap((remaining, index) => remaining
-    ? [{ name: client.people[index].name, remaining }] : []) ?? []
+    ? [{ name: client.people[index].name, remaining, index }] : []) ?? []
   const needsForms = people.length > 0 || !needsPackage
   return { needsPackage, needsForms, people }
 }

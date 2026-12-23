@@ -27,6 +27,7 @@ async function openForms(page) {
 
 test('assessment grid saves every form directly, reopens answers and persists the pending client’s forms without adding a package', async ({ page }) => {
   await begin(page)
+  await expect(page.getByRole('combobox', { name: 'Select client' })).toHaveCount(0)
   const before = await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))
   const cards = page.locator('.assessment-card')
   await expect(cards).toHaveCount(11)
@@ -44,10 +45,17 @@ test('assessment grid saves every form directly, reopens answers and persists th
     'Static Balance': ['Eyes open — trial 1 (seconds)', '12'],
     'Anthropometric Measurements': ['Weight (kg)', '60'],
   }
-  for (const name of names) {
+  // Cover pointer operation end to end on the first form, then exercise
+  // keyboard activation and focus return throughout the same client journey.
+  for (const [index, name] of names.entries()) {
+    const activate = async control => {
+      if (!index) return control.click()
+      await Promise.all([expect(control).toBeVisible(), expect(control).toBeEnabled()])
+      await control.press('Enter')
+    }
     const card = page.getByRole('button', { name: `${name} — Not filled`, exact: true })
     await expect(card).not.toHaveClass(/is-filled/)
-    await card.click()
+    await activate(card)
     const dialog = page.getByRole('dialog', { name, exact: true })
     const metadata = dialog.getByRole('group', { name: 'Form details', exact: true })
     // These independent reads share one stable dialog; finish all before editing it.
@@ -61,17 +69,19 @@ test('assessment grid saves every form directly, reopens answers and persists th
     const answer = dialog.getByLabel(label, { exact: true })
     if (value === 'checkbox') await answer.check()
     else await answer.fill(value)
-    await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+    await activate(dialog.getByRole('button', { name: 'Complete', exact: true }))
     const saved = page.getByRole('button', { name: `${name} — Filled`, exact: true })
     await Promise.all([
       expect(dialog).toHaveCount(0),
       expect(saved).toHaveClass(/is-filled/),
       expect(saved).toBeFocused(),
     ])
-    await saved.click()
+    if (index === 0) await saved.click()
+    else await page.keyboard.press('Enter')
     await expect(dialog.getByText('Completed', { exact: true })).toBeVisible()
     await expect(answer).toHaveText(value === 'checkbox' ? '✓' : value)
-    await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
+    await activate(dialog.getByRole('button', { name: 'Close dialog', exact: true }))
+    await expect(dialog).toHaveCount(0)
   }
   await expect(page.getByText('11 of 11 filled', { exact: true })).toBeVisible()
   const after = JSON.parse(await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4')))
@@ -102,24 +112,37 @@ test('blank saves and cancelled popup edits never make a form green', async ({ p
 
 test('couple assessment statuses and answers belong to the selected person', async ({ page }) => {
   await begin(page, true)
-  await page.getByRole('button', { name: 'Assessment Person 1', exact: true }).click()
+  const second = page.getByRole('button', { name: 'Complete 11 health forms for Assessment Person 2' })
+  await second.click()
+  const person = page.getByRole('combobox', { name: 'Select client' })
+  await expect(person).toHaveValue('1')
+  await expect(person.locator('option:checked')).toHaveText('Assessment Person 2')
+  await expect(page.getByLabel('Assessment forms for Assessment Person 2')).toBeVisible()
+  await person.selectOption({ label: 'Assessment Person 1' })
   await page.getByRole('button', { name: 'Single-Leg Assessment — Not filled', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Single-Leg Assessment', exact: true })
   await expect(dialog.getByRole('group', { name: 'Form details', exact: true })).toContainText('Assessment Person 1')
   await dialog.getByLabel('Front view: feet — compensation observed', { exact: true }).fill('First person observation')
   await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
-  await page.getByRole('button', { name: 'Assessment Person 2', exact: true }).click()
+  await person.click()
+  await page.getByRole('listbox').getByRole('option', { name: 'Assessment Person 2' }).click()
+  await expect(person).toHaveValue('1')
   await expect(page.locator('.assessment-card.is-filled')).toHaveCount(0)
   await page.getByRole('button', { name: 'Single-Leg Assessment — Not filled', exact: true }).click()
   await expect(dialog.getByLabel('Front view: feet — compensation observed', { exact: true })).toHaveValue('')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.getByRole('button', { name: 'Assessment Person 1', exact: true }).click()
+  await person.selectOption({ label: 'Assessment Person 1' })
   await page.getByRole('button', { name: 'Single-Leg Assessment — Filled', exact: true }).click()
   await expect(dialog.getByLabel('Front view: feet — compensation observed', { exact: true })).toHaveText('First person observation')
 })
 
 test('long health popup scrolls independently, keeps actions reachable and contains keyboard focus', async ({ page, hasTouch }) => {
   await begin(page)
+  // Dismiss the creation banner before scrolling the form. During its exit
+  // animation the button is still mounted but inert.
+  const dismiss = page.getByRole('button', { name: 'Dismiss notification' })
+  if (await dismiss.isVisible()) await dismiss.click()
+  await expect(page.locator('.notification-region')).toHaveCount(0)
   const card = page.getByRole('button', { name: 'Lifestyle & Health History — Not filled', exact: true })
   await card.click()
   const dialog = page.getByRole('dialog', { name: 'Lifestyle & Health History', exact: true })
@@ -142,14 +165,16 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await expect(dialog.getByRole('button', { name: 'Close dialog', exact: true })).toBeInViewport()
   await expect(dialog.getByRole('button', { name: 'Complete', exact: true })).toBeInViewport()
   await dialog.getByRole('button', { name: 'Complete', exact: true }).focus()
-  // The creation banner participates in the shared modal focus boundary.
-  const dismiss = page.locator('.notification-region button')
-  if (await dismiss.count()) await dismiss.first().click()
-  await dialog.getByRole('button', { name: 'Complete', exact: true }).focus()
   for (const name of ['Export this form', 'Import this form', 'Close dialog']) {
     await page.keyboard.press('Tab')
     await expect(dialog.getByRole('button', { name, exact: true })).toBeFocused()
   }
+  const picker = page.waitForEvent('filechooser')
+  const importing = dialog.getByRole('button', { name: 'Import this form' })
+  if (hasTouch) await importing.tap()
+  else await importing.click()
+  await (await picker).setFiles([])
+  await expect(importing).toBeEnabled()
   await checkProtectedDialog(page, hasTouch, dialog)
   await dialog.getByRole('button', { name: 'Close dialog' }).click()
   await expect(dialog).toHaveCount(0)

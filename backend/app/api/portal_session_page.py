@@ -23,6 +23,9 @@ from app.models.training import PackagePurchase, TrainingSession
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
 
 
+SessionStatusFilter = Literal["", "not_planned", "planned", "not_completed", "completed"]
+
+
 class SessionPage(Contract):
     identity: SessionInfo
     client: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -31,7 +34,7 @@ class SessionPage(Contract):
     total: Annotated[int, Field(ge=0)]
     query: str
     period: Literal["upcoming", "history", "all"]
-    status: Literal["", "not_planned", "planned", "completed"]
+    status: SessionStatusFilter
     start: date | None
     end: date | None
     businessDate: date
@@ -124,7 +127,7 @@ def read_page(
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     query: Annotated[str, Query(max_length=100)] = "",
     period: Literal["upcoming", "history", "all"] = "upcoming",
-    status: Literal["", "not_planned", "planned", "completed"] = "",
+    status: SessionStatusFilter = "",
     start: date | None = None,
     end: date | None = None,
     client: UUID | None = None,
@@ -176,7 +179,10 @@ def scoped_read_page(
         statement = statement.where(historical)
     elif period == "upcoming":
         statement = statement.where(~historical)
-    if status:
+    unfinished = TrainingSession.status.in_(("scheduled", "planned"))
+    if status == "not_completed":
+        statement = statement.where(unfinished)
+    elif status:
         statement = statement.where(
             TrainingSession.status == ("scheduled" if status == "not_planned" else status)
         )
@@ -198,7 +204,6 @@ def scoped_read_page(
     ordered = statement.order_by(case((opened, 0), else_=1))
     if period == "all":
         # Group before pagination. Past unfinished sessions still need attention.
-        unfinished = TrainingSession.status.in_(("scheduled", "planned"))
         ordered = ordered.order_by(
             case((unfinished, 0), else_=1),
             *(case((unfinished, column)).asc() for column in dates),

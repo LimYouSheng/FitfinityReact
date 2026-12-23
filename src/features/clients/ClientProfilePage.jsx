@@ -90,7 +90,9 @@ export default function ClientProfilePage({
     return () => setActiveEdit(null)
   }, [activeEditor, setActiveEdit])
 
-  const selectTab = key => guardNavigation(() => {
+  const [activePerson, setActivePerson] = useState(0)
+  const selectTab = (key, person = activePerson) => guardNavigation(() => {
+    if (key === 'assessments') setActivePerson(person)
     setActiveEditor(null)
     setTab(key)
     onSelectProfileTab?.(key)
@@ -136,6 +138,7 @@ export default function ClientProfilePage({
           <strong>{loading ? <LoadingIndicator label="Loading last session…" /> : lastAttendance(client, sessions)}</strong>
         </div>
         {!loading && activity.pending && <ClientPendingGuidance intake={pendingIntake(client)} couple={client.people?.length > 1}
+          activePerson={activePerson} canReadForms={canAccessAssessments}
           canCompleteForms={canAccessAssessments && (user.role === 'owner' || user.healthFormExchange === true)} canAddPackage={!renewalReadOnly && canManageClientPackage(user, client, trainers)}
           tab={tab} onSelect={selectTab} />}
       </div>
@@ -176,7 +179,7 @@ export default function ClientProfilePage({
 
       {tab === 'overview' && <>
       <div className="profile-overview-stack">
-        <ClientGeneralInformation membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
+        <ClientGeneralInformation activePerson={activePerson} setActivePerson={setActivePerson} membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
           loading={loading} saveDisabled={authorityPending}
           ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
@@ -235,7 +238,7 @@ export default function ClientProfilePage({
       {tab === 'assessments' && <>
         {canAccessAssessments && <Panel className="detail-surface health-assessments">
           <div className="section-head"><h2>Health & Assessments</h2></div>
-          <ClientAssessmentWorkspace client={client} viewer={user} services={assessmentApi.services}
+          <ClientAssessmentWorkspace activePerson={activePerson} setActivePerson={setActivePerson} client={client} viewer={user} services={assessmentApi.services}
             loading={loading}
             generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
             saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} />

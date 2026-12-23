@@ -1,3 +1,4 @@
+import ClientPersonSelect from './ClientPersonSelect.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
@@ -181,10 +182,7 @@ export default function ClientAssessments({ people, activePerson, setActivePerso
   const records = person.assessments ?? {}
   const count = ASSESSMENT_FORMS.filter(form => records[form.id]?.status === 'filled').length
   return <div className="client-assessments">
-    {people.length > 1 && <div className="onboarding-person-tabs" role="group" aria-label="Assessment client tabs">
-      {people.map((item, index) => <button key={index} type="button" aria-pressed={activePerson === index}
-        className={activePerson === index ? 'active' : ''} onClick={() => setActivePerson(index)}>{item.name?.trim() || `Client ${index + 1}`}</button>)}
-    </div>}
+    <ClientPersonSelect people={people} activePerson={activePerson} setActivePerson={setActivePerson} disabled={loading} />
     <div className="assessment-grid-heading"><span>{loading ? <LoadingIndicator label="Loading filled assessment count…" /> : `${count} of ${ASSESSMENT_FORMS.length} filled`}</span></div>
     <div className="assessment-grid" aria-label={`Assessment forms for ${person.name}`}>
       {ASSESSMENT_FORMS.map(definition => {
