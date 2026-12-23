@@ -15,9 +15,10 @@ export function appendSavedEditMessage(db, {
 }) {
   db.messages ??= []
   const id = messageId('saved-edit')
+  const createdAt = new Date().toISOString()
   db.messages.push({
     id,
-    createdAt: new Date().toISOString(),
+    createdAt,
     ...(management ? { recipientRole: 'owner' } : {}),
     ...(trainerId ? { recipientTrainerId: trainerId, trainerId } : {}),
     ...(trainerIds ? { recipientTrainerIds: trainerIds } : {}),
@@ -31,7 +32,7 @@ export function appendSavedEditMessage(db, {
     title,
     body,
     kind,
-    readBy: actor ? { [actor.id]: { readAt: new Date().toISOString() } } : {},
+    readBy: actor ? { [actor.id]: { readAt: createdAt } } : {},
   })
   return id
 }
