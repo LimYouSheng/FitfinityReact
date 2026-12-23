@@ -3867,7 +3867,11 @@ body .client-assessments .assessment-grid .assessment-card:disabled svg{visibili
 
 .detail-surface .client-assessments .assessment-grid-heading{justify-content:flex-end}
 .detail-surface .client-assessments{gap:8px}
-.detail-surface .client-assessments .onboarding-person-tabs button{white-space:normal;overflow-wrap:anywhere}
+.client-person-select{width:min(100%,360px);min-width:0}
+.client-person-select>.select-field{width:100%}
+.client-person-select select{text-overflow:ellipsis}
+.detail-surface>.client-person-select+.info-list{margin-top:0}
+.editing-section>.client-person-select{margin-bottom:12px}
 body .modal-card[aria-label="Leave without saving?"] .modal-action-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}
 body .modal-card[aria-label="Leave without saving?"] .modal-action-group button:first-child{grid-area:1/2}
 body .modal-card[aria-label="Leave without saving?"] .modal-action-group button:last-child{grid-area:1/1}

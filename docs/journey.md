@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 23 December 2026, 14:05 SGT*
+*Last updated · 23 December 2026, 14:36 SGT*
+
+## Couple profile selection
+
+*23 December 2026*
+
+The profile originally read the combined name, primary contact and account type for both people. [General Information](../src/features/clients/ClientGeneralInformation.jsx) and [Health & Assessments](../src/features/clients/ClientAssessments.jsx) now share a dropdown. The [profile test](../tests/m4-client-packages.spec.js) checks that each person retains their own details while sessions and the package stay unchanged. The [assessment walkthrough](../tests/assessment-onboarding.spec.js) covers a named reminder and switching between separate answers. Mobile Chromium also exported and reimported one partner’s test PDF without changing the other partner’s status.
 
 ## Profile shortcuts, session filter and mobile file handling
 

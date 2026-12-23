@@ -14,7 +14,7 @@ export default function ClientGeneralFields({ draft, errors = {}, activePerson, 
           <option value="Individual">Single</option><option value="Couple">Couple</option>
         </SelectField>
       </Field>
-      {draft.type === 'Couple' && (
+      {!editing && draft.type === 'Couple' && (
         <div className="onboarding-person-tabs" role="group" aria-label="Couple client tabs">
           {[0, 1].map(index => (
             <button key={index} type="button" className={activePerson === index ? 'active' : ''} aria-pressed={activePerson === index} onClick={() => setActivePerson(index)}>

@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 23 December 2026, 14:03 SGT*
+*Documentation review · 23 December 2026, 14:36 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -395,6 +395,8 @@ The end date is retained as a purchased term and may show an Expired badge; reac
 Personal profiles and managed Client, Trainer and Admin profiles use the full-width heading fill and divider from Upcoming Sessions in both themes. Keep this band in view, loading and edit states. Include the section actions in the band, including PDF actions when available.
 
 My Profile uses “Profile” above the name. When viewing someone else, show Client, Trainer or Admin there. General Information starts with Name, Mobile Number, Email, Birthday and Gender in that order. Staff profiles then show Role. Trainers also show Trainer type, Qualifications and Public profile. Clients continue with Gym membership, Start date, Emergency contact and Trainers. Show each assigned trainer on a separate line. On phones, Email and the client emergency contact each occupy a full row. Separate every row except the last with a divider, including both cells when Birthday and Gender share a row. Show a dash for missing values. Keep editing and rates subject to the viewer’s existing permissions.
+
+On a couple profile, keep both names in the header. General Information and Health & Assessments share one **Select client** dropdown selection while the profile is open. Show the selected person’s name, mobile number, email, birthday, gender and emergency contact. Keep gym membership, start date, package and trainers shared. Edit opens on that same person. Switching people preserves each draft until Save or Cancel. Each person has their own form count, answers, PDF export and import. Single profiles omit the dropdown. Add Client still uses Client 1 and Client 2 during creation.
 
 Client and trainer directories show only the Pending badge for incomplete setup. Inside the profile, show each outstanding requirement as a grayscale status card beneath the name. Use the same shape and fill for linked and static cards without underlining the text. Hide each requirement as soon as it is met. When all requirements are met, remove the guidance, divider and Pending badge and keep the profile header with the updated status. Where access allows, the profile links to Package and Health & Assessments and shows the number of forms each person still needs. Tap a requirement to open the corresponding tab, including when access is read-only. A named reminder opens that person’s forms even when the other person’s tab is active. Keep inaccessible destinations and the current selection static. All 11 forms per person must be completed. Drafts do not count. A package and the forms can be added in either order. Manual deactivation and exhausted purchases keep their existing rules.
 

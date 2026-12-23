@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 22 December 2026, 09:29 SGT*
+*Documentation review · 23 December 2026, 14:36 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -85,7 +85,7 @@ For a second pass, create a Trainer without availability and a client without a 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-010 | Add an individual client. Try blank required fields and invalid details. Use Back/Edit, then confirm valid details. Enter a three-hour availability window. Preview the default, then change the session length to 45 minutes and review again. | Required fields are checked. Back/Edit keeps entered details. Only final confirmation creates the client, purchase and reviewed sessions, once. The first preview shows a one-hour booking. The second shows 45 minutes inside the shared window, and the saved bookings retain those times after reload. | | |
-| UAT-011 | Add a couple with different details for each person. Later edit only one person. | Each person keeps their own name, birthday and contacts. The couple’s display name does not replace either person’s name. | | |
+| UAT-011 | Add a couple with different details. Switch people in General Information, edit the second person, switch back and save. | Edit opens on the selected person. Each keeps their own name, gender, birthday and contacts. Both names stay in the header. Package information stays shared. | | |
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
 | UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; the invitation explains the temporary password, Microsoft Authenticator manual setup key, 6-digit code and optional iPhone/Android home-screen installation. Use the same sign-in entry after signing out. Use that same entry for daily verification; qualifications remain optional. Repeat without hours. The confirmation and notices to the Owner and Trainer say Pending. The Trainer stays Pending until first sign-in and the first saved availability slot. | | |
@@ -108,7 +108,7 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-022 | Open the initial assessment forms for both people in the test couple. Save different answers. | Each person has their own 11 forms and separate answers. | | |
+| UAT-022 | Tap the second partner’s pending reminder. Switch people in Health & Assessments and save different answers. Export and reimport a test form for one partner. Return to Overview. | The dropdown follows the selection across sections. Each person keeps 11 independent forms, counts and answers. Only the selected person receives the imported draft. | | |
 | UAT-024 | Save a partially answered form as a draft. Reopen it, finish it and select Complete. | Its progress bar reflects only this form. The draft does not count. The completed record shows Completed and clears the corresponding outstanding requirement when it is the last form. | | |
 | UAT-025 | Try zero, checked/unchecked choices, invalid answers and overlong text. Try completing an empty form and the prepared all-unchecked hurdle checklist. | Zero is retained. Unchecked answers stay unchecked. Invalid answers are rejected. Empty completion is rejected except the specifically saved hurdle checklist. | | |
 | UAT-026 | Open a completed assessment, choose Edit and change an answer. Cancel once. Repeat and choose Complete. | Cancel keeps the earlier values. Completing updates the answer and assessment date together. There is no draft, history or reassessment action on a completed record. | | |

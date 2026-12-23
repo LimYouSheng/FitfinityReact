@@ -179,7 +179,7 @@ export default function ClientProfilePage({
 
       {tab === 'overview' && <>
       <div className="profile-overview-stack">
-        <ClientGeneralInformation membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
+        <ClientGeneralInformation activePerson={activePerson} setActivePerson={setActivePerson} membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
           loading={loading} saveDisabled={authorityPending}
           ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 

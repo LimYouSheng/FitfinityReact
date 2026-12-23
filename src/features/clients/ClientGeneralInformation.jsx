@@ -1,3 +1,4 @@
+import ClientPersonSelect from './ClientPersonSelect.jsx'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
 import { profilePhone } from '../../app/contact.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -17,12 +18,11 @@ function displayEmergency(contact) {
   return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{profilePhone(contact)}</span></>
 }
 
-export default function ClientGeneralInformation({ client, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
+export default function ClientGeneralInformation({ client, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(loading || saveDisabled || !personalEditable, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
   const [draft, setDraft] = useState(() => clientProfileDraft(client, policy))
-  const [activePerson, setActivePerson] = useState(0)
   const [generalErrors, setGeneralErrors] = useState({})
   const generalFields = useRef(null)
   const reviewed = useRef(null)
@@ -49,7 +49,7 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
     const errors = clientStepErrors(draft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) {
       setGeneralErrors({ ...errors, save: `Client information not saved. ${Object.values(errors)[0]}` })
-      setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
+      if (draft.type === 'Couple') setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
       return
     }
     await confirmAction({
@@ -75,6 +75,11 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
     if (Object.keys(generalErrors).length) generalFields.current?.querySelector('[aria-invalid="true"]')?.focus()
   }, [generalErrors, activePerson])
 
+  const editing = personalEditable && activeEditor === 'general'
+  const people = editing ? draft.people : client.people
+  // Older demo couples can have a single combined record with the account type in gender.
+  const person = client.people?.length === 2 ? client.people[activePerson]
+    : client.gender === 'Couple' ? { ...client, gender: '' } : client
   const assignedTrainers = clientPackageTrainers(client, trainer ? [...trainers, trainer] : trainers)
 
   return (
@@ -87,7 +92,7 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
             type="button"
             className="text-action"
             disabled={loading || Boolean(activeEditor)}
-            onClick={() => { reviewed.current = { ...(!contactOnly && client.notesAvailable ? { notesEnabled: true } : {}), expectedVersion: client.version, people: (client.people ?? []).map(person => ({ id: person.id, expectedVersion: person.version })) }; setGeneralErrors({}); setActivePerson(0); setActiveEditor('general') }}
+            onClick={() => { reviewed.current = { ...(!contactOnly && client.notesAvailable ? { notesEnabled: true } : {}), expectedVersion: client.version, people: (client.people ?? []).map(person => ({ id: person.id, expectedVersion: person.version })) }; setGeneralErrors({}); setActiveEditor('general') }}
           >
             Edit
           </button>
@@ -109,15 +114,16 @@ export default function ClientGeneralInformation({ client, membership, trainer, 
         ))}
       </div>
 
-      {personalEditable && activeEditor === 'general' ? <div ref={generalFields}>
+      <ClientPersonSelect people={people} activePerson={activePerson} setActivePerson={setActivePerson} disabled={loading || busy} />
+      {editing ? <div ref={generalFields}>
         {client.type === 'Couple' && client.people?.length !== 2 && <p className="helper">This older couple profile has one combined record. Review both clients’ names and details before saving.</p>}
         <ClientGeneralFields editing contactOnly={contactOnly} draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
-      </div> : <ProfileInformation record={client} loading={loading}>
+      </div> : <ProfileInformation record={person} loading={loading}>
         <div className="info-row"><span>Gym membership</span><strong>{value('Gym membership', membership ? 'Included' : 'Not included')}</strong></div>
         <div className="info-row"><span>Start date</span><strong>{value('Start date', client.startDate ? formatDate(client.startDate) : '—')}</strong></div>
-        <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(client.emergencyContact))}</strong></div>
+        <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(person.emergencyContact))}</strong></div>
         <div className="info-row client-trainer-row">
           <span>Trainers</span>
           <div className="client-trainer-assignment" aria-label="Client Trainers">

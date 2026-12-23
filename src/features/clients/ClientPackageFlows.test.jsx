@@ -734,8 +734,9 @@ it('keeps the remarks editor and entered draft when pending assessment controls 
   const people = [seed.clients[0].name, 'Sam'].map((name, index) => ({
     id: 'person-' + index, version: 1, name, birthday: '1990-01-01', assessments: {},
   }))
-  const client = { ...seed.clients[0], notesAvailable: true, version: 3, people, intakePending: true, intakeRemaining: [0, 1] }
-  const services = { readClientAssessments: vi.fn(() => pending), exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue(null) }
+  const client = { ...seed.clients[0], type: 'Couple', notesAvailable: true, version: 3, people, intakePending: true, intakeRemaining: [0, 1] }
+  const services = { readClientAssessments: vi.fn(() => pending), exportAssessmentPdfs: vi.fn().mockRejectedValue(new Error('Export unavailable')),
+    recoverAssessmentPdfImport: vi.fn().mockResolvedValue({ pending: null }) }
   render(<PortalData.Provider value={{ refresh: vi.fn() }}><ClientProfilePage client={client} user={owner}
     trainer={seed.trainers[0]} trainers={seed.trainers} sessions={seed.sessions} policy={seed.settings}
     packages={seed.packages} today="2026-09-09" timeZone="Asia/Singapore"
@@ -755,11 +756,14 @@ it('keeps the remarks editor and entered draft when pending assessment controls 
   fireEvent.click(remarks.getByRole('button', { name: 'Cancel' }))
   fireEvent.click(shortcut)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Static Balance — Not filled' })).toBeEnabled())
-  const tabs = screen.getByRole('group', { name: 'Assessment client tabs' })
-  expect(within(tabs).getByRole('button', { name: 'Sam' })).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(within(tabs).getByRole('button', { name: people[0].name }))
+  const selector = screen.getByRole('combobox', { name: 'Select client' })
+  expect(selector).toHaveDisplayValue('Sam')
+  fireEvent.change(selector, { target: { value: '0' } })
+  expect(selector).toHaveDisplayValue(people[0].name)
   fireEvent.click(screen.getByRole('button', { name: 'Complete 1 health form for Sam' }))
-  expect(within(tabs).getByRole('button', { name: 'Sam' })).toHaveAttribute('aria-pressed', 'true')
+  expect(selector).toHaveDisplayValue('Sam')
+  fireEvent.click(screen.getByRole('button', { name: 'Share All 11 Forms' }))
+  await waitFor(() => expect(services.exportAssessmentPdfs).toHaveBeenCalledWith({ personId: people[1].id, version: people[1].version }))
   expect(services.readClientAssessments).toHaveBeenCalledTimes(1)
 })
 

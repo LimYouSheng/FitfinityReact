@@ -33,7 +33,7 @@ async function completeBalances(page, names, scores) {
   if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
   await menu.getByRole('button', { name: 'Health & Assessments', exact: true }).click()
   for (const [index, person] of names.entries()) {
-    await page.getByRole('button', { name: person, exact: true }).click()
+    await page.getByRole('combobox', { name: 'Select client' }).selectOption({ label: person })
     await saveBalance(page, scores[index])
   }
 }
@@ -626,7 +626,7 @@ test('M3 Couple summary shows both people and the saved profile isolates their c
   await completeBalances(page, ['Review Alpha', 'Review Beta'], ['10', '25'])
   const beforeView = await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))
   for (const [person, expected] of [['Review Alpha', '10'], ['Review Beta', '25']]) {
-    await page.getByRole('button', { name: person, exact: true }).click()
+    await page.getByRole('combobox', { name: 'Select client' }).selectOption({ label: person })
     const button = page.getByRole('button', { name: 'Static Balance — Filled', exact: true })
     await button.click()
     const popup = page.getByRole('dialog', { name: 'Static Balance', exact: true })

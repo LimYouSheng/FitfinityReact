@@ -55,7 +55,8 @@ it('approval edits retain the reviewed version across refresh and close before p
 it('preserves an active client draft across snapshot and policy refreshes, then uses the latest saved record after Cancel', () => {
   function Client({ client, policy }) {
     const [activeEditor, setActiveEditor] = useState(null)
-    return <ClientGeneralInformation client={client} policy={policy} ownerEditable activeEditor={activeEditor} setActiveEditor={setActiveEditor} />
+    const [activePerson, setActivePerson] = useState(0)
+    return <ClientGeneralInformation client={client} activePerson={activePerson} setActivePerson={setActivePerson} policy={policy} ownerEditable activeEditor={activeEditor} setActiveEditor={setActiveEditor} />
   }
   const { rerender } = render(<Client client={seed.clients[0]} policy={seed.settings} />, { wrapper: Wrapper })
   fireEvent.click(general().getByRole('button', { name: 'Edit', exact: true }))
@@ -67,6 +68,17 @@ it('preserves an active client draft across snapshot and policy refreshes, then 
   fireEvent.click(general().getByRole('button', { name: 'Edit', exact: true }))
   expect(screen.getByLabelText('Client name')).toHaveValue(seed.clients[0].name)
   expect(screen.getByLabelText('Client email')).toHaveValue('refreshed@example.test')
+  fireEvent.click(general().getByRole('button', { name: 'Cancel' }))
+  expect(general().queryByRole('combobox', { name: 'Select client' })).toBeNull()
+  const legacy = seed.clients.find(row => row.type === 'Couple' && !row.people)
+  rerender(<Client client={legacy} policy={seed.settings} />)
+  expect(general().getByText('Gender').parentElement.querySelector('strong')).toHaveTextContent('—')
+  expect(general().queryByRole('combobox', { name: 'Select client' })).toBeNull()
+  fireEvent.click(general().getByRole('button', { name: 'Edit', exact: true }))
+  const selector = general().getByRole('combobox', { name: 'Select client' })
+  fireEvent.change(selector, { target: { value: '1' } })
+  expect(selector).toHaveDisplayValue('Client 2')
+  expect(screen.getByLabelText('Client 2 name')).toHaveValue('')
 })
 
 it('preserves an active trainer draft across refresh and updates ordinary read-only fields after Cancel', () => {
