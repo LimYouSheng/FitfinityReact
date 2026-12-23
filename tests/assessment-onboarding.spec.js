@@ -45,10 +45,17 @@ test('assessment grid saves every form directly, reopens answers and persists th
     'Static Balance': ['Eyes open — trial 1 (seconds)', '12'],
     'Anthropometric Measurements': ['Weight (kg)', '60'],
   }
-  for (const name of names) {
+  // Cover pointer operation end to end on the first form, then exercise
+  // keyboard activation and focus return throughout the same client journey.
+  for (const [index, name] of names.entries()) {
+    const activate = async control => {
+      if (!index) return control.click()
+      await Promise.all([expect(control).toBeVisible(), expect(control).toBeEnabled()])
+      await control.press('Enter')
+    }
     const card = page.getByRole('button', { name: `${name} — Not filled`, exact: true })
     await expect(card).not.toHaveClass(/is-filled/)
-    await card.click()
+    await activate(card)
     const dialog = page.getByRole('dialog', { name, exact: true })
     const metadata = dialog.getByRole('group', { name: 'Form details', exact: true })
     // These independent reads share one stable dialog; finish all before editing it.
@@ -62,17 +69,19 @@ test('assessment grid saves every form directly, reopens answers and persists th
     const answer = dialog.getByLabel(label, { exact: true })
     if (value === 'checkbox') await answer.check()
     else await answer.fill(value)
-    await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+    await activate(dialog.getByRole('button', { name: 'Complete', exact: true }))
     const saved = page.getByRole('button', { name: `${name} — Filled`, exact: true })
     await Promise.all([
       expect(dialog).toHaveCount(0),
       expect(saved).toHaveClass(/is-filled/),
       expect(saved).toBeFocused(),
     ])
-    await saved.click()
+    if (index === 0) await saved.click()
+    else await page.keyboard.press('Enter')
     await expect(dialog.getByText('Completed', { exact: true })).toBeVisible()
     await expect(answer).toHaveText(value === 'checkbox' ? '✓' : value)
-    await dialog.getByRole('button', { name: 'Close dialog', exact: true }).click()
+    await activate(dialog.getByRole('button', { name: 'Close dialog', exact: true }))
+    await expect(dialog).toHaveCount(0)
   }
   await expect(page.getByText('11 of 11 filled', { exact: true })).toBeVisible()
   const after = JSON.parse(await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4')))

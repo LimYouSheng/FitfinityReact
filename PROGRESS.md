@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 23 December 2026, 15:08 SGT*
+*Last updated · 23 December 2026, 15:34 SGT*
 
 ## Current work
 
-Branch `fix/profile-pending-shortcuts` starts at `66697a23`. The [couple profile dropdown](docs/journey.md#couple-profile-selection) and [pending shortcuts, session filter and file handling changes](docs/journey.md#profile-shortcuts-session-filter-and-mobile-file-handling) are local. GitHub CI and deployment remain outstanding. On the installed Samsung A07, verify Share and Import on both toolbars, including return from the picker. The [save-time MP4 change](docs/journey.md#recording-conversion-before-upload) is local. Time a session summary with two new recordings, then repeat with older WebMs and compare the [diagnostic events](docs/runbook.md#installed-app-return-diagnostics).
+Branch `fix/profile-pending-shortcuts` starts at `66697a23`. The [couple profile dropdown](docs/journey.md#couple-profile-selection) and [pending shortcuts, session filter and file handling changes](docs/journey.md#profile-shortcuts-session-filter-and-mobile-file-handling) are local. The [local verification notes](docs/journey.md#profile-and-recording-branch-verification) cover the unit inventory, pending notice styling and health-form walkthrough. Full GitHub CI and deployment remain outstanding. On the installed Samsung A07, verify Share and Import on both toolbars, including return from the picker. The [save-time MP4 change](docs/journey.md#recording-conversion-before-upload) is local. Time a session summary with two new recordings, then repeat with older WebMs and compare the [diagnostic events](docs/runbook.md#installed-app-return-diagnostics).
 
 [PR #254](https://github.com/LimYouSheng/FitfinityReact/pull/254) shipped to developer in [release 51218192492](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51218192492). The [full Session Overview rows and inline form loading](docs/journey.md#session-profile-buttons-and-health-form-refresh) are the deployed baseline.
 

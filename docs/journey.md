@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 23 December 2026, 15:08 SGT*
+*Last updated · 23 December 2026, 15:34 SGT*
+
+## Profile and recording branch verification
+
+*23 December 2026*
+
+The [unit gate](../scripts/verify-test-results.mjs) rejected the successful local run because the recording tests added four cases and one file. Discovery and execution both found 2,151 tests in 205 files. The gate now checks those exact totals. Its negative fixtures cover the old count, missing files, missing cases and skips.
+
+Turning a pending notice into a button applied the global grayscale filter to its border. The locked Trainer view differed on all three devices in both themes. Informational [profile shortcuts](../src/components/PendingGuidance.jsx) retain their notice styling. The six comparisons passed against the unchanged references. The [Oracle scenario](../tests/visual/oracle/profiles.js) also checks for an accessible button.
+
+The [11-form walkthrough](../tests/assessment-onboarding.spec.js) exceeded 30 seconds on local Linux WebKit with two workers and again with the single worker used by CI. The single-worker traces reached the final phone form and the tenth tablet form. Reopening by keyboard alone brought the phone to 27.1 seconds but the tablet still timed out at reload. The first form now uses pointer controls, then the remaining forms use keyboard activation and reopen from restored focus. All saves, answers, status checks and persistence checks stay in the same journey. Desktop, phone and tablet completed in 10.6, 19.8 and 24.5 seconds respectively. Hosted macOS and physical-device results remain separate.
 
 ## Recording conversion before upload
 
