@@ -615,6 +615,11 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 .inline-actions{display:flex;flex-wrap:wrap;gap:8px}
 .assessment-pdf-exchange{margin-bottom:12px}
 .assessment-pdf-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+@media(pointer:coarse){
+  .assessment-pdf-actions .pdf-action{position:relative;touch-action:manipulation}
+  .assessment-pdf-actions .pdf-action::after{content:"";position:absolute;inset:-6px -4px}
+  .assessment-dialog .assessment-pdf-actions .pdf-action::after{inset-inline:-3px}
+}
 /* Shared action geometry. Field controls and navigational rows own their separate geometry. */
 [data-action-size="form"]{--action-width:var(--action-form-width)}
 [data-action-size="section"]{--action-width:84px}
@@ -4253,7 +4258,11 @@ body main .pending-guidance .pending-link{
   font:inherit;font-weight:600;white-space:normal;text-align:left;text-decoration:none;filter:none
 }
 body main .pending-guidance button.pending-link:hover{background:light-dark(#e7e8eb,#33343a)}
-@media(max-width:620px){.pending-guidance{flex-direction:column;gap:6px}}
+@media(max-width:620px){
+  .pending-guidance{flex-direction:column;gap:6px}
+  .pending-guidance li:has(button.pending-link){position:relative}
+  .pending-guidance button.pending-link::after{content:"";position:absolute;inset:-3px 0}
+}
 @media(max-width:699px){
   .profile-identity-card:not(.client-identity) .profile-card-statuses{flex-direction:column-reverse;gap:5px;align-items:flex-end}
   .profile-identity-card .profile-identity-main{flex:1}

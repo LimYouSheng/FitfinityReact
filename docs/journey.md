@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 22 December 2026, 18:05 SGT*
+*Last updated · 23 December 2026, 14:05 SGT*
+
+## Profile shortcuts, session filter and mobile file handling
+
+*23 December 2026*
+
+The [profile guidance](../src/components/PendingGuidance.jsx) now selects the named partner even if the first person has finished every form. The Trainer availability reminder leads to Availability or Permissions. The [session page](../backend/app/api/portal_session_page.py) and demo both support Not completed within the selected period.
+
+Tests reproduced a lost Share tap and a lost returned file during access verification. The [exchange controls](../src/features/clients/AssessmentPdfExchange.jsx) now wait for access before preparing files or previewing answers. During testing, WebKit ignored an attempted change to `showPicker()`. The direct file input click worked across the tested profiles. The [browser test](../tests/assessment-onboarding.spec.js) dismisses the creation banner before scrolling to avoid trying to press an inert, expiring notice.
+
+[Session export](../src/features/sessions/useSessionAttachments.js) overlaps one additional selected recording read with processing, retains one encoder and records separate timings in opt-in diagnostics. The tests cover ordered attachments, expiration, retry and deselection. Mobile Chromium completed a synthetic export and reimport. The physical A07 cause and elapsed time remain unverified.
 
 ## Session profile buttons and health form refresh
 

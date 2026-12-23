@@ -34,7 +34,7 @@ it('links to outstanding requirements for each person and ignores drafts', () =>
   const { rerender } = render(view())
   fireEvent.click(screen.getByRole('button', { name: 'Add a package' }))
   fireEvent.click(screen.getByRole('button', { name: 'Complete 1 health form for Sam' }))
-  expect(onSelect.mock.calls).toEqual([['package'], ['assessments']])
+  expect(onSelect.mock.calls).toEqual([['package'], ['assessments', 1]])
   expect(screen.queryByText(/Amy/)).toBeNull()
   client.package = { id: 'p' }
   rerender(view())
@@ -46,10 +46,14 @@ it('links to outstanding requirements for each person and ignores drafts', () =>
 
 it('does not infer counts from absent form records or link to restricted tabs', () => {
   const client = { intakePending: true, package: {}, people: [{ name: 'Amy' }] }
-  render(<ClientPendingGuidance intake={pendingIntake(client)} />)
+  const { rerender } = render(<ClientPendingGuidance intake={pendingIntake(client)} />)
   expect(screen.getByText('Health forms are incomplete')).toBeInTheDocument()
   expect(screen.queryByRole('button')).toBeNull()
   expect(pendingIntake({ ...client, status: 'inactive' })).toBeNull()
+  const onSelect = vi.fn()
+  rerender(<ClientPendingGuidance canReadForms intake={pendingIntake(client)} onSelect={onSelect} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Health forms are incomplete' }))
+  expect(onSelect).toHaveBeenCalledWith('assessments')
 })
 
 it('shows a direct availability link only with Manage Schedules', () => {
@@ -62,7 +66,8 @@ it('shows a direct availability link only with Manage Schedules', () => {
   trainer.approvalNeeded.availability = true
   rerender(view())
   expect(screen.getByText('Ask the Owner to enable Manage Schedules')).toBeInTheDocument()
-  expect(screen.queryByRole('button')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Ask the Owner to enable Manage Schedules' }))
+  expect(onSelect.mock.calls).toEqual([['availability'], ['permissions']])
   trainer.awaitingAvailability = false
   rerender(view())
   expect(screen.queryByRole('list')).toBeNull()

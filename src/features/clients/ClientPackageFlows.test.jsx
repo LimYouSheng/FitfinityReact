@@ -731,8 +731,10 @@ it('returns an expired package date to its field when the business date advances
 it('keeps the remarks editor and entered draft when pending assessment controls mount', async () => {
   let resolveAssessments
   const pending = new Promise(resolve => { resolveAssessments = resolve })
-  const people = [{ id: 'person', version: 1, name: seed.clients[0].name, birthday: '1990-01-01', assessments: {} }]
-  const client = { ...seed.clients[0], notesAvailable: true, version: 3, people }
+  const people = [seed.clients[0].name, 'Sam'].map((name, index) => ({
+    id: 'person-' + index, version: 1, name, birthday: '1990-01-01', assessments: {},
+  }))
+  const client = { ...seed.clients[0], notesAvailable: true, version: 3, people, intakePending: true, intakeRemaining: [0, 1] }
   const services = { readClientAssessments: vi.fn(() => pending), exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue(null) }
   render(<PortalData.Provider value={{ refresh: vi.fn() }}><ClientProfilePage client={client} user={owner}
     trainer={seed.trainers[0]} trainers={seed.trainers} sessions={seed.sessions} policy={seed.settings}
@@ -746,6 +748,19 @@ it('keeps the remarks editor and entered draft when pending assessment controls 
   expect(remarks.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
   expect(screen.queryByRole('button', { name: 'Share All 11 Forms' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Health & Assessments' })).toBeVisible()
+  const shortcut = screen.getByRole('button', { name: 'Complete 1 health form for Sam' })
+  fireEvent.click(shortcut)
+  fireEvent.click(screen.getByRole('button', { name: 'Stay' }))
+  expect(remarks.getByRole('textbox', { name: 'Remarks' })).toHaveValue('Keep this draft while assessments finish')
+  fireEvent.click(remarks.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(shortcut)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Static Balance — Not filled' })).toBeEnabled())
+  const tabs = screen.getByRole('group', { name: 'Assessment client tabs' })
+  expect(within(tabs).getByRole('button', { name: 'Sam' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(within(tabs).getByRole('button', { name: people[0].name }))
+  fireEvent.click(screen.getByRole('button', { name: 'Complete 1 health form for Sam' }))
+  expect(within(tabs).getByRole('button', { name: 'Sam' })).toHaveAttribute('aria-pressed', 'true')
+  expect(services.readClientAssessments).toHaveBeenCalledTimes(1)
 })
 
 it('keeps package facts visible while unknown and distinguishes loaded empty packages', () => {
@@ -792,7 +807,10 @@ it('retains the trainer header when a first saved slot clears the Pending area',
     viewer={owner} trainers={seed.trainers} clients={seed.clients} sessions={seed.sessions} policy={seed.settings} />
   const { rerender } = render(view(true), { wrapper: Wrapper })
   const heading = screen.getByRole('heading', { level: 1, name: trainer.name })
-  expect(screen.getByRole('list', { name: 'Pending trainer requirements' })).toHaveTextContent('Enable Manage Schedules so the Trainer can add availability')
+  const guidance = screen.getByRole('list', { name: 'Pending trainer requirements' })
+  fireEvent.click(within(guidance).getByRole('button', { name: 'Enable Manage Schedules so the Trainer can add availability' }))
+  expect(screen.getByRole('heading', { name: 'Permissions' })).toBeVisible()
+  expect(within(guidance).queryByRole('button')).toBeNull()
   rerender(view(false))
   expect(screen.queryByRole('list', { name: 'Pending trainer requirements' })).toBeNull()
   expect(screen.getByLabelText('Trainer status')).toHaveTextContent('Active')

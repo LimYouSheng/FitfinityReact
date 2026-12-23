@@ -8,7 +8,7 @@ import ClientAssessments from './ClientAssessments.jsx'
 import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
-export default function ClientAssessmentWorkspace({ client, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
+export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
   useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
   const { runAction, reload } = usePortalActions()
   const returnTo = useRef(null)
@@ -16,7 +16,6 @@ export default function ClientAssessmentWorkspace({ client, viewer, services, ge
   const latestRead = useRef(null)
   const [refreshing, setRefreshing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
-  const [activePerson, setActivePerson] = useState(0)
   const [checking, setChecking] = useState(false)
   // Coaching-note enrichment must not replace an open assessment or its draft.
   const source = JSON.stringify({ id: client.id, version: client.version, status: client.status, trainerId: client.trainerId,

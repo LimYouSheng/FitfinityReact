@@ -1663,6 +1663,11 @@ test('Sessions reuses the compact Client-list structure', async ({ page }) => {
   const rows = page.getByLabel('Session list').locator('.session-list-row')
   await expect(rows).toHaveCount(7)
   for (const row of await rows.all()) await expect(row).toContainText('02/09/2026')
+  const status = page.getByLabel('Filter sessions by status')
+  await status.selectOption({ label: 'Not completed' })
+  await expect(status).toHaveValue('not_completed')
+  await expect(rows.first()).toBeVisible()
+  for (const row of await rows.all()) await expect(row).toContainText('02/09/2026')
 })
 
 test('Sessions removes row status and keeps one compact View column', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 import { ASSESSMENT_FORMS } from '../../app/assessmentForms.js'
 
@@ -16,16 +16,26 @@ const show = (services, onSaved = vi.fn()) => render(<AssessmentPdfExchange pers
 
 it('previews selected forms and saves only after explicit confirmation', async () => {
   const services = service(), onSaved = vi.fn()
-  show(services, onSaved)
+  const view = show(services, onSaved)
   const toolbar = screen.getByRole('group', { name: 'Assessment PDFs' })
   const importButton = screen.getByRole('button', { name: 'Import Forms' })
   expect(importButton.querySelector('svg')).toBeInTheDocument()
+  const picker = screen.getByLabelText('Import returned assessment PDFs')
+  const open = vi.spyOn(picker, 'click').mockImplementationOnce(() => { throw new Error('Blocked') })
+  fireEvent.click(importButton)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not open the file picker')
+  fireEvent.click(importButton)
+  expect(open).toHaveBeenCalledTimes(2)
+  view.rerender(<AssessmentPdfExchange person={person} services={services} onSaved={onSaved} verifying />)
   fireEvent.change(screen.getByLabelText('Import returned assessment PDFs'), { target: { files: [original] } })
   expect(importButton).toHaveAttribute('aria-busy', 'true')
   expect(importButton.querySelector('.saving-spinner')).toBeInTheDocument()
   expect(toolbar.querySelectorAll('.saving-spinner')).toHaveLength(1)
   expect(screen.queryByText(/Preparing forms/)).not.toBeInTheDocument()
+  expect(services.reviewAssessmentPdfs).not.toHaveBeenCalled()
+  view.rerender(<AssessmentPdfExchange person={person} services={services} onSaved={onSaved} />)
   const dialog = await screen.findByRole('dialog')
+  expect(services.reviewAssessmentPdfs).toHaveBeenCalledOnce()
   const shade = dialog.closest('.modal-backdrop')
   fireEvent.pointerDown(shade, { isPrimary: true, button: 0 })
   fireEvent.mouseDown(shade)
@@ -127,12 +137,24 @@ it('prepares all original filenames before a separate native-share gesture', asy
   fireEvent.click(screen.getByRole('button', { name: 'Import Forms' }))
   window.dispatchEvent(new Event('online'))
   expect(services.exportAssessmentPdfs).toHaveBeenCalledOnce()
+  view.rerender(<AssessmentPdfExchange person={person} services={services} verifying />)
   fireEvent.click(action)
+  expect(action).toHaveAttribute('aria-busy', 'true')
+  expect(services.exportAssessmentPdfs).toHaveBeenCalledOnce()
+  view.rerender(<AssessmentPdfExchange person={person} services={services} />)
   await screen.findByRole('button', { name: 'Download All as ZIP' })
   expect(services.exportAssessmentPdfs).toHaveBeenCalledTimes(2)
   view.rerender(<AssessmentPdfExchange person={person} services={services} disabled onEditChange={() => {}} />)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(action).toBeDisabled()
+  vi.useFakeTimers()
+  view.rerender(<AssessmentPdfExchange person={person} services={services} verifying />)
+  fireEvent.click(action)
+  act(() => vi.advanceTimersByTime(10000))
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not verify access')
+  expect(action).toBeEnabled()
+  view.rerender(<AssessmentPdfExchange person={person} services={services} />)
+  expect(services.exportAssessmentPdfs).toHaveBeenCalledTimes(2)
   view.unmount()
   window.dispatchEvent(new Event('online'))
   expect(services.exportAssessmentPdfs).toHaveBeenCalledTimes(2)

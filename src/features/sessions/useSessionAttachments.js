@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { recordReturnEvent } from '../../app/returnDiagnostics.js'
 import { MAX_EXERCISE_VIDEO_BYTES } from '../../app/video.js'
 
 import { exerciseTitle, shareableRecording } from './recordingFormat.js'
@@ -35,6 +36,7 @@ export default function useSessionAttachments(videos, loadRecording) {
   const key = JSON.stringify(videos.map(({ id, name, number }) => ({ id, name, number })))
   const items = useMemo(() => JSON.parse(key), [key])
   const reads = useRef(new Map())
+  const encoder = useRef(Promise.resolve())
   const load = useEffectEvent(id => loadRecording(id, true))
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -56,16 +58,44 @@ export default function useSessionAttachments(videos, loadRecording) {
     }
     if (!items.length) return
     const files = []
-    let next = 0
+    // Start at most one extra read. Observe rejection immediately even if a
+    // selection change drops that clip before the encoder reaches it.
+    function read(id) {
+      if (!cache.has(id)) {
+        const controller = new AbortController()
+        const started = performance.now()
+        const source = Promise.resolve().then(() => {
+          controller.signal.throwIfAborted()
+          return load(id)
+        }).then(data => {
+          recordReturnEvent('export-video-read', performance.now() - started)
+          return { data }
+        }, error => ({ error }))
+        cache.set(id, { controller, source })
+      }
+      return cache.get(id)
+    }
     async function worker() {
-      while (active && next < items.length) {
-        const index = next++, item = items[index]
-        let pending = cache.get(item.id)
+      for (const [index, item] of items.entries()) {
+        if (!active) return
+        const pending = read(item.id)
+        if (items[index + 1]) read(items[index + 1].id)
         try {
-          if (!pending) {
-            const controller = new AbortController()
-            pending = { controller, result: Promise.resolve(load(item.id)).then(data => prepareAttachment(data, controller.signal)) }
-            cache.set(item.id, pending)
+          if (!pending.result) {
+            const source = await pending.source
+            if (!active) return
+            if ('error' in source) throw source.error
+            // A reselected earlier clip must not start a second encoder while
+            // the still-selected clip from the previous render is processing.
+            pending.result = encoder.current.then(async () => {
+              pending.controller.signal.throwIfAborted()
+              const started = performance.now()
+              const result = await prepareAttachment(source.data, pending.controller.signal)
+              recordReturnEvent('export-video-prepare', performance.now() - started)
+              return result
+            })
+            encoder.current = pending.result.then(() => {}, () => {})
+            delete pending.source
           }
           files[index] = attachment(item, await pending.result)
         } catch (error) {

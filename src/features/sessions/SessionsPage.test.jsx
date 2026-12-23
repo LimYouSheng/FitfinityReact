@@ -52,7 +52,9 @@ it.each(['trainer', 'owner', 'admin'])('shows the right session column and names
   const match = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation(query => query === '(max-width: 550px)' ? layout : match(query))
   const session = { ...sessions[0], packageTotal: 12, status: 'planned', from: '10:00', to: '11:00' }
-  render(<SessionsPage user={user} clients={clients} trainers={trainers} sessions={[session]} today="2026-10-01" onOpen={vi.fn()} />)
+  const input = [session, { ...session, id: 'past', status: 'not_planned', date: '2026-09-28' },
+    { ...session, id: 'signed', status: 'completed', date: '2026-09-29' }]
+  render(<SessionsPage user={user} clients={clients} trainers={trainers} sessions={input} today="2026-10-01" onOpen={vi.fn()} />)
   const clientOnly = role === 'trainer'
   expect(document.querySelector('.session-compact-list .compact-list-head span:nth-child(2)').textContent).toBe(clientOnly ? 'Client' : 'Client / Trainer')
   const cell = document.querySelector('.session-client-cell')
@@ -67,6 +69,15 @@ it.each(['trainer', 'owner', 'admin'])('shows the right session column and names
   expect(screen.getByText('Session 1/12')).toBeVisible()
   expect(document.querySelector('.session-day')).toHaveTextContent('Tue, 13/10/2026')
   expect(screen.queryAllByText('Trainer: API Trainer')).toHaveLength(clientOnly ? 0 : 1)
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  const period = screen.getByLabelText('Filter sessions by period')
+  fireEvent.change(period, { target: { value: 'all' } })
+  expect(screen.getAllByText('API Client')).toHaveLength(3)
+  fireEvent.change(screen.getByLabelText('Filter sessions by status'), { target: { value: 'not_completed' } })
+  expect(screen.getAllByText('API Client')).toHaveLength(2)
+  fireEvent.change(period, { target: { value: 'history' } })
+  expect(screen.getAllByText('API Client')).toHaveLength(1)
+  expect(document.querySelector('.session-day')).toHaveTextContent('28/09/2026')
 })
 
 it.each(['owner', 'trainer', 'admin'])('keeps onboarding badges off the session list for %s', role => {

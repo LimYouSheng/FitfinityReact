@@ -102,6 +102,10 @@ test('blank saves and cancelled popup edits never make a form green', async ({ p
 
 test('couple assessment statuses and answers belong to the selected person', async ({ page }) => {
   await begin(page, true)
+  const second = page.getByRole('button', { name: 'Complete 11 health forms for Assessment Person 2' })
+  await second.click()
+  await expect(page.getByRole('button', { name: 'Assessment Person 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Assessment forms for Assessment Person 2')).toBeVisible()
   await page.getByRole('button', { name: 'Assessment Person 1', exact: true }).click()
   await page.getByRole('button', { name: 'Single-Leg Assessment — Not filled', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Single-Leg Assessment', exact: true })
@@ -120,6 +124,11 @@ test('couple assessment statuses and answers belong to the selected person', asy
 
 test('long health popup scrolls independently, keeps actions reachable and contains keyboard focus', async ({ page, hasTouch }) => {
   await begin(page)
+  // Dismiss the creation banner before scrolling the form. During its exit
+  // animation the button is still mounted but inert.
+  const dismiss = page.getByRole('button', { name: 'Dismiss notification' })
+  if (await dismiss.isVisible()) await dismiss.click()
+  await expect(page.locator('.notification-region')).toHaveCount(0)
   const card = page.getByRole('button', { name: 'Lifestyle & Health History — Not filled', exact: true })
   await card.click()
   const dialog = page.getByRole('dialog', { name: 'Lifestyle & Health History', exact: true })
@@ -142,14 +151,16 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   await expect(dialog.getByRole('button', { name: 'Close dialog', exact: true })).toBeInViewport()
   await expect(dialog.getByRole('button', { name: 'Complete', exact: true })).toBeInViewport()
   await dialog.getByRole('button', { name: 'Complete', exact: true }).focus()
-  // The creation banner participates in the shared modal focus boundary.
-  const dismiss = page.locator('.notification-region button')
-  if (await dismiss.count()) await dismiss.first().click()
-  await dialog.getByRole('button', { name: 'Complete', exact: true }).focus()
   for (const name of ['Export this form', 'Import this form', 'Close dialog']) {
     await page.keyboard.press('Tab')
     await expect(dialog.getByRole('button', { name, exact: true })).toBeFocused()
   }
+  const picker = page.waitForEvent('filechooser')
+  const importing = dialog.getByRole('button', { name: 'Import this form' })
+  if (hasTouch) await importing.tap()
+  else await importing.click()
+  await (await picker).setFiles([])
+  await expect(importing).toBeEnabled()
   await checkProtectedDialog(page, hasTouch, dialog)
   await dialog.getByRole('button', { name: 'Close dialog' }).click()
   await expect(dialog).toHaveCount(0)
