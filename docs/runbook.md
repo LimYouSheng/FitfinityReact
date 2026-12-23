@@ -1,6 +1,6 @@
 # Fitfinity operations runbook
 
-*Documentation review · 23 December 2026, 14:03 SGT*
+*Documentation review · 23 December 2026, 15:08 SGT*
 
 For authorised operators of the developer AWS environment and future production releases. This Runbook owns routine operations, monitoring, incidents and dependency maintenance; [Deployment](deployment/index.md) owns setup, release, recovery, configuration and infrastructure inventory. Treat draft operational proposals as unapproved. [Security infrastructure](security/security-infrastructure.md) maps controls and remaining layers. This document does not claim that current source is deployed or planned monitoring is active. Confirm the target account, environment and deployed revision before acting. [Progress](../PROGRESS.md) owns current evidence and pending work, [Business rules](business-rules.md) owns rules, and [Development](development.md) owns local setup and verification commands.
 
@@ -201,7 +201,7 @@ Select **Avatar → App diagnostics → Start recording**. All staff roles can r
 
 **App returns.** Switch apps, return, reopen the panel and select **Copy report**. A different page ID identifies a new document. The same ID with a brand-loader event indicates a loader remount. `discarded:true` confirms browser discard. Other values do not rule out a relaunch. Compare preparation times and cache hits and misses before attributing a restart to Android battery management.
 
-**Health forms and session export.** On the installed phone, test both the toolbar and one opened form. Compare `pdf-picker-open` with `pdf-picker-return`, `pdf-wait-access` and `pdf-preview-request`. Cancelling the picker can leave only the open event. A blocked picker can report `pdf-picker-failed`. For sharing, compare `pdf-export-request` and `pdf-export-ready`. For session summaries with recordings, compare `export-video-read` against `export-video-prepare` in milliseconds. Reads overlap, so measure total tap-to-ready time separately. These events contain no filenames, answers or media.
+**Health forms and session export.** On the installed phone, test both the toolbar and one opened form. Compare `pdf-picker-open` with `pdf-picker-return`, `pdf-wait-access` and `pdf-preview-request`. Cancelling the picker can leave only the open event. A blocked picker can report `pdf-picker-failed`. For sharing, compare `pdf-export-request` and `pdf-export-ready`. For session summaries with recordings, compare `export-video-read` against `export-video-prepare` in milliseconds. Reads overlap, so measure total tap-to-ready time separately. Compare two newly saved one-minute clips against existing WebMs if available. Check save time, playback timing, captions, audio choice and the PDF plus both separate MP4s. Legacy files can still require conversion at each export. These events contain no filenames, answers or media.
 
 **iPad rotation.** Start in landscape in the installed app with system Rotation Lock off. Close the panel, switch apps and return to exercise the normal lock request. Turn to portrait, turn back to landscape and reopen the panel. Select **Copy report** without restarting recording. Record whether the screen moved and whether the prompt appeared.
 

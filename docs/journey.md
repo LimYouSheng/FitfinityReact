@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 23 December 2026, 14:36 SGT*
+*Last updated · 23 December 2026, 15:08 SGT*
+
+## Recording conversion before upload
+
+*23 December 2026*
+
+A synthetic one-minute WebM produced an MP4 over 5 MiB. The app kept the WebM and repeated conversion when preparing the summary. The [recording tests](../src/features/sessions/recordingFormat.test.js) caught the old 780 kbps video target with and without audio. New saves use the existing duration-based recording budget and retain the actual size check. Previously saved WebMs remain unchanged.
+
+A local Chromium run used synthetic clips and local media endpoints. The 30, 55 and 60 second samples produced reusable H.264 MP4s with AAC audio. With two copies of the one-minute portrait sample, Export Summary to Share files took 29.06 seconds from WebM and 0.23 seconds from saved MP4. The square 720 × 720 sample took 17.04 and 0.21 seconds respectively. These single runs isolate preparation and exclude live network and physical Samsung A07 performance.
 
 ## Couple profile selection
 

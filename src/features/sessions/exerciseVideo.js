@@ -1,5 +1,5 @@
 import { exerciseTitle } from './recordingFormat.js'
-import { MAX_PREPARED_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS } from '../../app/video.js'
+import { MAX_PREPARED_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, preparedVideoRates } from '../../app/video.js'
 export { MAX_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoFileValidation, exerciseVideoValidation } from '../../app/video.js'
 
 const detailValue = detail => typeof detail === 'string' ? detail : detail?.value
@@ -233,8 +233,6 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
         canvas.height = 720
         stream = canvas.captureStream(24)
         mimeType = recorderMimeType(includeAudio)
-        const targetBytes = MAX_PREPARED_EXERCISE_VIDEO_BYTES * 0.85
-        const videoBitsPerSecond = Math.min(600000, Math.max(180000, Math.floor((targetBytes * 8) / duration) - (includeAudio ? 64000 : 0)))
         if (includeAudio) {
           const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext
           if (!AudioContext) throw new Error('Audio processing is unavailable.')
@@ -252,8 +250,7 @@ export function prepareExerciseVideo(file, captionLines, onProgress = () => {}, 
         }
         recorder = new MediaRecorder(stream, {
           ...(mimeType ? { mimeType } : {}),
-          videoBitsPerSecond,
-          ...(includeAudio ? { audioBitsPerSecond: 64000 } : {}),
+          ...preparedVideoRates(duration, includeAudio),
         })
       } catch (error) {
         fail(new Error('Video preparation could not start in this browser.'))
