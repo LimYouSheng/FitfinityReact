@@ -5,7 +5,7 @@ from typing import Literal
 from sqlalchemy import select
 
 from app.api.schemas import Contract
-from app.authorization import client_profile_scope, session_scope
+from app.authorization import client_view_scope, session_scope
 from app.models.media import ContentEntry
 from app.models.people import Client, Trainer
 from app.models.training import (
@@ -69,7 +69,7 @@ def context(session, principal, notice):
     if notice.kind != "session":
         for client in session.scalars(
             select(Client)
-            .where(Client.id.in_(client_ids), client_profile_scope(principal))
+            .where(Client.id.in_(client_ids), client_view_scope(principal))
             .order_by(Client.id)
         ):
             links.append(

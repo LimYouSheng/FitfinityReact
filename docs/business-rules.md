@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 23 December 2026, 15:08 SGT*
+*Documentation review · 24 December 2026, 12:39 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -48,7 +48,7 @@ Implementation and acceptance status belongs to the [operation inventory](api-co
 **BR-003** — Owner/Admin manage operations; Trainers act only within current assignment and policy. Recheck active account, assignment, versions and permissions inside the write transaction. Historical coverage/read access does not confer mutation rights. The Admin directory uses the shared Trainer directory/profile visual format with Admin name/email search, status and gender filters, pagination and working profile navigation; Trainer-only fields are excluded. The Owner manages Admin accounts under System. The menu matches Trainer, starting with Overview and Permissions. Deactivate Admin and Reactivate Admin open a named confirmation directly. The top bar provides Back. The Owner alone manages Admin permissions. A checked action is allowed within its existing scope. Unchecked actions disappear and the API rejects attempts with HTTP 403, including stale submissions. No new staff approval request is created. Previous decisions and receipts remain private. Remuneration approval and session acknowledgement are separate business steps. Deactivation ends application sessions and preserves history. Reactivation requires a fresh sign-in.
 <a id="br-004"></a>
 
-**BR-004** — The Owner and Admins can read client health forms. Trainers can read forms only within their current eligible assignment, including eligible intake and future purchases. Past cover alone grants no access. **Manage Health Forms** starts on for both roles, including existing accounts. It covers all 11 forms, drafts, completion, corrections, PDF import, export and original files. When off, keep saved forms readable. Hide Edit, Resume Draft, Save, Complete, Import and Export and do not prepare files in the background. **Add and Edit Clients** is independent. Inactive records remain read-only.
+**BR-004** — The Owner and Admins can read client health forms. Trainers can read forms only within their current eligible assignment, including eligible intake and future purchases. [Active cover](#br-015) also allows reading saved answers. That temporary permission never enables editing, completion, import or export, even with Manage Health Forms. Past cover alone grants no access. **Manage Health Forms** starts on for both roles, including existing accounts. It covers all 11 forms, drafts, completion, corrections, PDF import, export and original files. When off, keep saved forms readable. Hide Edit, Resume Draft, Save, Complete, Import and Export and do not prepare files in the background. **Add and Edit Clients** is independent. Inactive records remain read-only.
 
 Coaching notes and remarks have a separate rule. The assigned active purchase must have started and have credits remaining. Its end date alone does not end coaching access. Report history remains restricted to managers.
 <a id="br-005"></a>
@@ -65,7 +65,7 @@ Coaching notes and remarks have a separate rule. The assigned active purchase mu
 
 Sign Out asks for confirmation once and warns about unsaved edits when relevant. Cancel leaves the session and edits intact.
 
-The final Admin, Trainer and Client action reads **Create**. Use a white button with dark text in dark mode and a charcoal button with white text in light mode. Keep the label while saving, show an inline spinner and prevent repeat submissions.
+The final Admin, Trainer and Client action reads **Create**. Use white with dark text in dark mode and charcoal with white text in light mode. For Admin, Trainer, Client, Add Package, package template, exercise and content, ask one short confirmation question. Cancel returns to the intact form. Confirm disables the decision controls and shows the only spinner inside Confirm. Keep the background still. When the destination is ready, close both dialogs and show one banner with the new row outlined on its actual page. Never show an intervening receipt, empty list or loading frame. Keep the existing list order, including active Admins first and A–Z within each status. A purchased package appears in that client’s packages. Preserve an invitation warning if delivery is uncertain.
 
 First sign-in shows the setup key directly. Tap the key or use Enter to copy it. Show “Copied ✓” only on success and retain manual selection if the clipboard is unavailable. The daily challenge only asks for a code.
 
@@ -80,6 +80,8 @@ First sign-in shows the setup key directly. Tap the key or use Enter to copy it.
 <a id="br-010"></a>
 
 **BR-010** — Session editors likewise retain their reviewed values through ordinary background versions and temporary detail outages; navigation can recover the read without replacing the reviewed draft. A changed session/client/purchase identity, assignment, finality or active scope retires the old editor, including loss of permanent client assignment for completed-session corrections. Definitive access denial clears private detail; Cancel reloads current values. A background read never silently replaces an unsaved booking time. Confirmations belong to their requesting screen and reviewed edit: unmount, session termination or a retired navigation edit cancels the pending decision and removes private previews without issuing a write. Late callbacks from retired screens and old abort signals cannot reopen or decide a newer confirmation. Delayed opening reviews for assignment, account/package lifecycle and weekly schedules must not claim the editor after their control retires or another edit disables it, even if that intervening edit has subsequently ended.
+
+On a stale review, fetch the current authorised record and retry the read once. Continue only if the same user still has access and the inputs to the requested change still match. Keep a conflicting draft available for review while its scope remains valid. Never replay a signature, approval, reset, share or committed write. A changed payment total or security identity requires a fresh decision. Do not require an app restart to recover a stale read.
 
 <a id="br-011"></a>
 
@@ -99,6 +101,20 @@ First sign-in shows the setup key directly. Tap the key or use Enter to copy it.
 <a id="br-015"></a>
 
 **BR-015** — Check **Manage Schedules** for a Trainer or **Manage Sessions and Schedules** for an Admin. Recheck current assignment and conflicts before saving. An unchecked control blocks the change. A checked control allows a direct save. On a direct session reassignment, the previous active Trainer receives a [private removal message](code-owners/notifications.md#direct-booking-transfer) showing only the previous slot. Operations and the incoming Trainer retain the normal update. General Details stacks the client’s distinct associated Trainers vertically; each package displays its own Trainer. Show Reassign Trainer only to the Owner or an Admin with **Change Package Trainer** on an eligible package. Permanent reassignment applies only to the explicitly selected package and its eligible sessions, leaving other packages’ Trainers, schedules, credits and history unchanged. Fixed weekly edits retain their separate scope and reviewed evidence.
+
+**Cover for one session.** A Trainer with Manage Schedules may hand off an eligible booking they currently conduct. The purchase and other bookings stay with the package Trainer. [Session access](../backend/app/authorization.py) follows each booking and purchase, including when a client has several packages.
+
+| Trainer | Booking | Client |
+| --- | --- | --- |
+| A, package Trainer | Keeps the booking read-only in Sessions, Calendar and the client’s upcoming or past sessions while someone else conducts it. | Keeps their usual access and remains the main contact. |
+| B, covering Trainer | May conduct the assigned booking under normal session and permission rules. No other bookings are granted. | Open the full read-only profile from the booking or an authorised message. This does not add a permanent Clients entry. |
+| B after handing the booking to C | Loses the booking, old assignment details and links immediately. A handoff alone never grants historical access. | Loses temporary access unless another qualifying booking remains. C now follows the covering Trainer rules. |
+| Trainer who conducted a finished session | Keeps the session as read-only history. | Completed, Late / No-show and cancelled bookings grant no temporary access. |
+
+Temporary access requires an active client and package and a scheduled or planned booking. It includes saved forms, notes and progress. It cannot authorise profile changes, form transfers, report sharing or edits to another booking. Independent grants still apply. Recheck permissions on open, refresh, Back and write. Retire revoked details and return to Sessions without a reload prompt. Preserve unrelated drafts.
+
+The same purple person with a curved arrow marks cover for both Trainers. Align it to the bottom of the name in Sessions, Calendar, Session Overview and the temporary profile. In the client’s session rows it follows the covering Trainer’s name. Use [permission help](../src/components/AnchoredHelp.jsx) on hover, tap or keyboard activation. Dismissing the explanation leaves the current screen open. Other row taps retain their navigation. See [who receives each change](code-owners/notifications.md#direct-booking-transfer).
+
 <a id="br-016"></a>
 
 **BR-016** — Preserve completed and acknowledged evidence. Only an actual deletion of upcoming sessions offers Undo. Ordinary reactivation never recreates deleted bookings.
@@ -183,7 +199,7 @@ Only an exercise name is required for each item. Weight, reps, rounds, rest inte
 
 <a id="br-033"></a>
 
-**BR-033** — Only signed completed attended results contribute to purchase-scoped progress; no-shows are excluded. An explicitly saved empty outcome never resurrects prescription defaults. Current full-profile scope and session visibility both apply to the projection; cover-session access does not grant full client progress. Summary, acknowledgement, report-export/history and media require independent workflow acceptance; outcome/progress evidence alone cannot establish their correctness.
+**BR-033** — Only signed completed attended results contribute to purchase-scoped progress; no-shows are excluded. An explicitly saved empty outcome never resurrects prescription defaults. Current full-profile readers, including active one-session cover, may view progress. A historical session alone grants no client progress access. Summary, acknowledgement, report-export/history and media require independent workflow acceptance; outcome/progress evidence alone cannot establish their correctness.
 
 ### Client-facing summaries
 
@@ -366,7 +382,7 @@ An authorized staff member may prepare the selected active person's 11 forms whe
 
 Outside login email editing, show only the current address and pencil. The editor can resume a pending change. Cancel withdraws the request, releases its addresses and preserves the login, audit trail and delivery limits. If verification is in flight or its outcome is unknown, reconcile the result before allowing cancellation. Private messages provide notice only.
 
-An Admin can change their own login email from the pencil in My Profile. The current address stays active until the new address is verified. Successful verification preserves the account and role and ends existing sessions. Viewing another Admin’s profile grants no access to that pencil or their verification request.
+An Admin can change their own login email from My Profile. With managed verification enabled, the Owner can also use the Email pencil on an active Admin’s Overview. Only the Owner can start a managed Admin change. Either the Owner or the affected Admin can enter the code sent to the new address. An Admin cannot manage a peer’s email, and the Owner cannot read private self-service requests. The current login remains valid until verification. Completion ends the affected Admin’s sessions while preserving their account, role and authenticator. The Owner’s session continues.
 
 On desktop and iPad, Upcoming Sessions and Session History use three equal columns for date and time, trainer and session number, and status. Late/no-show appears under the status. Phones keep the stacked layout. Add package now shares the action row with Create Client in both themes.
 

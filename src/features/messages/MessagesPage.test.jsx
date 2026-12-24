@@ -232,7 +232,7 @@ it('renewal cleanup removes from the popup once and closes only its own history 
   const back = vi.spyOn(history, 'back').mockImplementation(() => {})
   fireEvent.click(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
   const confirm = within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' }))
-  await act(async () => fireEvent.click(confirm.getByRole('button', { name: 'Delete', exact: true })))
+  await act(async () => fireEvent.click(confirm.getByRole('button', { name: 'Confirm', description: 'Delete', exact: true })))
   expect(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` })).toBeDisabled()
   await act(async () => finish({ renewalStatus: 'removed' }))
   expect(props.onDismissRenewal).toHaveBeenCalledExactlyOnceWith(renewal.id)
@@ -248,7 +248,7 @@ it('renewal cleanup keeps a failed removal retryable and hides only after confir
   for (let attempt = 0; attempt < 2; attempt++) {
     fireEvent.click(screen.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
     const confirm = within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' }))
-    await act(async () => fireEvent.click(confirm.getByRole('button', { name: 'Delete', exact: true })))
+    await act(async () => fireEvent.click(confirm.getByRole('button', { name: 'Confirm', description: 'Delete', exact: true })))
     if (attempt === 0) {
       expect(screen.getByRole('alert')).toHaveTextContent('Storage full')
       expect(screen.getByRole('button', { name: `Open ${renewal.title}` })).toBeVisible()
@@ -283,7 +283,7 @@ it('renewal actions stay in the popup for every category and failure feedback ne
     fireEvent.click(screen.getByRole('button', { name: `Open ${renewal.title}` }))
     const popup = within(await screen.findByRole('dialog', { name: renewal.title, exact: true }))
     fireEvent.click(popup.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })).getByRole('button', { name: 'Delete', exact: true }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })).getByRole('button', { name: 'Confirm', description: 'Delete', exact: true }))
     const error = await screen.findByRole('alert')
     fireEvent.click(error)
     expect(screen.getAllByRole('dialog', { name: renewal.title, exact: true })).toHaveLength(1)
@@ -328,7 +328,7 @@ it('renewal cleanup does not submit a confirmation after its initiating control 
   fireEvent.click(screen.getByRole('button', { name: `Delete ${renewal.title} from renewals` }))
   const confirm = within(await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' }))
   view.rerender(<ActionConfirmationProvider>{null}</ActionConfirmationProvider>)
-  await act(async () => fireEvent.click(confirm.getByRole('button', { name: 'Delete', exact: true })))
+  await act(async () => fireEvent.click(confirm.getByRole('button', { name: 'Confirm', exact: true })))
   expect(onDismiss).not.toHaveBeenCalled()
 })
 
@@ -436,4 +436,31 @@ it('explains the purchase in the inbox and once in the opened message, with vali
   expect(within(detail).getByText(sentence)).toBeVisible()
   expect(detail).toHaveTextContent('Validity · 21/12/2026 – 20/03/2027')
   expect(detail).not.toHaveTextContent('Added by')
+})
+
+it('centres every saved comparison including reassignment, exercise values and corrections', () => {
+  const receipts = [
+    ['session_transfer', 'Session reassigned', '28/12/2026 · 14:00–15:00\nMarcus Tan → Daniel Lee\nOpen → 28/12/2026 · 14:00–15:00', ['Marcus Tan', 'Daniel Lee', 'Open', '28/12/2026']],
+    ['client_assignment', 'Trainer reassigned', 'Marcus Tan → Daniel Lee', ['Marcus Tan', 'Daniel Lee']],
+    ['session_plan', 'Exercise plan updated', '1 → 3 exercises\nSquat · reps · 5 → 10', ['1', '3', '5', '10']],
+    ['session_corrected', 'Attendance corrected', '28/12/2026 · 14:00–15:00', ['Late / No-show', 'Completed']],
+    ['availability_update', 'Availability updated', 'Monday → Tuesday', ['Monday', 'Tuesday']],
+  ]
+  for (const [kind, title, body, expected] of receipts) {
+    const row = { ...message, kind, title: title + ' · Amanda Lim', body, status: undefined, read: true, actorName: 'Chau' }
+    const view = render(<MessagesPage user={{id:'owner',role:'owner'}} messages={[row]} onOpenRelated={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open ' + row.title }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getAllByText('Before')).toHaveLength(expected.length / 2)
+    expect(within(dialog).getAllByText('After')).toHaveLength(expected.length / 2)
+    if (kind === 'session_transfer') {
+      expect(dialog).toHaveTextContent('Chau reassigned Amanda Lim’s session to Daniel Lee and scheduled it.')
+      expect([...dialog.querySelectorAll('.message-change>strong')].map(el => el.textContent)).toEqual(['Trainer', 'Date & time'])
+      expect(dialog.textContent.match(/28\/12\/2026/g)).toHaveLength(1)
+    }
+    const values = dialog.querySelectorAll('.message-comparison strong')
+    expected.forEach((text, index) => expect(values[index]).toHaveTextContent(text))
+    view.unmount()
+    history.replaceState({}, '', '/')
+  }
 })

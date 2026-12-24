@@ -22,8 +22,8 @@ export default function SessionsRoute({ detailId, clients, trainers, navigate, o
   const sessions = data.sessions
   const apiMode = capabilities?.apiBackedWorkflows === true
   const selectedSession = useMemo(() => detailId
-    ? visibleSessionsForUser(user, sessions ?? []).find(item => item.id === detailId) ?? null
-    : null, [detailId, sessions, user])
+    ? visibleSessionsForUser(user, sessions ?? [], clients).find(item => item.id === detailId) ?? null
+    : null, [clients, detailId, sessions, user])
   const recoveryKey = `${user.id}/${sessionGeneration}`
   if (apiMode && snapshot.sessionSignoffPending) return <SessionAcknowledgementRecovery key={recoveryKey} pending={snapshot.sessionSignoffPending} services={services} signature />
   if (apiMode && snapshot.sessionAcknowledgementPending) return <SessionAcknowledgementRecovery key={recoveryKey} pending={snapshot.sessionAcknowledgementPending} services={services} />

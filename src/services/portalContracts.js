@@ -8,7 +8,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
   }),
   staffService: Object.freeze({
     getAll: contract({}, 'owner', 'Admin[]', true),
-    getById: contract({ 'id': 'string' }, 'owner', 'Admin', true),
+    getById: contract({ 'id': 'string', 'fresh?': 'boolean' }, 'owner', 'Admin', true),
     update: contract({ 'id': 'string', 'body': 'object' }, 'owner', 'Admin', true),
     createAdmin: contract({ 'body': 'object', 'requestKey': 'string' }, 'owner', 'AdminInvitation', true),
   }),
@@ -90,6 +90,8 @@ export const PORTAL_CONTRACTS = Object.freeze({
 
 export const AUTH_CONTRACTS = Object.freeze({
   requestAdminEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
+  requestManagedAdminEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
+  pendingManagedAdminEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),
   requestOwnerEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
   pendingEmailChange: Object.freeze({ fields: Object.freeze({ 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),
   pendingTrainerEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),

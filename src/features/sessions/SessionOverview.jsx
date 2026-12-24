@@ -1,3 +1,5 @@
+import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
+import { isCoveredSession } from '../../app/sessionCover.js'
 import useSessionLayout from './useSessionLayout.js'
 import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import { clientPending } from '../../app/clientActivity.js'
@@ -15,24 +17,28 @@ import { formatDate, weekday } from '../../utils/date.js'
 
 const headerLayout = '(min-width: 820px) and (orientation: landscape), (min-width: 1100px)'
 
-function SessionPerson({ label, editing, open, children }) {
+function SessionPerson({ label, editing, open, children, cover }) {
   const caption = <span className="session-fact-label">{label}</span>
   if (editing) return <div className="session-overview-item">
     {caption}
     <div className="session-overview-value">{children}</div>
   </div>
-  return <button type="button" className="session-overview-item" aria-label={`View ${label}`} disabled={!open} onClick={open}>
+  const Row = cover ? 'div' : 'button'
+  const action = { type: 'button', 'aria-label': `View ${label}`, disabled: !open, onClick: open }
+  return <Row className="session-overview-item" {...(cover ? {} : action)}>
+    {cover && <button className="cover-open" {...action} />}
     {caption}
     <span className="session-overview-value">
       {children}
       <span className="action-icon record-link"><ControlIcon name="next" /></span>
     </span>
-  </button>
+  </Row>
 }
 
 export default function SessionOverview({ scheduleAllowed = true, loading = false, children, session, client, trainer, trainers, purchased, packageInactive, status, pendingChanges, isOwner, sessionEditable, requestEditable = sessionEditable, bookingEditable = sessionEditable, postponementEditable = sessionEditable, bookingUncertain = false, activeEditor, setActiveEditor, saving, setDetailsError, schedule, onOpenClient, onOpenTrainer }) {
   const { detailsDraft, setDetailsDraft, requestKind, timeChangeError, saveDetails } = schedule
 
+  const cover = !loading && isCoveredSession(client, session)
   const pendingClient = !loading && clientPending(client)
   const pendingTrainer = !loading && (trainer.onboardingPending || trainerPending(trainer))
   const pendingPeople = pendingClient && pendingTrainer ? 'Client & trainer' : pendingClient ? 'Client' : pendingTrainer ? 'Trainer' : ''
@@ -94,8 +100,8 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
 
       {!inHeader && onboarding && <div className="session-onboarding-status">{onboarding}</div>}
       <div className="session-overview-grid">
-        <SessionPerson label="Client" editing={activeEditor === 'details'} open={loading ? undefined : onOpenClient}>
-          <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}</strong>
+        <SessionPerson label="Client" cover={cover} editing={activeEditor === 'details'} open={loading ? undefined : onOpenClient}>
+          <strong>{loading ? <LoadingIndicator label="Loading client…" /> : client.name}{cover && <SessionCoverHelp />}</strong>
           {!loading && <SessionClientBadge label={sessionClientLabel(client)} />}
         </SessionPerson>
 

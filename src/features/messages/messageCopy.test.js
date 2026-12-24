@@ -81,3 +81,13 @@ it('does not guess an actor, expose an internal request identifier or discard un
   const unknown = { title: 'Change', kind: 'legacy', body: 'Request 123.\nAwaiting review' }
   expect(messageCopy(unknown, owner)).toEqual({ heading: 'Change', details: unknown.body, sentence: '' })
 })
+
+it('shows the package Trainer who took over and when, without telling them they are the incoming Trainer', () => {
+  const data = { trainerId: 't3', clientId: 'client' }
+  const change = slot + ' → 29/12/2026 · 14:00–15:00'
+  const copy = receipt('session_transfer', 'Session reassigned · Amanda Lim',
+    '29/12/2026 · 14:00–15:00\nRachel Ong → Daniel Lee\n' + change, trainer, data)
+  expect(copy).toEqual({ heading: 'Session reassigned',
+    sentence: 'Chau reassigned Amanda Lim’s session to Daniel Lee and rescheduled it.',
+    details: 'Rachel Ong → Daniel Lee\n' + change })
+})

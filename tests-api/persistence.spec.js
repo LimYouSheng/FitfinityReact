@@ -10,6 +10,7 @@ for (const role of ['owner', 'admin']) test(`${role} package edits persist throu
   await page.getByLabel('Package session count', { exact: true }).fill('18')
   await page.getByLabel('Package validity in days', { exact: true }).fill('47')
   await confirm(page, 'Create Package')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByText('47 days', { exact: true })).toBeVisible()
   const created = (await read(page, '/api/directory')).packages.find(p => p.name === name)

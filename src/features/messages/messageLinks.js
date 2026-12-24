@@ -1,11 +1,13 @@
 import { managesOperations, canViewRemuneration } from '../../app/permissions.js'
+import { clientPackages } from '../../app/purchaseLookup.js'
+import { canSeeBooking, isTemporaryCover } from '../../app/sessionCover.js'
 import { formatDate } from '../../utils/date.js'
 
 export function relatedMessageLinks(
   message,
   { user, clients = [], trainers = [], sessions = [], exercises = [], packages = [], contentEntries = [] },
 ) {
-  if (!message) return []
+  if (!message || message.kind === 'session_reassigned') return []
   if (Array.isArray(message.relatedLinks)) return message.relatedLinks
 
   const request = message.request ?? {}
@@ -21,7 +23,7 @@ export function relatedMessageLinks(
 
   const visibleSessions = sessions.filter(session =>
     sessionIds.has(session.id) &&
-    (managesOperations(user) || session.trainerId === user.trainerId)
+    canSeeBooking(user, session, clients)
   )
 
   for (const session of visibleSessions) {
@@ -34,17 +36,22 @@ export function relatedMessageLinks(
     return {
       type: 'session',
       id: session.id,
-      label: `Session · ${client?.name ?? 'Client'} · ${formatDate(session.date)}`,
+      label: session.date ? `Session · ${client?.name ?? 'Client'} · ${formatDate(session.date)}`
+        : `Open session · ${client?.name ?? 'Client'} · Date/time not set`,
     }
   })
 
   if (message.kind === 'session') return links
 
   clients
-    .filter(client =>
-      clientIds.has(client.id) &&
-      (managesOperations(user) || client.trainerId === user.trainerId)
-    )
+    .filter(client => {
+      if (!clientIds.has(client.id)) return false
+      if (managesOperations(user)) return true
+      if (user.role !== 'trainer' || !user.trainerId) return false
+      const purchases = clientPackages(client)
+      const assigned = purchases.length ? purchases.some(row => row.trainerId === user.trainerId) : client.trainerId === user.trainerId
+      return assigned || isTemporaryCover(user, client, sessions)
+    })
     .forEach(client => links.push({ type: 'client', id: client.id, label: `Client · ${client.name}` }))
 
   trainers

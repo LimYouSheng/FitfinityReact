@@ -38,7 +38,7 @@ export async function editBooking(page, path, change) {
   }
   await button(panel, 'Save').click()
   const response = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(path + '/booking'))
-  await twice(page, button(page.getByRole('dialog'), 'Save Changes'))
+  await twice(page, button(page.getByRole('dialog'), 'Confirm'))
   await expect(panel).toContainText(change.startsAt + '–' + change.endsAt)
   const saved = await response
   expect(saved.status()).toBe(200)

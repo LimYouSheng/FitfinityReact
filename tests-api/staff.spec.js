@@ -24,10 +24,13 @@ for (const role of ['owner', 'admin']) test(`${role} Trainer creation persists p
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   await page.getByRole('button', { name: 'Create Trainer', exact: true }).click()
   const response = page.waitForResponse(r => r.url().endsWith('/api/staff/trainers') && r.request().method() === 'POST')
-  await page.getByRole('dialog', { name: `Create ${name}?`, exact: true }).getByRole('button', { name: 'Create Trainer', exact: true }).click()
+  await page.getByRole('dialog', { name: `Create ${name}?`, exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   const saved = await response
   expect(saved.status()).toBe(200)
   const result = await saved.json(), key = saved.request().headers()['idempotency-key']
+  const highlighted = page.locator('[data-created-row]')
+  await expect(highlighted).toContainText(name)
+  await highlighted.getByRole('button', { name: `View ${name}` }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
@@ -52,11 +55,13 @@ test('Owner Admin creation retains one database identity and original receipt af
   await create.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(create.getByRole('heading', { name: 'Review & Confirm' })).toBeVisible()
   await create.getByRole('button', { name: 'Create Admin', exact: true }).click()
+  await page.getByRole('dialog', { name: `Create ${name}?` }).getByRole('button', { name: 'Confirm', exact: true }).click()
   const saved = await response
   expect(saved.status()).toBe(200)
   const result = await saved.json(), key = saved.request().headers()['idempotency-key'], body = saved.request().postDataJSON()
   expect(result).toMatchObject({ name, email, role: 'admin', invitation: 'sent' })
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(page.locator('[data-created-row]')).toContainText(email)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   // Return from creation must refresh the actual directory without a page reload.
   await page.getByRole('button', { name: 'List filters' }).click()
   await page.getByLabel('Search admin', { exact: true }).fill(email)

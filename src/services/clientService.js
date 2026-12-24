@@ -194,7 +194,7 @@ export const clientService = {
         kind: 'package_added', actorId: staff.id, actorName: staff.name, title: `Package added · ${client.name}`,
         body: purchaseMessage(staff, purchasedPackage, db.trainers.find(row => row.id === purchasedPackage.trainerId)) })
     })
-    return state.clients.find(client => client.id === id)
+    return { ...state.clients.find(client => client.id === id), purchaseId: `client-package-${id}-${draft.requestId}` }
   },
 
   async deactivatePackage(id, { packageId, deleteUpcomingSessions = false }, actor) {
@@ -339,7 +339,7 @@ export const clientService = {
     const state = mutateSessionRecords(actor, 'client.recordProgressReportAction', db => {
       const staff = requireActiveActor(db, actor)
       const client = db.clients.find(item => item.id === id)
-      if (!client || (!managesOperations(staff) && !clientAssignedToTrainer(client, staff.trainerId, db.sessions))) throw new Error('This client is unavailable for your account.')
+      if (!client || (!managesOperations(staff) && !clientAssignedToTrainer(client, staff.trainerId))) throw new Error('This client is unavailable for your account.')
       if (typeof actionId !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(actionId) || !Object.hasOwn(PROGRESS_REPORT_ACTIONS, kind)) throw new Error('A valid progress report action is required.')
       db.progressReportEvents ??= []
       const existing = db.progressReportEvents.find(event => event.id === actionId)

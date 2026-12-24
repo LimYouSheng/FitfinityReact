@@ -7,6 +7,7 @@ export const PORTAL_FAILURE_REPORTED = 'fitfinity:failure-reported'
 export const PORTAL_ACTION_FAILED = 'fitfinity:action-failed'
 export const PORTAL_CONNECTION_RESTORED = 'fitfinity:connection-restored'
 
+export const HighlightedRecord = createContext(null)
 const NotificationContext = createContext(null)
 const displayMs = 6000
 const tones = {
@@ -111,13 +112,13 @@ export function NotificationProvider({ children }) {
     }
     if (items.length) setIncoming(queue => [...queue, ...items])
   }, [])
-  const notify = useCallback(({ message, messageId, tone = 'success', connectionError = false, viewMessage }) => {
+  const notify = useCallback(({ message, messageId, createdId, tone = 'success', connectionError = false, viewMessage }) => {
     const id = ++sequence.current
     if (messageId) {
       delivered.current.add(messageId)
       setIncoming(queue => queue.filter(item => item.messageId !== messageId))
     }
-    setNotification({ id, message, connectionError, viewMessage, tone: tones[tone] ? tone : 'info' })
+    setNotification({ id, message, createdId, connectionError, viewMessage, tone: tones[tone] ? tone : 'info' })
     return id
   }, [])
 
@@ -155,7 +156,7 @@ export function NotificationProvider({ children }) {
   const visible = notification ?? incoming[0]
   const value = useMemo(() => ({ notify, runAction, clear, dismissOwned, receive, resetMessages }), [clear, notify, runAction, dismissOwned, receive, resetMessages])
   return <NotificationContext.Provider value={value}>
-    {children}
+    <HighlightedRecord value={visible?.createdId}>{children}</HighlightedRecord>
     {visible && createPortal(<div className="notification-region">
       <NotificationBanner key={visible.id} notification={visible} dismissOwned={dismissOwned} />
     </div>, document.body)}

@@ -31,15 +31,34 @@ export const readCollection = name => {
   return `${family}/${query}`
 }
 
-// A withdrawn cycle retires all its pages while unrelated financial history remains cached.
+// Subject denials retire only dependent records and pages which contained them.
 export const readSubject = name => {
+  if (name.startsWith('details/clients/resource=clients&') || name.startsWith('view/session/')) {
+    const id = new URLSearchParams(name.slice(name.lastIndexOf('/') + 1)).get('subject')
+    return id ? readDomain(name) + '/' + id : null
+  }
   if (!name.startsWith('remuneration/')) return null
   const cycle = new URLSearchParams(name.slice('remuneration/'.length)).get('cycle')
   return cycle ? `remuneration/${cycle}` : null
 }
-export const readChildSubject = name => name.startsWith('details/remuneration/') ? readSubject(name.slice('details/'.length)) : null
-export const readMembership = name => name.startsWith('remuneration/') && new URLSearchParams(name.slice('remuneration/'.length)).get('history') === 'true' ? 'remuneration' : null
-export const membershipContains = (name, value, subject) => readMembership(name) === 'remuneration' && value?.items?.some(row => `remuneration/${row.key}` === subject)
+export const readChildSubject = name => {
+  if (name.startsWith('details/clients/') && name.split('/').length >= 4) return 'clients/' + name.split('/')[2]
+  if (name.startsWith('sessions/')) {
+    const id = new URLSearchParams(name.slice('sessions/'.length)).get('client')
+    if (id) return 'clients/' + id
+  }
+  return name.startsWith('details/remuneration/') ? readSubject(name.slice('details/'.length)) : null
+}
+export const readMembership = name => {
+  if (name.startsWith('view/calendar/') || name.startsWith('sessions/')) return 'sessions'
+  if (name.startsWith('clients/')) return 'clients'
+  return name.startsWith('remuneration/') && new URLSearchParams(name.slice('remuneration/'.length)).get('history') === 'true' ? 'remuneration' : null
+}
+export const membershipContains = (name, value, subject) => {
+  const domain = readMembership(name)
+  const rows = value?.items ?? value?.data?.sessions
+  return rows?.some(row => domain + '/' + (domain === 'remuneration' ? row.key : row.id) === subject)
+}
 
 // Domain eviction follows authorization ownership, independently of retention buckets.
 export const readDomain = name => {

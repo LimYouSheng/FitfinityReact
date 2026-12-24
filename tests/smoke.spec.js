@@ -90,7 +90,7 @@ async function expectStandardSectionHeadings(page) {
 async function confirmAction(page, title, confirmLabel) {
   const dialog = page.getByRole('dialog', { name: title })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: confirmLabel }).click()
+  await dialog.getByRole('button', { name: ['Stay', 'Leave'].includes(confirmLabel) ? confirmLabel : 'Confirm' }).click()
 }
 
 async function openSession(page, {

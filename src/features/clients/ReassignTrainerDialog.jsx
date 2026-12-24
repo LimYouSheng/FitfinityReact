@@ -35,16 +35,17 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
   const save = async () => {
     if (saving || saveDisabled || !selected || selected.availabilityError) return
     const isCurrent = beginReview()
-    setSaving(true); setError('')
+    setError('')
     try {
       const commit = async () => {
         if (!isCurrent()) return
+        setSaving(true)
         await onSave({ ...initial, ...(reviewed ? { reviewed } : {}), trainerId })
         onClose()
       }
       if (uncertain) await commit()
       else await confirmAction({ busyLabel: 'Reassigning', title: `Reassign trainer for ${client.name}?`, confirmLabel: 'Reassign Trainer',
-        message: `${previous?.name ?? 'Unknown trainer'} → ${selected.name}. Update ${initial.expected.sessions.length} eligible upcoming sessions and ${initial.expected.packages.length} selected package. Completed and acknowledged sessions keep their recorded trainer.` }, commit)
+        message: `Reassign the selected package and ${initial.expected.sessions.length} eligible upcoming session${initial.expected.sessions.length === 1 ? '' : 's'} from ${previous?.name ?? 'the current trainer'} to ${selected.name}, keeping completed and acknowledged sessions unchanged?` }, commit)
     } catch (failure) { setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }

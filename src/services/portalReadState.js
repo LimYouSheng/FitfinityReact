@@ -96,13 +96,14 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
     },
     remove(name, expected) { scope(expected); changes++; entries.delete(name); notify(name) },
     // Replace the entry identity so even a previously dispatched reply loses ownership.
-    invalidate(expected, matches = () => true, { withhold = false } = {}) {
+    invalidate(expected, matches = () => true, { withhold = false, assignment = false } = {}) {
       scope(expected)
       changes++
-      for (const [name, entry] of entries) if (matches(name)) {
-        if (withhold) entries.delete(name)
+      for (const [name, entry] of entries) if (matches(name, entry.value)) {
+        const retire = withhold || (assignment && entry.value?.scope?.temporaryCover)
+        if (retire) entries.delete(name)
         else entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
-        notify(name, withhold ? { invalidated: true, withhold: true } : { invalidated: true })
+        notify(name, { invalidated: true, ...(retire && { withhold: true }), ...(assignment && { assignment: true }) })
       }
     },
     states(expected) {
@@ -172,6 +173,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
           for (const candidate of entries.keys()) if (candidate === name || (subject && (readSubject(candidate) === subject || readChildSubject(candidate) === subject))) { entries.delete(candidate); notify(candidate, { denied: error }) }
           if (subject) for (const [candidate, membership] of entries) if (readMembership(candidate) === readDomain(name)) {
             const withhold = membershipContains(candidate, membership.value, subject)
+            if (!withhold && !membership.pending && readDomain(name) !== 'remuneration') continue
             entries.set(candidate, { ...membership, ...(withhold ? { value: undefined, validatedAt: undefined, bytes: 0 } : {}), stale: true, pending: null })
             notify(candidate, { invalidated: true, withhold })
           }

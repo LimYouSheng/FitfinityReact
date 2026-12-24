@@ -31,7 +31,7 @@ async function start(page, route, initial = seed) {
 async function confirm(page, action) {
   await button(page, action).click()
   const dialog = page.getByRole('dialog', { name: `${action}?`, exact: true })
-  await button(dialog, action).click()
+  await button(dialog, 'Confirm').click()
   await expect(dialog).toHaveCount(0)
 }
 async function notice(page, tone, message) {
@@ -40,7 +40,7 @@ async function notice(page, tone, message) {
   await expect(banner(page).getByRole(tone === 'error' ? 'alert' : 'status')).toHaveText(message)
 }
 
-test('M3 top save banner survives the created profile, stays below navigation and has no inline copy', async ({ page }) => {
+test('M3 top save banner survives the return to the list, stays below navigation and has no inline copy', async ({ page }) => {
   await start(page, 'exercises/new')
   await button(page, 'Create Exercise').click()
   await expect(banner(page)).toHaveCount(0)
@@ -49,7 +49,7 @@ test('M3 top save banner survives the created profile, stays below navigation an
   await button(page.getByRole('dialog', { name: 'Create Exercise?' }), 'Cancel').click()
   await expect(banner(page)).toHaveCount(0)
   await confirm(page, 'Create Exercise')
-  await expect(page.getByRole('heading', { name: 'M3 Banner Exercise', exact: true })).toBeVisible()
+  await expect(page.locator('[data-created-row]')).toContainText('M3 Banner Exercise')
   await notice(page, 'success', 'Exercise created.')
   await expect(page.locator('main [role="status"]')).toHaveCount(0)
   const geometry = await banner(page).evaluate(async el => {
@@ -87,6 +87,7 @@ test('M3 top save banner survives the created profile, stays below navigation an
   // The exiting banner still reserves its height. Verify the form has its final position before editing.
   await expect(banner(page)).toHaveCount(0)
   await expect(page.locator('html')).toHaveCSS('--notification-height', '0px')
+  await page.locator('.selectable-record-row').filter({ hasText: 'M3 Banner Exercise' }).click()
   await button(page, 'Edit Exercise').click()
   await page.getByLabel('Description', { exact: true }).fill('Banner save check')
   await confirm(page, 'Save Exercise')
@@ -111,7 +112,7 @@ test('M3 approvals and rejections show distinct banners above the message popup 
     const dialog = page.getByRole('dialog', { name: `Banner ${id}`, exact: true })
     await expect(banner(page)).toHaveCount(0)
     await button(dialog, action).click()
-    await page.locator('.modal-actions').getByRole('button', { name: action, exact: true }).click()
+    await page.locator('.modal-actions').getByRole('button', { name: 'Confirm', exact: true }).click()
     await notice(page, tone, text)
     colours.push(await banner(page).evaluate(el => getComputedStyle(el).backgroundColor))
     await button(page, 'Dismiss notification').click()
@@ -175,7 +176,7 @@ test('M3 client edit uses the global banner and keeps the top navigation clickab
     delete window.__profileRefreshReads
   })
   await button(panel, 'Save').click()
-  await button(page.getByRole('dialog', { name: 'Save client information?', exact: true }), 'Save Changes').click()
+  await button(page.getByRole('dialog', { name: 'Save client information?', exact: true }), 'Confirm').click()
   await notice(page, 'success', 'Client details saved.')
   expect((await data(page)).clients.find(item => item.id === 'c1').email).toBe('banner@example.com')
   await button(page.locator('.topbar'), 'Messages').click()
@@ -212,7 +213,7 @@ test('M3 hidden remuneration amounts prompt a blue review banner before any appr
   const confirmation = page.getByRole('dialog', { name: 'Approve trainer remuneration?', exact: true })
   await expect(confirmation).toContainText('80.00')
   expect(await data(page)).toEqual(before)
-  await button(confirmation, 'Approve Remuneration').click()
+  await button(confirmation, 'Confirm').click()
   await notice(page, 'success', 'Remuneration approved.')
 })
 

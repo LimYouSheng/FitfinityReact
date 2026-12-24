@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from app.api.content import ContentState
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import ContentEntry
@@ -44,11 +44,12 @@ class ContentPage(Contract):
 def read_content(
     request: Request,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    locate: UUID | None = None,
     subject: UUID | None = None,
     query: Annotated[str, Query(max_length=100)] = "",
     status: Literal["", "draft", "ready", "archived"] = "",
 ):
-    if subject and (page != 1 or query or status):
+    if subject and (page != 1 or query or status or locate):
         raise AuthError("INVALID_REQUEST", "Open one content entry without list filters.", 422)
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True
@@ -57,11 +58,22 @@ def read_content(
         principal,
         identity,
     ):
-        return scoped_read_content(session, principal, identity, page, subject, query, status)
+        return scoped_read_content(
+            session, principal, identity, page, subject, query, status, locate=locate
+        )
 
 
 def scoped_read_content(
-    session, principal, identity, page=1, subject=None, query="", status="", *, details=None
+    session,
+    principal,
+    identity,
+    page=1,
+    subject=None,
+    query="",
+    status="",
+    *,
+    details=None,
+    locate=None,
 ):
     principal.operations()
     statement = select(ContentEntry)
@@ -80,9 +92,11 @@ def scoped_read_content(
         statement = statement.with_only_columns(
             *[getattr(ContentEntry, key) for key in ContentSummary.model_fields]
         )
+    ordering = [ContentEntry.created_at.desc(), ContentEntry.id]
+    page = record_page(session, statement, ContentEntry.id, ordering, locate, page)
     rows, total, current_page, page_count = page_rows(
         session,
-        statement.order_by(ContentEntry.created_at.desc(), ContentEntry.id),
+        statement.order_by(*ordering),
         page,
         PAGE_SIZE,
     )

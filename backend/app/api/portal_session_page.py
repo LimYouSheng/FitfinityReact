@@ -16,7 +16,7 @@ from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
 from app.api.session_reads import calendar_rows, project_calendar, project_details, trainer_label
 from app.auth.errors import AuthError
-from app.authorization import client_profile_scope, session_scope, unavailable
+from app.authorization import client_view_scope, package_session_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
 from app.models.training import PackagePurchase, TrainingSession
 
@@ -78,9 +78,7 @@ def page_details(session, principal, identity, value, joined):
         if principal.manages_operations
         else set(
             session.scalars(
-                select(Client.id).where(
-                    Client.id.in_(clients.keys()), client_profile_scope(principal)
-                )
+                select(Client.id).where(Client.id.in_(clients.keys()), client_view_scope(principal))
             )
         )
     )
@@ -167,14 +165,17 @@ def scoped_read_page(
     if client is not None:
         if (
             session.scalar(
-                select(Client.id).where(Client.id == client, client_profile_scope(principal))
+                select(Client.id).where(Client.id == client, client_view_scope(principal))
             )
             is None
         ):
             raise unavailable()
         statement = statement.where(TrainingSession.client_id == client)
         if principal.role == "trainer":
-            statement = statement.where(TrainingSession.trainer_id == principal.trainer_id)
+            statement = statement.where(
+                (TrainingSession.trainer_id == principal.trainer_id)
+                | package_session_scope(principal)
+            )
     if period == "history":
         statement = statement.where(historical)
     elif period == "upcoming":

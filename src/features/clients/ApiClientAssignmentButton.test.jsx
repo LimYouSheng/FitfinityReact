@@ -20,8 +20,8 @@ async function confirm() {
   fireEvent.change(screen.getByLabelText('New trainer'), { target: { value: reviewed.choices[0].id } })
   fireEvent.click(screen.getByRole('button', { name: 'Review Reassignment' }))
   const dialog = await screen.findByRole('dialog', { name: `Reassign trainer for ${reviewed.name}?` })
-  expect(dialog).toHaveTextContent('1 eligible upcoming sessions and 1 selected package')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Reassign Trainer', exact: true }))
+  expect(dialog).toHaveTextContent('the selected package and 1 eligible upcoming session')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Reassign Trainer', exact: true }))
 }
 it('keeps uncertain selection fixed and explicitly retries the original reviewed assignment', async () => {
   const workflow = workflowFor({ save: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({}) })
@@ -35,11 +35,15 @@ it('keeps uncertain selection fixed and explicitly retries the original reviewed
 })
 it('releases the edit guard before refresh and never retries a confirmed save after refresh failure', async () => {
   const workflow = workflowFor({ saved: vi.fn().mockRejectedValue(new Error('refresh unavailable')) })
-  show(workflow)
+  const paint = version => <ActionConfirmationProvider><EditGuardProvider><Harness workflow={workflow} client={{ ...reviewed, version }} /></EditGuardProvider></ActionConfirmationProvider>
+  const view = render(paint(1))
   await confirm()
   await waitFor(() => expect(workflow.saved).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Check Reassignment' })).toBeNull()
+  view.rerender(paint(2))
+  expect(await screen.findByRole('button', { name: 'Reassign Trainer' })).toBeEnabled()
+  expect(workflow.saved).toHaveBeenCalledTimes(1)
   expect(workflow.save).toHaveBeenCalledTimes(1)
 })
 it('shows server conflicts and keeps unavailable replacements unselectable', async () => {

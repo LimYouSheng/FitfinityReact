@@ -8,11 +8,11 @@ import { weeklyInput, weeklyReview, weeklyResult } from '../../test/clientWeekly
 import { weeklySlots } from '../../services/apiClientWeeklySchedule.js'
 import ApiFixedWeeklySchedule from './ApiFixedWeeklySchedule.jsx'
 afterEach(cleanup)
-function Harness({ workflow }) {
+function Harness({ workflow, version = 1 }) {
   const [editing, setEditing] = useState(false)
   const { setActiveEdit, guardNavigation } = useEditGuard()
   useEffect(() => { setActiveEdit(editing ? 'Weekly schedule' : null) }, [editing, setActiveEdit])
-  return <ApiFixedWeeklySchedule client={{ fixedWeeklySchedule: weeklySlots(weeklyReview()) }} workflow={{ ...workflow, saved: () => guardNavigation(workflow.saved) }} editable editing={editing} onEditing={setEditing} />
+  return <ApiFixedWeeklySchedule client={{ version, fixedWeeklySchedule: weeklySlots(weeklyReview()) }} workflow={{ ...workflow, saved: () => guardNavigation(workflow.saved) }} editable editing={editing} onEditing={setEditing} />
 }
 const workflowFor = patch => ({ review: vi.fn().mockResolvedValue({ reviewed: weeklyReview(), slots: weeklySlots(weeklyReview()), uncertain: false }), preview: vi.fn().mockResolvedValue({ outcome: 'applied', updatedSessions: 1 }), save: vi.fn().mockResolvedValue(weeklyResult()), saved: vi.fn().mockResolvedValue({ refreshed: true }), ...patch })
 const show = workflow => render(<ActionConfirmationProvider><EditGuardProvider><Harness workflow={workflow} /></EditGuardProvider></ActionConfirmationProvider>)
@@ -23,7 +23,7 @@ async function confirm() {
   fireEvent.change(screen.getByLabelText('Monday to'), { target: { value: '13:00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   const dialog = await screen.findByRole('dialog', { name: 'Save fixed weekly schedule?' })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save Schedule', exact: true }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Schedule', exact: true }))
 }
 it('previews before confirmation, releases editing before refresh and permits a fresh review', async () => {
   const workflow = workflowFor(); show(workflow); await confirm()
@@ -48,10 +48,16 @@ it('freezes uncertain times and explicitly checks the original intent without pr
   expect(workflow.preview).toHaveBeenCalledTimes(1)
 })
 it('keeps a confirmed save after failed refresh and never invites another write', async () => {
-  const workflow = workflowFor({ saved: vi.fn().mockRejectedValue(new Error('refresh unavailable')) }); show(workflow); await confirm()
+  const workflow = workflowFor({ saved: vi.fn().mockRejectedValue(new Error('refresh unavailable')) })
+  const paint = version => <ActionConfirmationProvider><EditGuardProvider><Harness workflow={workflow} version={version} /></EditGuardProvider></ActionConfirmationProvider>
+  const view = render(paint(1))
+  await confirm()
   await waitFor(() => expect(workflow.saved).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
+  view.rerender(paint(2))
+  expect(await screen.findByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
+  expect(workflow.saved).toHaveBeenCalledTimes(1)
   expect(workflow.save).toHaveBeenCalledTimes(1)
 })
 
@@ -81,6 +87,6 @@ it('previews the edited weekday with the original slot ID and discloses manual c
   expect(dialog).toHaveTextContent('including manual changes')
   const expected = { reviewed: weeklyReview(), slots: [{ ...weeklySlots(weeklyReview())[0], day: 'Wednesday' }] }
   expect(workflow.preview).toHaveBeenCalledWith(expected)
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save Schedule' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Schedule' }))
   await waitFor(() => expect(workflow.save).toHaveBeenCalledWith(expected))
 })

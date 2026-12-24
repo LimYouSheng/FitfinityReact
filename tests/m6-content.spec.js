@@ -24,9 +24,9 @@ async function draft(page) {
   await page.getByLabel('Content key', { exact: true }).fill('api/studio')
   await page.getByLabel('Content body', { exact: true }).fill('Saved staff content')
 }
-async function save(page) {
-  await page.getByRole('button', { name: 'Save Content', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save content?', exact: true }).getByRole('button', { name: 'Save Content', exact: true }).click()
+async function save(page, creating = true) {
+  await page.getByRole('button', { name: creating ? 'Create Content' : 'Save Content', exact: true }).click()
+  await page.getByRole('dialog', { name: creating ? 'Create Content?' : 'Save content?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 const writes = staffApi => staffApi.state.mutations.filter(row => row.path === '/api/content')
 
@@ -37,11 +37,12 @@ test('API content reconciles an interrupted creation and retains later archive e
   await save(page)
   await expect(page.getByLabel('Content title', { exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Check Content Save', exact: true }).click()
+  await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(new RegExp(`/content/${staffApi.state.contentRecords[0].id}$`))
   await expect(page.getByLabel('Content body', { exact: true })).toHaveValue('Saved staff content')
   expect(writes(staffApi)).toHaveLength(1)
   await page.getByLabel('Content status', { exact: true }).selectOption('archived')
-  await save(page)
+  await save(page, false)
   await expect(page.getByRole('button', { name: 'Edit Content', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByLabel('Content status', { exact: true })).toHaveValue('archived')
@@ -56,13 +57,13 @@ test('API Admin content save stays committed when the saved-record read fails', 
   const failedRead = page.waitForResponse(response => new URL(response.url()).pathname === '/api/content' && response.request().method() === 'GET' && response.status() === 503)
   await save(page)
   await (await failedRead).finished()
-  await expect(page.locator('.pending-content-value .resource-loading-bar')).toHaveCount(4)
-  await expect(page.getByLabel('Content title', { exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Save Content', exact: true })).toBeDisabled()
-  await expect(page.getByText('Waiting for content…', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Create Content', exact: true })).toHaveCount(0)
+  await expect(page.locator('.notification-banner')).toContainText('The list is temporarily unavailable.')
   expect(writes(staffApi)).toHaveLength(1)
   staffApi.state.contentReadFailure = false
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await page.getByRole('button', { name: 'Edit API studio' }).click()
   await expect(page.getByLabel('Content title', { exact: true })).toHaveValue('API studio')
   await page.reload()
   await expect(page.getByLabel('Content body', { exact: true })).toHaveValue('Saved staff content')

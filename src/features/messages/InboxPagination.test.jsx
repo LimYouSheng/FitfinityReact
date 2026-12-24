@@ -43,7 +43,7 @@ it.each(['available', 'denied', 'retired session'])('retains an opened off-page 
     expect(screen.queryByRole('button', { name: `Undo ${item.title}`, exact: true })).not.toBeInTheDocument()
     expect(onUndo).not.toHaveBeenCalled()
   } else {
-    await act(async () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Undo session change?', exact: true })).getByRole('button', { name: 'Undo Change', exact: true })))
+    await act(async () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Undo session change?', exact: true })).getByRole('button', { name: 'Confirm', description: 'Undo Change', exact: true })))
     expect(onUndo).toHaveBeenCalledExactlyOnceWith(item.id)
     expect(within(screen.getByRole('dialog', { name: item.title, exact: true })).getByRole('status')).toHaveTextContent('Undone')
   }
@@ -114,7 +114,7 @@ it('waits for reviewed renewal context before dismissing an off-page record', as
   await user.click(remove)
   const confirmation = await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })
   expect(dismiss).not.toHaveBeenCalled()
-  await user.click(within(confirmation).getByRole('button', { name: 'Delete', exact: true }))
+  await user.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Delete', exact: true }))
   await waitFor(() => expect(dismiss).toHaveBeenCalledExactlyOnceWith(rows[10].id, expect.objectContaining({ clientId: directoryId(20), purchaseId: directoryId(21), version: 11, renewalClientVersion: 7 })))
 })
 
@@ -128,4 +128,25 @@ it('defers a restored direct message until the page becomes visible', async () =
   hidden.mockReturnValue(false)
   await act(async () => document.dispatchEvent(new Event('visibilitychange')))
   expect(await screen.findByRole('dialog', { name: 'Notice 11', exact: true })).toBeVisible()
+})
+
+it('waits for authorised Trainer links even if stale client and session records are mounted', async () => {
+  const user = { ...staff, role: 'trainer', trainerId: directoryId(8) }
+  const item = personalNotice({ kind: 'session_transfer', title: 'Session assigned · Amanda Lim', sessionId: directoryId(16),
+    clientId: directoryId(17), trainerId: user.trainerId, body: '28/12/2026 · 14:00–15:00' })
+  const client = { id: item.clientId, name: 'Amanda Lim', trainerId: user.trainerId }
+  const session = { id: item.sessionId, clientId: item.clientId, trainerId: user.trainerId, date: '2026-12-28' }
+  const link = { type: 'session', id: session.id, label: 'Session · Amanda Lim · 28/12/2026' }
+  let finish
+  const detail = new Promise(resolve => { finish = resolve })
+  const readPage = vi.fn(query => query.subject ? detail : Promise.resolve({ items: [item], currentPage: 1, pageCount: 1, total: 1 }))
+  render(<PortalData.Provider value={{ snapshot: { user, sessionGeneration: 1 } }}>
+    <MessagesPage user={user} messages={[]} clients={[client]} sessions={[session]} readPage={readPage} onMarkRead={vi.fn()} />
+  </PortalData.Provider>)
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Open ' + item.title }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.queryByRole('navigation', { name: 'Related records' })).not.toBeInTheDocument()
+  await act(async () => finish({ items: [{ ...item, relatedLinks: [link] }] }))
+  expect(dialog.getByRole('button', { name: link.label })).toBeVisible()
+  expect(dialog.queryByRole('button', { name: 'Client · Amanda Lim' })).not.toBeInTheDocument()
 })

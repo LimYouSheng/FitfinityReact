@@ -12,7 +12,7 @@ import { formatDate } from '../utils/date.js'
 import { appendRenewalMessage } from '../app/renewals.js'
 import { sessionTimeChangeError } from '../app/scheduleChanges.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
-import { delay, mockDb } from './mockDb.js'
+import { delay, mockDb, staleRecord } from './mockDb.js'
 import { appendSavedEditMessage } from './editMessage.js'
 import { loadExerciseVideoBlob, saveExerciseVideoBlob, removeExerciseVideoBlob } from './exerciseVideoStore.js'
 import { flushExerciseVideoDeletions, pruneExpiredExerciseVideos, queueExerciseVideoDeletion } from './exerciseVideoRetention.js'
@@ -67,7 +67,7 @@ function requireAcknowledgementTransition(previous, input) {
 
 function requireAcknowledgementRevision(session, acknowledgement) {
   const reversal = session.acknowledgementReversals?.at(-1)
-  if (reversal && acknowledgement.reversalId !== reversal.operationId) throw new Error('The session was reopened. Refresh and record a new acknowledgement.')
+  if (reversal && acknowledgement.reversalId !== reversal.operationId) throw staleRecord('The session was reopened.')
 }
 
 function previousPlan(db, session, actor) {
@@ -110,17 +110,32 @@ function scheduleSnapshot(session) {
   return { date: session.date, from: session.from, to: session.to, scheduleState: session.scheduleState ?? 'scheduled' }
 }
 
+// Receipt scope follows this booking's package, even when the client has
+// several purchases. One message can serve both the assignee and the coach
+// responsible for this package without generating duplicate deliveries.
+function oversightRecipients(db, client, session) {
+  const id = packageForRecord(client, session)?.trainerId
+  return id && id !== session.trainerId &&
+    db.trainers.some(row => row.id === id && row.status === 'active') &&
+    db.users.some(row => row.role === 'trainer' && row.trainerId === id && (row.status ?? 'active') === 'active')
+    ? [id] : undefined
+}
+
 function notifyRemovedTrainer(db, session) {
+  const client = db.clients.find(item => item.id === session.clientId)
+  if (packageForRecord(client, session)?.trainerId === session.trainerId) return
   const previous = db.trainers.find(item => item.id === session.trainerId && item.status === 'active')
   const recipient = previous && db.users.find(user => user.role === 'trainer' &&
     user.trainerId === previous.id && (user.status ?? 'active') === 'active')
   if (!recipient) return
   const slot = isOpenSession(session) ? 'An open session' : `${formatDate(session.date)} · ${session.from}–${session.to}`
+  const id = messageId('session-reassigned')
   db.messages.push({
-    id: messageId('session-reassigned'), kind: 'session_reassigned', recipientUserId: recipient.id,
+    id, kind: 'session_reassigned', recipientUserId: recipient.id,
     title: 'Session reassigned', body: isOpenSession(session) ? 'An open session is no longer assigned to you.' : `${slot}\nThis session is no longer assigned to you.`,
     createdAt: new Date().toISOString(), readBy: {},
   })
+  return id
 }
 
 const slotText = session => isOpenSession(session) ? 'Open' : `${formatDate(session.date)} · ${session.from}–${session.to}`
@@ -151,7 +166,7 @@ function appendSessionEdit(db, session, title, body) {
     sessionId: session.id,
     clientId: session.clientId,
     trainerId: session.trainerId,
-    title: `${title}: ${client?.name ?? session.id}`,
+    kind: 'session_update', title: `${title}: ${client?.name ?? session.id}`,
     body,
   })
 }
@@ -226,7 +241,7 @@ export const sessionService = {
     if (!deferredProcessing && typeof metadata?.audioIncluded !== 'boolean') throw new Error('Confirm the recording audio setting before saving.')
     const attachedAt = new Date().toISOString()
     const expiresAt = exerciseVideoExpiresAt({ attachedAt }, snapshot.settings.videoRetentionDays)
-    if (!expiresAt) throw new Error('The video retention policy is unavailable. Refresh and try again.')
+    if (!expiresAt) throw new Error('The video retention policy is unavailable. Try again later.')
     const previous = JSON.stringify(exercise.video ?? null)
     const mediaId = await saveExerciseVideoBlob(sessionId, exerciseId, file, { expiresAt })
     try {
@@ -234,7 +249,7 @@ export const sessionService = {
         const currentSession = requireEditableSession(db, sessionId)
         requireSessionActor(db, currentSession, actor)
         const current = currentSession.exercisePlan?.find(item => item.id === exerciseId)
-        if (!current || JSON.stringify(current.video ?? null) !== previous) throw new Error('The exercise video changed. Refresh and try again.')
+        if (!current || JSON.stringify(current.video ?? null) !== previous) throw staleRecord('The exercise video changed.')
         if (current.videoAttached) queueExerciseVideoDeletion(db, sessionId, exerciseId, current.video?.id)
         current.videoAttached = true
         current.video = { ...metadata, id: mediaId, type: file.type, size: file.size, attachedAt, expiresAt }
@@ -291,7 +306,8 @@ export const sessionService = {
         const client = db.clients.find(item => item.id === session.clientId)
         noticeId = appendSavedEditMessage(db, {
           sessionId, clientId: session.clientId, trainerId: replacement.id, kind: 'session_transfer', actorName: staff.name,
-          title: `Session reassigned · ${client.name}`, body: `${slot}\n${previous.name} → ${replacement.name}`,
+          trainerIds: oversightRecipients(db, client, session),
+          title: `Session reassigned · ${client.name}`, body: [slot, previous.name + ' → ' + replacement.name, ...(earlier === slot ? [] : [earlier + ' → ' + slot])].join('\n'),
         })
       } else noticeId = appendSessionEdit(db, session, 'Session details saved', `${earlier} → ${slot}\nUpdated by ${staff.name}`)
     })
@@ -357,22 +373,16 @@ export const sessionService = {
 
       if (trainer.approvalNeeded?.trainerReassignment !== false) throw new Error('Manage Schedules is disabled.')
 
-      notifyRemovedTrainer(db, session)
+      const removalId = notifyRemovedTrainer(db, session)
       session.trainerId = replacement.id
       session.detailsUpdatedAt = new Date().toISOString()
-      noticeId = messageId('session-trainer-direct')
-      db.messages.push({
-        id: noticeId,
-        createdAt: new Date().toISOString(),
-        recipientRole: 'owner',
-        sessionId: session.id,
-        clientId: session.clientId,
-        recipientTrainerId: replacement.id, trainerId: replacement.id, actorName: trainer.name,
+      const transferId = appendSavedEditMessage(db, {
+        sessionId, clientId: session.clientId, trainerId: replacement.id, kind: 'session_transfer', actorName: trainer.name,
+        trainerIds: oversightRecipients(db, client, session),
         title: `Session reassigned · ${client?.name ?? session.id}`,
         body: `${slotText(session)}\n${trainer.name} → ${replacement.name}\nUpdated by ${trainer.name}`,
-        kind: 'session_transfer',
-        readBy: {},
       })
+      noticeId = removalId ?? transferId
     })
 
     return { outcome, messageId: noticeId, session: state.sessions.find(item => item.id === sessionId) }
@@ -491,7 +501,7 @@ export const sessionService = {
       const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
       const previous = currentSessionSignoffs(session).find(row => row.kind === signoff.kind)
       if (previous?.signerName === signerName && JSON.stringify(previous.signature) === JSON.stringify(signoff.signature)) { result = previous; return }
-      if (previous && signoff.kind === 'client') throw new Error('The client has already signed. Reload the session.')
+      if (previous && signoff.kind === 'client') throw staleRecord('The client has already signed.')
       result = { id: messageId('signature'), kind: signoff.kind, signerName, signature: structuredClone(signoff.signature),
         content: sessionSigningContent(session), recordedAt: new Date().toISOString(), recordedBy: staff }
       session.signoffHistory = [...(session.signoffHistory ?? []), result]
@@ -596,6 +606,7 @@ export const sessionService = {
       if (correcting) lines.push('Late / No-show changed to Completed.')
       appendSavedEditMessage(db, {
         kind, title: `${title} · ${client.name}`, body: lines.join('\n'), actorName: recordedBy.name,
+        trainerIds: oversightRecipients(db, client, session),
         sessionId: session.id, trainerId: session.trainerId, clientId: client.id,
       })
     })

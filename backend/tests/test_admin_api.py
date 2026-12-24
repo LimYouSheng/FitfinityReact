@@ -369,3 +369,83 @@ def test_admin_changes_only_own_login_after_verification(
         admin = session.get(StaffUser, UUID(identity))
         assert admin.email == address and admin.role == "admin"
         assert session.get(StaffUser, graph["owner_id"]).email != address
+
+
+@pytest.mark.parametrize("holder_verifies", [False, True])
+def test_owner_managed_admin_email_is_bound_to_the_active_holder(
+    api,
+    invitations,
+    domain_db,
+    graph,
+    auth_service,
+    auth_settings,
+    fake_cognito,
+    monkeypatch,
+    holder_verifies,
+):
+    from app.auth.trainer_email import TrainerEmailProvider
+
+    admin_id = create_admin(api).json()["id"]
+    path = f"/api/staff/admins/{admin_id}/email-change"
+    key = str(uuid4())
+    headers = {"Idempotency-Key": key}
+    address = "managed-admin@example.test"
+    with domain_db.transaction() as session:
+        current = session.get(StaffUser, UUID(admin_id))
+        body = {"email": address, "expectedVersion": current.version}
+        original = current.email
+    directory = {admin_id: original}
+    provider = TrainerEmailProvider(auth_settings, invitations)
+    monkeypatch.setattr(api.app.state, "trainer_email", provider, raising=False)
+    sent = []
+    monkeypatch.setattr(provider, "send", lambda email, code, attempt: sent.append((email, code)))
+
+    def read(username, subject):
+        assert username == subject == admin_id
+        return directory[username]
+
+    monkeypatch.setattr(provider, "address", read)
+    monkeypatch.setattr(provider, "update", directory.__setitem__)
+    assert (
+        api.post(
+            f"/api/staff/admins/{graph['owner_id']}/email-change", json=body, headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        api.post(
+            path, json={**body, "expectedVersion": body["expectedVersion"] + 1}, headers=headers
+        ).status_code
+        == 409
+    )
+    assert not sent
+    response = api.post(path, json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    change = response.json()
+    assert change["state"] == "pending"
+    assert api.get(path).json()["change"] == change
+    assert api.get(f"/api/managed-admin-email-requests/{key}").json() == change
+    assert api.post(path, json=body, headers=headers).json() == change
+    assert len(sent) == 1 and sent[0][0] == address
+    verify = f"/auth/email-change/{change['id']}/verify"
+    if holder_verifies:
+        other = "other-admin@example.test"
+        another = create_admin(
+            api, patch={"email": other, "name": "Other Admin", "phone_number": "91234445"}
+        ).json()["id"]
+        login_admin(api, auth_service, auth_settings, fake_cognito, another, other)
+        assert api.get(path).status_code == 403
+        assert api.post(path, json=body, headers=headers).status_code == 403
+        assert api.post(verify, json={"code": sent[0][1]}).status_code == 404
+        login_admin(api, auth_service, auth_settings, fake_cognito, admin_id)
+        assert api.get("/auth/email-change").json()["change"] == change
+    wrong = "111111" if sent[0][1] != "111111" else "222222"
+    assert api.post(verify, json={"code": wrong}).status_code in {400, 422}
+    assert directory[admin_id] == original
+    result = api.post(verify, json={"code": sent[0][1]})
+    assert result.status_code == 200, result.text
+    assert result.json()["signedOut"] is holder_verifies
+    assert api.get("/me").status_code == (401 if holder_verifies else 200)
+    with domain_db.transaction() as session:
+        assert session.get(StaffUser, UUID(admin_id)).email == address
+        assert session.get(StaffUser, graph["owner_id"]).email != address

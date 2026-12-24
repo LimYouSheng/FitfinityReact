@@ -33,7 +33,7 @@ async function edit(page, kind, replacement) {
 }
 async function submit(page, panel, kind) {
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true }).getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 async function freshTrainer(browser, page, info, purpose, replacement = false) {
   const context = await freshContext(browser, page), next = await context.newPage()

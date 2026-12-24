@@ -55,9 +55,10 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
         const result = await services.ownerService.saveProfile(input)
         setRecord(result); setAttempt(null); setDraft(null)
         notify({ tone: 'success', message: 'Profile updated.' })
-        try { await onSaved() } catch { setError('Saved. Refresh to update the account heading.') }
+        try { await onSaved() } catch { setRevision(value => value + 1) }
       } catch (reason) {
         setError(reason.message)
+        if (reason.status === 409) setRevision(value => value + 1)
         if (reason.status >= 400 && reason.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }

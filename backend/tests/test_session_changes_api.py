@@ -329,17 +329,16 @@ def test_concurrent_duplicate_and_competing_intents_apply_once(
         notices = {row.kind: row for row in session.scalars(select(Message))}
         recipients = {graph["owner_id"]}
         if kind == "trainer":
-            assert set(notices) == {"session_transfer", "session_reassigned"}
-            removal = notices["session_reassigned"]
-            assert removal.session_id is None and removal.client_id is None
-            assert str(removal.id) == results[0][1]["messageId"]
+            assert set(notices) == {"session_transfer"}
+            assert str(notices["session_transfer"].id) == results[0][1]["messageId"]
+            recipients.add(principal.user_id)
             recipients.add(session.get(Trainer, replacement).user_id)
         else:
             assert set(notices) == {"session_update"}
             recipients.add(principal.user_id)
         assert session.scalar(select(func.count()).select_from(Message)) == len(notices)
-        for name, notice in notices.items():
-            audience = {principal.user_id} if name == "session_reassigned" else recipients
+        for notice in notices.values():
+            audience = recipients
             copies = session.scalars(
                 select(MessageReceipt).where(MessageReceipt.message_id == notice.id)
             )

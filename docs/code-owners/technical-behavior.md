@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 23 December 2026, 15:08 SGT*
+*Documentation review · 24 December 2026, 12:39 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -66,6 +66,8 @@ Scope --> Draft
 Evidence: [AdminManagementPage.test.jsx](../../src/features/staff/AdminManagementPage.test.jsx), [staff.spec.js](../../tests-api/staff.spec.js), [session-refresh.spec.js](../../tests-api/session-refresh.spec.js), [profile-recovery.spec.js](../../tests-api/profile-recovery.spec.js).
 
 ## 2. Browser commands, transport and uncertain outcomes
+
+A demo command rejected with `STALE_DEMO_RECORD` triggers one read for the same signed-in account through [PortalDataProvider](../../src/components/PortalDataProvider.jsx). The command remains rejected. For connected previews use the current record and review lifetime to retry a safe read once. Never replay a write when a newer version or a missing response leaves the result uncertain. The [read after save](../../src/services/readAfterSave.js) retries only the follow-up read, including for message actions.
 
 Rules: BR-001–002, BR-007, BR-009–011 in [Business rules](../business-rules.md).
 
@@ -149,6 +151,8 @@ History --> Recover["Original actor recovery"]
 Evidence: [records.spec.js](../../tests-api/records.spec.js), [staff.spec.js](../../tests-api/staff.spec.js), [package-actions.spec.js](../../tests-api/package-actions.spec.js), [persistence.spec.js](../../tests-api/persistence.spec.js).
 
 ## 5. Scheduling, proposals and decisions
+
+[Session scope](../../backend/app/authorization.py) keeps package oversight separate from the time-limited direct client read. The [browser](../../src/app/sessionCover.js) resolves the purchase by booking. The [cover indicator](../../src/components/SessionCoverHelp.jsx) reuses [permission help](../../src/components/AnchoredHelp.jsx). A separate row target prevents a tap on the explanation from opening a record. [Revoked cover](../../src/hooks/useReturnAfterCoverLoss.js) retires a previously visible private view. See [BR-015](../business-rules.md#br-015) and [transfer delivery](notifications.md#direct-booking-transfer).
 
 Rules: BR-014–015, BR-022–024, BR-041–043 in [Business rules](../business-rules.md).
 
@@ -540,6 +544,12 @@ The [intake predicate](../../backend/app/api/intake.py) uses current completed f
 [Client summary](../../src/features/sessions/sessionSummary.js) and [report review](../../backend/app/api/report_sharing.py) defer to saved text. For an automatic summary, use the latest acknowledgement. No-show excludes exercises and duration. A client correction preserves Trainer evidence and the original debit. [The acknowledgement writer](../../backend/app/api/session_acknowledgements.py) chooses the correction event, and [the template](../../backend/app/email_templates.py) states that no additional credit was deducted.
 
 ### Interaction feedback
+
+[Creation return](../../src/hooks/useCreationReturn.js) loads the destination using the committed identifier. [Pagination](../../src/hooks/usePagination.js) selects the correct page and [RecordRow](../../src/components/RecordRow.jsx) outlines that record until the banner clears. Sorting stays stable. [Frame checks](../../tests/creation-feedback.js) reject extra spinners, early banners, disappearing forms, intervening receipts and a result without its outline.
+
+[Profile reviews](../../src/hooks/useProfileReview.js) force the authorised subject read after a version conflict. Weekly schedule edits also compare the original slots. [Session reviews](../../src/features/sessions/reviewSession.js) check the booking time, assignment and edited fields before continuing. A concurrent signature can retire the action. A changed recording retires the prepared export. Never substitute another file. [Read recovery](../../src/services/readAfterSave.js) retries only a failed read after a confirmed save. Lost access and a changed login stop recovery.
+
+[Admin management](../../src/features/staff/AdminManagementPage.jsx) supplies the Owner’s managed request to the [shared email editor](../../src/features/account/ProfileEmailEditor.jsx). The [API](../api-contract/identity-and-staff.md#email-verification) binds the current actor, Active Admin and expected version. The code goes to the proposed address. The previous address receives the security notice after verification.
 
 [ActionConfirmationProvider](../../src/components/ActionConfirmationProvider.jsx) owns the pending confirmation and its busy state. [Dialog return](../../src/hooks/useDialogReturn.js) captures the initiating section before focus moves. [Session details](../../src/features/sessions/ApiSessionDetailsRoute.jsx) keeps the confirmation busy until the committed read is ready or fails. [Trainer permissions](../../src/features/trainers/TrainerPermissions.jsx) converts the four approval flags to positive checkboxes while checking Manage Trainer Permissions independently.
 

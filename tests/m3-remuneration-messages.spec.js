@@ -231,7 +231,7 @@ test('M3 owner approves automatic session totals once with routed unread notific
   await page.getByRole('button',{name:'Approve Remuneration',exact:true}).click()
   const confirmation = page.getByRole('dialog',{name:'Approve trainer remuneration?',exact:true})
   await expect(confirmation).toContainText('135.00')
-  await confirmation.getByRole('button',{name:'Approve Remuneration',exact:true}).click()
+  await confirmation.getByRole('button',{name:'Confirm',exact:true}).click()
   await expect(page.locator('.notification-success').getByRole('status')).toHaveText('Remuneration approved.')
   await expect(page.locator('.remuneration-page [role="status"]')).toHaveCount(0)
   const after = await readDb(page)

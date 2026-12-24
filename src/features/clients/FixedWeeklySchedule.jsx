@@ -56,12 +56,14 @@ export default function FixedWeeklySchedule({
     if (draft.some(slot => !slot.from || !slot.to || slot.from >= slot.to)) return setError('Choose an end time after the start time.')
     const isCurrent = beginReview()
     setError('')
-    setSaving(true)
+    setSaving(Boolean(!uncertain && onReviewSave))
     try {
       const message = !uncertain && onReviewSave ? await onReviewSave(draft, isCurrent) : null
       if (!isCurrent()) return
+      setSaving(false)
       const commit = async () => {
         if (!isCurrent()) return
+        setSaving(true)
         const result = await onSave(draft)
 
         if (result?.outcome === 'requested') {
@@ -73,7 +75,7 @@ export default function FixedWeeklySchedule({
       if (uncertain) await commit()
       else await confirmAction({
         title: 'Save fixed weekly schedule?',
-        message: message ?? 'Apply the new weekly schedule to all upcoming bookings, including manual changes, once approved?',
+        message: message ?? 'Apply the new weekly schedule to all upcoming bookings, including manually changed dates and times?',
         confirmLabel: 'Save Schedule',
       }, commit)
     } catch (failure) {

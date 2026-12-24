@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -75,7 +76,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
             >
               Cancel
             </button>
-            <button data-action-size="form" type="button" className="text-action" disabled={busy || loading || saveDisabled} onClick={save}>Save</button>
+            <button data-action-size="form" type="button" className="text-action" disabled={busy || loading || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
           </div>
         ))}
       </div>

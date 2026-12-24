@@ -135,3 +135,22 @@ it('an already retired request cannot replace a live confirmation', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Confirm', exact: true }))
   expect(await live).toBe(true)
 })
+
+it('locks Confirm, Cancel and Close with one inline spinner until the write finishes', async () => {
+  const caller = {}
+  const write = Promise.withResolvers()
+  let calls = 0
+  render(<ActionConfirmationProvider><Caller capture={caller} /></ActionConfirmationProvider>)
+  act(() => { void caller.current({ title: 'Create Admin?' }, () => { calls++; return write.promise }) })
+  const submit = screen.getByRole('button', { name: 'Confirm' })
+  await act(async () => { fireEvent.click(submit); fireEvent.click(submit) })
+  expect(submit).toBeDisabled()
+  expect(submit).toHaveAttribute('aria-busy', 'true')
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Close dialog' })).toBeDisabled()
+  expect(submit.querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  expect(calls).toBe(1)
+  await act(async () => write.resolve())
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

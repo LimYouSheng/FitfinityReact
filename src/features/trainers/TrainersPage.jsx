@@ -1,3 +1,4 @@
+import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -19,7 +20,8 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
   const [genderFilter, setGenderFilter] = usePageState('TrainersPage.genderFilter', '')
 
   const resetKey = `${query}|${statusFilter}|${typeFilter}|${genderFilter}`
-  const remote = useDirectoryPage({ resource: 'trainers', query, status: statusFilter, kind: typeFilter, gender: genderFilter }, resetKey, readPage, revision)
+  const arrival = useCreatedList('trainers')
+  const remote = useDirectoryPage({ created: arrival, resource: 'trainers', query, status: statusFilter, kind: typeFilter, gender: genderFilter }, resetKey, readPage, revision)
   const base = useMemo(
     () => remote ? remote.items : visibleTrainersForOwner(trainers),
     [trainers, remote]
@@ -64,7 +66,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
 
   const pagination = usePagination(
     visible,
-    resetKey, 'pagination', remote,
+    resetKey, 'pagination', remote, arrival,
   )
 
   return (
@@ -149,7 +151,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
 
           {remote?.pending && <div className="compact-list-row trainer-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading trainer name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer type…" /></span><RecordLink disabled className="compact-view" aria-label="View trainer" /></div>}
           {pagination.items.map(trainer => (
-            <RecordRow
+            <RecordRow recordId={trainer.id}
               className={`compact-list-row trainer-compact-grid ${isActive(trainer) ? '' : 'inactive-row'}`.trim()}
               key={trainer.id}
               onOpen={() => onOpen(trainer.id)}

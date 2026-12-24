@@ -16,7 +16,7 @@ export default function ExerciseTable({ items, pending, onNavigate }) {
     </div>}
     {items.map(item => {
       const open = () => onNavigate(`exercises/${item.id}`)
-      return <RecordRow className="library-grid library-row" role="row" key={item.id} onOpen={open}>
+      return <RecordRow recordId={item.id} className="library-grid library-row" role="row" key={item.id} onOpen={open}>
         <span role="cell"><strong>{item.name}</strong><small>{item.category}</small></span>
         <span role="cell" className="library-extra-cell">{item.category}</span>
         <span role="cell" className="library-extra-cell library-media-cell">{mediaLabel(item.media?.type ?? item.mediaType)}</span>

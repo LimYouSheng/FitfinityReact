@@ -160,3 +160,52 @@ export async function signing({ id, page, session, open, click, button, field, t
     if (id === 244) await expect(dialog).toContainText('Corrected')
   }
 }
+
+export async function cover({ id, page, open, session, click }) {
+  session.trainerId = 't6'
+  const profile = id === 343
+  if (id === 337) await open('sessions', 'u-marcus')
+  if (id === 339) await open('dashboard/day/2026-09-02', 'u-aisha')
+  if (id === 341) {
+    await open('sessions/s1', 'u-marcus')
+    await expect(page.getByRole('button', { name: /^(Edit|Postpone|Export Summary)$/ })).toHaveCount(0)
+  }
+  if (profile) {
+    await open('sessions/s1', 'u-aisha')
+    await click('View Client')
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+  }
+  const surface = id === 339 ? page.locator('.calendar-day-dialog') : page
+  const help = surface.getByRole('button', { name: 'About session cover' })
+  await expect(help).toHaveCount(1)
+  await expect(help).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const offset = await help.evaluate(node => {
+    const marker = node.querySelector('svg').getBoundingClientRect()
+    const anchor = node.parentElement
+    return marker.bottom - 2 - anchor.getBoundingClientRect().bottom
+  })
+  expect(Math.abs(offset)).toBeLessThanOrEqual(1)
+  if (id === 339 || profile) await checkCoverHelp({ page, id }, help)
+}
+
+export async function checkCoverHelp({ page, id }, help = page.getByRole('button', { name: 'About session cover' })) {
+  const profile = id === 343
+  const original = page.url()
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+  if (touch) await help.tap()
+  else await help.hover()
+  const popup = page.getByRole('tooltip')
+  await expect(popup).toContainText(profile ? 'view this profile' : 'package Trainer')
+  await expect(page).toHaveURL(original)
+  if (id === 337 || id === 341) {
+    if (touch) {
+      const row = id === 337 ? '.session-list-row' : '.session-overview-item'
+      // A tap on the surrounding link dismisses help without opening its destination.
+      const bounds = await page.locator(row).filter({ has: help }).boundingBox()
+      await page.touchscreen.tap(bounds.x + 10, bounds.y + 10)
+    } else await page.mouse.move(1, 1)
+    await expect(popup).toHaveCount(0)
+    await expect(page).toHaveURL(original)
+  }
+}

@@ -6,7 +6,7 @@ import { hasSessionDebit, sessionDurationMinutes } from '../app/sessionRules.js'
 import { requestTypes } from '../app/requestTypes.js'
 import { applyWeeklySchedule, availabilityBlocks, businessNow, requireActiveActor, sameAvailability, sameSlots, sessionTimeChangeError, validateAvailability } from '../app/scheduleChanges.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
-import { delay, mockDb } from './mockDb.js'
+import { delay, mockDb, staleRecord } from './mockDb.js'
 
 import { formatDate } from '../utils/date.js'
 
@@ -28,7 +28,7 @@ function cancellationTarget(db, messageId, actor) {
     throw new Error('This request is unavailable for your account.')
   }
   if (message.status !== 'pending' && !(message.status === 'cancelled' && message.cancelledBy?.id === staff.id)) {
-    throw new Error('This request is no longer pending. Refresh Messages to see its status.')
+    throw staleRecord('This request is no longer pending.')
   }
   return { message, staff }
 }

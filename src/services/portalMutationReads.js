@@ -17,7 +17,7 @@ export function mutationReads(path) {
   let domains
   if (route === '/api/report-sharing') domains = notices
   else if (route === '/api/owner-profile') domains = ['ownProfile', 'inbox', 'summary']
-  else if (route.startsWith('/auth/email-change/') || route === '/api/owner-profile/email-change' || route === '/api/admin-profile/email-change') domains = ['ownEmail', 'ownProfile', 'trainers', 'context', ...notices]
+  else if (route.startsWith('/auth/email-change/') || route === '/api/owner-profile/email-change' || route === '/api/admin-profile/email-change') domains = ['ownEmail', 'ownProfile', 'trainers', 'admins', 'context', ...notices]
   else if (route === '/api/content') domains = ['content', 'approvals', 'inbox', 'summary']
   else if (/^\/api\/messages\/[^/]+\/read-state$/.test(route)) domains = ['inbox', 'summary']
   else if (/^\/api\/clients(?:\/|$)/.test(route)) domains = [...scheduling, 'assessments', 'assessment-pdfs']

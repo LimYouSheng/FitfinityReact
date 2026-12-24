@@ -30,7 +30,7 @@ async function ownerProfile(page) {
   // The original heading differs only by case. Wait for the write before reloading.
   const [response] = await Promise.all([
     page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/owner-profile'),
-    twice(page, button(page.getByRole('dialog', { name: 'Save Owner details?', exact: true }), 'Save Changes')),
+    twice(page, button(page.getByRole('dialog', { name: 'Save Owner details?', exact: true }), 'Confirm')),
   ])
   expect(response.status()).toBe(200)
   const saved = await response.json()
@@ -51,6 +51,7 @@ async function createExercise(page, name) {
   await page.getByRole('textbox', { name: 'Exercise name', exact: true }).fill(name)
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Lower Body')
   await confirm(page, 'Create Exercise')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   const matches = (await read(page, '/api/exercise-library')).items.filter(item => item.name === name)
   expect(matches).toHaveLength(1)
@@ -64,6 +65,7 @@ async function createPackage(page, token) {
   await field(page, 'Package session count').fill('2')
   await field(page, 'Package validity in days').fill('47')
   await confirm(page, 'Create Package')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   const pack = (await read(page, '/api/directory')).packages.find(p => p.name === name)
   expect(pack).toMatchObject({ total_sessions: 2, validity_days: 47, status: 'active' })
@@ -131,7 +133,7 @@ async function secondClient(page, { client, token, trainerId, template, start, w
   await expect(panel.getByLabel('Remarks')).toHaveCount(0)
   await field(panel, 'Client phone number').fill('91234568')
   await button(panel, 'Save').click()
-  await button(page.getByRole('dialog'), 'Save Changes').click()
+  await button(page.getByRole('dialog'), 'Confirm').click()
   const mobile = panel.locator('.info-row').filter({ has: page.getByText('Mobile Number', { exact: true }) }).locator('strong')
   await expect(mobile).toHaveText('+65 9123 4568')
   await page.reload()

@@ -22,7 +22,7 @@ async function confirm(page, requested = false) {
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Save fixed weekly schedule?' })
   await expect(dialog).toContainText(requested ? 'owner approval' : '1 eligible upcoming session')
-  await dialog.getByRole('button', { name: 'Save Schedule', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 for (const [role, supervised] of [['owner', true], ['admin', true], ['trainer', false], ['trainer', true]]) test(`API ${role} ${supervised ? 'supervised' : 'direct'} weekly times persist with correct approval behavior`, async ({ page, staffApi }) => {
   await open(page, staffApi, role, supervised)

@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 21 December 2026, 07:02 SGT*
+*Documentation review · 24 December 2026, 12:39 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -179,6 +179,16 @@ These cases require the UI refinement release; results remain blank until tested
 | UI-MSG-01 | Flag a row. Switch among All, Unread and Read. Open an unread message and close it. Open it again and choose Mark as Unread. | The flag pins the message without changing its read state. Closing moves it to Read. The explicit choice returns it to Unread. Only the popup has read actions. |
 | UI-LOAD-01 | Open a page that loads remotely, then enable the device’s reduced-motion setting and repeat. | The real page headings, controls and sections remain visible; only unavailable values shimmer. Background reads preserve loaded values. Reduced motion stops the shimmer; assistive technology still announces local loading. | | |
 
+
+### Session cover and creation feedback
+
+Check [cover permissions](../business-rules.md#br-015) with three separate Trainer accounts and a designated test booking. Use test data only.
+
+1. Have package Trainer A hand the booking to B. Compare the icon at the bottom of the name in Sessions, Calendar and Session Overview. Hover on desktop or tap on a touch screen. Dismiss the explanation outside it. The booking stays closed until the row is tapped separately.
+2. A can inspect the covered session from the client and the main list without editing it. B opens the temporary read-only profile from the booking. Check forms, notes and progress. Verify no permanent roster entry, new client edit, unrelated booking, PDF transfer or report sharing.
+3. Keep B’s profile open on another device. Have B hand the booking to C. B loses temporary access and cannot reopen it using Back or an old message. A gets one linked reassignment update. C receives the assignment. Repeat with another live cover booking for B. That separate grant must survive.
+4. On eligible test bookings check completion, Late / No-show and correction against the [recipient matrix](../code-owners/notifications.md#direct-booking-transfer). Verify the package Trainer’s read-only view, private lock screens, and no duplicate self-alert. Check the covering Trainer’s temporary profile closes when the last grant ends.
+5. For each creation available to your role, cancel confirmation once. Confirm again and double-tap. Only the disabled Confirm button shows a spinner. The background stays still and the dialog closes directly to a banner and one outlined row on its sorted page. Include a record on page two. Record any intermediate screen as a failure.
 
 ### Appearance and message controls
 

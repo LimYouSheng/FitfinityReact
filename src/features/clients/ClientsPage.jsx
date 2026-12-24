@@ -1,3 +1,4 @@
+import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
@@ -14,7 +15,7 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import { visibleClientsForUser } from '../../app/status.js'
 import usePagination from '../../hooks/usePagination.js'
 
-export default function ClientsPage({ user, clients, trainers, sessions = [], onOpen, onAdd, creationAllowed, readPage, revision }) {
+export default function ClientsPage({ user, clients, trainers, onOpen, onAdd, creationAllowed, readPage, revision }) {
   const [query, setQuery] = usePageState('ClientsPage.query', '')
   const [searchOpen, setSearchOpen] = useState(false)
   const [statusFilter, setStatusFilter] = usePageState('ClientsPage.statusFilter', 'all')
@@ -22,14 +23,15 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
   const [trainerFilter, setTrainerFilter] = usePageState('ClientsPage.trainerFilter', '')
 
   const resetKey = `${user.id}|${query}|${statusFilter}|${typeFilter}|${managesOperations(user) ? trainerFilter : ''}`
-  const remote = useDirectoryPage({ resource: 'clients', query, status: statusFilter, kind: typeFilter, ...(managesOperations(user) && trainerFilter ? { trainer: trainerFilter } : {}) }, resetKey, readPage, revision)
+  const arrival = useCreatedList('clients')
+  const remote = useDirectoryPage({ created: arrival, resource: 'clients', query, status: statusFilter, kind: typeFilter, ...(managesOperations(user) && trainerFilter ? { trainer: trainerFilter } : {}) }, resetKey, readPage, revision)
   const pageTrainers = remote?.directory?.data.trainers ?? trainers
   const assignedTrainers = useCallback(client => clientPackageTrainers(client, pageTrainers), [pageTrainers])
   const trainerName = useCallback(client => assignedTrainers(client).map(trainer => trainer.name).join(', ') || '—', [assignedTrainers])
 
   const base = useMemo(
-    () => remote ? remote.items : visibleClientsForUser(user, clients, sessions),
-    [clients, user, sessions, remote]
+    () => remote ? remote.items : visibleClientsForUser(user, clients),
+    [clients, user, remote]
   )
 
   const trainerOptions = useMemo(() => {
@@ -75,7 +77,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
 
   const pagination = usePagination(
     visible,
-    resetKey, 'pagination', remote,
+    resetKey, 'pagination', remote, arrival,
   )
 
   return (
@@ -160,7 +162,7 @@ export default function ClientsPage({ user, clients, trainers, sessions = [], on
 
           {remote?.pending && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading client name…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading trainer name…" /></span><RecordLink disabled className="compact-view" aria-label="View client" /></div>}
           {pagination.items.map(client => (
-            <RecordRow
+            <RecordRow recordId={client.id}
               className={`compact-list-row client-compact-grid ${clientIsActive(client) || clientPending(client) ? '' : 'inactive-row'}`.trim()}
               key={client.id}
               onOpen={() => onOpen(client.id)}

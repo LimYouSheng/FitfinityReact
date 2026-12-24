@@ -27,7 +27,7 @@ async function draft(page, name = 'Stored custom squat') {
 }
 async function submit(page) {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Save Plan', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 for (const [purpose, role] of [['plan', 'trainer'], ['planadmin', 'admin']]) {
   test(`${role} UI plan persists ordered details across reload and fresh login with recording controls available`, async ({ page, browser }, info) => {

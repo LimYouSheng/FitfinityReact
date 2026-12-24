@@ -23,7 +23,7 @@ test('offline notes retain the original draft through navigation recovery, persi
   await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill(value)
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await context.setOffline(true)
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   // Returning while offline must preserve the mounted editor and its reviewed draft.
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
@@ -46,7 +46,7 @@ test('offline notes retain the original draft through navigation recovery, persi
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toBeEditable()
   await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(value)
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   const saved = await read(page, `/api/clients/${client.id}/notes`)
   expect(saved.remarks).toBe(value)
@@ -106,7 +106,7 @@ test('notes navigation refreshes stale directory authority after another device 
     const value = `Other device revision ${info.project.name}`
     await another.getByRole('textbox', { name: 'Remarks', exact: true }).fill(value)
     await notes.getByRole('button', { name: 'Save', exact: true }).click()
-    await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await another.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await notes.getByRole('button', { name: 'Edit', exact: true }).waitFor()
     // Start cold against an earlier scoped record and newer notes from another device.
     const stalePath = url => url.pathname === '/api/portal/directory' && url.searchParams.get('subject') === client.id
@@ -184,7 +184,7 @@ test('an active notes draft survives a concurrent directory version and still re
     await openNotesEditor(another, otherPanel)
     await another.getByRole('textbox', { name: 'Remarks', exact: true }).fill('Concurrent committed value')
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
-    await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await another.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(otherPanel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
     const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -192,7 +192,7 @@ test('an active notes draft survives a concurrent directory version and still re
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(draft)
     const rejected = page.waitForResponse(response => response.url().endsWith(`/api/clients/${client.id}/notes`) && response.request().method() === 'POST')
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     expect((await rejected).status()).toBe(409)
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(draft)
     expect((await read(page, `/api/clients/${client.id}/notes`)).remarks).toBe('Concurrent committed value')
@@ -214,7 +214,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
     await route.abort('failed')
   })
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText("Connection interrupted. We couldn't confirm the client notes save. Check the original request before trying again.")
   await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -222,7 +222,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   expect(writes).toHaveLength(1)
   expect(JSON.parse(writes[0].body)).toEqual({ expectedVersion: client.version, patch: { remarks: original } })
   if (!committed) {
-    await page.getByRole('button', { name: 'Save Notes', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   }
   await expect(panel.getByText(original, { exact: true })).toBeVisible()
@@ -245,7 +245,7 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
     await openNotesEditor(page, otherPanel)
     await page.getByRole('textbox', { name: 'Remarks', exact: true }).fill(`Fresh intent after ${committed}`)
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(otherPanel.getByText(`Fresh intent after ${committed}`, { exact: true })).toBeVisible()
     expect((await read(next, `/api/clients/${client.id}/notes`))).toEqual(saved)
   } finally { await fresh.close() }
@@ -273,7 +273,7 @@ for (const editor of ['general information', 'assessment']) test(`${editor} draf
     await openNotesEditor(another, otherPanel)
     await another.getByRole('textbox', { name: 'Remarks', exact: true }).fill(`Concurrent notes while editing ${editor}`)
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
-    await another.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await another.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(otherPanel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
     const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))

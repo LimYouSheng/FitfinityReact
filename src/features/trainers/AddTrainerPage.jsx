@@ -1,7 +1,7 @@
 import CreateLabel from '../../components/CreateLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canEditTrainerRates, canManageTrainerGrants } from '../../app/permissions.js'
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useEffect, useRef } from 'react'
 import useCreationForm from '../../hooks/useCreationForm.js'
 import Panel from '../../components/Panel.jsx'
 import OnboardingReview from '../../components/OnboardingReview.jsx'
@@ -42,12 +42,12 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
   const next = formSteps[stepIndex + 1]
   const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft) || selectedDays.length > 0 || from !== policy.availability.from || to !== policy.availability.to
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setActiveEdit(dirty && !created && !approvalSubmitted ? 'New trainer' : null)
     return () => setActiveEdit(null)
   }, [created, dirty, approvalSubmitted, setActiveEdit])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!created || activeEdit || navigationCompleted.current) return
     navigationCompleted.current = true
     onCreated(created.id, created)
@@ -80,9 +80,9 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     update({ availabilityBlocks: [] })
   }
 
-  const save = async (original, inDialog = false) => {
+  const save = async original => {
     const version = recovery?.version()
-    if (!updateCreation({ saving: true, inDialog, submitted: realAuthentication ? original : null, errors: {} }, version)) return
+    if (!updateCreation({ saving: true, submitted: realAuthentication ? original : null, errors: {} }, version)) return
     try {
       const result = await onCreate(original)
       updateCreation({ created: result, submitted: null, saving: false }, version)
@@ -120,16 +120,10 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     try {
       await confirmAction({ busyLabel: 'Creating',
         title: `Create ${draft.name.trim()}?`,
-        message: [
-          draft.availabilityBlocks.length
-            ? 'This trainer will be Pending until their first sign-in.'
-            : 'This trainer will be Pending until they sign in and their first availability slot is saved.',
-          !includeRates && 'Default rates will apply.',
-          realAuthentication ? 'Create the account and request a login invitation?' : 'This is a mock account. No login invitation will be sent.',
-        ].filter(Boolean).join(' '),
+        message: `Create this ${realAuthentication ? 'Trainer' : 'demo Trainer'}${includeRates ? '' : ' with default rates'}${realAuthentication ? ' and request a login invitation' : ' without sending an email'}?`,
         confirmLabel: 'Create Trainer',
       }, async () => {
-        await save(structuredClone(draft), true)
+        await save(structuredClone(draft))
       })
     } catch (error) {
       setErrors({ save: error instanceof Error ? error.message : 'Trainer creation failed. Please try again.' })
@@ -202,13 +196,14 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
               </div>
             )}
             {reviewing && <OnboardingReview sections={trainerReviewSections(draft, { includeRates })} onEdit={editReviewSection} />}
+            {reviewing && <p className="helper">{draft.availabilityBlocks.length ? 'Pending until first sign-in' : 'Pending until first sign-in and availability'}</p>}
           </fieldset>
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!returningToReview && previous && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)} aria-label={`Back to ${previous.title}`}>Back</button>}
             <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-busy={saving} aria-label={saving ? 'Create Trainer' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
-              {submitted && !saving ? "Check Trainer" : reviewing || saving ? <CreateLabel busy={saving && !creation.inDialog} /> : returningToReview ? "Review & Confirm" : 'Continue'}
+              {submitted && !saving ? "Check Trainer" : reviewing || saving ? <CreateLabel busy={saving} /> : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

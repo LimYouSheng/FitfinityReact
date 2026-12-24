@@ -121,7 +121,7 @@ test('verified-email recovery and authenticated password change return to sign-i
   await page.getByRole('button', { name: 'Save Password' }).click()
   const confirmation = page.getByRole('dialog')
   await expect(confirmation).toContainText('signs out all sessions')
-  await confirmation.getByRole('button', { name: 'Change Password', exact: true }).click()
+  await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(page.locator('.notification-success').getByRole('status')).toHaveText('Password changed. Please sign in again.')
   expect(staffApi.state.mutations.at(-1)).toMatchObject({ path: '/auth/change-password', keys: ['currentPassword', 'newPassword'], csrf: 'a'.repeat(64) })

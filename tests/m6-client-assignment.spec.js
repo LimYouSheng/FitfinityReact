@@ -30,7 +30,7 @@ async function confirm(page) {
   await dialog(page).getByRole('button', { name: 'Review Reassignment', exact: true }).click()
   const confirmation = page.getByRole('dialog', { name: 'Reassign trainer for API Client?', exact: true })
   await expect(confirmation).toContainText('1 eligible upcoming sessions')
-  await confirmation.getByRole('button', { name: 'Reassign Trainer', exact: true }).click()
+  await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 const assigned = page => expect(page.locator('.package-purchase').first().getByText('Replacement Trainer', { exact: true })).toBeVisible()
 for (const role of ['owner', 'admin']) test(`API ${role} permanently reassigns the reviewed client and preserves purchased terms across reload`, async ({ page, staffApi }) => {

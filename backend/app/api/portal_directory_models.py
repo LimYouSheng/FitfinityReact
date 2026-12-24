@@ -18,6 +18,7 @@ class DirectoryChoice(Contract):
 
 
 class DirectoryScope(Contract):
+    temporaryCover: bool = False
     coachingNotes: bool
     personalWrite: bool
     personalNameWrite: bool
@@ -36,6 +37,17 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
     record = value.clients[0]
     if coaching is None:
         coaching = can_coach_client(session, principal, record.id)
+        if not coaching and principal.role == "trainer":
+            from sqlalchemy import select
+
+            from app.authorization import active_cover
+            from app.models.people import Client
+
+            coaching = bool(
+                session.scalar(
+                    select(Client.id).where(Client.id == record.id, active_cover(principal))
+                )
+            )
     granted = principal.role == "trainer" and any(
         t.id == principal.trainer_id and t.status == "active" and t.can_add_client
         for t in value.trainers
@@ -75,6 +87,15 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         ),
     ]
     return DirectoryScope(
+        temporaryCover=principal.role == "trainer"
+        and coaching
+        and not any(
+            p.trainer_id == principal.trainer_id
+            and p.status == "active"
+            and p.used < p.total_sessions
+            and p.start_date <= value.businessDate
+            for p in record.purchases
+        ),
         coachingNotes=coaching,
         personalWrite=personal,
         personalNameWrite=personal,

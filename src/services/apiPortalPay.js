@@ -33,7 +33,7 @@ export function portalPayDetail(reads, revision, detail, serverDate) {
 
 /** Keep authoritative cycle totals separate from the visible trainer page. */
 export function portalPay(http, reads, revision, serverDate = () => null) {
-  return async (input, expectedGeneration, { speculative = false } = {}) => {
+  return async (input, expectedGeneration, { speculative = false, force = false } = {}) => {
     const query = payPageQuery(input)
     const previous = reads.value(payPageKey(query), expectedGeneration)
     const today = serverDate()
@@ -46,7 +46,7 @@ export function portalPay(http, reads, revision, serverDate = () => null) {
       catch (error) { if (query.cycle && error.status === 404) error.resourceDenied = true; throw error }
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
       return normalizePay(http, value, query)
-    }, undefined, { speculative, force: dayChanged, maxAge: portalResourcePolicy.remuneration.freshFor })
+    }, undefined, { speculative, force: force || dayChanged, maxAge: portalResourcePolicy.remuneration.freshFor })
   }
 }
 

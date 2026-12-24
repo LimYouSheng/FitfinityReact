@@ -1,4 +1,5 @@
 import { clientProfileDraft } from '../app/clientOnboarding.js'
+import { isTemporaryCover } from '../app/sessionCover.js'
 import { canReadForms, canExchangeForms } from '../app/permissions.js'
 import { appendSavedEditMessage } from './editMessage.js'
 import { clientPackageTrainers, clientPackages, requireActiveClient } from '../app/clientPackages.js'
@@ -16,7 +17,7 @@ function read(db, id, actor, write = false) {
   const client = db.clients.find(item => item.id === id)
   if (write) requireActiveClient(client)
   const granted = canExchangeForms(staff, db.trainers)
-  if (!client || !canReadForms(staff, client) || (write && !granted)) {
+  if (!client || (!canReadForms(staff, client) && (write || !isTemporaryCover(staff, client, db.sessions))) || (write && !granted)) {
     throw new Error('Health forms are unavailable for this action.')
   }
   if (write && client.type === 'Couple' && client.people?.length !== 2) stale()

@@ -13,4 +13,6 @@ it('recovers only the failed page being revisited, not the page being left', asy
   expect(recover).not.toHaveBeenCalled()
   await act(async () => window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: 'clients', reselect: true } })))
   expect(recover).toHaveBeenCalledTimes(1)
+  await act(async () => window.dispatchEvent(new Event('online')))
+  expect(recover).toHaveBeenCalledTimes(2)
 })

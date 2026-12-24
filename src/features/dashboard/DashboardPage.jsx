@@ -1,3 +1,5 @@
+import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
+import { isCoveredSession } from '../../app/sessionCover.js'
 import { useState } from 'react'
 import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
 import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
@@ -111,12 +113,16 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
     const client = clientRecord?.name ?? 'Client unavailable'
     const label = sessionClientLabel(clientRecord)
     const status = sessionStatus(session.status)
-    return <button type="button" className="calendar-event" key={session.id} aria-label={`${session.from}–${session.to}, ${client}${label ? ', ' + label : ''}, ${status.label}`} onClick={() => onOpenSession(session.id)}>
+    const cover = isCoveredSession(clientRecord, session)
+    const Row = cover ? 'div' : 'button'
+    const action = { type: 'button', 'aria-label': `${session.from}–${session.to}, ${client}${label ? ', ' + label : ''}, ${status.label}`, onClick: () => onOpenSession(session.id) }
+    return <Row className="calendar-event" key={session.id} {...(cover ? {} : action)}>
+      {cover && <button className="cover-open" {...action} />}
       <strong>{session.from}–{session.to}</strong>
-      <span className="calendar-event-client">{client}<SessionClientBadge label={label} /></span>
+      <span className="calendar-event-client">{cover ? <span>{client}<SessionCoverHelp /></span> : client}<SessionClientBadge label={label} /></span>
       <StatusBadge tone={status.tone} className="calendar-event-status">{status.label}</StatusBadge>
       <ControlIcon name="next" />
-    </button>
+    </Row>
   }
   const dismissDay = useBackdropDismiss(onCloseDay)
   return (

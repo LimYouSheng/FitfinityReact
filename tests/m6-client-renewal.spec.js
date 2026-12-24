@@ -53,7 +53,7 @@ async function submit(page) {
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–11:00')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   await page.getByRole('dialog', { name: 'Add Package · API Client', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Add package for API Client?', exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Add package for API Client?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 async function added(page) {
   await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true })).toHaveCount(0)

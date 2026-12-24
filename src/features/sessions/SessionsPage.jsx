@@ -1,3 +1,5 @@
+import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
+import { isCoveredSession } from '../../app/sessionCover.js'
 import useSessionLayout from './useSessionLayout.js'
 import SessionClientBadge, { sessionClientLabel } from '../../components/SessionClientBadge.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
@@ -25,7 +27,7 @@ function SessionFields({ session, client, trainer, phone }) {
   const day = open ? '' : weekday(session.date)
   const name = (
     <div className="session-client-name">
-      <strong className="compact-primary">{client?.name ?? 'Unknown client'}</strong>
+      <strong className="compact-primary">{client?.name ?? 'Unknown client'}{isCoveredSession(client, session) && <SessionCoverHelp />}</strong>
       <SessionClientBadge label={sessionClientLabel(client)} />
     </div>
   )
@@ -85,7 +87,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
   const visible = useMemo(() => {
     const search = query.trim().toLowerCase()
 
-    return sortSessions(visibleSessionsForUser(user, sessions), today, period).filter(session => {
+    return sortSessions(visibleSessionsForUser(user, sessions, clients), today, period).filter(session => {
       const history = isSessionHistory(session, today)
       if (period === 'upcoming' && history) return false
       if (period === 'history' && !history) return false
@@ -103,7 +105,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
       return true
     })
-  }, [clientName, fromDate, period, query, sessions, statusFilter, toDate, trainerName, user, today])
+  }, [clients, clientName, fromDate, period, query, sessions, statusFilter, toDate, trainerName, user, today])
 
   const pagination = usePagination(
     visible,
@@ -185,7 +187,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
           {pagination.items.map(session => (
               <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <SessionFields session={session} phone={phone} client={pageClients.find(client => client.id === session.clientId)}
-                  trainer={showTrainer ? trainerName(session.trainerId) : null} />
+                  trainer={showTrainer || session.trainerId !== user.trainerId ? trainerName(session.trainerId) : null} />
                 <div className="session-action-cell">
                   <RecordLink
                     className="compact-view session-view-button"

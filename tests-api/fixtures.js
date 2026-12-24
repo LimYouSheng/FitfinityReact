@@ -107,7 +107,7 @@ export async function profileAction(page, name) {
 
 export async function confirm(page, action) {
   await page.getByRole('button', { name: action, exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
 export async function post(page, path, data, key = crypto.randomUUID()) {

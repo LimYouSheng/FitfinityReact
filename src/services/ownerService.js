@@ -1,4 +1,4 @@
-import { mockDb } from './mockDb.js'
+import { mockDb, staleRecord } from './mockDb.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
 import { adminErrors } from '../app/adminOnboarding.js'
 import { businessClock } from '../app/clock.js'
@@ -16,7 +16,7 @@ export const ownerService = {
     let result
     mockDb.mutate(db => {
       const user = owner(db, actor)
-      if (input.id !== user.id || input.expectedVersion !== (user.version ?? 1) || input.details.email !== user.email) throw new Error('Owner details changed. Reload and review.')
+      if (input.id !== user.id || input.expectedVersion !== (user.version ?? 1) || input.details.email !== user.email) throw staleRecord('Owner details changed.')
       const draft = { ...input.details, phone: { countryCode: input.details.phone_country_code, number: input.details.phone_number } }
       const errors = adminErrors(draft, businessClock(new Date(), db.settings.timeZone).date)
       if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])

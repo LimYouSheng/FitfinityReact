@@ -20,7 +20,7 @@ from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar, SessionDetailRead
 from app.auth.errors import AuthError
 from app.authorization import (
-    client_profile_scope,
+    client_view_scope,
     limited_session_client,
     session_write_actor,
     session_write_state,
@@ -50,7 +50,7 @@ def detail_scope(session, principal, value, *, visible_clients=None):
         if visible_clients is not None
         else bool(
             session.scalar(
-                select(Client.id).where(Client.id == client.id, client_profile_scope(principal))
+                select(Client.id).where(Client.id == client.id, client_view_scope(principal))
             )
         )
     )

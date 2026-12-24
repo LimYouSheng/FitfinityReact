@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
@@ -21,15 +22,16 @@ export default function TrainerAvailabilityEditor({ policy, availability, onSave
     if (locked.current || saveDisabled) return
     const isCurrent = beginReview()
     locked.current = true
-    setBusy(true)
     setError('')
     try {
       if (days.length) throw new Error('Add the selected days with Add Time, or deselect them before saving.')
       validateAvailability(blocks)
       await confirm({ busyLabel: 'Saving', title: 'Save availability?',
-        message: `${blocks.length ? 'Save these availability blocks?' : 'Set every day to unavailable?'} Existing booked sessions keep their dates and times.`,
+        message: `${blocks.length ? 'Save these availability blocks' : 'Set every day to unavailable'} without changing existing bookings?`,
         confirmLabel: 'Save Availability' }, async () => {
-        if (isCurrent()) await onSave(blocks)
+        if (!isCurrent()) return
+        setBusy(true)
+        await onSave(blocks)
       })
     } catch (failure) { setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
@@ -39,7 +41,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, onSave
       <h2>Edit Availability</h2>
       <div className="exercise-edit-actions">
         <button data-action-size="schedule" type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save}>Save</button>
+        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
       </div>
     </div>
     <fieldset className="availability-editor-fields" disabled={busy}>

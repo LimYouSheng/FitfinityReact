@@ -27,7 +27,7 @@ async function open(page,title) {
 }
 async function decide(page,dialog,name) {
   await dialog.getByRole('button',{name,exact:true}).click()
-  await page.locator('.modal-actions').getByRole('button',{name,exact:true}).click()
+  await page.locator('.modal-actions').getByRole('button',{name:'Confirm',exact:true}).click()
 }
 async function availabilityTab(page) {
   const menu=page.locator('.profile-menu')
@@ -156,7 +156,7 @@ test('M3 owner availability stays read-only while autonomous trainer can save di
   await page.getByRole('button',{name:'Sunday',exact:true}).click()
   await page.getByRole('button',{name:'Add Time',exact:true}).click()
   await page.getByRole('button',{name:'Save',exact:true}).click()
-  await page.locator('.modal-actions').getByRole('button',{name:'Save Availability',exact:true}).click()
+  await page.locator('.modal-actions').getByRole('button',{name: 'Confirm',exact:true}).click()
   await expect(page.locator('.notification-success').getByRole('status')).toHaveText('Availability saved.')
   expect((await data(page)).trainers.find(t=>t.id==='t3').availability.Sunday).toEqual([...existingSunday, ['18:00','19:00']])
 })

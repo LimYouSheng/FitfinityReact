@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, within, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import CreateAdminDialog from './CreateAdminDialog.jsx'
 import { createAdminCreationState } from '../../app/adminOnboarding.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
@@ -8,7 +8,9 @@ import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvi
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function show(onCreate, onClose = vi.fn()) {
-  render(<ActionConfirmationProvider><EditGuardProvider><CreateAdminDialog creation={createAdminCreationState("owner")} today="2026-09-24" realAuthentication onCreate={onCreate} onClose={onClose} /></EditGuardProvider></ActionConfirmationProvider>)
+  const onCreated = vi.fn()
+  render(<ActionConfirmationProvider><EditGuardProvider><CreateAdminDialog creation={createAdminCreationState("owner")} today="2026-09-24" realAuthentication onCreate={onCreate} onClose={onClose} onCreated={onCreated} /></EditGuardProvider></ActionConfirmationProvider>)
+  return onCreated
 }
 function fill() {
   for (const [label, value] of [['Staff name', 'New Staff'], ['Staff email', ' STAFF@EXAMPLE.TEST '], ['Staff phone number', '91234567'], ['Staff birthday', '1990-01-02'], ['Staff gender', 'Female']]) fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } })
@@ -51,38 +53,38 @@ it('requires the five personal details, defaults to +65 and omits every trainer-
   show(create)
   expect(screen.getByLabelText('Staff phone country code')).toHaveValue('+65')
   for (const label of ['Trainer type', 'Qualifications', 'Public profile', 'Peak rate', 'Off-peak rate']) expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
-  submitAdmin()
+  await submitAdmin()
   await waitFor(() => expect(screen.getByLabelText('Staff name')).toHaveAttribute('aria-invalid', 'true'))
   expect(create).not.toHaveBeenCalled()
 })
 it('submits normalized details once and reports the requested email without exposing credentials', async () => {
   let finish
   const create = vi.fn(() => new Promise(resolve => { finish = resolve }))
-  show(create); fill()
-  submitAdmin()
+  const created = show(create); fill()
+  await submitAdmin()
   fireEvent.submit(screen.getByLabelText('Staff name').closest('form'))
   expect(create).toHaveBeenCalledTimes(1)
   expect(create.mock.calls[0][0]).toEqual({ name: 'New Staff', email: 'staff@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Female' })
   expect(screen.getByLabelText('Staff name')).toBeDisabled()
   finish({ id: crypto.randomUUID(), name: 'New Staff', email: 'staff@example.test', role: 'admin', invitation: 'sent' })
-  await screen.findByText(/invitation email was requested/)
-  expect(screen.getByRole('button', { name: 'Done' })).toBeVisible()
+  await waitFor(() => expect(created).toHaveBeenCalledWith(expect.objectContaining({ invitation: 'sent' })))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
 })
 it('retains the exact key and frozen details after an interrupted response', async () => {
   const create = vi.fn().mockRejectedValueOnce(new Error('Connection interrupted')).mockResolvedValueOnce({ name: 'New Staff', email: 'staff@example.test', invitation: 'unknown' })
-  show(create); fill()
-  submitAdmin()
+  const created = show(create); fill()
+  await submitAdmin()
   await screen.findByText('Connection interrupted')
   expect(screen.getByLabelText('Staff email')).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Check Account Setup' }))
-  await screen.findByText(/Invitation unconfirmed/)
+  await waitFor(() => expect(created).toHaveBeenCalledWith(expect.objectContaining({ invitation: 'unknown' })))
   expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
 })
 it('allows correction of a duplicate email rejected before creation', async () => {
   const create = vi.fn().mockRejectedValue(Object.assign(new Error('Email already exists'), { code: 'STAFF_EMAIL_EXISTS' }))
   show(create); fill()
-  submitAdmin()
+  await submitAdmin()
   await screen.findByText('Email already exists')
   expect(screen.getByLabelText('Staff email')).not.toBeDisabled()
 })
@@ -90,9 +92,9 @@ it('creates a valid request ID when HTTP preview has getRandomValues but no rand
   const browserCrypto = globalThis.crypto
   vi.stubGlobal('crypto', { getRandomValues: browserCrypto.getRandomValues.bind(browserCrypto) })
   const create = vi.fn().mockResolvedValue({ name: 'New Staff', email: 'staff@example.test', invitation: 'demo' })
-  show(create); fill()
-  submitAdmin()
-  await screen.findByText('This is a demo account. No email was sent.')
+  const created = show(create); fill()
+  await submitAdmin()
+  await waitFor(() => expect(created).toHaveBeenCalledWith(expect.objectContaining({ invitation: 'demo' })))
   expect(create).toHaveBeenCalledTimes(1)
   expect(create.mock.calls[0][1]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   expect(screen.queryByRole('button', { name: 'Creating' })).not.toBeInTheDocument()
@@ -102,21 +104,25 @@ it('recovers from a local ID-generation failure without sending a request or fre
   const random = vi.fn().mockImplementationOnce(() => { throw new Error('Secure random source unavailable. Try again.') }).mockImplementation(browserCrypto.getRandomValues.bind(browserCrypto))
   vi.stubGlobal('crypto', { getRandomValues: random })
   const create = vi.fn().mockResolvedValue({ name: 'New Staff', email: 'staff@example.test', invitation: 'demo' })
-  show(create); fill()
-  submitAdmin()
+  const created = show(create); fill()
+  await submitAdmin()
   await screen.findByRole('alert')
   expect(create).not.toHaveBeenCalled()
   expect(screen.getByLabelText('Staff email')).not.toBeDisabled()
   expect(screen.getByLabelText('Staff name')).toHaveValue('New Staff')
   expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
-  submitAdmin()
-  await screen.findByText('This is a demo account. No email was sent.')
+  await submitAdmin()
+  await waitFor(() => expect(created).toHaveBeenCalledWith(expect.objectContaining({ invitation: 'demo' })))
   expect(create).toHaveBeenCalledTimes(1)
 })
 
-function submitAdmin() {
+async function submitAdmin() {
   const next = screen.queryByRole('button', { name: 'Continue' })
   if (next) fireEvent.click(next)
   const invite = screen.queryByRole('button', { name: 'Create Admin' })
-  if (invite) fireEvent.click(invite)
+  if (invite) {
+    fireEvent.click(invite)
+    const dialog = screen.queryByRole('dialog', { name: /^Create .+\?$/ })
+    if (dialog) await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Create Admin' })) })
+  }
 }

@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import ClientPersonSelect from './ClientPersonSelect.jsx'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
 import { profilePhone } from '../../app/contact.js'
@@ -109,7 +110,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
             >
               Cancel
             </button>
-            <button data-action-size="form" type="button" className="primary-button" disabled={busy || saveDisabled || loading} onClick={saveGeneral}>Save</button>
+            <button data-action-size="form" type="button" className="primary-button" disabled={busy || saveDisabled || loading} onClick={saveGeneral} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
           </div>
         ))}
       </div>

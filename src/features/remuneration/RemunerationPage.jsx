@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import { canManageRemuneration } from '../../app/permissions.js'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
@@ -73,9 +74,10 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
       return
     }
     operationPending.current = true
-    setBusy(true); setError('')
+    setError('')
     try {
       const commit = async () => {
+        setBusy(true)
         const intent = uncertain ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision }
         await onApprove(intent.cycle, intent.trainerId, intent.revision)
         setApprovalConfirmed(intent.revision)
@@ -84,7 +86,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
       if (uncertain) await commit()
       else await confirm({ busyLabel: 'Approving',
         title: 'Approve trainer remuneration?',
-        message: `Approve ${record.sessions} completed sessions for ${record.trainerName}, totalling ${money(record.amountCents)}. This stores the calculated breakdown and notifies the trainer.`,
+        message: `Approve ${record.sessions} completed sessions for ${record.trainerName}, totalling ${money(record.amountCents)}, save the breakdown and notify the trainer?`,
         confirmLabel: 'Approve Remuneration',
       }, commit)
     } catch (failure) {
@@ -110,7 +112,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     </section>}
     {error && <FailureFeedback error={error} />}
     {owner && (!approved || uncertain) && <div className="remuneration-actions">
-      <button data-action-size="remuneration" className="primary-button" type="button" disabled={busy || approvalConfirmed !== null || conflictedRevision === record.revision || (!uncertain && !payReady(record))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'}>{uncertain ? "Check" : "Approve"}</button>
+      <button data-action-size="remuneration" className="primary-button" type="button" disabled={busy || approvalConfirmed !== null || conflictedRevision === record.revision || (!uncertain && !payReady(record))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'} aria-busy={busy}>{busy ? <BusyLabel>{uncertain ? 'Check' : 'Approve'}</BusyLabel> : uncertain ? 'Check' : 'Approve'}</button>
     </div>}
   </>
 }
@@ -119,7 +121,7 @@ function PayCell({ label, children }) {
   return <span role="cell" data-label={label}><span className="pay-value">{children}</span></span>
 }
 
-function TrainerList({ view, money, onNavigate, hidden, onApproveAll, readDetail }) {
+function TrainerList({ onStale, view, money, onNavigate, hidden, onApproveAll, readDetail }) {
   const records = view.trainers.filter(record => record.totalSessions > 0)
   return <>
     <Totals records={records} money={money} totals={view.totals} />
@@ -137,7 +139,7 @@ function TrainerList({ view, money, onNavigate, hidden, onApproveAll, readDetail
       </RecordRow>)}
     </div>}</PayGroups>
     {!records.length && <p className="empty">No trainer remuneration in this cycle.</p>}
-    <ApproveAll view={{ ...view, trainers: records }} label={cycleLabel(view.cycle)} money={money} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />
+    <ApproveAll onStale={onStale} view={{ ...view, trainers: records }} label={cycleLabel(view.cycle)} money={money} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />
   </>
 }
 
@@ -168,7 +170,7 @@ export default function RemunerationPage({ user, views, policy, cycleKey, traine
         <PayGroups loading trainers={!selectedId} />
       </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button data-action-size="remuneration" className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>
         : selected ? <TrainerBreakdown key={`${view.key}/${selected.trainerId}`} record={selected} apiApprovalRecovery={apiApprovalRecovery} owner={owner} hidden={hidden} money={money} onApprove={onApprove} onOpenSession={onOpenSession} />
-          : <TrainerList key={view.key} view={view} money={money} onNavigate={onNavigate} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />}
+          : <TrainerList onStale={remote?.revalidatePage} key={view.key} view={view} money={money} onNavigate={onNavigate} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />}
     </RecordPanel>
   </div>
 }

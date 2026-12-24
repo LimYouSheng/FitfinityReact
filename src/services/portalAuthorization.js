@@ -54,12 +54,12 @@ const policies = {
   },
   reportClient(input, actor, db) {
     const client = db.clients.find(item => item.id === input.id)
-    if (!managesOperations(actor) && (!client || !clientAssignedToTrainer(client, actor.trainerId, db.sessions))) deny('This client is unavailable for your account.')
+    if (!managesOperations(actor) && (!client || !clientAssignedToTrainer(client, actor.trainerId))) deny('This client is unavailable for your account.')
   },
   remuneration(input, actor) { if (!canViewRemuneration(actor)) deny('Remuneration access is restricted.') },
   approveRemuneration(input, actor) { if (!canManageRemuneration(actor)) deny('Remuneration access is restricted.') },
   message(input, actor, db) {
-    if (!messageVisibleTo(actor, db.messages.find(item => item.id === input.id))) deny('This message is unavailable.')
+    if (!messageVisibleTo(actor, db.messages.find(item => item.id === input.id), db)) deny('This message is unavailable.')
   },
 }
 

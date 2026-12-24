@@ -50,3 +50,15 @@ it('rejects unusable video metadata, preserves playable previews and recovers on
     }
   }
 })
+
+it('drops stale bytes and rechecks the exercise before opening a verified attachment', async () => {
+  const media = { id: 'media-1', type: 'image/png' }
+  const current = new Blob(['photo'], { type: media.type })
+  const refresh = vi.fn().mockResolvedValue({ media })
+  const load = vi.fn().mockRejectedValueOnce({ code: 'media_changed', status: 409 }).mockResolvedValue(current)
+  render(<ExerciseLibraryMedia onLoad={load} onStale={refresh} media={media} />)
+  await screen.findByRole('img', { name: 'Exercise reference' })
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(load).toHaveBeenCalledTimes(2)
+  expect(URL.createObjectURL).toHaveBeenCalledExactlyOnceWith(current)
+})

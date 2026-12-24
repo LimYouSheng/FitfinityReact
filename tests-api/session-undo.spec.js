@@ -16,7 +16,7 @@ async function changeBooking(page, info, purpose) {
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
   await panel.getByLabel('Client-facing summary', { exact: true }).fill('Summary survives a booking change.')
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save client-facing summary?', exact: true }).getByRole('button', { name: 'Save Summary', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save client-facing summary?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByText('Client-facing summary saved.', { exact: true })).toBeVisible()
   expect(await read(page, '/api/messages')).toEqual(inbox)
   const before = await read(page, `/api/sessions/${session.id}/details`)
@@ -28,7 +28,7 @@ async function changeBooking(page, info, purpose) {
   await overview.getByLabel('Requested start time').fill('12:00')
   await overview.getByLabel('Requested end time').fill('13:00')
   await overview.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Change session time?', exact: true }).getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Change session time?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect((await read(page, `/api/sessions/${upcoming.id}/details`)).session.startsAt).toBe('12:00')
   const notice = (await read(page, '/api/messages')).find(row => row.clientId === client.id && row.sessionId === upcoming.id)
@@ -47,7 +47,7 @@ async function confirmUndo(page, notice) {
   const detail = page.getByRole('dialog', { name: notice.title, exact: true })
   if (!await detail.isVisible()) await noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
   await detail.getByRole('button', { name: `Undo ${notice.title}`, exact: true }).click()
-  await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
 async function checkUndoReceipt(page, notice, key) {
@@ -173,7 +173,7 @@ test('plan UI preserves saved plan without offering Undo after reload', async ({
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
   await page.getByLabel('Exercise 1 custom name', { exact: true }).fill('Undo custom squat')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Save Plan', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save exercise plan?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByText('Exercise plan saved.', { exact: true })).toBeVisible()
   expect((await read(page, `/api/sessions/${sessions[0].id}/details`)).exercisePlan).toHaveLength(1)
   await page.reload()

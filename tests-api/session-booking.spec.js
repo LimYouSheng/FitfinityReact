@@ -21,7 +21,7 @@ async function edit(page, panel, start, end) {
 }
 async function save(page, panel, label = 'Save') {
   await panel.getByRole('button', { name: label, exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save session details?', exact: true }).getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save session details?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
 test('Owner booking UI persists to PostgreSQL through reload and fresh Admin login', async ({ page, browser }, info) => {

@@ -374,3 +374,27 @@ it('keeps prepared records private when validation fails or the login changes', 
   expect(reads.value('ownProfile', 1)).toBeUndefined()
   expect(reads.value('context', 1)).toBeUndefined()
 })
+
+it('evicts revoked cover details, health data and matching sessions without losing unrelated clients', async () => {
+  const reads = createPortalReadState(() => 0)
+  const client = 'details/clients/resource=clients&subject=A'
+  const session = 'view/session/subject=B&view=session'
+  const calendar = 'view/calendar/start=today&view=calendar'
+  const nested = ['details/clients/A/notes/1', 'details/clients/A/assessments/1', 'details/clients/A/progress', 'sessions/client=A&page=1']
+  const other = 'details/clients/resource=clients&subject=C'
+  const denied = Object.assign(new Error('Unavailable'), { resourceDenied: true, status: 404 })
+  const fail = key => expect(reads.read(key, 0, 0, async () => { throw denied }, undefined, { force: true })).rejects.toBe(denied)
+  for (const key of [client, ...nested, other, session]) await reads.read(key, 0, 0, async () => ({ scope: { temporaryCover: key === client } }))
+  await reads.read(calendar, 0, 0, async () => ({ data: { sessions: [{ id: 'B' }] } }))
+  const signals = []
+  reads.subscribe(client, 0, event => { if (event) signals.push(event) })
+  reads.invalidate(0, key => key === client, { assignment: true })
+  expect(signals).toEqual([{ invalidated: true, withhold: true, assignment: true }])
+  await fail(client)
+  for (const key of [client, ...nested]) expect(reads.value(key, 0)).toBeUndefined()
+  expect(reads.retained(other, 0)).not.toBeNull()
+  expect(reads.retained(session, 0)).not.toBeNull()
+  await fail(session)
+  expect(reads.retained(session, 0)).toBeNull()
+  expect(reads.retained(calendar, 0)).toBeNull()
+})

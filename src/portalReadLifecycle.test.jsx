@@ -1,3 +1,4 @@
+import { staleRecord } from './services/mockDb.js'
 import { StrictMode } from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -152,4 +153,23 @@ it('retains update preparation across the daily MFA gate on a restored non-dashb
   await screen.findByText('ready')
   await act(async () => portal.refresh())
   expect(services.load.mock.calls.map(([options]) => options.prepareInitial)).toEqual([true, true, false])
+})
+
+it('refreshes a stale demo record once without replaying the rejected command', async () => {
+  let portal
+  function Probe() {
+    portal = usePortalData()
+    return <output>{portal.snapshot?.data.packages[0].name}</output>
+  }
+  const snapshot = name => ({ user: sessionInfo().user, data: { packages: [{ name }] }, policy: {} })
+  const load = vi.fn().mockResolvedValueOnce(snapshot('Original')).mockResolvedValue(snapshot('Updated elsewhere'))
+  const save = vi.fn().mockRejectedValue(staleRecord('Package changed.'))
+  render(<PortalDataProvider services={{ load, packageService: { save } }}><Probe /></PortalDataProvider>)
+  await screen.findByText('Original')
+  await act(async () => {
+    await expect(portal.services.packageService.save({})).rejects.toThrow('Package changed.')
+  })
+  expect(screen.getByText('Updated elsewhere')).toBeVisible()
+  expect(load).toHaveBeenCalledTimes(2)
+  expect(save).toHaveBeenCalledOnce()
 })

@@ -135,6 +135,15 @@ export const test = base.extend({
               else json([])
               return
             }
+            if (path === '/api/portal/directory' && state.coverProfile) {
+              const query = new URL(request.url, 'http://localhost').searchParams
+              const subject = state.coverProfile.clients[0].id
+              if (query.get('subject') !== subject || query.get('resource') !== 'clients') { error('not_found', 404); return }
+              const scope = { temporaryCover: true, authority: 'b'.repeat(64), coachingNotes: true, personalWrite: false, personalNameWrite: false, ownAvailability: false, rates: false }
+              json({ identity: currentSession(), scope, subject, resource: 'clients', value: state.coverProfile,
+                revision: 'a'.repeat(64), unchanged: false, page: 1, pageCount: 1, total: 1, query: '', status: 'all', kind: '', gender: '', trainer: null, trainerChoices: [], typeChoices: [] })
+              return
+            }
             if (path === '/api/directory') { if (state.accessExpired) error('TOKEN_EXPIRED'); else json(state.directory); return }
             if (path === '/auth/session') { json({ csrfToken: state.csrfToken, expiresAt: sessionInfo().expiresAt }); return }
             if (path === '/me') { if (state.accessExpired) error('TOKEN_EXPIRED'); else json(currentSession()); return }

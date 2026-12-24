@@ -25,6 +25,7 @@ const READ_CATALOG = Object.freeze([])
 
 export default function SessionDetailsPage({
   readOnly = false,
+  committed = false,
   acknowledgementEditable = false,
   acknowledgementUncertain = false,
   onBeginAcknowledgement,
@@ -122,9 +123,9 @@ export default function SessionDetailsPage({
             : null
 
   useLayoutEffect(() => {
-    setActiveEdit(editLabel)
+    setActiveEdit(committed ? null : editLabel)
     return () => setActiveEdit(null)
-  }, [editLabel, setActiveEdit])
+  }, [committed, editLabel, setActiveEdit])
 
   useEffect(() => {
     if (client.status !== 'inactive' && packageForRecord(client, session)?.status !== 'inactive') return
@@ -133,7 +134,7 @@ export default function SessionDetailsPage({
 
   const status = sessionStatus(session.status)
   const isOwner = managesOperations(user) && adminAllows(user, 'sessionContent')
-  const scheduleAllowed = canSchedule(user)
+  const scheduleAllowed = canSchedule(user) && (user.role !== 'trainer' || user.trainerId === session.trainerId)
   const assignedTrainer = user.role === 'trainer' && user.trainerId === session.trainerId
   const clientInactive = client.status === 'inactive'
   const purchased = packageForRecord(client, session)
@@ -176,10 +177,9 @@ export default function SessionDetailsPage({
       const draft = onBeginAcknowledgement
         ? await signing.read(async signal => (await onBeginAcknowledgement(!complete && !correcting, signal)) ?? {})
         : {}
-      if (!draft) return
+      if (!draft || draft.closed) return
       const signatures = draft?.signoffs ?? []
       if (kind === 'client' && !correcting && !draft.method && signatures.some(row => row.kind === 'client')) {
-        setDetailsError('The client has already signed. Reload the session.')
         return
       }
       setCurrentSignoffs(signatures)
@@ -242,7 +242,7 @@ export default function SessionDetailsPage({
         bookingEditable={scheduleAllowed && (sessionEditable || bookingEditable) && !recordInactive && !['completed', 'cancelled'].includes(session.status)} bookingUncertain={bookingUncertain}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving}
         setDetailsError={setDetailsError} schedule={schedule} onOpenClient={onOpenClient} onOpenTrainer={onOpenTrainer}>
-        {adminAllows(user, 'sessionPdfSharing') && <SessionSummaryExport role={user.role} loadRecording={isOwner || assignedTrainer ? onLoadVideo : undefined} client={client} session={session} displayedSummary={displayedSummary}
+        {(managesOperations(user) || assignedTrainer) && adminAllows(user, 'sessionPdfSharing') && <SessionSummaryExport role={user.role} loadRecording={isOwner || assignedTrainer ? onLoadVideo : undefined} client={client} session={session} displayedSummary={displayedSummary}
           recordInactive={recordInactive || (readOnly && !summaryExportEnabled)} activeEditor={activeEditor} requestKind={requestKind}
           dateError={dateError} checkTrainingDate={checkTrainingDate} saving={saving} setSaving={setSaving} />}
       </SessionOverview>

@@ -15,8 +15,9 @@ export default function ProfileEmailEditor({
 }) {
   const beginReview = useReviewLifetime(saveDisabled || recordLoading, trainer.id)
   const peek = useContext(PortalData)?.services?.peekRead
-  const key = self ? 'ownEmail' : `details/trainers/${trainer.id}/email-change`
-  const cached = !recordLoading && peek?.({ key })
+  const managedAdmin = !self && accountRole === 'Admin'
+  const key = managedAdmin ? null : self ? 'ownEmail' : `details/trainers/${trainer.id}/email-change`
+  const cached = key && !recordLoading && peek?.({ key })
   const [pending, setPending] = useState(() => cached ? cached.value : cachedChange)
   const [loading, setLoading] = useState(() => !cached && cachedChange === undefined)
   const [readError, setReadError] = useState(null)
@@ -35,13 +36,14 @@ export default function ProfileEmailEditor({
     if (!revision && cachedChange !== undefined) return
     let current = true
     setReadError(null)
-    setLoading(!peek?.({ key }))
-    const read = self ? auth.pendingEmailChange({ fresh: Boolean(revision) }) : auth.pendingTrainerEmailChange({ id: trainer.id, ...(revision ? { fresh: true } : {}) })
+    setLoading(!key || !peek?.({ key }))
+    const read = managedAdmin ? auth.pendingManagedAdminEmailChange({ id: trainer.id })
+      : self ? auth.pendingEmailChange({ fresh: Boolean(revision) }) : auth.pendingTrainerEmailChange({ id: trainer.id, ...(revision ? { fresh: true } : {}) })
     read.then(value => { if (current) { setPending(value); setSubmitted(false) } })
       .catch(reason => { if (current) setReadError(reason.message) })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [auth, trainer.id, revision, recordLoading, peek, key, self, cachedChange])
+  }, [auth, trainer.id, revision, recordLoading, peek, key, self, cachedChange, managedAdmin])
   const retry = () => { setPending(null); setRevision(value => value + 1) }
   const begin = change => {
     setCorrecting(Boolean(change))
@@ -104,13 +106,13 @@ export default function ProfileEmailEditor({
     <form autoComplete="off" className="email-change-form" onSubmit={event => { event.preventDefault(); if (uncertain) submit(); else setConfirming(true) }}>
       <div><span>Current email</span><strong>{trainer.email}</strong></div>
       <div><div className="mail-label"><span>New email</span>{cancelButton}</div><EmailChangeFields label={accountRole ? `New ${accountRole} login email` : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
-        <button className="secondary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>
+        <button className="secondary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy && !confirming ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>
       } /></div>
       {error && <FailureFeedback error={error} />}
     </form>
     <ConfirmDialog open={confirming} title={requiresApproval ? 'Request approval?' : 'Change login email?'} confirmLabel={requiresApproval ? 'Submit' : 'Confirm'} busyLabel={busy ? (requiresApproval ? 'Submitting' : 'Sending') : null} cancelDisabled={busy} confirmDisabled={saveDisabled} onCancel={() => setConfirming(false)} onConfirm={submit}>
       {!managed ? <p>The Trainer must request and verify the code in My Profile. {requiresApproval && 'Owner approval is required first.'}</p> : <p>{requiresApproval ? 'The Owner must approve this change before a code is sent to ' : 'A verification code will be sent to '}<strong>{email.trim().toLowerCase()}</strong>.</p>}
-      {!requiresApproval && <p>{self ? 'After verification, sign in again with your new email.' : 'The Trainer’s current email stays active until verification.'}</p>}
+      {!requiresApproval && <p>{self ? 'After verification, sign in again with your new email.' : `The ${accountRole ?? 'Trainer'}’s current email stays active until verification.`}</p>}
     </ConfirmDialog>
   </>
 }

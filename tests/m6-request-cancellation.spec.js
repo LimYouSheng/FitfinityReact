@@ -20,7 +20,7 @@ async function openRequest(page, staffApi, proposal = {}) {
 }
 async function cancel(page) {
   await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 async function verifyCancelled(page) {
   await expect(page.getByText(/Cancelled by/)).toBeVisible()
@@ -68,7 +68,7 @@ test('API cancellation refuses a decision made after the confirmation opened', a
   await openRequest(page, staffApi)
   await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
   Object.assign(staffApi.state.messageRecords[0].value.request, { status: 'rejected', version: 2, resolved_at: '2026-10-13T16:00:00Z' })
-  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('alert').first()).toBeVisible()
   expect(staffApi.state.cancellationReceipts.size).toBe(0)
   await page.reload()

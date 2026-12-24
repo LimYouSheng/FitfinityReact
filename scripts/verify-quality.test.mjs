@@ -313,11 +313,11 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 205 passed (205)\nTests 2151 passed (2151)', true)
+  receipt('unit', 'Test Files 205 passed (205)\nTests 2173 passed (2173)', true)
   receipt('unit', 'Test Files 203 passed (203)\nTests 2098 passed (2098)', false)
   receipt('unit', 'Test Files 201 passed (201)\nTests 2063 passed (2063)', false)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
-  receipt('browser', '1194 passed (1m)', true)
+  receipt('browser', '1200 passed (1m)', true)
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
@@ -354,9 +354,9 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 204 passed (204)\nTests 2145 passed (2145)',
     'Test Files 204 passed (204)\nTests 2146 passed (2146)',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)',
-    'Test Files 204 passed (204)\nTests 2151 passed (2151)',
-    'Test Files 205 passed (205)\nTests 2150 passed (2150)',
-    'Test Files 205 passed (205)\nTests 2151 passed (2151)\n1 skipped',
+    'Test Files 204 passed (204)\nTests 2173 passed (2173)',
+    'Test Files 205 passed (205)\nTests 2156 passed (2156)',
+    'Test Files 205 passed (205)\nTests 2173 passed (2173)\n1 skipped',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)\n1 skipped',
     'Test Files 202 passed (202)\nTests 2123 passed (2123)',
     'Test Files 203 passed (203)\nTests 2123 passed (2123)\n1 skipped',
@@ -369,7 +369,7 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {
   for (const text of ['495 passed', '492 passed', '489 passed', '456 passed', '447 passed', '444 passed', '441 passed', '423 passed', '420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '495 passed\n1 skipped', '495 passed\n(retry #1)', '495 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
-  for (const text of ['1179 passed', '1173 passed', '1167 passed', '1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1194 passed\n(retry #1)', '1194 passed\n1 skipped', '1194 passed\nError: incomplete']) receipt('browser', text, false)
+  for (const text of ['1194 passed', '1179 passed', '1173 passed', '1167 passed', '1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1200 passed\n(retry #1)', '1200 passed\n1 skipped', '1200 passed\nError: incomplete']) receipt('browser', text, false)
 })
 
 

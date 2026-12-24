@@ -13,7 +13,13 @@ export default function FailureFeedback({ error, reading = false, retained = fal
       if (target === path) recover()
     }
     window.addEventListener(PORTAL_NAVIGATION, navigate)
-    return () => window.removeEventListener(PORTAL_NAVIGATION, navigate)
+    // Retry retained read failures on reconnection without repeating an action.
+    const online = () => recover()
+    window.addEventListener('online', online)
+    return () => {
+      window.removeEventListener(PORTAL_NAVIGATION, navigate)
+      window.removeEventListener('online', online)
+    }
   }, [])
   const { notify, dismissOwned } = useNotifications()
   const message = typeof error === 'string' ? error : error?.message

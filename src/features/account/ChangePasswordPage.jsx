@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
@@ -26,9 +27,10 @@ export default function ChangePasswordPage({ policy, onSave, onBack }) {
     if (length < policy.minimumLength || length > policy.maximumLength || (policy.spacesAllowed === false && /\s/u.test(draft.newPassword))) { notify({ tone: 'error', message: requirements }); return }
     if (draft.newPassword !== draft.confirmation) { notify({ tone: 'error', message: 'The new passwords do not match.' }); return }
     if (draft.newPassword === draft.currentPassword) { notify({ tone: 'error', message: 'Choose a different new password.' }); return }
-    pending.current = true; setBusy(true); setError('')
+    pending.current = true; setError('')
     try {
       await confirm({ title: 'Change password?', message: policy.spacesAllowed === false ? 'The new password takes effect immediately and signs out all sessions.' : 'The new password takes effect immediately.', confirmLabel: 'Change Password' }, async () => {
+        setBusy(true)
         await onSave(draft)
         setDraft({ currentPassword: '', newPassword: '', confirmation: '' }); setActiveEdit(null)
       })
@@ -47,7 +49,7 @@ export default function ChangePasswordPage({ policy, onSave, onBack }) {
         </span>
       </label>)}</fieldset>
       {error && <FailureFeedback error={error} />}
-      <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button data-action-size="form" type="submit" className="primary-button" disabled={busy} aria-label="Save Password">Save</button></div>
+      <div className="inline-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={onBack}>Cancel</button><button data-action-size="form" type="submit" className="primary-button" disabled={busy} aria-label="Save Password" aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button></div>
     </form></Panel>
   </>
 }

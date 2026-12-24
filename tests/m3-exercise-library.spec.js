@@ -1,3 +1,4 @@
+import { confirmCreation } from './creation-feedback.js'
 import { expandFilters } from './expand-filters.js'
 import { waitForPortal, expect, test, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
@@ -19,7 +20,8 @@ async function save(page, name) {
   await button(page, name).click()
   const dialog = page.getByRole('dialog', { name: `${name}?`, exact: true })
   await expect(dialog).toBeVisible()
-  await button(dialog, name).click()
+  if (name === 'Create Exercise') await confirmCreation(page)
+  else await button(dialog, 'Confirm').click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.library-form fieldset[disabled]')).toHaveCount(0)
   const errors = await page.getByRole('alert').allTextContents()
@@ -31,6 +33,7 @@ async function create(page, name = 'M3 Band Row') {
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Upper Body')
   await page.getByLabel('Description', { exact: true }).fill('Keep elbows close.')
   await save(page, 'Create Exercise')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   return (await readDb(page)).exerciseLibrary.find(item => item.name === name)
 }
@@ -130,7 +133,7 @@ test('M3 owner creates an exercise through confirmation and can use it in a sess
   await page.getByLabel('Search exercise 1').fill('M3 Band Row')
   await button(page, 'M3 Band Row').click()
   await page.locator('.exercise-plan-panel').getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save exercise plan?' }).getByRole('button', { name: 'Save Plan' }).click()
+  await page.getByRole('dialog', { name: 'Save exercise plan?' }).getByRole('button', { name: 'Confirm' }).click()
   await expect(page.getByLabel('Exercise plan', { exact: true })).toContainText('M3 Band Row')
   expect((await readDb(page)).sessions[0].exercisePlan[0].name).toBe('M3 Band Row')
 })

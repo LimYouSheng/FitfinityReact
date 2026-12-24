@@ -1,10 +1,11 @@
+import { validListPage } from './locatedPage.js'
 import { ApiError } from './apiClient.js'
 import { directoryPackage } from './apiDirectory.js'
 import { libraryExercise } from './apiExerciseLibrary.js'
 import { LIST_PAGE_SIZE } from '../app/pagination.js'
 import { portalResourcePolicy } from './portalResourcePolicy.js'
 
-export const catalogueQuery = input => ({ resource: input.resource, ...(input.subject ? { subject: input.subject } : { page: input.page ?? 1, query: input.query ?? '', status: input.status ?? '', category: input.category ?? '', ...(input.selection ? { selection: true } : {}) }) })
+export const catalogueQuery = input => ({ resource: input.resource, ...(input.subject ? { subject: input.subject } : { ...(input.locate ? { locate: input.locate } : {}), page: input.page ?? 1, query: input.query ?? '', status: input.status ?? '', category: input.category ?? '', ...(input.selection ? { selection: true } : {}) }) })
 export const catalogueKey = input => `${input.subject ? `details/${input.resource}` : input.resource === 'packages' ? 'packages' : 'library'}/${new URLSearchParams(Object.entries(catalogueQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 const fail = () => { throw new ApiError('API_RESPONSE', 'The catalogue page could not be verified.') }
 function exerciseSummary(value) {
@@ -40,8 +41,9 @@ export function portalCatalogue(http, reads, revision) {
 export function normalizeCatalogue(http, value, query, resource) {
   const identity = http.acceptSession(value?.identity, { adopt: false })
   if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
-  if (Boolean(value.selection) !== Boolean(query.selection) || value.resource !== resource || value.subject !== (query.subject ?? null) || ['query', 'status', 'category'].some(name => value[name] !== (query[name] ?? '')) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page ?? 1, value.pageCount) || !Array.isArray(value.items) || !Array.isArray(value.categories) || value.categories.some(name => typeof name !== 'string')) fail()
+  if (Boolean(value.selection) !== Boolean(query.selection) || value.resource !== resource || value.subject !== (query.subject ?? null) || ['query', 'status', 'category'].some(name => value[name] !== (query[name] ?? '')) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || !validListPage(query, value) || !Array.isArray(value.items) || !Array.isArray(value.categories) || value.categories.some(name => typeof name !== 'string')) fail()
   const items = value.items.map(resource === 'packages' ? directoryPackage : query.subject ? libraryExercise : exerciseSummary)
+  if (query.locate && value.page > 1 && !items.some(item => item.id === query.locate)) fail()
   if (items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE) || new Set(items.map(row => row.id)).size !== items.length || (query.subject && (items.length !== 1 || items[0].id !== query.subject))) fail()
   return { items, categories: value.categories, currentPage: value.page, pageCount: value.pageCount, total: value.total }
 }

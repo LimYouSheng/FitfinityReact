@@ -220,7 +220,7 @@ describe('session detail confirmations', () => {
     fireEvent.click(request.getByRole('button', { name: 'Save' }))
     vi.setSystemTime(new Date('2026-09-02T10:00:00Z'))
     await act(async () => {
-      fireEvent.click(within(screen.getByRole('dialog', { name: 'Change session time?' })).getByRole('button', { name: 'Save Changes' }))
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Change session time?' })).getByRole('button', { name: 'Confirm', description: 'Save Changes' }))
     })
     await waitFor(() => expect(request.getByLabelText('Requested session date')).toBeVisible())
     expect(request.getByRole('alert')).toHaveTextContent('before the session starts')
@@ -245,7 +245,7 @@ describe('session detail confirmations', () => {
     fireEvent.change(overview.getByLabelText('Requested session date'), { target: { value: '2026-09-04' } })
     expect(overview.getByLabelText('Requested replacement trainer')).toBeDisabled()
     fireEvent.click(overview.getByRole('button', { name: 'Save' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Save Changes' }))
     await waitFor(() => expect(finish).toBeTypeOf('function'))
     expect(overview.getByLabelText('Requested session date')).toBeDisabled()
     expect(overview.getByLabelText('Requested replacement trainer')).toBeDisabled()
@@ -530,11 +530,11 @@ it.each([
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
   const props = renderDetails({ user: { id: 'viewer', role, trainerId }, readOnly: true, postponementEditable: true,
     onPreviewPostponement: vi.fn(), onPostpone: vi.fn() })
-  const button = screen.getByRole('button', { name: 'Postpone', exact: true })
+  const button = screen.queryByRole('button', { name: 'Postpone', exact: true })
   if (allowed) expect(button).toBeEnabled()
   else {
-    expect(button).toBeDisabled()
-    fireEvent.click(button)
+    expect(button).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Edit|Export Summary|Client Sign)$/ })).toBeNull()
     expect(props.onPreviewPostponement).not.toHaveBeenCalled()
     expect(props.onPostpone).not.toHaveBeenCalled()
   }

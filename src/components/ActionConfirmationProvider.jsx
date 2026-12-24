@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ConfirmationRefreshing, DialogOrigin, useDialogOrigin } from '../hooks/useDialogReturn.js'
+import { ConfirmingWrite } from './BusyLabel.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 
@@ -58,10 +59,11 @@ export function ActionConfirmationProvider({ children }) {
 
   return (
     <DialogOrigin value={origin}><ActionConfirmationContext.Provider value={actions}>
-      {children}
+      <ConfirmingWrite value={busy}>{children}</ConfirmingWrite>
       <ConfirmDialog
         open={Boolean(request)}
         title={options?.title ?? 'Confirm action'}
+        confirmDescription={options?.description}
         confirmLabel={options?.confirmLabel ?? 'Confirm'}
         cancelLabel={options?.cancelLabel ?? 'Cancel'}
         danger={options?.danger}
@@ -85,13 +87,13 @@ export function useActionConfirmation() {
   const { confirm, cancel } = actions
   const refreshing = useContext(ConfirmationRefreshing)
   const [completed, setCompleted] = useState(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!completed || refreshing) return
     completed.close()
     setCompleted(null)
   }, [completed, refreshing])
   const owner = useRef({}), mounted = useRef(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const identity = owner.current
     mounted.current = true
     return () => { mounted.current = false; cancel(identity) }
@@ -99,8 +101,9 @@ export function useActionConfirmation() {
   return useCallback(async (options, action) => {
     if (!mounted.current) return false
     if (!action) return confirm(options, owner.current)
-    const close = await confirm({ busyLabel: 'Saving', ...options }, owner.current)
-    if (!close || !mounted.current) return false
+    const close = await confirm({ ...options, busyLabel: options.busyLabel || 'Saving',
+      description: options.confirmLabel ?? options.title, confirmLabel: 'Confirm' }, owner.current)
+    if (!close || !mounted.current || options.signal?.aborted) return false
     try {
       await action()
       return true

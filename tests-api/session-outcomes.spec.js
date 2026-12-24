@@ -23,7 +23,7 @@ async function draft(panel) {
 }
 async function submit(page, panel) {
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save personal notes?', exact: true }).getByRole('button', { name: 'Save Notes', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save personal notes?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 for (const [purpose, role] of [['outcome', 'trainer'], ['outcomeadmin', 'admin']]) {
   test(`${role} outcome UI saves comments and preserves real measurements and fresh-login client progress without changing signed credit evidence`, async ({ page, browser }, info) => {

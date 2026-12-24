@@ -81,8 +81,7 @@ export const mockPortalAdapter = {
     // Give a requester their original proposal without making the UI fetch owner-only messages.
     // Existing receipts acquire this read projection without rewriting stored history.
     const requests = new Map(db.messages.filter(message => message.recipientRole === 'owner' && message.request).map(message => [message.id, message]))
-    db.messages = db.messages.filter(message => messageVisibleTo(user, message) &&
-      (message.kind !== 'session_plan' || db.sessions.some(row => row.id === message.sessionId && row.trainerId === user.trainerId))).map(message => {
+    db.messages = db.messages.filter(message => messageVisibleTo(user, message, db)).map(message => {
       const original = requests.get(message.requestId)
       if (user.role !== 'trainer' || message.recipientTrainerId !== user.trainerId || original?.request.trainerId !== user.trainerId) return message
       return { ...message, request: structuredClone(original.request), status: original.status,
@@ -106,7 +105,7 @@ export const mockPortalAdapter = {
     const actor = authService.requireCurrent()
     const scope = localStorage.getItem(MOCK_SESSION_KEY)
     bindSessionMutationActor(actor, () => {
-      if (localStorage.getItem(MOCK_SESSION_KEY) !== scope || authService.requireCurrent().id !== actor.id) throw Object.assign(new Error('Your session changed. Refresh before trying again.'), { code: 'SESSION_CHANGED' })
+      if (localStorage.getItem(MOCK_SESSION_KEY) !== scope || authService.requireCurrent().id !== actor.id) throw Object.assign(new Error('Your session changed. This action was cancelled.'), { code: 'SESSION_CHANGED' })
     })
     const resolved = portalRequest(request, 'mock')
     authorizePortalRequest(resolved, actor, mockDb.read())

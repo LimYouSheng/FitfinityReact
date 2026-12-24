@@ -12,10 +12,20 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const submittedVersion = useRef(null)
   const locked = useRef(false), finishing = useRef(false)
   const opening = useOpeningReview(disabled, `${client.id}/${client.status}`)
   useEffect(() => {
+    // An interrupted post-save read may be repaired by a later portal refresh.
+    // Only release this guard when a newer server version proves the change.
+    if (saved && finishing.current && submittedVersion.current != null && client.version > submittedVersion.current) {
+      finishing.current = false
+      setSaved(false)
+      setDraft(null)
+      return
+    }
     if (saved && !activeEdit && !finishing.current) {
+      submittedVersion.current = client.version
       finishing.current = true
       void workflow.saved().then(snapshot => {
         // A fresh directory permits another reassignment of this same client.
@@ -23,7 +33,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
         if (snapshot) { finishing.current = false; setSaved(false) }
       }).catch(() => {})
     }
-  }, [saved, activeEdit, workflow])
+  }, [saved, activeEdit, workflow, client.version])
   if (saved) return null
   return <>
 

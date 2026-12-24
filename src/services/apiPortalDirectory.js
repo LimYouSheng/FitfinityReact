@@ -1,3 +1,4 @@
+import { validListPage } from './locatedPage.js'
 import { LIST_PAGE_SIZE } from '../app/pagination.js'
 import { ApiError } from './apiClient.js'
 import { directorySnapshot } from './apiDirectory.js'
@@ -5,7 +6,7 @@ import { portalResourcePolicy } from './portalResourcePolicy.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const fail = () => { throw new ApiError('API_RESPONSE', 'The directory page could not be verified.') }
-export const directoryQuery = input => ({ resource: input.resource, ...(input.subject ? { subject: input.subject } : { page: input.page ?? 1, query: input.query ?? '', status: input.status ?? 'all', kind: input.kind ?? '', gender: input.gender ?? '', ...(input.trainer ? { trainer: input.trainer } : {}), ...(input.assigned ? { assigned: true, ...(input.frequency ? { frequency: Number(input.frequency) } : {}) } : {}) }) })
+export const directoryQuery = input => ({ resource: input.resource, ...(input.subject ? { subject: input.subject } : { ...(input.locate ? { locate: input.locate } : {}), page: input.page ?? 1, query: input.query ?? '', status: input.status ?? 'all', kind: input.kind ?? '', gender: input.gender ?? '', ...(input.trainer ? { trainer: input.trainer } : {}), ...(input.assigned ? { assigned: true, ...(input.frequency ? { frequency: Number(input.frequency) } : {}) } : {}) }) })
 export const directoryPageKey = input => `${input.subject ? `details/${input.resource}` : input.resource}/${new URLSearchParams(Object.entries(directoryQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 
 export function portalDirectory(http, reads, revision) {
@@ -35,7 +36,7 @@ export function portalDirectory(http, reads, revision) {
 export function normalizeDirectory(http, value, query, previous) {
   const identity = http.acceptSession(value?.identity, { adopt: false })
   if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
-  if (value.resource !== query.resource || value.subject !== (query.subject ?? null) || ['query', 'kind', 'gender'].some(key => value[key] !== (query[key] ?? '')) || value.status !== (query.status ?? 'all') || value.trainer !== (query.trainer ?? null) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page ?? 1, value.pageCount)) fail()
+  if (value.resource !== query.resource || value.subject !== (query.subject ?? null) || ['query', 'kind', 'gender'].some(key => value[key] !== (query[key] ?? '')) || value.status !== (query.status ?? 'all') || value.trainer !== (query.trainer ?? null) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || !validListPage(query, value)) fail()
   if (Boolean(value.assigned) !== Boolean(query.assigned) || (value.frequency ?? 0) !== (query.frequency ?? 0)) fail()
   if (query.subject) {
     if (!/^[0-9a-f]{64}$/.test(value.revision) || typeof value.unchanged !== 'boolean' || !/^[0-9a-f]{64}$/.test(value.scope?.authority) || ['coachingNotes', 'personalWrite', 'personalNameWrite', 'rates', 'ownAvailability'].some(name => typeof value.scope[name] !== 'boolean')) fail()
@@ -45,8 +46,11 @@ export function normalizeDirectory(http, value, query, previous) {
       return previous
     }
   }
-  const directory = directorySnapshot(value.value, identity.user)
+  const cover = value.scope?.temporaryCover === true
+  if (cover && (!query.subject || query.resource !== 'clients' || !value.scope.coachingNotes)) fail()
+  const directory = directorySnapshot(value.value, identity.user, cover ? query.subject : null)
   const items = directory.data[query.resource]
+  if (query.locate && value.page > 1 && !items.some(item => item.id === query.locate)) fail()
   if (items.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE) || (query.subject && (items.length !== 1 || items[0].id !== query.subject))) fail()
   if (!Array.isArray(value.trainerChoices) || value.trainerChoices.length > 2000 || value.trainerChoices.some(row => !uuid(row.id) || typeof row.name !== 'string') || !Array.isArray(value.typeChoices) || value.typeChoices.some(name => typeof name !== 'string')) fail()
   return { items, directory, ...(query.subject ? { revision: value.revision, scope: value.scope } : {}), currentPage: value.page, pageCount: value.pageCount, total: value.total, trainerChoices: value.trainerChoices, typeChoices: value.typeChoices }

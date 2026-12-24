@@ -24,8 +24,8 @@ from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.api import SessionBookingReceipt
 from app.models.communications import Message, SessionEvent
-from app.models.people import StaffUser
-from app.models.training import TrainingSession
+from app.models.people import StaffUser, Trainer
+from app.models.training import PackagePurchase, TrainingSession
 from app.session_numbering import position_changes
 
 
@@ -65,17 +65,25 @@ def reconcile(session, principal, key):
 def notify(session, principal, booking, client, trainer, previous=None, earlier=None):
     """Store a notice and private recipient states in the same booking transaction."""
     outgoing = previous.user_id if previous and previous.status == "active" else None
-    recipients = set(
-        session.scalars(
-            select(StaffUser.id).where(
+    main = (
+        select(Trainer.user_id)
+        .join(PackagePurchase, PackagePurchase.trainer_id == Trainer.id)
+        .where(PackagePurchase.id == booking.purchase_id, Trainer.status == "active")
+        .scalar_subquery()
+    )
+    audience = dict(
+        session.execute(
+            select(StaffUser.id, (StaffUser.id == main).label("is_main")).where(
                 StaffUser.status == "active",
                 (StaffUser.role == "owner")
                 | (StaffUser.id == trainer.user_id)
+                | ((StaffUser.id == main) if previous else False)
                 | ((StaffUser.id == outgoing) & (StaffUser.role == "trainer"))
                 | ((StaffUser.id == principal.user_id) & (StaffUser.role == "admin")),
             )
-        )
+        ).all()
     )
+    recipients = set(audience)
     slot = slot_text(booking)
     timing = f"{earlier} → {slot}" if earlier and earlier != slot else slot
     notice = Message(
@@ -101,7 +109,7 @@ def notify(session, principal, booking, client, trainer, previous=None, earlier=
     session.add(notice)
     stage(session, notice, "assigned" if previous else "schedule")
     removal = None
-    if outgoing in recipients:
+    if outgoing in recipients and not audience[outgoing]:
         recipients.remove(outgoing)
         removal = Message(
             kind="session_reassigned",

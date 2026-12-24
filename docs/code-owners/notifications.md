@@ -1,10 +1,14 @@
 # Notifications
 
-*Last updated · 22 December 2026, 14:33 SGT*
+*Last updated · 24 December 2026, 12:39 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
 ## Approved Message policy
+
+When a saved operation sends a message, each eligible recipient receives one copy. Stack all authorised changes inside that message. For a reassignment and time change, name both in one sentence and show **Trainer** above **Date & time**. Each group centres the earlier value under **Before** and the new value under **After**. For exercise changes show the exercise and field. Use only the values retained for that recipient, never a lookup of today’s records. Incoming Trainers receive their new assignment and slot. The package Trainer follows the reassignment. A departing cover receives only the old slot and a private removal notice. A successful creation shows one result banner when its destination is ready.
+
+[Related records](../../backend/app/api/portal_message_context.py) are resolved from stored identifiers and current access. The API’s list, including an empty one, takes precedence over local data. [Local resolution](../../src/features/messages/messageLinks.js) must never infer a link from a name. A generic session notice links only to the session. A transfer can link the booking, the visible client and the new Trainer. A saved previous name alone does not authorise a profile link. A request can link both Trainers when it has both identifiers. Staff can only open authorised pay records, catalogue items and content. An outgoing Trainer gets no record links in the removal notice. Neither the author name nor an Admin name implies a profile link.
 
 This matrix governs the API and demo. It separates the person making a change from every recipient. The [event registry](#device-alerts) lists the allowed roles. The [deployment checklist](../deployment/workflows/index.md#client-package-and-trainer-alerts) covers activation. A code release alone leaves new push switches off.
 
@@ -19,12 +23,12 @@ This matrix governs the API and demo. It separates the person making a change fr
 | Event | Owner | Admin | Trainer |
 | --- | --- | --- | --- |
 | Schedule an Open session, reschedule or postpone | Message | Message | Push to session Trainer |
-| Change the session Trainer | Message | Message | Push to incoming and outgoing Trainers separately |
+| Change the session Trainer | Message | Message | Push to incoming Trainer, package Trainer and departing cover according to their roles |
 | Create, change, copy or clear the exercise plan | — | — | Message to session Trainer only |
 | Personal Notes, measurements, client-facing summary, recording, session handoff or individual signature | — | — | — |
-| Completion, Late / No-show or attendance correction | Push | Push | Message to session Trainer |
+| Completion, Late / No-show or attendance correction | Push | Push | Message to session Trainer and push to a distinct package Trainer |
 
-Use the session Trainer even during temporary cover. Show the previous and new slot, including “Date/time not set” for a postponement. For plans, identify added, removed or changed exercises and the affected session. Use “Exercise plan cleared” when the last item is removed. A Trainer editing their own plan gets **Saved**. No management copy. Keep [outgoing assignment details private](#direct-booking-transfer). A completed attendance change retains the separate client receipt and eligible package renewal follow-up.
+Use the session Trainer for plans and time-only edits. For covered bookings, the package Trainer also receives the reassignment and attendance updates. Suppress self-push and duplicate copies. Show the previous and new slot, including “Date/time not set” for a postponement. For plans, identify added, removed or changed exercises and the affected session. Use “Exercise plan cleared” when the last item is removed. A Trainer editing their own plan gets **Saved**. No management copy. Keep [outgoing assignment details private](#direct-booking-transfer). A completed attendance change retains the separate client receipt and eligible package renewal follow-up.
 
 “Exercise outcome saved” is not a second staff action. The [Personal Notes editor](../../src/features/sessions/SessionNotes.jsx) saves comments through the [outcome operation](../../src/features/sessions/ApiSessionDetailsRoute.jsx), preserving existing measured results. This neither completes a session nor turns exercise targets into measurements.
 
@@ -143,7 +147,7 @@ The [inbox formatter](../../src/features/messages/messageCopy.js) uses only the 
 
 - Use “You” when the recorded actor ID matches the reader. Use the recorded actor name for peers. Keep the staff member who made the change distinct from the assigned Trainer.
 - Show the previous and new times, the permission granted or removed, or the number of sessions affected when recorded. List multiple permission changes below the sentence. Use the session number recorded at sign-off. An older receipt without a number uses the client name alone.
-- Keep legacy details if the event cannot be identified. Never supply a missing fact from the current profile or booking. Outgoing Trainers get only their private removal notice. Keep amounts, contact values, health answers and secrets out of previews.
+- Keep legacy details if the event cannot be identified. Never supply a missing fact from the current profile or booking. Departing covers get only their private removal notice. Keep amounts, contact values, health answers and secrets out of previews.
 - The tables below identify the source receipt fields and channel-specific text. Apply the sentence only in signed-in Messages. Preserve the existing actors, audience, read state, Undo eligibility, banner, lock-screen and email rules.
 
 | Reader | Heading | Sentence |
@@ -177,15 +181,16 @@ Use DD/MM/YYYY and 24-hour times. Keep the full date and time below the sentence
 | Reader | Receipt title | Slot | Transfer facts |
 | --- | --- | --- | --- |
 | Incoming Trainer | Session assigned | New | {actor} reassigned {client}’s session to you. |
-| Outgoing Trainer | Session reassigned | Previous | This session is no longer assigned to you. |
-| Owner or authorized Admin | Session reassigned · {client} | New | {previous Trainer} → {incoming Trainer} |
+| Departing cover | Session reassigned | Previous | This session is no longer assigned to you. |
+| Owner, authorized Admin or package Trainer following cover | Session reassigned · {client} | New | {previous Trainer} → {incoming Trainer} |
 
-For a previously undated session, keep the private undated notice. Keep the outgoing Trainer’s receipt separate from the full update. The incoming Trainer and operations need distinct wording for their respective views. Keep the actor’s View message shortcut. A booking transfer has no Undo.
+For a previously undated session, keep the private undated notice. Keep the departing cover’s receipt separate from the full update. The incoming Trainer and operations need distinct wording for their respective views. Keep the actor’s View message shortcut. A booking transfer has no Undo.
 
 | Optional push recipient | Title | Body |
 | --- | --- | --- |
 | Incoming Trainer | New session assigned | Open OneFitfinity to view your updated schedule. |
-| Outgoing Trainer | Session reassigned | A session has been removed from your schedule. |
+| Package Trainer following cover | Session reassigned | Open OneFitfinity to view the new Trainer. |
+| Departing cover | Session reassigned | A session has been removed from your schedule. |
 
 ## Trainer and Admin approvals
 
@@ -309,7 +314,7 @@ See [channels](#channels-by-recipient) and [authorisation](#current-messages-aud
 | Reset password | Password reset. Sign in with your new password. |
 | Session expired | Your session has expired. Please sign in again. |
 
-When an Owner changes an Admin's Danger Zone grants, confirm **Update permissions?** with “This will sign {admin} out on all devices.” and **Cancel** / **Save**. Use the actual editor's name in Messages. Offer links only to authorized destinations. Keep the Owner's copy about an Admin private from other Admins.
+When an Owner changes an Admin's Danger Zone grants, confirm **Update permissions?** with “This will sign {admin} out on all devices.” and **Cancel** / **Confirm**. Use the actual editor's name in Messages. Offer links only to authorized destinations. Keep the Owner's copy about an Admin private from other Admins.
 
 | Reader and event | Receipt title | Source details | Action |
 | --- | --- | --- | --- |
@@ -331,6 +336,8 @@ A reset can close sessions before delivery. After sign-in, the affected account 
 Apply the [device controls](#device-controls) even when a change forces sign-out. Skip revoked or detached devices. Never replay on sign-in. Exclude credentials, codes and email addresses from lock screens. No push for deactivated accounts, successful logins or daily verification.
 
 ## Approved email templates
+
+The [HTML renderer](../../backend/app/email_templates.py) separates session details, package details, balances, account updates, verification codes and help into bordered sections with filled headings. It retains the plain-text copy and escapes dynamic values. Client welcome, package, reminder, attendance and staff security messages use this renderer. Progress reports remain staff-shared PDFs. The [Cognito configuration](../../backend/infrastructure/cognito.json) separately owns the staff invitation and verification-code HTML. Apply and verify both templates in the target user pool after the application release. Retain the username and code placeholders, sign-in steps, Authenticator instructions and notification guidance. A successful application deployment alone does not verify the user pool.
 
 Use the OneFitfinity wordmark, pink-to-purple top rule, dark title, lavender detail rows and quiet footer from the session summary. The [SES renderer](../../backend/app/email_templates.py) escapes all dynamic text and preserves the frozen plain-text alternative. [Cognito](../../backend/infrastructure/cognito.json) serves the invitation and a shared verification-code template for password recovery and address verification. The Trainer address challenge uses SES. Keep credentials out of subjects, logs, Messages and push.
 
@@ -488,7 +495,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | Confirmed [password change or reset](../../backend/app/auth/service.py) | Private security notice to the account address | A failed or uncertain operation does not queue success mail. |
 | Confirmed [staff login email change](../../backend/app/api/email_changes.py) or [Trainer verification](../../backend/app/api/trainer_email_verification.py) | Private security notice to the previous address | The verification code goes only to the proposed address. |
 | [Forgot password](../../backend/app/auth/routes.py) | Cognito recovery to the eligible account's verified address | Authenticator codes come from the authenticator app. Never put credentials in Messages or push. |
-| [Owner or Admin login address change](../../backend/app/api/email_changes.py) | Cognito verification to the proposed address from My Profile | Each role may change only its own login. The existing address stays active until verification. |
+| [Owner or Admin login address change](../../backend/app/api/email_changes.py) | Verification code to the proposed address | Owners and Admins can change their own login. The Owner can also start a change for an active Admin. Either the Owner or that Admin can verify it. The existing address stays active until verification. |
 | [Trainer login address change](../../backend/app/api/trainer_email_verification.py) | Direct SES code to the new address for managed verification on initial send or explicit resend | Actor and recipient can differ. Only the affected Trainer gets the private notice. Opening Messages, cancelling and checking status do not send codes. |
 | [Trainer deactivated](../../backend/app/api/trainer_deactivation_save.py) | Transactional SES email to the Trainer's contact address | No push to an inactive account. No matching automatic Admin termination email. |
 | [Client created with a package](../../backend/app/api/client_creation.py) | One transactional welcome per person with an address, including Trainer and initial package terms | Creating a client without a package queues no welcome. Adding a package later uses the purchase notice. Couples receive separate mail. |
@@ -538,13 +545,16 @@ Use the [event matrix](#approved-message-policy) for current actions. Historical
 
 ### Direct booking transfer
 
-When an authorised staff member changes one session’s Trainer in Session Overview, the [booking save](../../backend/app/api/session_booking_save.py) writes two separate messages in the same transaction.
+A [Trainer change](../../backend/app/api/session_changes.py) and a management [booking save](../../backend/app/api/session_booking_save.py) use the same delivery rules. Each reader receives one message. The Owner and eligible Admins can see both changes when the Trainer and time change together. The incoming Trainer sees only their assignment details. When A owns the package and hands a session to B, A keeps a linked reassignment record. When B hands it to C, A gets one linked update and watches the same booking read-only. B receives only the old slot and removal notice. C gets their own assignment. When the booking returns to A, the incoming copy takes precedence. Suppress duplicate copies and pushes to the actor.
+
+Use the existing `assigned` switch for incoming and package Trainer alerts and `removed` for private removal. For completion, Late / No-show or correction, alert a distinct package Trainer through the corresponding attendance switch. Verify current authority again before sending, including delayed alerts. Old assignment and time updates disappear for a departed cover who has no other authority. [Profile access](../business-rules.md#br-015) and session links are independently checked on open.
 
 | Reader | Message | Available actions |
 | --- | --- | --- |
-| Owner or authorized Admin | Session reassigned, client, new time and previous → incoming Trainer | The actor’s View message opens this update. |
+| Owner or eligible Admin | Session reassigned, client, previous and incoming Trainer, and both slots if changed | Open the session, client or authorised Trainer record. |
+| Package Trainer following cover | Trainer change and both slots if changed | View the session and usual client profile. |
 | Incoming Trainer | Session assigned, client, new time and who assigned it | Links follow the current permissions. |
-| Outgoing Trainer with an active profile and login | **Session reassigned** with the previous slot and “This session is no longer assigned to you.” An undated booking says “An open session is no longer assigned to you.” | Read or flag in Sessions. No client, purchase, session or Trainer link, replacement details, new slot or Undo. |
+| Departing cover with an active profile and login | **Session reassigned** with the previous slot and “This session is no longer assigned to you.” An undated booking says “An open session is no longer assigned to you.” | Read or flag in Sessions. No client, purchase, session or Trainer link, replacement details, new slot or Undo. |
 
 A date or time change alone keeps the ordinary update. An unchanged save, a rejected proposal or a failed transaction sends no removal. Repeating the same command returns the original receipt. Historical Trainer requests keep their separate decision notices. The [demo](../../src/services/sessionService.js) follows the same recipient rules. This applies to future transfers only. No email is sent. Optional device alerts use separate assignment and removal wording.
 
@@ -554,7 +564,7 @@ Use the [approved role matrix](#approved-message-policy) for business outcomes a
 
 ### Email reservations and delivery receipts
 
-Each managed Trainer email reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner and Admin address changes use My Profile without a Trainer inbox notice.
+Each managed Trainer email reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner and Admin self-service changes use My Profile. The Owner can also start or verify an active Admin’s change from that Admin’s profile. These changes do not create a Trainer inbox notice.
 
 Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push requires an enabled policy and device consent. Incoming messages use WebSocket wakeups while connected.
 
@@ -567,6 +577,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | POST route | Event | Current staff inbox | Current email | Device rule or constraint | Source |
 | --- | --- | --- | --- | --- | --- |
 | `/api/admin-profile/email-change` | Start Admin email change | Private profile flow | Private verification flow | Review security alert to prior contact separately | [email_changes](../../backend/app/api/email_changes.py) |
+| `/api/staff/admins/{admin_id}/email-change` | Owner starts an Admin login change | Owner and affected Admin only | Code to proposed address and security email to previous address on completion | No push | [email_changes](../../backend/app/api/email_changes.py) |
 | `/api/admin-requests/{identity}/decision` | Admin decision | Originating Admin and Owners | None | Decision to requester | [admin_requests](../../backend/app/api/admin_requests.py), [admin_supervision](../../backend/app/api/admin_supervision.py) |
 | `/api/assessments/{assessment_id}/revisions` | Assessment creation or revision | Current package Trainers on completion or correction. Include operations once when all required forms are complete | None | No push | [assessments](../../backend/app/api/assessments.py) |
 | `/api/client-onboarding/matches` | Match trainers | Preview only | None | No push | [client_matching](../../backend/app/api/client_matching.py) |
@@ -614,7 +625,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/session-media/intents/{key}/commit` | Commit or remove video | No message or Undo | None | No push or playback link | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/upload` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
 | `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | One attendance Message for operations and the session Trainer | Client completion, Late / No-show or correction receipt | Separate renewal for the package Trainer and operations at the threshold | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
-| `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer. Private removal for the outgoing Trainer on transfer. | None | Separate receipts in the same transaction | [session_booking_save](../../backend/app/api/session_booking_save.py) |
+| `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer. On transfer include the package Trainer and send private removal to the departing cover. | None | Separate receipts in the same transaction | [session_booking_save](../../backend/app/api/session_booking_save.py) |
 | `/api/sessions/{session_id}/copy-plan` | Copy plan | Session Trainer only | None | No push | [session_plans](../../backend/app/api/session_plans.py) |
 | `/api/sessions/{session_id}/handoff` | Record explicit legacy handoff | No message or Undo | None | No push or delivery claim | [session_handoffs](../../backend/app/api/session_handoffs.py) |
 | `/api/sessions/{session_id}/outcome` | Personal Notes and previously recorded measurements | No Message or Undo | None | Keep note text private | [session_outcomes](../../backend/app/api/session_outcomes.py) |
@@ -623,7 +634,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/sessions/{session_id}/sign-offs` | Save individual signature | No dedicated notice | None | No push per signature | [session_signoffs](../../backend/app/api/session_signoffs.py) |
 | `/api/sessions/{session_id}/summary` | Save client-facing summary | No Message or Undo | None | Local feedback only | [session_summaries](../../backend/app/api/session_summaries.py) |
 | `/api/sessions/{session_id}/time-change` | Change time or Trainer | Operations and session Trainer | None | Affected Trainer | [session_changes](../../backend/app/api/session_changes.py) |
-| `/api/sessions/{session_id}/trainer-change` | Change time or Trainer | Operations, incoming Trainer and separate private removal | None | Incoming and outgoing Trainers | [session_changes](../../backend/app/api/session_changes.py) |
+| `/api/sessions/{session_id}/trainer-change` | Change time or Trainer | Operations, package Trainer, incoming Trainer and separate private removal | None | Incoming, package and departing cover Trainers | [session_changes](../../backend/app/api/session_changes.py) |
 | `/api/staff/admins` | Create Admin | Owner and new Admin only | Staff invitation | No push | [staff](../../backend/app/api/staff.py), [staff_provisioning](../../backend/app/api/staff_provisioning.py) |
 | `/api/staff/admins/{identity}` | Edit Admin status, access or profile | Owner and affected active Admin only | None | Permission change only, to an active bound Admin | [admin_management](../../backend/app/api/admin_management.py) |
 | `/api/staff/trainers` | Create Trainer | Owner and authorised Admins, separate Trainer welcome | Staff invitation | Owner and Admins with Add and Edit Trainers | [trainer_creation](../../backend/app/api/trainer_creation.py) |
@@ -686,9 +697,9 @@ Flags default to off. Check the deployed policy separately. The [event registry]
 | `review_admin` | Owner | Approval required |
 | `review_trainer` | Owner, Admin | Approval required |
 | `schedule` | Trainer | Schedule updated |
-| `session_completed` | Owner, Admin | Session completed |
-| `session_corrected` | Owner, Admin | Attendance corrected |
-| `session_no_show` | Owner, Admin | Late / No-show |
+| `session_completed` | Owner, Admin, distinct package Trainer | Session completed |
+| `session_corrected` | Owner, Admin, distinct package Trainer | Attendance corrected |
+| `session_no_show` | Owner, Admin, distinct package Trainer | Late / No-show |
 | `superseded` | Trainer | Request could not be applied |
 | `trainer_created` | Owner, Admin | New Trainer |
 | `trainer_deactivated` | Owner, Admin | Trainer deactivated |
@@ -701,7 +712,7 @@ Flags default to off. Check the deployed policy separately. The [event registry]
 
 An accepted attendance change creates one Message with the event title, client, scheduled slot and session Trainer. Corrections state that Late / No-show changed to Completed. Owners and the assigned session Trainer receive inbox receipts. Admins see the Owner copy with their own read status. The actor gets no push. Keep client and Trainer names out of the device alert. An idempotent retry creates no additional Message, push or credit debit. The renewal notice is separate and follows the package Trainer. Attendance has no Undo. [Enable the three delivery flags after rollout](../deployment/workflows/index.md#attendance-alerts).
 
-A transfer needs a minimal removal alert for the outgoing Trainer with no client name or link to revoked records. Tell a proposed replacement only after approval. Combine a new package and its bookings into one alert per affected recipient. The current package Trainer handles renewal follow-up for that package. A renewal suppresses the old reminder. Keep full details inside the authorized app.
+A transfer needs a minimal removal alert for the departing cover with no client name or link to revoked records. Notify the replacement only after the assignment commits. Combine a new package and its bookings into one alert per affected recipient. The current package Trainer handles renewal follow-up for that package. A renewal suppresses the old reminder. Keep full details inside the authorized app.
 
 A permission change only alerts a still-active account. Disable delivery to a deactivated account immediately. No alert for merely opening a record, a signature alone, private notes, health form contents, a file download or a share sheet handoff. A failed email and an uncertain email need different private feedback. A queued email is not proof of delivery.
 

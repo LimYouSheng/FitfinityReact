@@ -21,8 +21,8 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
     monkeypatch.setattr(socket, "create_connection", blocked)
     schema = generate_contract()
     check_contract(schema)
-    assert len(schema["paths"]) == 195
-    assert sum(len(methods) for methods in schema["paths"].values()) == 210
+    assert len(schema["paths"]) == 197
+    assert sum(len(methods) for methods in schema["paths"].values()) == 213
     assert schema["paths"]["/auth/authenticator/reset"]["post"]["security"] == [
         {"StaffSession": [], "SessionCSRF": []}
     ]

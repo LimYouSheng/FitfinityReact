@@ -65,7 +65,7 @@ test('renewal follow-ups: Add Package clears the list only after confirmation an
   expect((await read(page)).clients).toEqual(before.clients)
   expect((await read(page)).messages).toEqual(before.messages)
   await activate(dialog.getByRole('button', { name: 'Add Package', exact: true }), isMobile)
-  await activate(confirmation.getByRole('button', { name: 'Add Package', exact: true }), isMobile)
+  await activate(confirmation.getByRole('button', { name: 'Confirm', exact: true }), isMobile)
   await expect(dialog).toHaveCount(0); await waitForPortal(page)
   await page.goto('/#/dashboard'); await waitForPortal(page)
   await expect(page.locator('.renewal-count')).toHaveText('0')
@@ -263,7 +263,7 @@ for (const [total, days] of [[12, 90], [24, 180], [36, 270]]) test(`package vali
     await activate(dialog.getByRole('button', { name, exact: true }), isMobile)
   }
   await activate(dialog.getByRole('button', { name: 'Add Package', exact: true }), isMobile)
-  await activate(page.getByRole('dialog', { name: 'Add package for Amanda Lim?', exact: true }).getByRole('button', { name: 'Add Package', exact: true }), isMobile)
+  await activate(page.getByRole('dialog', { name: 'Add package for Amanda Lim?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }), isMobile)
   await expect(dialog).toHaveCount(0); await waitForPortal(page)
   await page.reload(); await waitForPortal(page)
   const stored = await read(page), purchased = stored.clients[0].additionalPackages[0]

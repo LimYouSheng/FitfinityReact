@@ -46,11 +46,12 @@ async function inviteTrainer(page, name, email, weekday, allowAddClient) {
   await button(page, 'Continue to Review & Confirm').click()
   await button(page, 'Create Trainer').click()
   const created = page.waitForResponse(response => response.url().endsWith('/api/staff/trainers') && response.request().method() === 'POST')
-  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Create Trainer').click()
+  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Confirm').click()
   const response = await created
   expect(response.status()).toBe(200)
   const result = await response.json()
   expect(result.invitation).toBe('sent')
+  await page.locator('[data-created-row]').click()
   const [receipt] = await Promise.all([
     read(page, `/api/staff/trainer-creations/${response.request().headers()['idempotency-key']}`),
     expect(page.getByRole('heading', { name, exact: true })).toBeVisible(),
@@ -96,10 +97,11 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   await button(page, 'Continue to Review & Confirm').click()
   const creation = page.waitForResponse(response => response.url().endsWith('/api/clients') && response.request().method() === 'POST')
   await button(page, 'Create Client').click()
-  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Create Client').click()
+  await button(page.getByRole('dialog', { name: `Create ${name}?`, exact: true }), 'Confirm').click()
   const response = await creation
   expect(response.status()).toBe(200)
   const { id } = await response.json()
+  await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(new RegExp(`#/clients/${id}$`))
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   const client = (await read(page, '/api/directory')).clients.find(row => row.id === id)
@@ -198,7 +200,7 @@ async function planExercises(page, exercise, checkChoices, walkthrough) {
   await field(page, 'Exercise 1 custom name').fill('Warm-up walk')
   if (walkthrough) await walkthrough.preserveDraft(page)
   await button(page, 'Save').click()
-  const submit = button(page.getByRole('dialog'), 'Save Plan')
+  const submit = button(page.getByRole('dialog'), 'Confirm')
   if (walkthrough) await walkthrough.twice(page, submit)
   else await submit.click()
   await expect(page.locator('.exercise-display-title > strong')).toHaveText(['Warm-up walk', exercise])
@@ -314,7 +316,9 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
     await button(panel, 'Edit').click()
     await field(panel, label).fill(value)
     await button(panel, 'Save').click()
-    await button(page.getByRole('dialog', { name: title, exact: true }), action).click()
+    const submit = button(page.getByRole('dialog', { name: title, exact: true }), 'Confirm')
+    await expect(submit).toHaveAccessibleDescription(action)
+    await submit.click()
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
   }
   await signAndComplete(page, walkthrough)

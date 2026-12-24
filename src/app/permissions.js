@@ -40,7 +40,7 @@ export function canExchangeForms(user, trainers) {
 
 export function canReadForms(user, client) {
   return managesOperations(user) ||
-    (user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' && assignedPurchase(user, client))
+    (user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' && (client.temporaryCover || assignedPurchase(user, client)))
 }
 
 export function canEditClientGeneral(user, client, trainers) {
@@ -56,7 +56,7 @@ export function hasPackagePermission(user, trainers = []) {
 }
 
 export function canManageClientPackage(user, client, trainers = [], purchase, sessions = []) {
-  if (!hasPackagePermission(user, trainers)) return false
+  if (client?.temporaryCover || !hasPackagePermission(user, trainers)) return false
   if (managesOperations(user)) return true
   return client?.status === 'active' &&
     (purchase ? purchase.trainerId === user.trainerId && !sessions.some(row =>
@@ -66,13 +66,13 @@ export function canManageClientPackage(user, client, trainers = [], purchase, se
 }
 
 export function canEditClientCoachingNotes(user, client) {
-  return client.status !== 'inactive' && canReadClientCoachingNotes(user, client)
+  return !client.temporaryCover && client.status !== 'inactive' && canReadClientCoachingNotes(user, client)
 }
 
 export function canReadClientCoachingNotes(user, client) {
   if (managesOperations(user)) return true
   if (user?.role !== 'trainer' || !user.trainerId) return false
-  return assignedPurchase(user, client, businessClock().date)
+  return client.temporaryCover === true || assignedPurchase(user, client, businessClock().date)
 }
 
 export function routeTrainerChange(approvalSettings, field) {

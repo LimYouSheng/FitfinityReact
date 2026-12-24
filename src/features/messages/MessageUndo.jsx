@@ -29,7 +29,7 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
   const perform = async event => {
     event.stopPropagation()
     if (locked.current || submitted || (!check && (undone || expired))) return
-    locked.current = true; setBusy(true); setError('')
+    locked.current = true; setBusy(check); setError('')
     try {
       if (check) {
         await onUndo(message.id, true)
@@ -40,6 +40,7 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
         message: `Undo “${message.title}”${undo.count > 1 ? ` for all ${undo.count} affected sessions` : ''}? The original history will remain.${undo.notice ? ` ${undo.notice}` : ''}` }, async () => {
         if (!mounted.current) return
         if (Date.now() >= expiresAt) { setNow(Date.now()); throw new Error('Undo expired. The 24-hour window has ended.') }
+        setBusy(true)
         await onUndo(message.id)
         if (mounted.current) setDone(true)
       })

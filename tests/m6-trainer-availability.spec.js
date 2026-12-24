@@ -24,7 +24,7 @@ async function openAvailability(page, staffApi, supervised = false) {
 }
 async function submit(page) {
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save availability?', exact: true }).getByRole('button', { name: 'Save Availability', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save availability?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
 test('API blocked availability preserves approved hours without a request', async ({ page, staffApi }) => {

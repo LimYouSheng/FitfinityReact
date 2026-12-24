@@ -1,3 +1,4 @@
+import { confirmCreation } from './creation-feedback.js'
 import { checkProtectedDialog } from './dialog-dismissal.js'
 import { expandFilters } from './expand-filters.js'
 import { mockPhysicalOrientation, test, expect, drawClientSignature, saveClientAndReviewCompletion, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
@@ -179,13 +180,15 @@ test('M4 content preview, save, filtering, edit and archive persist',async({page
   await page.getByRole('button',{name:'Preview',exact:true}).click()
   await expect(page.getByRole('dialog',{name:'Content preview'})).toContainText('Welcome to our studio.')
   await page.getByRole('button',{name:'Close Preview'}).click()
-  await page.getByRole('button',{name:'Save Content',exact:true}).click()
-  await page.getByRole('dialog',{name:'Save content?'}).getByRole('button',{name:'Save Content'}).click()
+  await page.getByRole('button',{name:'Create Content',exact:true}).click()
+  await expect(page.getByRole('dialog',{name:'Create Content?'})).toBeVisible()
+  await confirmCreation(page)
+  await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(/#\/content\/content-/)
   await page.reload()
   await page.getByLabel('Content status').selectOption('archived')
   await page.getByRole('button',{name:'Save Content',exact:true}).click()
-  await page.getByRole('dialog',{name:'Save content?'}).getByRole('button',{name:'Save Content'}).click()
+  await page.getByRole('dialog',{name:'Save content?'}).getByRole('button',{name:'Confirm'}).click()
   await expect(page.getByRole('button',{name:'Back to Content'})).toBeVisible()
   await page.getByRole('button',{name:'Back to Content'}).click()
   await expandFilters(page)
@@ -246,7 +249,7 @@ test.describe('M4 signed-out account flows',()=>{
     await page.getByLabel('New password',{exact:true}).fill('NewDemoPassword42!')
     await page.getByLabel('Confirm new password',{exact:true}).fill('NewDemoPassword42!')
     await page.getByRole('button',{name:'Save Password'}).click()
-    await page.getByRole('dialog',{name:'Change password?'}).getByRole('button',{name:'Change Password'}).click()
+    await page.getByRole('dialog',{name:'Change password?'}).getByRole('button',{name:'Confirm'}).click()
     await expect(page.locator('.notification-success').getByRole('status')).toHaveText('Password changed. Please sign in again.')
     await expect(page.getByLabel('Current password',{exact:true})).toHaveCount(0)
     await expect(page.getByLabel('Password',{exact:true})).toHaveValue('')

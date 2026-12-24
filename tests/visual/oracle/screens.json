@@ -176,5 +176,13 @@
   {"state":321,"title":"Temporarily unavailable","dark":{"page":321,"code":"SES-023"},"light":{"page":322,"code":"L-150"}},
   {"state":323,"title":"Trainer permissions • Explanation below the info icon","dark":{"page":323,"code":"PRM-001"},"light":{"page":324,"code":"L-151"}},
   {"state":325,"title":"Admin permissions • Explanation below the info icon","dark":{"page":325,"code":"PRM-002"},"light":{"page":326,"code":"L-152"}},
-  {"state":327,"title":"Recording • Checking saved video details","dark":{"page":327,"code":"SES-024"},"light":{"page":328,"code":"L-153"}}
+  {"state":327,"title":"Recording • Checking saved video details","dark":{"page":327,"code":"SES-024"},"light":{"page":328,"code":"L-153"}},
+  {"state":329,"title":"Admin creation • Confirmation","dark":{"page":329,"code":"FDB-001"},"light":{"page":330,"code":"L-154"}},
+  {"state":331,"title":"Admin creation • Saving","dark":{"page":331,"code":"FDB-002"},"light":{"page":332,"code":"L-155"}},
+  {"state":333,"title":"Admin creation • New row","dark":{"page":333,"code":"FDB-003"},"light":{"page":334,"code":"L-156"}},
+  {"state":335,"title":"Reassignment • Before and after","dark":{"page":335,"code":"FDB-004"},"light":{"page":336,"code":"L-157"}},
+  {"state":337,"title":"Session cover • Sessions for the package Trainer","dark":{"page":337,"code":"COV-001"},"light":{"page":338,"code":"L-158"}},
+  {"state":339,"title":"Session cover • Calendar for the covering Trainer","dark":{"page":339,"code":"COV-002"},"light":{"page":340,"code":"L-159"}},
+  {"state":341,"title":"Session cover • Read-only session overview","dark":{"page":341,"code":"COV-003"},"light":{"page":342,"code":"L-160"}},
+  {"state":343,"title":"Session cover • Temporary client profile","dark":{"page":343,"code":"COV-004"},"light":{"page":344,"code":"L-161"}}
 ]

@@ -19,7 +19,7 @@ function show(props = {}) {
 }
 async function submit() {
   fireEvent.click(screen.getByRole('button', { name: 'Save Content', exact: true }))
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Save content?' })).getByRole('button', { name: 'Save Content', exact: true }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Save content?' })).getByRole('button', { name: 'Confirm', description: 'Save Content', exact: true }))
 }
 
 it('freezes an uncertain edit and checks the original values without another confirmation', async () => {
@@ -94,7 +94,7 @@ it('keeps the content form geometry while unknown values load without a guessed 
   expect(container.querySelector('fieldset')).toBeDisabled()
   expect(screen.getAllByRole('status')).toHaveLength(4)
   expect(container.querySelectorAll('.resource-loading-bar')).toHaveLength(4)
-  expect(screen.getByRole('button', { name: 'Save Content' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Create Content' })).toBeDisabled()
   expect(options.onSave).not.toHaveBeenCalled()
 })
 

@@ -1,6 +1,24 @@
 # Fitfinity complete journey
 
-*Last updated · 23 December 2026, 15:34 SGT*
+*Last updated · 24 December 2026, 12:39 SGT*
+
+## Creation, correspondence and recovery
+
+*24 December 2026*
+
+The Owner saw a success banner while the creation form was still open and a separate receipt after it closed. A frame-by-frame check exposed intermediate screens in the Admin, Trainer, package purchase and package template journeys. The [creation return](../src/hooks/useCreationReturn.js) now prepares the authorised page and commits the banner and exact row outline before paint. [Browser checks](../tests/creation-feedback.js) cover seven creation journeys, including a delayed read and duplicate names on page two.
+
+One booking save can change both the Trainer and the time. One message now contains both comparisons for authorised readers. The demo preserves the original slot alongside the new slot. Staff and client email sections share the OneFitfinity design. The Owner can initiate an active Admin’s email change and either the Owner or that Admin can verify the new address.
+
+The read-only audit reproduced 15 stale review paths with synthetic newer records and no writes. Targeted tests exercise refreshed reviews, a second conflict, changed draft inputs, revoked access, interrupted post-save reads and the separate approval, reset and attachment checks. New Oracle states cover confirmation, saving, the highlighted row and a combined reassignment. Physical devices, real delivery and the complete CI suite remain separate checks.
+
+Local checks passed for 240 frontend cases, 68 staff and API cases, 10 more PostgreSQL cases for session transfers and cover, 11 desktop browser cases and 30 strict Oracle comparisons across both themes and three device sizes. Later [cover rules](business-rules.md#br-015) replace the earlier assumption that every participant keeps access.
+
+## One-session cover and private handoffs
+
+*24 December 2026*
+
+A session-level change was being treated as permanent access history. The package Trainer now follows their purchase. The temporary Trainer can read the full client profile while conducting an eligible session. An onward handoff retires temporary access. The [delivery tests](../backend/tests/test_web_push.py) exercise A to B to C, repeated saves, delayed delivery, and the distinct package Trainer’s attendance alerts. The [profile tests](../backend/tests/test_directory_api.py) verify the temporary read and later denial. The [Oracle](../tests/visual/oracle/sessions.js) covers both Trainers and the shared help popup. Local checks passed in two overlapping frontend groups of 292 and 197 tests. The latter includes the [rejected demo save](../src/portalReadLifecycle.test.jsx), which fetches current data without submitting the command again. The focused PostgreSQL and contract run passed 57 checks. Nine desktop Chromium scenarios passed after rebuilding both bundles. All 24 cover snapshots passed strict comparison across both themes and three device sizes. The resting list is captured before the tap to avoid mixing a transient pressed row with an idle state. Dismissal and the unchanged destination are asserted separately. Live push settings, installed-device checks and the complete hosted suite remain separate.
 
 ## Profile and recording branch verification
 

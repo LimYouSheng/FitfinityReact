@@ -36,7 +36,7 @@ export default function ApiTrainerProfileEntry({ subject, ownerMode, navigate, o
   if (remote.error?.resourceDenied || remote.error?.status === 403) return <p>This trainer is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <TrainerProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} trainer={selected ?? empty} loading={!selected}
+    <TrainerProfileRoute revalidate={remote.revalidateProfile} key={`${subject}/${scope?.authority ?? 'pending'}`} trainer={selected ?? empty} loading={!selected}
       onPermissionsSaved={result => setReceipt({ scopeKey, result })}
       authorityPending={remote.authorityPending && !saved} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
   </PortalData>

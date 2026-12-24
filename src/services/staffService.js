@@ -1,8 +1,9 @@
+import { sortActiveFirst } from '../app/status.js'
 import { DANGER_ZONE, ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone, validDangerZone } from '../app/adminApprovals.js'
 import { adminErrors } from '../app/adminOnboarding.js'
 import { businessClock } from '../app/clock.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
-import { delay, mockDb, requireDemoAuthenticatorSetup } from './mockDb.js'
+import { delay, mockDb, staleRecord, requireDemoAuthenticatorSetup } from './mockDb.js'
 import { createUuid } from '../utils/uuid.js'
 
 const adminRecord = user => ({ id: user.id, version: user.version ?? 1, role: 'admin', status: user.status ?? 'active',
@@ -27,7 +28,7 @@ function accountNotice(db, owner, user, action) {
 export const staffService = {
   async getAll(actor) {
     const db = mockDb.read(); ownerOnly(db, actor)
-    return db.users.filter(user => user.role === 'admin').map(adminRecord)
+    return sortActiveFirst(db.users.filter(user => user.role === 'admin')).map(adminRecord)
   },
   async getById(id, actor) {
     const db = mockDb.read(); ownerOnly(db, actor)
@@ -40,7 +41,7 @@ export const staffService = {
     mockDb.mutate(db => {
       ownerOnly(db, actor)
       const user = db.users.find(item => item.id === id && item.role === 'admin')
-      if (!user || (user.version ?? 1) !== body.expectedVersion) throw new Error('Admin details changed. Reload and review.')
+      if (!user || (user.version ?? 1) !== body.expectedVersion) throw staleRecord('Admin details changed.')
       const before = adminRecord(user)
       if (body.operation === 'details') {
         if (user.status === 'inactive' || body.details.email !== user.email) throw new Error('This account or login email cannot be changed here.')
@@ -57,7 +58,7 @@ export const staffService = {
         user.approvalNeeded = structuredClone(body.approvalNeeded)
       } else if (['deactivate', 'reactivate'].includes(body.operation)) {
         const expected = body.operation === 'deactivate' ? 'active' : 'inactive'
-        if ((user.status ?? 'active') !== expected) throw new Error('Admin status changed. Reload and review.')
+        if ((user.status ?? 'active') !== expected) throw staleRecord('Admin status changed.')
         user.status = body.operation === 'deactivate' ? 'inactive' : 'active'
       } else throw new Error('Choose an Admin action.')
       user.version = before.version + 1

@@ -8,7 +8,13 @@ from sqlalchemy import exists, func, select
 
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import can_coach_client, client_record, session_scope, unavailable
+from app.authorization import (
+    active_cover,
+    can_coach_client,
+    profile_reader,
+    session_scope,
+    unavailable,
+)
 from app.models.training import Acknowledgement, ExerciseResult, TrainingSession
 
 
@@ -35,9 +41,9 @@ class ClientProgress(Contract):
 
 
 def read(session, principal, identity, *, include_counts=False):
-    """Full-profile authority is required; temporary cover never expands client-history access."""
-    client = client_record(session, principal, identity)
-    return for_client(session, principal, client, include_counts=include_counts)
+    """Allow progress viewing during cover without granting report sharing."""
+    profile_reader(session, principal, identity)
+    return read_authorized(session, principal, [identity], include_counts=include_counts)[identity]
 
 
 def for_client(session, principal, client, *, include_counts=False):
@@ -52,6 +58,12 @@ def read_authorized(session, principal, client_ids, *, include_counts):
     """Only the coaching-authorized IDs from the current transaction may enter here."""
     if not client_ids:
         return {}
+    from app.models.people import Client
+
+    # Profile charts do not authorize opening recordings or session details.
+    visible = session_scope(principal) | TrainingSession.client_id.in_(
+        select(Client.id).where(Client.id.in_(client_ids), active_cover(principal))
+    )
     rows = session.execute(
         select(ExerciseResult, TrainingSession)
         .join(TrainingSession, ExerciseResult.session_id == TrainingSession.id)
@@ -59,7 +71,7 @@ def read_authorized(session, principal, client_ids, *, include_counts):
             TrainingSession.client_id.in_(client_ids),
             TrainingSession.status == "completed",
             TrainingSession.training_date.is_not(None),
-            session_scope(principal),
+            visible,
             ExerciseResult.retired_at.is_(None),
             exists().where(
                 Acknowledgement.session_id == TrainingSession.id,
@@ -83,7 +95,7 @@ def read_authorized(session, principal, client_ids, *, include_counts):
             .where(
                 TrainingSession.client_id.in_(client_ids),
                 TrainingSession.status == "completed",
-                session_scope(principal),
+                visible,
             )
             .group_by(TrainingSession.client_id, TrainingSession.purchase_id)
             .limit(2000 * len(client_ids) + 1)

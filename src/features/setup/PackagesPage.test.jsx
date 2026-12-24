@@ -1,3 +1,4 @@
+import { CreationReturn } from '../../hooks/useCreationReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -10,7 +11,7 @@ import { DEFAULT_PACKAGES } from '../../data/mockPackages.js'
 import PackagesPage from './PackagesPage.jsx'
 
 afterEach(cleanup)
-const show = props => render(<ActionConfirmationProvider><EditGuardProvider><PackagesPage policy={mockPolicy} packages={DEFAULT_PACKAGES} selectedId="new" onNavigate={() => {}} {...props} /></EditGuardProvider></ActionConfirmationProvider>)
+const show = props => render(<CreationReturn value={{ reveal: (resource, result) => props.onNavigate?.(resource, result) }}><ActionConfirmationProvider><EditGuardProvider><PackagesPage policy={mockPolicy} packages={DEFAULT_PACKAGES} selectedId="new" onNavigate={() => {}} {...props} /></EditGuardProvider></ActionConfirmationProvider></CreationReturn>)
 
 it('keeps invalid count text visible and accepts a custom integer with explicitly entered validity', async () => {
   const user = userEvent.setup(), onSave = vi.fn().mockResolvedValue({ id: 'custom' })
@@ -30,8 +31,8 @@ it('keeps invalid count text visible and accepts a custom integer with explicitl
   await user.type(screen.getByLabelText('Package validity in days'), '135')
   await user.click(screen.getByRole('button', { name: 'Create Package', exact: true }))
   const dialog = screen.getByRole('dialog', { name: 'Create Package?' })
-  expect(dialog).toHaveTextContent('18 sessions · 135 days')
-  await user.click(within(dialog).getByRole('button', { name: 'Create Package', exact: true }))
+  expect(dialog).toHaveTextContent('18 sessions over 135 days')
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Create Package', exact: true }))
   expect(onSave.mock.calls[0][0].draft.total).toBe(18)
 })
 
@@ -48,15 +49,15 @@ it('requires a name, reviews the correct validity and saves only after confirmat
   expect(screen.queryByText(/270-day validity/)).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Create Package', exact: true }))
   let dialog = screen.getByRole('dialog', { name: 'Create Package?' })
-  expect(dialog).toHaveTextContent('36 sessions · 270 days')
+  expect(dialog).toHaveTextContent('36 sessions over 270 days')
   expect(onSave).not.toHaveBeenCalled()
   await user.click(within(dialog).getByRole('button', { name: 'Cancel', exact: true }))
   expect(screen.getByRole('textbox', { name: 'Package name' })).toHaveValue('New package')
   await user.click(screen.getByRole('button', { name: 'Create Package', exact: true }))
   dialog = screen.getByRole('dialog', { name: 'Create Package?' })
-  await user.click(within(dialog).getByRole('button', { name: 'Create Package', exact: true }))
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Create Package', exact: true }))
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ id: undefined, expectedVersion: undefined, draft: { name: 'New package', total: 36, validityDays: 270, status: 'active' } })
-  await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith('packages/new-package', { replace: true, preserveNotification: true }))
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledExactlyOnceWith('packages', { id: 'new-package' }))
 })
 
 it('retains values after a failed edit and retries with the same optimistic version', async () => {
@@ -68,7 +69,7 @@ it('retains values after a failed edit and retries with the same optimistic vers
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await user.click(screen.getByRole('button', { name: 'Save Package', exact: true }))
     const dialog = screen.getByRole('dialog', { name: 'Save Package?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Save Package', exact: true }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Package', exact: true }))
     if (!attempt) { expect(await screen.findByRole('alert')).toHaveTextContent('Storage full'); expect(name).toHaveValue('Changed package') }
   }
   expect(onSave).toHaveBeenCalledTimes(2)
@@ -87,13 +88,13 @@ it('retains the reviewed edit version across refresh and uses current terms for 
   await user.clear(name); await user.type(name, 'My reviewed edit')
   rerender(view([{ ...original, version: 2, name: 'Remote update', total: 24 }]))
   await user.click(screen.getByRole('button', { name: 'Save Package', exact: true }))
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save Package', exact: true }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Save Package', exact: true }))
   expect(onSave.mock.calls[0][0]).toMatchObject({ expectedVersion: 1, draft: { name: 'My reviewed edit' } })
   await screen.findByRole('alert')
   await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   rerender(view([{ ...original, version: 3, name: 'Latest terms', total: 36 }]))
   await user.click(screen.getByRole('button', { name: 'Deactivate Package', exact: true }))
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Package', exact: true }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Deactivate Package', exact: true }))
   expect(onSave.mock.calls[1][0]).toMatchObject({ expectedVersion: 3, draft: { name: 'Latest terms', total: 36, status: 'inactive' } })
 })
 
@@ -105,7 +106,7 @@ it('does not navigate to a fabricated saved package after an approval submission
   await user.type(screen.getByLabelText('Package session count'), '18')
   await user.type(screen.getByLabelText('Package validity in days'), '135')
   await user.click(screen.getByRole('button', { name: 'Create Package', exact: true }))
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create Package', exact: true }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Create Package', exact: true }))
   expect(await screen.findByRole('status')).toHaveTextContent('No changes have been applied.')
   expect(screen.queryByRole('button', { name: 'Create Package', exact: true })).not.toBeInTheDocument()
   expect(onNavigate).not.toHaveBeenCalled()
