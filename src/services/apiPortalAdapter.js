@@ -113,7 +113,28 @@ export function createApiPortalAdapter(options = {}) {
   } }
   const reads = createPortalReadState(http.generation, { authority: () => authorityRevision })
   const readSessionPage = portalSessionPage(http, reads, () => 0, () => cachedDirectory && businessClock(new Date(Date.parse(cachedDirectory.serverAt) + Date.now() - directoryReceivedAt)).date)
-  const readView = portalViews(http, reads, () => 0)
+  const readValidatedView = portalViews(http, reads, () => 0)
+  // Session commands retain their original intent during an uncertain save.
+  // Only the server's current direct booking decision may retire that intent.
+  const sessionIntents = []
+  const readView = async (query, generation, options) => {
+    try { return await readValidatedView(query, generation, options) }
+    catch (error) {
+      if (query.view === 'session' && query.subject && error.resourceDenied &&
+          http.generation() === generation && currentIdentity?.sessionGeneration === generation && currentIdentity.user.role === 'trainer') {
+        await Promise.all(sessionIntents.map(intent => intent.retire(query.subject, generation)))
+      }
+      throw error
+    }
+  }
+  const sessionHttp = { ...http,
+    trackSessionIntent: intent => sessionIntents.push(intent),
+    async verifySessionAccess(subject, generation) {
+      if (currentIdentity?.sessionGeneration === generation && currentIdentity.user.role === 'trainer' && currentIdentity.readCaching) {
+        await readView({ view: 'session', subject }, generation, { force: true })
+      }
+    },
+  }
   const readDirectory = portalDirectory(http, reads, () => 0)
   const readInbox = portalInbox(http, reads, () => 0)
   const readCatalogue = portalCatalogue(http, reads, () => 0)
@@ -211,18 +232,18 @@ export function createApiPortalAdapter(options = {}) {
   }
   const adminManagement = adminManagementCommands(http, actionSession, readSession)
   const saveTrainerRates = trainerRateCommands(http, actionSession)
-  const sessionPostponement = sessionPostponementCommands(http, actionSession)
-  const sessionPlans = sessionPlanCommands(http, actionSession)
-  const sessionMedia = sessionMediaCommands(http, actionSession, options.fetchImpl)
-  const sessionHandoffs = sessionHandoffCommands(http, actionSession)
+  const sessionPostponement = sessionPostponementCommands(sessionHttp, actionSession)
+  const sessionPlans = sessionPlanCommands(sessionHttp, actionSession)
+  const sessionMedia = sessionMediaCommands(sessionHttp, actionSession, options.fetchImpl)
+  const sessionHandoffs = sessionHandoffCommands(sessionHttp, actionSession)
   const exerciseLibrary = exerciseLibraryCommands(http, actionSession, options.fetchImpl)
   const remuneration = remunerationCommands(http, actionSession, (_receipt, generation) => reads.invalidate(generation, name => name.startsWith('remuneration/') || name.startsWith('details/remuneration/') || name.startsWith('inbox/') || name === 'summary'))
   const readPayDetail = portalPayDetail(reads, () => 0, remuneration.detail, () => cachedDirectory && businessClock(new Date(Date.parse(cachedDirectory.serverAt) + Date.now() - directoryReceivedAt)).date)
   const progressReports = progressReportCommands(http, actionSession)
-  const sessionAcknowledgements = sessionAcknowledgementCommands(http, actionSession)
-  const sessionSummaries = sessionSummaryCommands(http, actionSession)
-  const sessionOutcomes = sessionOutcomeCommands(http, actionSession)
-  const sessionChanges = sessionChangeCommands(http, actionSession)
+  const sessionAcknowledgements = sessionAcknowledgementCommands(sessionHttp, actionSession)
+  const sessionSummaries = sessionSummaryCommands(sessionHttp, actionSession)
+  const sessionOutcomes = sessionOutcomeCommands(sessionHttp, actionSession)
+  const sessionChanges = sessionChangeCommands(sessionHttp, actionSession)
   const sessionBooking = sessionBookingCommands(http, actionSession)
   const clientWeeklySchedule = clientWeeklyScheduleCommands(http, actionSession)
   const trainerDeactivation = trainerDeactivationCommands(http, actionSession)
@@ -641,6 +662,15 @@ export function createApiPortalAdapter(options = {}) {
           const clientAssignmentPending = await guarded(() => clientAssignment.reconcile(sessionGeneration))
           const packageReactivationPending = await guarded(() => packageReactivation.recover(sessionGeneration))
           const renewalRecovery = await guarded(() => clientRenewal.recover(sessionGeneration))
+          if (user.role === 'trainer' && verifiedSession.readCaching) {
+            // Recovery screens precede detail routes. Check access before
+            // exposing a saved draft or offering the original request again.
+            const subjects = new Set(sessionIntents.map(intent => intent.subject(sessionGeneration)).filter(Boolean))
+            for (const subject of subjects) {
+              try { await guarded(() => sessionHttp.verifySessionAccess(subject, sessionGeneration)) }
+              catch (error) { if (!error.resourceDenied) throw error }
+            }
+          }
           const sessionChangePending = user.role === 'trainer' ? sessionChanges.pendingInput(sessionGeneration) : null
           const availabilityRecovery = await guarded(() => trainerAvailability.recover(sessionGeneration))
           const clientReactivationPending = await guarded(() => clientReactivation.recover(sessionGeneration))

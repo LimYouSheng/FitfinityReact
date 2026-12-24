@@ -1,3 +1,4 @@
+import { canCoachBooking, canSeeBooking } from '../app/sessionCover.js'
 import { mutateSessionRecords, requireMutationActor } from './sessionMutation.js'
 import { sessionPostponement, applySessionPostponement } from '../app/sessionPostponement.js'
 import { managesOperations } from '../app/permissions.js'
@@ -37,11 +38,13 @@ function requireSigningTime(db, session) {
   if (error) throw new Error(error)
 }
 
-function requireSessionActor(db, session, actor, operationsOnly = false) {
+function requireSessionActor(db, session, actor, { operationsOnly = false, playback = false } = {}) {
   const staff = requireMutationActor(db, actor)
   if (operationsOnly && !managesOperations(staff)) throw new Error('Only the owner or Admin can edit session details.')
   if (!managesOperations(staff)) {
-    if (staff.role !== 'trainer' || staff.trainerId !== session.trainerId) throw new Error('This session is unavailable for your account.')
+    const authorized = playback ? canSeeBooking(staff, session, db.clients)
+      : canCoachBooking(staff, db.clients.find(client => client.id === session.clientId), session)
+    if (!authorized) throw new Error('This session is unavailable for your account.')
     if (!db.trainers.some(item => item.id === staff.trainerId && item.status === 'active')) throw new Error('Assigned trainer is not active.')
   }
   return { id: staff.id, name: staff.name, role: staff.role }
@@ -211,7 +214,7 @@ export const sessionService = {
   async loadVideo(sessionId, exerciseId, actor) {
     const db = mockDb.read()
     const session = requireSession(db, sessionId)
-    requireSessionActor(db, session, actor)
+    requireSessionActor(db, session, actor, { playback: true })
     const exercise = session.exercisePlan?.find(item => item.id === exerciseId)
     if (!exercise?.videoAttached) return null
     if (exerciseVideoExpired(exercise.video, new Date(), db.settings.videoRetentionDays)) {
@@ -224,7 +227,7 @@ export const sessionService = {
       throw new Error('This video has expired and is no longer available.')
     }
     const current = mockDb.read()
-    requireSessionActor(current, requireSession(current, sessionId), actor)
+    requireSessionActor(current, requireSession(current, sessionId), actor, { playback: true })
     return blob
   },
   async saveVideo(sessionId, exerciseId, file, metadata, actor) {
@@ -279,7 +282,7 @@ export const sessionService = {
     let noticeId
     const state = mutateSessionRecords(actor, 'session.updateDetails', db => {
       const session = requireEditableSession(db, sessionId)
-      const staff = requireSessionActor(db, session, actor, true)
+      const staff = requireSessionActor(db, session, actor, { operationsOnly: true })
       if (session.acknowledgement || hasSessionDebit(db.packageCreditTransactions ?? [], session.id)) throw new Error('Acknowledged or debited sessions cannot change their booking.')
       const timeError = isOpenSession(session) && sessionTimeChangeError(session, patch, businessClock(new Date(), db.settings.timeZone))
       if (timeError) throw new Error(timeError)

@@ -1,3 +1,4 @@
+import { confirmCreation } from '../tests/creation-feedback.js'
 import { expandFilters } from '../tests/expand-filters.js'
 import { readFileSync } from 'node:fs'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
@@ -11,7 +12,8 @@ async function create(page, name, media = false, filename = 'reference.png', bef
   await page.getByLabel('Exercise name', { exact: false }).fill(name)
   if (media) await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: filename, mimeType: 'image/png', buffer: png })
   beforeSave()
-  await confirm(page, 'Create Exercise')
+  await page.getByRole('button', { name: 'Create Exercise', exact: true }).click()
+  await confirmCreation(page)
   await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   return (await catalogue(page)).items.find(item => item.name === name)

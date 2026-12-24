@@ -278,6 +278,24 @@ def test_completed_cover_keeps_session_evidence_but_not_temporary_profile(
     assert api.get(f"/api/sessions/{booking_id}/client").status_code == 404
     assert api.get(f"/api/clients/{client_id}/notes").status_code == 404
 
+    # An independent relationship never turns completed cover into an editable booking.
+    from app.models.people import Client
+
+    with domain_db.transaction() as session:
+        session.get(Client, client_id).trainer_id = graph["trainer_id"]
+    assert api.get(f"/api/sessions/{booking_id}/summary-review").status_code == 404
+    selection = {
+        "kind": "session",
+        "targetId": str(booking_id),
+        "purchaseId": data["purchase"]["id"],
+    }
+    assert (
+        api.post(
+            "/api/report-sharing/review", headers={"Idempotency-Key": str(uuid4())}, json=selection
+        ).status_code
+        == 404
+    )
+
 
 @pytest.mark.parametrize("expired", [False, True])
 def test_video_presence_respects_expiry_without_exposing_storage_or_mutating_media(

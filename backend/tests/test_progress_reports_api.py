@@ -81,6 +81,31 @@ def test_trainer_records_only_visible_clients_and_cannot_read_manager_history(
     assert save(api, {**graph, "client_id": uuid4()}).status_code == 404
     assert save(api, graph, purchaseId=str(uuid4())).status_code == 404
 
+    # This Trainer already leads one package and covers another for the same client.
+    from app.models.people import Client
+    from app.persistence import add_purchase
+    from tests.domain_fixtures import purchase_parts
+    from tests.test_directory_api import covered_session
+
+    _, _, other = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        client = session.get(Client, graph["client_id"])
+        purchase, slots, preferences, bookings = purchase_parts({**graph, "trainer_id": other})
+        add_purchase(
+            session, purchase, slots, preferences, bookings, expected_client_version=client.version
+        )
+        session.flush()
+        bookings[0].trainer_id = graph["trainer_id"]
+        foreign = str(purchase.id)
+    assert save(api, graph, purchaseId=foreign).status_code == 404
+    selection = {"kind": "progress", "targetId": str(graph["client_id"]), "purchaseId": foreign}
+    assert (
+        api.post(
+            "/api/report-sharing/review", headers={"Idempotency-Key": str(uuid4())}, json=selection
+        ).status_code
+        == 404
+    )
+
 
 @pytest.mark.parametrize("duplicate", [True, False])
 def test_independent_audit_writes_retain_one_effect_per_identity(

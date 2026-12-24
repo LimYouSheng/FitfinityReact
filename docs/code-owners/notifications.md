@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 24 December 2026, 12:39 SGT*
+*Last updated · 24 December 2026, 13:09 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -546,6 +546,8 @@ Use the [event matrix](#approved-message-policy) for current actions. Historical
 ### Direct booking transfer
 
 A [Trainer change](../../backend/app/api/session_changes.py) and a management [booking save](../../backend/app/api/session_booking_save.py) use the same delivery rules. Each reader receives one message. The Owner and eligible Admins can see both changes when the Trainer and time change together. The incoming Trainer sees only their assignment details. When A owns the package and hands a session to B, A keeps a linked reassignment record. When B hands it to C, A gets one linked update and watches the same booking read-only. B receives only the old slot and removal notice. C gets their own assignment. When the booking returns to A, the incoming copy takes precedence. Suppress duplicate copies and pushes to the actor.
+
+When opening a previous change, use the Trainers recorded for that change and check access again. For example, after B passes the booking to C, the earlier A-to-B message can still point to the booking for an authorised reader. It must not add C’s profile to that earlier message.
 
 Use the existing `assigned` switch for incoming and package Trainer alerts and `removed` for private removal. For completion, Late / No-show or correction, alert a distinct package Trainer through the corresponding attendance switch. Verify current authority again before sending, including delayed alerts. Old assignment and time updates disappear for a departed cover who has no other authority. [Profile access](../business-rules.md#br-015) and session links are independently checked on open.
 

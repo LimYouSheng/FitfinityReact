@@ -168,8 +168,17 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         if (error.code === 'forbidden' && error.status === 403) {
           error.resourceDenied = true
           for (const candidate of entries.keys()) if (readDomain(candidate) === readDomain(name)) { entries.delete(candidate); notify(candidate, { denied: error, domain: true }) }
-        } else if (error.resourceDenied) {
+        } else if (error.resourceDenied || (error.status === 404 && readChildSubject(name)?.startsWith('clients/'))) {
           const subject = readSubject(name)
+          // A denied form or progress read can arrive before a handoff wake.
+          // Recheck only its temporary parent. A missing child alone does not
+          // prove the Trainer lost access to the whole profile.
+          const parent = readChildSubject(name)
+          if (parent) for (const [candidate, profile] of entries) {
+            if (profile.value?.scope?.temporaryCover && readSubject(candidate) === parent) {
+              notify(candidate, { invalidated: true, recheckAuthority: true })
+            }
+          }
           for (const candidate of entries.keys()) if (candidate === name || (subject && (readSubject(candidate) === subject || readChildSubject(candidate) === subject))) { entries.delete(candidate); notify(candidate, { denied: error }) }
           if (subject) for (const [candidate, membership] of entries) if (readMembership(candidate) === readDomain(name)) {
             const withhold = membershipContains(candidate, membership.value, subject)

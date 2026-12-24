@@ -2,8 +2,8 @@ import { expect, it, vi } from 'vitest'
 import { sessionSummaryCommands } from './apiSessionSummaries.js'
 import { ApiError } from './apiClient.js'
 import { createConfiguredPortalServices } from './defaultPortalServices.js'
-import { jsonResponse, sessionInfo } from '../test/api.js'
-import { directoryId as id } from '../test/directory.js'
+import { authPolicy, failure, jsonResponse, sessionInfo } from '../test/api.js'
+import { directoryId as id, portalContextData } from '../test/directory.js'
 
 const reviewed = () => ({ sessionId: id(1), version: 2, expected: 'a'.repeat(64), summary: 'Before' })
 const input = () => ({ sessionId: id(1), reviewed: reviewed(), summary: ' Reviewed summary ' })
@@ -39,4 +39,30 @@ it('rejects stale reviews, blank text and changed response identity or text', as
   result = { ...saved(), summary: 'Unexpected' }
   const other = sessionSummaryCommands({ post: async () => result }, actor)
   await expect(other.save(input(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})
+
+it.each(['open detail', 'recovery screen', 'missing receipt'])('retires only the revoked Trainer draft on %s without replaying the original save', async trigger => {
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'trainer', trainerId: id(9) } }
+  const fetchImpl = vi.fn(async (raw, options) => {
+    const url = new URL(raw)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/me') return jsonResponse(identity)
+    if (url.pathname === '/api/portal/context') return jsonResponse(portalContextData(identity))
+    if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.pathname === '/api/portal/view' || url.pathname.startsWith('/api/session-summaries/')) return failure('not_found', 404)
+    if (options.method === 'POST') throw new Error('Lost response')
+    if (url.pathname.endsWith('/summary-review')) return jsonResponse({ ...reviewed(), sessionId: id(2) })
+    throw new Error('Unexpected request ' + url.pathname)
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl })
+  await services.load({ resources: [] })
+  await expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  const read = subject => services.readPortalView({ view: 'session', subject })
+  await expect(read(id(2))).rejects.toMatchObject({ status: 404 })
+  await expect(services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  if (trigger === 'open detail') await expect(read(id(1))).rejects.toMatchObject({ status: 404 })
+  else if (trigger === 'missing receipt') await expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ status: 404 })
+  else expect((await services.load({ resources: [] })).sessionSummaryPending).toBeNull()
+  expect((await services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).uncertain).toBe(false)
+  expect(fetchImpl.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })

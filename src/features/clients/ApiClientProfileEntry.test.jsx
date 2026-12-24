@@ -136,7 +136,7 @@ it('refreshes a clean profile review once, stops on changed authority and never 
   expect(review).toHaveBeenCalledTimes(6)
 })
 
-it('withholds a temporary profile on Back and closes it even on a quiet assignment wake', async () => {
+it.each(['quiet assignment wake', 'denied health read'])('withholds a temporary profile on Back and closes it after a %s', async trigger => {
   const source = { ...directoryData(), packages: [], clientAssessmentWorkflows: true }
   const client = source.clients[0], subject = client.id
   const own = source.trainers[0]
@@ -152,6 +152,7 @@ it('withholds a temporary profile on Back and closes it even on a quiet assignme
     if (url.pathname === '/me') return jsonResponse(identity)
     if (url.pathname === '/api/portal/context') return jsonResponse(portalContextData(identity, source))
     if (url.pathname === '/api/portal/directory') return directory()
+    if (url.pathname === `/api/clients/${subject}/assessment-records`) return failure('not_found', 404)
     if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
     if (url.pathname === '/api/portal/alerts') return jsonResponse({ live: true, cursor: 'after', messages: [], publicKey: null, bindings: [] })
     throw new Error('Unexpected request ' + url.pathname)
@@ -160,7 +161,7 @@ it('withholds a temporary profile on Back and closes it even on a quiet assignme
   const snapshot = await services.load({ resources: [], path: 'clients/' + subject })
   expect(snapshot.capabilities.clientAssessmentWorkflows).toBe(true)
   expect(snapshot.capabilities.clientCreation).toBeFalsy()
-  await services.readDirectoryPage({ resource: 'clients', subject })
+  const ready = await services.readDirectoryPage({ resource: 'clients', subject })
   const navigate = vi.fn()
   const page = () => render(<PortalData value={{ snapshot, services, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiClientProfileEntry subject={subject} parts={['clients', subject]} navigate={navigate} openSession={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
   const previous = page()
@@ -169,7 +170,11 @@ it('withholds a temporary profile on Back and closes it even on a quiet assignme
   expect(directory).toHaveBeenCalledTimes(2)
   await act(async () => back.resolve(jsonResponse({ ...profile, value: null, unchanged: true })))
   expect(screen.getByRole('heading', { name: client.name })).toBeVisible()
-  await act(async () => { await services.readMessageAlerts({ cursor: 'before', recheckAssignments: true }) })
+  await act(async () => {
+    if (trigger === 'denied health read') {
+      await expect(services.readClientAssessments(ready.items[0])).rejects.toMatchObject({ status: 404 })
+    } else await services.readMessageAlerts({ cursor: 'before', recheckAssignments: true })
+  })
   expect(screen.getByText('This client is unavailable for your account.')).toBeVisible()
   expect(screen.queryByText(client.name)).not.toBeInTheDocument()
   expect(directory).toHaveBeenCalledTimes(3)

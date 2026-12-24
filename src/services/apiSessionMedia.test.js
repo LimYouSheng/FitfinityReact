@@ -133,3 +133,28 @@ it('exports only the reviewed recording after verifying bytes and checking scope
   expect(exported.expiresAt).toBe(media.expiresAt)
   expect(http.get.mock.lastCall[0]).toContain('/check?version=2&assetId=' + media.id)
 })
+
+it('stops a pending recording recovery before upload or commit if this same cover loses access', async () => {
+  const receipt = Promise.withResolvers()
+  let tracker
+  const http = {
+    generation: () => 0,
+    trackSessionIntent: intent => { tracker = intent },
+    post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost response')),
+    get: vi.fn().mockReturnValueOnce(receipt.promise),
+  }
+  const upload = vi.fn()
+  const media = sessionMediaCommands(http, actor, upload)
+  await expect(media.save(input(), 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  tracker.retire(id(9), 0)
+  tracker.retire(id(1), 1)
+  expect(tracker.subject(0)).toBe(id(1))
+  const resume = media.resume(target(), 0)
+  await vi.waitFor(() => expect(http.get).toHaveBeenCalledOnce())
+  tracker.retire(id(1), 0)
+  receipt.reject(new ApiError('not_found', 'Unavailable', 404))
+  await expect(resume).rejects.toMatchObject({ status: 404 })
+  expect(upload).not.toHaveBeenCalled()
+  expect(http.post).toHaveBeenCalledOnce()
+  expect(await media.recover(target(), 0)).toBeNull()
+})

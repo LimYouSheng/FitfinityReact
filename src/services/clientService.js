@@ -344,7 +344,7 @@ export const clientService = {
       db.progressReportEvents ??= []
       const existing = db.progressReportEvents.find(event => event.id === actionId)
       const reportPackageId = packageId === undefined ? (existing ? existing.packageId ?? null : client.package.id) : packageId
-      if (reportPackageId !== null && !clientPackages(client).some(item => item.id === reportPackageId)) throw new Error('Report package not found.')
+      if (reportPackageId !== null && !clientPackages(client).some(item => item.id === reportPackageId && (managesOperations(staff) || item.trainerId === staff.trainerId))) throw new Error('Report package not found.')
       if (existing) {
         if (existing.clientId !== id || existing.kind !== kind || (existing.packageId ?? null) !== (reportPackageId ?? null) || existing.by.id !== staff.id) throw new Error('This report action ID has already been used.')
         return

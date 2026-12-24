@@ -13565,6 +13565,43 @@
         "title": "SessionTrainerLabel",
         "type": "object"
       },
+      "SessionTransferConfirmation": {
+        "additionalProperties": false,
+        "description": "Confirm the actor's own completed handoff without returning the booking.",
+        "properties": {
+          "kind": {
+            "const": "trainer",
+            "title": "Kind",
+            "type": "string"
+          },
+          "messageId": {
+            "format": "uuid",
+            "title": "Messageid",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "applied",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "requestId": {
+            "title": "Requestid",
+            "type": "null"
+          },
+          "session": {
+            "$ref": "#/components/schemas/TransferredSession"
+          }
+        },
+        "required": [
+          "kind",
+          "outcome",
+          "session",
+          "requestId",
+          "messageId"
+        ],
+        "title": "SessionTransferConfirmation",
+        "type": "object"
+      },
       "ShareReport": {
         "additionalProperties": false,
         "properties": {
@@ -14547,6 +14584,26 @@
           "status"
         ],
         "title": "TrainerSummary",
+        "type": "object"
+      },
+      "TransferredSession": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "TransferredSession",
         "type": "object"
       },
       "UndoPackageDeletion": {
@@ -74954,7 +75011,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionChangeState"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionChangeState"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SessionTransferConfirmation"
+                    }
+                  ],
+                  "title": "Response Reconciletrainersessionchange"
                 }
               }
             },
@@ -93109,7 +93174,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionChangeState"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionChangeState"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SessionTransferConfirmation"
+                    }
+                  ],
+                  "title": "Response Requestsessiontrainerchange"
                 }
               }
             },

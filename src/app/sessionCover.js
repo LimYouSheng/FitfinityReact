@@ -5,6 +5,13 @@ export function isCoveredSession(client, session) {
   return Boolean(main && session.trainerId && main !== session.trainerId)
 }
 
+// After completion, only the Trainer who both owns this purchase and
+// conducted this specific session may correct the session as a Trainer.
+export function canCoachBooking(user, client, session) {
+  return user?.role === 'trainer' && Boolean(user.trainerId) && session?.trainerId === user.trainerId &&
+    (!['completed', 'cancelled'].includes(session.status) || packageForRecord(client, session)?.trainerId === user.trainerId)
+}
+
 export function isTemporaryCover(user, client, sessions = []) {
   if (user?.role !== 'trainer' || !user.trainerId || !client || client.status === 'inactive') return false
   if (client.temporaryCover === true) return true

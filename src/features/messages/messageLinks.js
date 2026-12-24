@@ -28,7 +28,8 @@ export function relatedMessageLinks(
 
   for (const session of visibleSessions) {
     clientIds.add(session.clientId)
-    trainerIds.add(session.trainerId)
+    // Keep historical recipients stable even when the booking changes hands.
+    if (!trainerIds.size && message.kind !== 'session_transfer') trainerIds.add(session.trainerId)
   }
 
   const links = visibleSessions.map(session => {

@@ -18,6 +18,7 @@ from app.api.request_cancellation import DECISION_LOCK as PLAN_LOCK
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import remember_locked
 from app.api.session_read_schemas import SessionPlanRead
+from app.api.session_receipts import session_receipt
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, session_scope, unavailable
@@ -178,11 +179,7 @@ def review(session, principal, identity, *, include_catalogue=False):
 
 def receipt(session, principal, key):
     transaction_lock(session, PLAN_LOCK)
-    return session.scalar(
-        select(SessionPlanReceipt).where(
-            SessionPlanReceipt.actor_id == principal.user_id, SessionPlanReceipt.request_key == key
-        )
-    )
+    return session_receipt(session, principal, key, SessionPlanReceipt)
 
 
 @supervised_recovery("session.plan", "session.copy_plan")

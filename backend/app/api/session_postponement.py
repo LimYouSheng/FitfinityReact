@@ -16,6 +16,7 @@ from app.api.schemas import Contract
 from app.api.session_booking_review import BookingPosition, inspect, position
 from app.api.session_booking_save import renumber_bookings
 from app.api.session_mutation_journal import journal, remember_locked
+from app.api.session_receipts import session_receipt
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
@@ -99,12 +100,7 @@ def review(session, principal, identity):
 
 def receipt(session, principal, key):
     transaction_lock(session, 714602053)
-    return session.scalar(
-        select(SessionPostponementReceipt).where(
-            SessionPostponementReceipt.actor_id == principal.user_id,
-            SessionPostponementReceipt.request_key == key,
-        )
-    )
+    return session_receipt(session, principal, key, SessionPostponementReceipt)
 
 
 @supervised_recovery("session.postpone")

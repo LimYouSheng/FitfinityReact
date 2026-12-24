@@ -1358,7 +1358,7 @@ def request_session_time_change(
 
 @router.post(
     "/sessions/{session_id}/trainer-change",
-    response_model=session_changes.SessionChangeState,
+    response_model=session_changes.SessionChangeState | session_changes.SessionTransferConfirmation,
     operation_id="requestSessionTrainerChange",
 )
 def request_session_trainer_change(
@@ -1376,7 +1376,7 @@ def request_session_trainer_change(
 
 @router.get(
     "/session-changes/{request_key}",
-    response_model=session_changes.SessionChangeState,
+    response_model=session_changes.SessionChangeState | session_changes.SessionTransferConfirmation,
     operation_id="reconcileTrainerSessionChange",
 )
 def reconcile_trainer_session_change(request_key: UUID, request: Request):

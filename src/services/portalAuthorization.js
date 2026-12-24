@@ -1,3 +1,4 @@
+import { canSeeBooking } from '../app/sessionCover.js'
 import { adminAllows, canReadForms, canExchangeForms, canViewRemuneration, canManageRemuneration, managesOperations, canEditTrainerRates, canManageTrainerGrants, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { clientAssignedToTrainer, clientPackages } from '../app/clientPackages.js'
@@ -11,8 +12,9 @@ const assignedTrainer = (input, actor) => {
 const assignedClient = (input, actor, db) => {
   if (!managesOperations(actor) && !db.clients.some(item => item.id === input.id && item.trainerId === actor.trainerId)) deny('This client is unavailable for your account.')
 }
-const session = (input, actor, db) => {
+const session = (input, actor, db, operation) => {
   const current = db.sessions.find(item => item.id === input.sessionId)
+  if (current && operation === 'loadVideo' && canSeeBooking(actor, current, db.clients)) return
   if (!current || (!managesOperations(actor) && current.trainerId !== actor.trainerId)) deny('This session is unavailable for your account.')
 }
 const rates = (draft, actor) => {
@@ -90,5 +92,5 @@ export function authorizePortalRequest({ input, definition, service, operation }
     if (!current || !adminAllows(current, area) || (area === 'clientCreation' && input.draft?.includePackage && !adminAllows(current, 'clientPackages'))) deny('This action is disabled in your Admin permissions.')
   }
   if (!Object.hasOwn(policies, definition.access)) deny('This action has no access policy.')
-  policies[definition.access](input, actor, db)
+  policies[definition.access](input, actor, db, operation)
 }

@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 24 December 2026, 12:39 SGT*
+*Documentation review · 24 December 2026, 13:09 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -189,6 +189,8 @@ Check [cover permissions](../business-rules.md#br-015) with three separate Train
 3. Keep B’s profile open on another device. Have B hand the booking to C. B loses temporary access and cannot reopen it using Back or an old message. A gets one linked reassignment update. C receives the assignment. Repeat with another live cover booking for B. That separate grant must survive.
 4. On eligible test bookings check completion, Late / No-show and correction against the [recipient matrix](../code-owners/notifications.md#direct-booking-transfer). Verify the package Trainer’s read-only view, private lock screens, and no duplicate self-alert. Check the covering Trainer’s temporary profile closes when the last grant ends.
 5. For each creation available to your role, cancel confirmation once. Confirm again and double-tap. Only the disabled Confirm button shows a spinner. The background stays still and the dialog closes directly to a banner and one outlined row on its sorted page. Include a record on page two. Record any intermediate screen as a failure.
+6. Assign B a different package for the same client. B can share progress for their own eligible package. Confirm B cannot share the other package’s progress or edit its finished cover session. A can play its saved recording.
+7. Interrupt B’s connection after submitting a handoff to C. On return, check that recovery cannot reopen the old booking, expose another Trainer’s details or repeat the transfer. Leave a separate booking in progress and verify its draft survives. Reopen the earlier A-to-B message as the Owner and check it has no new link to C.
 
 ### Appearance and message controls
 

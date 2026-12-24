@@ -246,11 +246,16 @@ it('paginates past packages separately for both roles, excludes queued purchases
   }
   expect(screen.queryByLabelText('Session History summary')).not.toBeInTheDocument()
   cleanup()
-  render(<PackageProgress client={amanda} sessions={history} user={owner} packageId={amanda.package.id} />)
+  const progress = { client: amanda, sessions: history, packageId: amanda.package.id }
+  const chart = render(<PackageProgress {...progress} user={owner} />)
   expect(screen.queryByLabelText('Package progress summary')).not.toBeInTheDocument()
   const rows = document.querySelectorAll('.strength-progress-row')
   expect(rows).toHaveLength(6)
   for (const row of rows) expect(row.children[3]).toHaveTextContent(/^3$/)
+  expect(screen.getByRole('button', { name: 'Share Progress Report PDF' })).toBeInTheDocument()
+  chart.rerender(<PackageProgress {...progress} user={{ role: 'trainer', trainerId: 'cover' }} />)
+  expect(screen.queryByRole('button', { name: 'Share Progress Report PDF' })).not.toBeInTheDocument()
+  expect(document.querySelectorAll('.strength-progress-row')).toHaveLength(6)
   cleanup()
 
   const source = { ...seed.clients[0], packageHistory: Array.from({ length: 11 }, (_, index) => ({

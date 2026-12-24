@@ -239,6 +239,21 @@ def can_coach_client(session: Session, principal: Principal, identity: UUID):
     )
 
 
+def report_purchase(session, principal, client_id, purchase_id):
+    """A profile read or a separate purchase cannot confer progress sharing rights."""
+    purchase = session.scalar(
+        select(PackagePurchase)
+        .where(PackagePurchase.id == purchase_id, PackagePurchase.client_id == client_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    if purchase is None or (
+        not principal.manages_operations and purchase.trainer_id != principal.trainer_id
+    ):
+        raise unavailable()
+    return purchase
+
+
 def client_record(session: Session, principal: Principal, identity: UUID, *, write=False):
     record = session.scalar(
         select(Client)
@@ -320,14 +335,14 @@ def limited_session_client(principal, record, client, purchase):
     )
 
 
-def session_write_actor(principal, record, client, *, allow_final_notes=False):
+def session_write_actor(principal, record, purchase, *, allow_final_notes=False):
     """Retain historical evidence without granting terminal cover coaching edits."""
     return principal.manages_operations or (
         record.trainer_id == principal.trainer_id
         and (
             not allow_final_notes
             or record.status not in {"completed", "cancelled"}
-            or client.trainer_id == principal.trainer_id
+            or purchase.trainer_id == principal.trainer_id
         )
     )
 
@@ -379,7 +394,9 @@ def session_aggregate(
     if record is None:
         raise unavailable()
     if write:
-        if not session_write_actor(principal, record, client, allow_final_notes=allow_final_notes):
+        if not session_write_actor(
+            principal, record, purchase, allow_final_notes=allow_final_notes
+        ):
             raise unavailable()
         if not session_write_state(record, client, purchase, allow_final_notes=allow_final_notes):
             raise conflict()

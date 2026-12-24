@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 24 December 2026, 12:39 SGT*
+*Last updated · 24 December 2026, 13:14 SGT*
+
+## Creation and cover recheck
+
+*24 December 2026*
+
+A connected Add Package check reproduced a successful purchase followed by an unavailable-list warning. Refreshing the portal alone left the open client profile unchanged. [The route](../src/features/clients/ClientProfileRoute.jsx) now reads the profile and publishes the purchase ID before the new access scope replaces the editor. The [browser check](../tests-api/records.spec.js) samples every frame from Confirm to the outlined purchase.
+
+A separate package for the same client previously allowed some actions on a covered booking. Corrections and progress sharing now check the selected purchase. [Session receipts](../backend/app/api/session_receipts.py) check current access. A former cover can confirm their own transfer without recovering the booking. Earlier Messages preserve the original participants when a later transfer changes the current Trainer.
+
+The connected browser checks also caught two older assertions for the conflict alert. The Trainer keeps their unsaved values when a competing save changes the same time. Cancel shows the Owner’s new time without reloading the app. Neither competing edit sent a write. Another test confirmed that reassignment closes an open plan editor and keeps only authorised history.
+
+Local verification covered 269 frontend cases, 138 backend cases, 18 connected desktop Chromium scenarios and six simulated renewal scenarios. The connected tests checked all seven creation flows frame by frame. The local browser database exceeded the worker setup deadline on a cold start. Initialising the isolated test database before the rerun left every test deadline and assertion in place. GitHub CI and physical device acceptance remain separate.
 
 ## Creation, correspondence and recovery
 

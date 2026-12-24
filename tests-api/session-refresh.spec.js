@@ -100,7 +100,7 @@ test('competing booking refresh preserves reviewed draft and stale rejection, th
     if (request.method() === 'POST' && request.url().endsWith(`/api/sessions/${id}/booking`)) writes.push(request)
   })
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('This session changed.')
+  await expect(page.getByRole('alert')).toHaveText('This part of the session changed. Cancel your edit to see the latest details.')
   expect(writes).toHaveLength(0)
   await expect(page.getByLabel('Session start time', { exact: true })).toHaveValue('14:00')
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()

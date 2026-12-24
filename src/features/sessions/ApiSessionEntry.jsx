@@ -1,3 +1,4 @@
+import { packageForRecord } from '../../app/purchaseLookup.js'
 import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
@@ -10,6 +11,14 @@ import UnavailablePage from '../placeholders/UnavailablePage.jsx'
 import SessionDetailsLoading from './SessionDetailsLoading.jsx'
 import ApiSessionDetailsRoute from './ApiSessionDetailsRoute.jsx'
 
+// A former cover can lose the entire booking between visits. Never paint a
+// retained open cover on Back until the conditional read verifies assignment.
+function coverRead(retained, trainerId) {
+  const { session, client } = retained?.value?.data ?? {}
+  return trainerId && session?.trainerId === trainerId && !['completed', 'cancelled'].includes(session.status) &&
+    packageForRecord(client, session)?.trainerId !== trainerId
+}
+
 /** A direct authorized detail never depends on inclusion in a cached calendar window. */
 export default function ApiSessionEntry({ id, ...actions }) {
   useReadRetention([portalViewKey({ view: 'session', subject: id })])
@@ -17,7 +26,9 @@ export default function ApiSessionEntry({ id, ...actions }) {
   const { activeEdit } = useEditGuard()
   const { sessionGeneration, serverAt } = snapshot
   const key = portalViewKey({ view: 'session', subject: id })
-  const retained = services.peekRead?.({ key })
+  const trainerId = snapshot.user.role === 'trainer' ? snapshot.user.trainerId : null
+  const cached = services.peekRead?.({ key })
+  const retained = coverRead(cached, trainerId) ? null : cached
   const [state, setState] = useState(() => retained ? { id, sessionGeneration, result: retained.value } : null)
   const mounted = useRef(false)
   const request = useRef(0)
@@ -25,14 +36,21 @@ export default function ApiSessionEntry({ id, ...actions }) {
   const readDetail = useCallback(async (revalidate = false) => {
     const ticket = ++request.current
     try {
-      const result = await services.readPortalView({ view: 'session', subject: id, ...(revalidate && { revalidate: true }) })
+      const read = force => services.readPortalView({ view: 'session', subject: id, ...(force && { revalidate: true }) })
+      const force = revalidate || (trainerId && coverRead(services.peekRead?.({ key }), trainerId))
+      const result = await read(force).catch(error => {
+        // An unrelated invalidation can retire this request while an edit
+        // defers the portal refresh. Retry only the still-current read once.
+        if (error.code !== 'READ_SUPERSEDED' || !mounted.current || ticket !== request.current) throw error
+        return read(true)
+      })
       if (mounted.current && ticket === request.current) setState({ id, sessionGeneration, result })
       return result.data
     } catch (error) {
-      if (mounted.current && ticket === request.current && error.code !== 'READ_SUPERSEDED') setState(previous => ({ id, sessionGeneration, error, result: error.resourceDenied || [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) ? null : previous?.id === id && previous.sessionGeneration === sessionGeneration ? previous.result : null }))
+      if (mounted.current && ticket === request.current) setState(previous => ({ id, sessionGeneration, error, result: error.resourceDenied || [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) ? null : previous?.id === id && previous.sessionGeneration === sessionGeneration ? previous.result : null }))
       throw error
     }
-  }, [id, sessionGeneration, services])
+  }, [id, key, sessionGeneration, services, trainerId])
   useEffect(() => { void readDetail().catch(() => {}) }, [readDetail, serverAt])
   // Assignment changes must reach this screen even while the surrounding
   // portal defers a passive refresh to preserve edits. The authority key

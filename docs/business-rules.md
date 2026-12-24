@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 24 December 2026, 12:39 SGT*
+*Documentation review · 24 December 2026, 13:09 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -112,6 +112,10 @@ On a stale review, fetch the current authorised record and retry the read once. 
 | Trainer who conducted a finished session | Keeps the session as read-only history. | Completed, Late / No-show and cancelled bookings grant no temporary access. |
 
 Temporary access requires an active client and package and a scheduled or planned booking. It includes saved forms, notes and progress. It cannot authorise profile changes, form transfers, report sharing or edits to another booking. Independent grants still apply. Recheck permissions on open, refresh, Back and write. Retire revoked details and return to Sessions without a reload prompt. Preserve unrelated drafts.
+
+Check the Trainer on the **specific purchase**. A Trainer who owns another package for the same client cannot use it to share this package’s progress or correct a completed cover session. The package Trainer may review the covered session and its saved video. Only a Trainer who both conducted the session and owns that purchase may correct the finished notes, outcomes or summary. Owner and Admin rules still apply.
+
+Recovery checks the reader’s current access before returning saved booking details. After B hands the booking to C, B can confirm that their own transfer succeeded using the original request key. That confirmation omits the booking details, client and replacement Trainer. A missing receipt alone does not prove that access ended. When the server confirms loss of access, retire that booking’s pending work and stop further uploads. Never repeat a save automatically.
 
 The same purple person with a curved arrow marks cover for both Trainers. Align it to the bottom of the name in Sessions, Calendar, Session Overview and the temporary profile. In the client’s session rows it follows the covering Trainer’s name. Use [permission help](../src/components/AnchoredHelp.jsx) on hover, tap or keyboard activation. Dismissing the explanation leaves the current screen open. Other row taps retain their navigation. See [who receives each change](code-owners/notifications.md#direct-booking-transfer).
 

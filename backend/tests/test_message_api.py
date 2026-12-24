@@ -28,6 +28,7 @@ from app.persistence import add_purchase
 from tests.domain_fixtures import purchase_parts
 from tests.test_admin_api import create_admin, login_admin
 from tests.test_admin_api import invitations as invitations
+from tests.test_directory_api import covered_session
 from tests.test_evidence_schema import approved
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
@@ -37,7 +38,7 @@ pytestmark = pytest.mark.database
 
 def notice(session, graph, recipients=None, **fields):
     row = Message(
-        kind="saved_edit",
+        kind=fields.pop("kind", "saved_edit"),
         title="Saved notice",
         body="Stored message body",
         actor_id=graph["owner_id"],
@@ -513,7 +514,16 @@ def test_home_preview_prioritizes_unread_and_bounds_real_database_work(api, doma
 def test_direct_notice_links_use_current_authority_without_calendar_membership(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito, open_session
 ):
+    client_id, booking_id, earlier_id = covered_session(domain_db, graph)
     with domain_db.transaction() as session:
+        transfer = notice(
+            session,
+            graph,
+            kind="session_transfer",
+            session_id=booking_id,
+            client_id=client_id,
+            trainer_id=earlier_id,
+        )
         if open_session:
             booking = session.get(TrainingSession, graph["session_id"])
             booking.schedule_state = "open"
@@ -523,6 +533,13 @@ def test_direct_notice_links_use_current_authority_without_calendar_membership(
         identity = notice(
             session, graph, [graph["owner_id"], graph["user_id"]], session_id=graph["session_id"]
         )
+    original = api.get("/api/portal/inbox", params={"subject": transfer})
+    assert original.status_code == 200, original.text
+    assert [link["id"] for link in original.json()["context"]["links"]] == [
+        str(booking_id),
+        str(client_id),
+        str(earlier_id),
+    ]
     owner = api.get("/api/portal/inbox", params={"subject": identity})
     assert owner.status_code == 200, owner.text
     if open_session:

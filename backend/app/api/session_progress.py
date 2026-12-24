@@ -47,23 +47,27 @@ def read(session, principal, identity, *, include_counts=False):
 
 
 def for_client(session, principal, client, *, include_counts=False):
-    """The caller already locked the client in scope. Cover rights alone cannot read progress."""
+    """The caller already locked the client in scope. Cover rights alone cannot share progress."""
     identity = client.id
     if not can_coach_client(session, principal, client.id):
         raise unavailable()
-    return read_authorized(session, principal, [identity], include_counts=include_counts)[identity]
+    return read_authorized(
+        session, principal, [identity], include_counts=include_counts, profile=False
+    )[identity]
 
 
-def read_authorized(session, principal, client_ids, *, include_counts):
-    """Only the coaching-authorized IDs from the current transaction may enter here."""
+def read_authorized(session, principal, client_ids, *, include_counts, profile=True):
+    """Only profile views can include additional progress visible during cover."""
     if not client_ids:
         return {}
     from app.models.people import Client
 
     # Profile charts do not authorize opening recordings or session details.
-    visible = session_scope(principal) | TrainingSession.client_id.in_(
-        select(Client.id).where(Client.id.in_(client_ids), active_cover(principal))
-    )
+    visible = session_scope(principal)
+    if profile and not principal.manages_operations:
+        visible = visible | TrainingSession.client_id.in_(
+            select(Client.id).where(Client.id.in_(client_ids), active_cover(principal))
+        )
     rows = session.execute(
         select(ExerciseResult, TrainingSession)
         .join(TrainingSession, ExerciseResult.session_id == TrainingSession.id)

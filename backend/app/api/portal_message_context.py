@@ -65,7 +65,9 @@ def context(session, principal, notice):
                 )
             )
             client_ids.add(row.client_id)
-            trainer_ids.add(row.trainer_id)
+            # Keep historical recipients stable even when the booking changes hands.
+            if not trainer_ids and notice.kind != "session_transfer":
+                trainer_ids.add(row.trainer_id)
     if notice.kind != "session":
         for client in session.scalars(
             select(Client)

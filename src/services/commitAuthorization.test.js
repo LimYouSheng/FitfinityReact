@@ -74,13 +74,28 @@ it('rolls back a newly stored video if access was removed during upload, preserv
   await expect(pending).rejects.toThrow('unavailable'); unchanged(before)
   expect(remove).toHaveBeenCalledExactlyOnceWith('s1', 'video', 'new-blob')
 })
-it('does not return private session media if the trainer loses access while loading it', async () => {
+it('does not return private session media if a cover passes the booking on while loading it', async () => {
+  mockDb.mutate(db => { db.clients.find(c => c.id === 'c1').package.trainerId = 't3' })
   attachVideo(); const wait = deferred(), entered = deferred()
   vi.spyOn(videoStore, 'loadExerciseVideoBlob').mockImplementation(() => { entered.release(); return wait.promise })
   const pending = api.sessionService.loadVideo({ sessionId: 's1', exerciseId: 'video' }); await entered.promise
   mockDb.mutate(db => { db.sessions.find(s => s.id === 's1').trainerId = 't2' })
   wait.release(new Blob(['video']))
   await expect(pending).rejects.toThrow('unavailable')
+})
+it('keeps recording playback for the package Trainer and terminal cover but denies both coaching changes', async () => {
+  attachVideo()
+  const blob = new Blob(['video'], { type: 'video/webm' })
+  vi.spyOn(videoStore, 'loadExerciseVideoBlob').mockResolvedValue(blob)
+  mockDb.mutate(db => { Object.assign(db.sessions.find(s => s.id === 's1'), { trainerId: 't3', status: 'completed' }) })
+  const before = mockDb.read()
+  for (const id of ['u-marcus', 'u-daniel']) {
+    login(id)
+    expect(await api.sessionService.loadVideo({ sessionId: 's1', exerciseId: 'video' })).toBe(blob)
+    await expect(api.sessionService.saveOutcome({ sessionId: 's1', outcome: { trainerComments: 'Blocked' } })).rejects.toThrow('unavailable')
+    await expect(api.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Blocked' })).rejects.toThrow('unavailable')
+  }
+  unchanged(before)
 })
 it('returns playable Blobs to Admin for both media services while keeping trainer pay fields hidden', async () => {
   attachVideo()

@@ -76,3 +76,23 @@ it('does not publish a pending proposal as committed domain data', async () => {
   expect(committed).not.toHaveBeenCalled()
   expect(command.pendingInput(1)).toEqual({ value: 'proposed' })
 })
+
+it('looks up an outgoing Trainer’s own handoff receipt after revocation and never repeats the transfer', async () => {
+  let handler
+  const http = {
+    trackSessionIntent: intent => { handler = intent },
+    post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost response')),
+    get: vi.fn().mockResolvedValue({ outcome: 'applied' }),
+    reconcileMutation: vi.fn(),
+  }
+  const command = reconciledCommand(http, async () => ({ user: { role: 'trainer' }, sessionGeneration: 0 }), {
+    label: 'Trainer session change', roles: ['trainer'], path: () => '/session/trainer-change',
+    receiptPath: '/receipts', validate: value => value, keyFor: () => 'original',
+  })
+  await expect(command({ sessionId: 'booking', kind: 'trainer' }, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await handler.retire('booking', 0)
+  expect(http.get).toHaveBeenCalledExactlyOnceWith('/receipts/original', { expectedGeneration: 0, readPriority: 'recovery' })
+  expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/session/trainer-change', 0)
+  expect(command.pendingInput(0)).toBeNull()
+  expect(http.post).toHaveBeenCalledOnce()
+})

@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 24 December 2026, 12:39 SGT*
+*Last updated · 24 December 2026, 13:14 SGT*
 
 ## Current work
 
-Branch `fix/creation-list-feedback` uses the same starting tree as `1f3776c0` from [PR #255](https://github.com/LimYouSheng/FitfinityReact/pull/255). [Creation, correspondence and recovery](docs/journey.md#creation-correspondence-and-recovery) and [one-session cover](docs/journey.md#one-session-cover-and-private-handoffs) are local. The next checks are full GitHub CI, deployment and separate installation of the two Cognito templates. After deployment, verify the Owner and Admin email-code paths against the developer provider. Follow the [attendance switch procedure](docs/deployment/workflows/index.md#attendance-alerts) after target approval. Confirm all 35 events and the 60 intended role switches, then test a two-step handoff on separate devices. Exercise concurrent changes on two devices, including a changed Trainer, time, exercise attachment and staff email. Confirm each Save writes once. No live provider, deployment or physical-device result is claimed here.
+Branch `fix/creation-list-feedback` uses the same starting tree as `1f3776c0` from [PR #255](https://github.com/LimYouSheng/FitfinityReact/pull/255). [Creation, correspondence and recovery](docs/journey.md#creation-correspondence-and-recovery), [one-session cover](docs/journey.md#one-session-cover-and-private-handoffs) and the [follow-up verification](docs/journey.md#creation-and-cover-recheck) are local. The next checks are full GitHub CI, deployment and separate installation of the two Cognito templates. After deployment, verify the Owner and Admin email-code paths against the developer provider. Follow the [attendance switch procedure](docs/deployment/workflows/index.md#attendance-alerts) after target approval. Confirm all 35 events and the 60 intended role switches, then test a two-step handoff on separate devices. Exercise concurrent changes on two devices, including a changed Trainer, time, exercise attachment and staff email. Confirm each Save writes once. No live provider, deployment or physical-device result is claimed here.
 
 Retain the [previous device checks](docs/journey.md#profile-and-recording-branch-verification). On an installed Samsung A07, verify Share and Import from both health-form toolbars, including return from the picker. Time session summary preparation with two new MP4 recordings and compare older WebMs using the [diagnostic events](docs/runbook.md#installed-app-return-diagnostics).
 

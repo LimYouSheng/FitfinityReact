@@ -51,7 +51,7 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
       else if (active && event?.invalidated) {
         // A write refresh cannot tear down its own unresolved review. Authority
         // withholding and explicit revalidation still take effect immediately.
-        if (deferInvalidation && !event.withhold) deferredInvalidation.current = { key, scope }
+        if (deferInvalidation && !event.withhold && !event.recheckAuthority) deferredInvalidation.current = { key, scope }
         else { deferredInvalidation.current = null; if (event.withhold) setState(null); setRetry(value => value + 1) }
       }
       else if (active && event?.retained && ready && !event.retained.value?.scope?.temporaryCover) {

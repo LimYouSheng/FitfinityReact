@@ -6,9 +6,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
+from sqlalchemy import select
 
 from app.api.schemas import Contract, DirectorySnapshot, SessionInfo
-from app.authorization import can_coach_client
+from app.authorization import active_cover, coaching_scope
+from app.models.people import Client
 from app.trainer_scope import trainer_scope
 
 
@@ -36,18 +38,14 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         )
     record = value.clients[0]
     if coaching is None:
-        coaching = can_coach_client(session, principal, record.id)
-        if not coaching and principal.role == "trainer":
-            from sqlalchemy import select
-
-            from app.authorization import active_cover
-            from app.models.people import Client
-
-            coaching = bool(
-                session.scalar(
-                    select(Client.id).where(Client.id == record.id, active_cover(principal))
+        coaching = (
+            session.scalar(
+                select(Client.id).where(
+                    Client.id == record.id, coaching_scope(principal) | active_cover(principal)
                 )
             )
+            is not None
+        )
     granted = principal.role == "trainer" and any(
         t.id == principal.trainer_id and t.status == "active" and t.can_add_client
         for t in value.trainers

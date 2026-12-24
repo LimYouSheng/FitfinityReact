@@ -176,17 +176,22 @@ def test_current_trainer_can_correct_but_foreign_and_historical_scope_cannot(
     identity, plan_id = setup_plan(api, graph)
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     viewed = review(api, identity)
-    saved = save(api, identity, viewed, [measurement(plan_id)])
+    key = uuid4()
+    saved = save(api, identity, viewed, [measurement(plan_id)], key=key)
     assert saved.status_code == 200, saved.text
+    cover_view, cover_key = review(api, foreign), uuid4()
+    cover_saved = save(api, foreign, cover_view, [], key=cover_key)
+    assert cover_saved.status_code == 200, cover_saved.text
+    assert api.get(f"/api/session-outcomes/{cover_key}").json() == cover_saved.json()
     with domain_db.transaction() as session:
         session.get(TrainingSession, identity).trainer_id = other_trainer
         session.get(TrainingSession, foreign).trainer_id = other_trainer
     for target in (identity, foreign, uuid4()):
         assert api.get(f"/api/sessions/{target}/outcome-review").status_code == 404
         assert save(api, target, viewed, []).status_code == 404
-    # The original actor retains receipt readership after assignment changes.
-    with domain_db.transaction() as session:
-        key = session.scalar(select(SessionOutcomeReceipt.request_key))
+    # Losing temporary cover revokes the receipt. Package oversight survives.
+    assert api.get(f"/api/session-outcomes/{cover_key}").status_code == 404
+    assert save(api, foreign, cover_view, [], key=cover_key).status_code == 404
     assert api.get(f"/api/session-outcomes/{key}").json() == saved.json()
 
 

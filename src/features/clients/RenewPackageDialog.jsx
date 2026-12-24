@@ -39,7 +39,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
     {<ClientOnboardingForm saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={(_id, result) => {
         onClose()
-        creationReturn?.reveal('purchase', { id: result.purchaseId })
+        if (!result.presented) creationReturn?.reveal('purchase', { id: result.purchaseId })
       }} onCreate={async draft => {
         setSaving(true)
         try {

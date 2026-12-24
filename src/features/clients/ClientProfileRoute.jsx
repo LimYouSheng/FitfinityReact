@@ -1,3 +1,6 @@
+import { useCreationReturn } from '../../hooks/useCreationReturn.js'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
+import { readAfterSave } from '../../services/readAfterSave.js'
 import useProfileReview from '../../hooks/useProfileReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canReadClientCoachingNotes } from '../../app/permissions.js'
@@ -20,6 +23,8 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   const reviewProfile = useProfileReview('clients', selectedClient, revalidate)
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const { clientService } = services
+  const creationReturn = useCreationReturn()
+  const beginPurchase = useReviewLifetime(false, selectedClient.id)
   const covering = selectedClient.temporaryCover === true
   const { activeEdit } = useEditGuard()
   const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
@@ -104,18 +109,26 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         return updated
       }}
       onRenewPackage={async draft => {
+        const current = beginPurchase()
+        let renewed
         try {
-          const renewed = await runAction(() => clientService.renewPackage({ id: selectedClient.id, draft }), null)
-          await reload()
-          return renewed
+          renewed = await runAction(() => clientService.renewPackage({ id: selectedClient.id, draft }), null)
         } catch (error) {
-          if (apiMode) {
-            const refreshed = await reload()
-            const recovered = refreshed?.clientRenewalRecovered
-            if (error.code !== 'SAVE_UNCERTAIN' && recovered?.input.id === selectedClient.id && recovered.input.draft.requestId === draft.requestId) return recovered.result
-          }
-          throw error
+          if (!apiMode) throw error
+          const recovered = (await reload())?.clientRenewalRecovered
+          if (error.code === 'SAVE_UNCERTAIN' || recovered?.input.id !== selectedClient.id || recovered.input.draft.requestId !== draft.requestId) throw error
+          renewed = recovered.result
         }
+        if (!revalidate) {
+          await refreshConfirmed()
+          return renewed
+        }
+        // The portal snapshot does not contain the mounted profile. Adding a
+        // purchase changes its authority key and can retire the dialog itself.
+        // Publish the destination with that profile, before the dialog unmounts.
+        await readAfterSave(() => revalidate(), current).catch(() => null)
+        if (current()) creationReturn?.reveal('purchase', { id: renewed.purchaseId })
+        return { ...renewed, presented: true }
       }}
       user={user}
       client={notes.client ?? selectedClient}

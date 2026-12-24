@@ -1,3 +1,4 @@
+import { expectCreated, watchCreation } from '../tests/creation-feedback.js'
 import { expectProfileTabs } from '../tests/profile-tabs.js'
 import { expandFilters } from '../tests/expand-filters.js'
 import { randomUUID } from 'node:crypto'
@@ -144,7 +145,9 @@ for (const role of ['owner', 'admin']) test(`${role} content UI save persists ac
   await page.getByLabel('Content key', { exact: true }).fill(key)
   await page.getByLabel('Content body', { exact: true }).fill('Persisted real API content')
   await page.getByRole('button', { name: 'Create Content', exact: true }).click()
+  await watchCreation(page)
   await page.getByRole('dialog', { name: 'Create Content?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expectCreated(page)
   await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(/#\/content\/[0-9a-f-]+$/)
   const saved = (await read(page, '/api/content')).find(row => row.key === key)
@@ -418,7 +421,9 @@ test('Add Package UI persists a queued purchase without replacing the current pu
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(client.trainer_id)
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   await page.getByRole('dialog', { name: `Add Package · ${client.name}`, exact: true }).getByRole('button', { name: 'Add Package', exact: true }).click()
+  await watchCreation(page)
   await page.getByRole('dialog', { name: `Add package for ${client.name}?`, exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expectCreated(page)
   await expect(page.getByRole('dialog', { name: `Add Package · ${client.name}`, exact: true })).toHaveCount(0)
   await page.reload()
   const saved = (await read(page, '/api/directory')).clients.find(row => row.id === client.id)
@@ -515,7 +520,9 @@ test('client onboarding UI writes one durable client, purchase and complete sess
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   const creation = page.waitForResponse(response => response.url().endsWith('/api/clients') && response.request().method() === 'POST')
+  await watchCreation(page)
   await page.getByRole('dialog', { name: `Create ${name}?`, exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expectCreated(page)
   expect((await creation).status()).toBe(200)
   await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(/#\/clients\/[0-9a-f-]+$/)

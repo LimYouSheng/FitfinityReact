@@ -64,6 +64,16 @@ it('follows the exact package and active cover for links, then retires temporary
   expect(links('cover')).toEqual(['session', 'client', 'trainer'])
   expect(links('cover', { ...message, relatedLinks: [] })).toEqual([])
   expect(links('cover', { ...message, kind: 'session_reassigned' })).toEqual([])
+  const afterHandoff = {
+    user: { role: 'owner' },
+    clients: [client],
+    sessions: [{ ...session, trainerId: 'next' }],
+    trainers: [{ id: 'cover', name: 'Daniel' }, { id: 'next', name: 'Rachel' }],
+  }
+  for (const kind of ['session_transfer', 'session_update']) {
+    const original = relatedMessageLinks({ ...message, kind }, afterHandoff)
+    expect(original.map(link => link.id)).toEqual(['s1', 'c1', 'cover'])
+  }
   session.status = 'completed'
   expect(links('cover')).toEqual(['session', 'trainer'])
   expect(links('main')).toEqual(['session', 'client'])

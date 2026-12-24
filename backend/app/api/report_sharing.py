@@ -20,9 +20,8 @@ from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError
-from app.authorization import client_record, conflict, unavailable
+from app.authorization import client_record, conflict, report_purchase, unavailable
 from app.models.admin_requests import AdminOperationRequest
-from app.models.training import PackagePurchase
 
 router = APIRouter(prefix="/api/report-sharing", tags=["Report sharing"], responses=ERROR_RESPONSES)
 
@@ -96,9 +95,7 @@ def review(session, principal, body):
     """Project only report-visible fields from current scoped persisted records."""
     if body.kind == "progress":
         client = client_record(session, principal, body.targetId)
-        purchase = session.get(PackagePurchase, body.purchaseId)
-        if purchase is None or purchase.client_id != client.id:
-            raise unavailable()
+        purchase = report_purchase(session, principal, client.id, body.purchaseId)
         exercises = []
         for group in session_progress.for_client(session, principal, client).exercises:
             points = [
@@ -123,7 +120,7 @@ def review(session, principal, body):
         }
         versions = [client.version, purchase.version]
     else:
-        detail = session_reads.detail(session, principal, body.targetId)
+        detail = session_reads.detail(session, principal, body.targetId, for_share=True)
         if detail.purchase.id != body.purchaseId:
             raise unavailable()
         selected = set(body.videoIds)

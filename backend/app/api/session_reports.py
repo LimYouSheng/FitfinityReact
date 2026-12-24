@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import client_record, unavailable
+from app.authorization import client_record, report_purchase, unavailable
 from app.models.evidence import ReportAudit
 from app.models.training import PackagePurchase
 from app.persistence import PersistenceConflict, report_action
@@ -73,15 +73,7 @@ def record(session, principal, identity, key, body):
             )
         return project(previous)
     client_record(session, principal, identity)
-    if (
-        session.scalar(
-            select(PackagePurchase.id).where(
-                PackagePurchase.id == body.purchaseId, PackagePurchase.client_id == identity
-            )
-        )
-        is None
-    ):
-        raise unavailable()
+    report_purchase(session, principal, identity, body.purchaseId)
     try:
         saved = report_action(session, key, principal.user_id, identity, body.purchaseId, body.kind)
     except PersistenceConflict as error:

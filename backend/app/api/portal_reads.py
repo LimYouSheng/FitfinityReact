@@ -59,7 +59,7 @@ def detail_scope(session, principal, value, *, visible_clients=None):
     purchase = session.get(PackagePurchase, value.purchase.id)
     limited = limited_session_client(principal, booking, client, purchase)
     correction = session_write_actor(
-        principal, booking, client, allow_final_notes=True
+        principal, booking, purchase, allow_final_notes=True
     ) and session_write_state(booking, client, purchase, allow_final_notes=True)
     trainer_profile = operational or value.trainer.id == principal.trainer_id
     facts = [

@@ -2,7 +2,7 @@ import { completionNotice, currentSessionSignoffs } from '../../app/sessionSigno
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
-import { isTemporaryCover } from '../../app/sessionCover.js'
+import { canCoachBooking, isTemporaryCover } from '../../app/sessionCover.js'
 import { clientAssignedToTrainer } from '../../app/clientPackages.js'
 import { managesOperations } from '../../app/permissions.js'
 import { planNotification, scheduleNotification, withMessage } from '../../app/actionNotifications.js'
@@ -15,26 +15,26 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
   const messages = db.messages ?? []
   const { sessionService } = services
   const sessionClient = clients.find(item => item.id === selectedSession.clientId)
-  const oversight = user.role === 'trainer' && selectedSession.trainerId !== user.trainerId
+  const readOnly = user.role === 'trainer' && !canCoachBooking(user, sessionClient, selectedSession)
   const profile = managesOperations(user) || clientAssignedToTrainer(sessionClient, user.trainerId) ||
     isTemporaryCover(user, sessionClient, db.sessions)
   const sessionTrainer = trainers.find(item => item.id === selectedSession.trainerId)
   return (
     <SessionDetailsPage
-      key={selectedSession.id}
-      readOnly={oversight}
-      videoWorkflows={oversight}
+      key={`${selectedSession.id}/${readOnly}`}
+      readOnly={readOnly}
+      videoWorkflows={readOnly}
       today={today}
       policy={policy}
       user={user}
-      session={oversight ? { ...selectedSession, readableByTrainerId: user.trainerId } : selectedSession}
+      session={readOnly ? { ...selectedSession, readableByTrainerId: user.trainerId } : selectedSession}
       messages={messages}
       exerciseCatalog={libraryExercises}
       client={sessionClient}
       trainer={sessionTrainer}
       trainers={trainers}
       onOpenClient={profile ? () => openClient(sessionClient.id) : undefined}
-      onOpenTrainer={oversight ? undefined : () => navigate(managesOperations(user) ? `trainers/${sessionTrainer.id}` : 'my-profile')}
+      onOpenTrainer={user.role === 'trainer' && selectedSession.trainerId !== user.trainerId ? undefined : () => navigate(managesOperations(user) ? `trainers/${sessionTrainer.id}` : 'my-profile')}
       onLoadVideo={async (exerciseId, forExport) => {
         const blob = await sessionService.loadVideo({ sessionId: selectedSession.id, exerciseId })
         if (!forExport) return blob

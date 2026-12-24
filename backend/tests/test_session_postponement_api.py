@@ -219,6 +219,24 @@ def test_cover_history_is_not_authority_to_postpone_and_receipt_is_private(
     assert api.get(f"/api/session-postponements/{key}").status_code == 404
     assert snapshot(domain_db) == before
 
+    from tests.test_directory_api import covered_session
+
+    _, cover, permanent = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        session.get(Trainer, graph["trainer_id"]).approve_session_time = False
+        session.get(TrainingSession, cover).training_date = session.get(
+            TrainingSession, graph["second_session_id"]
+        ).training_date + timedelta(days=1)
+    target = {**graph, "session_id": cover}
+    cover_view, cover_key = review(api, target), uuid4()
+    postponed = save(api, target, cover_view, cover_key)
+    assert postponed.status_code == 200, postponed.text
+    assert api.get(f"/api/session-postponements/{cover_key}").json() == postponed.json()
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, cover).trainer_id = permanent
+    assert api.get(f"/api/session-postponements/{cover_key}").status_code == 404
+    assert save(api, target, cover_view, cover_key).status_code == 404
+
 
 def test_admin_can_apply_without_trainer_approval(
     api, invitations, graph, future, auth_service, auth_settings, fake_cognito
