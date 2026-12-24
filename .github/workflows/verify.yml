@@ -81,7 +81,7 @@ jobs:
   unit:
     needs: scope
     if: needs.scope.outputs.run_application == 'true'
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       CI: "true"
@@ -112,7 +112,7 @@ jobs:
       artifact_id: ${{ steps.browser_artifact.outputs.artifact-id }}
     needs: scope
     if: needs.scope.outputs.run_application == 'true'
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       CI: "true"

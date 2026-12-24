@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 24 December 2026, 16:33 SGT*
+*Documentation review · 24 December 2026, 18:33 SGT*
 
 Verified same-repository PR builds replace the shared Pages demo before merge; main republishes after merge. Fork PRs retain downloadable artifacts only. Publication is serialized and checks the current PR/head or current main before publishing. The `github-pages` environment must permit both `main` and `refs/pull/*/merge`. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
 
@@ -303,7 +303,7 @@ The `master-regression` job is separate from the 504 API cases. The API aggregat
 
 Linux API-browser preparation uses [prepare-browser-apt.py](../scripts/prepare-browser-apt.py) to select one ready HTTPS Ubuntu archive. Bounded probes validate signed metadata for the configured suites and a package-index checksum before writing a direct archive URI. Original suites, components, signing-key bindings and separate security sources remain unchanged; ordinary APT still verifies release validity and package hashes. If no approved archive passes, preparation fails without changing sources. This avoids keeping an unreachable mirror in subsequent index/package queues; readiness does not guarantee later network availability.
 
-CI runs quality checks, frontend units, browser builds, backend checks, infrastructure checks, three backend test groups and four API shards in parallel. The simulator jobs share the root, Pages and API fixture builds. Desktop Chromium, phone WebKit and tablet WebKit each run 398 cases with one browser worker on `macos-15`. Units and browser builds also run on macOS. API shards and the master walkthrough use `ubuntu-24.04`. Quality and backend jobs use `ubuntu-latest`. The aggregate checks require complete evidence from their dependencies.
+CI runs quality checks, frontend units, browser builds, backend checks, infrastructure checks, three backend test groups and four API shards in parallel. Frontend units, the shared browser build, API shards and the master walkthrough use `ubuntu-24.04`. Desktop Chromium, phone WebKit and tablet WebKit each run 400 cases with one browser worker on `macos-15`. Each profile verifies the commit of the shared build before testing its root, Pages and API fixtures. Quality and backend jobs use `ubuntu-latest`. The aggregate checks require complete evidence from their dependencies.
 
 Backend ownership is explicit in [test-groups.json](../backend/scripts/test-groups.json): identity/clients, scheduling/packages and records/platform. Each group discovers the complete 1,737-case inventory before selecting whole files, owns separate Docker PostgreSQL/storage and retains setup/call/teardown outcomes. New/unassigned or duplicate files fail. Backend source checks also collect all cases in two fresh processes and require identical stable IDs; random scenario data must not make case identities vary between shards. The [group verifier](../scripts/verify-ci-groups.mjs) checks complete identity coverage and successful dependencies under the unchanged frontend/backend gate names; missing, duplicated, failed, skipped or wrong-source backend receipts are rejected. Local full-suite commands remain available. `FITFINITY_TEST_GROUP=<group> FITFINITY_BACKEND_RECEIPT=/absolute/path/report.json node scripts/verify-backend.mjs` selects a diagnostic group; it is not complete acceptance.
 
@@ -331,7 +331,7 @@ Use [the locked engines and revisions](versions.md#browser-engines) for browser 
 
 | Project | Engine / descriptor | Viewport, CSS pixels | Screen, CSS pixels / scale | Mobile / touch | Evidence limit |
 | --- | --- | --- | --- | --- | --- |
-| desktop-chromium | Chromium / Desktop Chrome |1280 ×720 |1920 ×1080 /1 |no /no | Descriptor's Windows user agent does not establish Windows execution; CI host is macOS for the frontend suite and Ubuntu for API shards |
+| desktop-chromium | Chromium / Desktop Chrome |1280 ×720 |1920 ×1080 /1 |no /no | Descriptor's Windows user agent does not establish Windows execution; CI runs browser profiles on macOS and API shards on Ubuntu |
 | phone | WebKit / iPhone13 |390 ×664 |390 ×844 /3 |yes /yes | Emulation, not a physical iPhone, iOS version or installed Safari release |
 | tablet | WebKit / iPad(gen7) |810 ×1080 |No separate screen field in this descriptor /2 |yes /yes | Emulation, not physical iPadOS/Safari acceptance |
 

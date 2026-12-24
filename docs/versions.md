@@ -1,6 +1,6 @@
 # Fitfinity versions
 
-*Documentation review · 22 December 2026, 08:32 SGT*
+*Documentation review · 24 December 2026, 18:33 SGT*
 
 Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
@@ -22,7 +22,8 @@ Run `npm run versions:refresh` to rebuild the tables from the repository inputs,
 | Local/test PostgreSQL | `postgres:17.11-bookworm` | [backend/compose.yaml](../backend/compose.yaml); Debian 12 (Bookworm); local/test only |
 | RDS engine configuration | PostgreSQL 17.11 | [backend/infrastructure/test-foundation.json](../backend/infrastructure/test-foundation.json); desired configuration, not a current live query |
 | Isolated S3-compatible test storage | `ghcr.io/rustfs/rustfs:1.0.3@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b` | Compose; synthetic test media only, not production S3 |
-| Frontend CI host | `macos-15` | verify.yml; runner image/tool patches change outside this repository |
+| Frontend unit tests and shared browser build | `ubuntu-24.04` | verify.yml pins both jobs to the same Ubuntu release |
+| Frontend browser profiles | `macos-15` | Desktop Chromium, phone WebKit and tablet WebKit consume the shared build |
 | API browser CI host | `ubuntu-24.04` | verify.yml; explicit OS baseline, hosted image/package patches still change |
 | Backend, visual and release CI hosts | `ubuntu-latest` | Check the job in [.github/workflows](../.github/workflows) for platform overrides and the run for the actual image. |
 | Browser system packages | Installed by Playwright through APT; exact versions not locked | [scripts/prepare-browser-apt.py](../scripts/prepare-browser-apt.py) selects official main archive; signing keys and suites retained |
@@ -498,6 +499,6 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `482a4f04c54aafd0d7c2052d70e2af5bc334c3309ef4d7ffdf7bc6dcf58c1250` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `4dce0a1b27e60e8ea1c0ea557cdaee7f1fe4c8731a4262a93ffdfa9349ee4cea` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `324b80a13b906e1d817597aa63a51de6149d2a21a74c11a70ed6daaa505ebf57` |
 
 Run `npm run verify:dependencies` after updating workflow files, manifests, locks or image inputs. Review every changed fingerprint before publishing.
