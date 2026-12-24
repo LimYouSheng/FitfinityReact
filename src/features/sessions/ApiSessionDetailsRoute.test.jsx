@@ -956,3 +956,38 @@ it.each(['second review', 'submit', 'action only'])('checks the open cover sessi
     expect(services.navigate).toHaveBeenCalledExactlyOnceWith('sessions', { replace: true })
   }
 })
+
+it('shows the winning summary after cancelling a conflict following a successful save in the same view', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const detail = (offset, clientSummary) => ({ scope: conditionalScope, data: { ...data,
+    // A refreshed booking can replace the original editor before its close effect runs.
+    session: { ...data.session, status: 'completed', version: data.session.version + offset, clientSummary } } })
+  const readPortalView = vi.fn().mockResolvedValueOnce({ data, scope: conditionalScope })
+    .mockResolvedValueOnce(detail(1, 'Owner first save')).mockResolvedValue(detail(2, 'Trainer won'))
+  const reviewSessionSummary = vi.fn().mockResolvedValueOnce({ reviewed: {} })
+    .mockRejectedValueOnce(Object.assign(new Error('Changed'), { code: 'VERSION_CONFLICT', status: 409 }))
+  const saveClientSummary = vi.fn().mockResolvedValue({})
+  show({ readPortalView, reviewSessionSummary, sessionService: { saveClientSummary } },
+    { conditional: true, capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = () => within(document.querySelector('.client-summary-panel'))
+  const submit = async text => {
+    fireEvent.click(panel().getByRole('button', { name: 'Edit' }))
+    fireEvent.change(panel().getByLabelText('Client-facing summary'), { target: { value: text } })
+    fireEvent.click(panel().getByRole('button', { name: 'Save' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Save client-facing summary?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  }
+  await submit('Owner first save')
+  expect(await screen.findByText('Owner first save', { selector: '.client-summary-copy' })).toBeVisible()
+  expect(readPortalView).toHaveBeenCalledTimes(2)
+  await submit('Owner second draft')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/changed/i)
+  expect(panel().getByLabelText('Client-facing summary')).toHaveValue('Owner second draft')
+  fireEvent.click(panel().getByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByText('Trainer won', { selector: '.client-summary-copy' })).toBeVisible()
+  expect(readPortalView).toHaveBeenCalledTimes(4)
+  expect(readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
+  expect(saveClientSummary).toHaveBeenCalledOnce()
+})

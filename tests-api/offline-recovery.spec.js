@@ -118,16 +118,6 @@ test('notes navigation refreshes stale directory authority after another device 
       await heldNotes
       await route.fulfill({ response })
     })
-    await page.addInitScript(() => {
-      window.notesReadFailure = new Promise(resolve => {
-        const failed = event => {
-          if (event.detail.code !== 'API_RESPONSE' || !event.detail.message.startsWith('Client notes could not be verified.')) return
-          window.removeEventListener('fitfinity:failure-reported', failed)
-          resolve()
-        }
-        window.addEventListener('fitfinity:failure-reported', failed)
-      })
-    })
     await page.goto(`/#/clients/${client.id}`)
     await page.reload()
     await expect(page.locator('.profile-tabs').getByRole('button', { name: 'Health & Assessments', exact: true, includeHidden: true })).toHaveCount(1)
@@ -156,12 +146,12 @@ test('notes navigation refreshes stale directory authority after another device 
     for (let index = 1; index < shimmer.positions.length; index++) expect(shimmer.positions[index]).toBeGreaterThan(shimmer.positions[index - 1])
     expect(shimmer.positions.at(-1)).toBeGreaterThan(shimmer.width * .99)
 
-    // The real structure appears before the request fails. Recovery must follow
-    // the reported stale-version failure, not merely the first loading frame.
-    releaseNotes()
-    await page.evaluate(() => window.notesReadFailure)
+    // The mismatched notes must trigger a new authorised directory read
+    // without navigation or any attempt to write the user's data.
     await page.unroute(stalePath)
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
+    const freshProfile = page.waitForResponse(response => stalePath(new URL(response.url())) && response.ok())
+    releaseNotes()
+    await freshProfile
     await expect(panel.getByText(value, { exact: true })).toBeVisible()
     expect((await read(page, `/api/clients/${client.id}/notes`)).version).toBe(client.version + 1)
     await openNotesEditor(page, panel)

@@ -34,7 +34,7 @@ test('Owner grants persist and restricted content stays read only', async ({ pag
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const permissionDialog = page.getByRole('dialog', { name: 'Update permissions?', exact: true })
   await expect(permissionDialog).toContainText('sign adminapproval admin out on all devices')
-  await permissionDialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await permissionDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await openApprovals(page)

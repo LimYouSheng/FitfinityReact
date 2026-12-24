@@ -96,10 +96,13 @@ test('stale email correction and foreign receipts cannot replace the current req
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByRole('alert').first()).toContainText('Review the pending verification')
     expect((await read(page, `/api/trainers/${trainer.id}/email-change`)).change.email).toBe(address)
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    // The conflict now reopens the winning request automatically. Cancel would
+    // explicitly withdraw that request, so verify it both here and after reload.
+    const winner = page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })
+    await expect(winner).toBeVisible()
     await page.reload()
     await resumeEmail(page)
-    await expect(page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
+    await expect(winner).toBeVisible()
     expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
   } finally { await context.close() }
 })

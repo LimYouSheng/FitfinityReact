@@ -48,12 +48,15 @@ it('recovers a lost commit without sending another file or accepting changed int
   await expect(service.save(original, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.save({ ...original, draft: { ...original.draft, name: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(http.reconcileMutation).not.toHaveBeenCalled()
+  expect(service.hasPending(0)).toBe(true)
+  expect(service.hasPending(1)).toBe(false)
   const originalResult = result
   result = { ...result, name: 'Wrong receipt' }
   await expect(service.recover(0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   expect(http.reconcileMutation).not.toHaveBeenCalled()
   result = originalResult
   expect(await service.recover(0)).toEqual(saved())
+  expect(service.hasPending(0)).toBe(false)
   expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/api/exercise-library', 0)
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })

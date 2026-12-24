@@ -36,12 +36,14 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const editing = useRef(false)
   const staleReview = useRef(false)
   const conflictRead = useRef(null)
-  useEffect(() => { editing.current = Boolean(activeEdit) }, [activeEdit])
   const editorRead = useRef(false)
+  // A refreshed record can replace the editor without firing its close effect.
+  useEffect(() => { editing.current = Boolean(activeEdit); if (activeEdit) editorRead.current = false }, [activeEdit])
   const inlineEditorClosed = useCallback(() => {
-    if (saved) return
+    const alreadyRead = editorRead.current
+    editorRead.current = false
+    if (saved || (alreadyRead && !staleReview.current)) return
     editing.current = false
-    if (editorRead.current) { editorRead.current = false; return }
     // A cache hit can return the same parent object that arrived while editing.
     // Release the reviewed projection even when that reference does not change.
     const revalidate = staleReview.current
@@ -73,7 +75,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
         if (lifetime.current !== token) return
         refreshedDetail.current = selectionScope
         if (saved.finish) {
-          // This read already covers the editor closing. Do not read a second time.
+          staleReview.current = false
           editorRead.current = true
           if (saved.messageId) onChangeSaved?.(saved.notice, saved.messageId)
           else if (saved.notice) onChangeSaved?.(saved.notice)
@@ -112,8 +114,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     [client.package, ...client.additionalPackages, ...client.packageHistory].some(p => p?.id === session.packageId && p.status === 'active'))
 
   const canCorrectOutcome = viewScope?.outcomeCorrection ?? (managesOperations(user) || canCoachBooking(user, client, session))
-  // A conflict belongs to this displayed version and session authority. Two
-  // concurrent attachment reads share a single forced read, never a second write.
+  // Concurrent reads share a refresh only for the same version and authority.
   const refreshConflict = async (preserveDraft = false) => {
     const current = beginSave()
     const key = JSON.stringify([scope, session.version])

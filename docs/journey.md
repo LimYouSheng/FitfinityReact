@@ -1,6 +1,22 @@
 # Fitfinity complete journey
 
-*Last updated · 24 December 2026, 16:07 SGT*
+*Last updated · 24 December 2026, 16:33 SGT*
+
+## Recovering interrupted exercise uploads
+
+*24 December 2026*
+
+The [connected exercise check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51542474518/job/159295100577) reproduced a focus refresh that retained an earlier upload while the original save was being confirmed. After confirmation, the recovery screen displaced the new row. The [portal](../src/App.jsx) now checks the current login’s [pending exercise operation](../src/services/apiExerciseLibrary.js) before showing that recovery screen.
+
+The connected checks now verify that a competing email request reopens automatically and that a stale client profile refreshes on a notes mismatch. The Admin permission checks use Confirm in the final dialog. The 36 affected dark and light Oracle checks passed locally across all three viewports, including the permission dialog and replacement Trainer indicators.
+
+## Cancelling a conflicting session edit
+
+*24 December 2026*
+
+The [phone walkthrough](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51542474518/job/159295100382) received the Trainer’s saved summary but displayed the Owner’s earlier text after Cancel. A completed refresh could suppress a later editor’s read. The [session route](../src/features/sessions/ApiSessionDetailsRoute.jsx) now clears that marker when another edit starts and gives a conflict priority on close. A regression test verifies that the losing draft stays editable until Cancel, the winning text appears and the losing edit does not write.
+
+All 56 session route tests and 12 database checks for concurrent packages and attribution passed locally. The database checks distinguish temporary note access from a Trainer’s own future or inactive purchase, and verify that retained assignment history cannot reopen a booking. All 15 [visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51542474509/job/159294656012) for the revised Create and Confirm actions and session time change passed locally on the three viewport sizes after review.
 
 ## Read-only temporary Trainer profiles
 

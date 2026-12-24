@@ -393,6 +393,7 @@ export function createApiPortalAdapter(options = {}) {
       if (resource === 'messageUndo' && ['owner', 'admin', 'trainer'].includes(currentIdentity.user.role)) return { pendingId: messageUndo.pendingId(expectedGeneration) }
       if (!['owner', 'admin'].includes(currentIdentity.user.role)) return null
       if (resource === 'booking') return sessionBooking.pendingInput(expectedGeneration)
+      if (resource === 'exercises') return { pending: exerciseLibrary.hasPending(expectedGeneration) }
       if (resource === 'content') return { pending: content.pending(expectedGeneration) }
       if (resource === 'approvals') return { pending: adminRequests.pending(expectedGeneration) }
       return null
