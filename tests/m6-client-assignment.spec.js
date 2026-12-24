@@ -29,7 +29,7 @@ async function review(page) {
 async function confirm(page) {
   await dialog(page).getByRole('button', { name: 'Review Reassignment', exact: true }).click()
   const confirmation = page.getByRole('dialog', { name: 'Reassign trainer for API Client?', exact: true })
-  await expect(confirmation).toContainText('1 eligible upcoming sessions')
+  await expect(confirmation).toContainText('the selected package and 1 eligible upcoming session from API Trainer to Replacement Trainer')
   await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 const assigned = page => expect(page.locator('.package-purchase').first().getByText('Replacement Trainer', { exact: true })).toBeVisible()

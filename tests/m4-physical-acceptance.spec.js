@@ -169,7 +169,7 @@ test('M4 package setup accepts a custom integer and blocks fractional and out-of
   await page.getByLabel('Package validity in days').fill('135')
   await page.getByRole('button', { name: 'Create Package', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Create Package?' })
-  await expect(dialog).toContainText('18 sessions · 135 days')
+  await expect(dialog).toContainText('18 sessions over 135 days')
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
   await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'Package details' })).toBeVisible()

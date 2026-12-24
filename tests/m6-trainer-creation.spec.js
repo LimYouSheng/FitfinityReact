@@ -92,9 +92,9 @@ test('API unconfirmed invitation is truthful and never automatically resent', as
   await open(page, staffApi)
   staffApi.state.trainerInvitationUnknown = true
   await review(page)
+  await expect(page.getByText('Account created. Invitation delivery could not be confirmed.', { exact: true })).toBeVisible()
   await page.locator('[data-created-row]').click()
   await saved(page)
-  await expect(page.getByText('Account created. Invitation delivery could not be confirmed.', { exact: true })).toBeVisible()
   await page.reload()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)

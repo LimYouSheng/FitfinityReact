@@ -774,7 +774,7 @@ test('M4 owner reassigns only the selected current package with upcoming booking
   await expect(dialog.getByLabel('New trainer', { exact: true })).toHaveValue('t2')
   await dialog.getByRole('button', { name: 'Review Reassignment', exact: true }).click()
   const review = page.getByRole('dialog', { name: 'Reassign trainer for Amanda Lim?', exact: true })
-  await expect(review).toContainText('1 selected package')
+  await expect(review).toContainText('the selected package and 8 eligible upcoming sessions')
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY)).toEqual(before)
   await review.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(dialog).toHaveCount(0)
