@@ -333,7 +333,7 @@ test('M4 remuneration stays Not ready across the cutoff and becomes Ready after 
   await page.getByRole('button', { name: 'Approve Remuneration', exact: true }).click()
   const confirmation = page.getByRole('dialog', { name: 'Approve trainer remuneration?', exact: true })
   await expect(confirmation).toContainText('215.00')
-  await confirmation.getByRole('button', { name: 'Approve Remuneration', exact: true }).click()
+  await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.locator('.remuneration-section-head .status-badge')).toHaveText('Approved')
   const approvedPill = await page.locator('.remuneration-section-head .status-badge').boundingBox()
   expect(Math.abs((approvedPill.x + approvedPill.width) - (pendingPill.x + pendingPill.width))).toBeLessThanOrEqual(1)

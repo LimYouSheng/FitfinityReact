@@ -1,19 +1,25 @@
-import { test, expect, signIn, read, account, freshContext } from './fixtures.js'
+import { test, expect, signIn, read, apiRequest, account, freshContext } from './fixtures.js'
 
 for (const verifier of ['Owner', 'Admin']) test(`Owner starts an Admin email change and the ${verifier} verifies it`, async ({ page, browser }, info) => {
   const purpose = verifier === 'Owner' ? 'admincreate' : 'interrupted'
   const original = account(purpose, 'admin')
   const address = `${info.project.name}-managed-by-${verifier.toLowerCase()}@example.test`
-  await signIn(page, 'owner', account(purpose), '/#/admins')
-  const admin = (await read(page, '/api/staff/admins')).find(row => row.details.email === original)
+  await signIn(page, 'owner', account(purpose), '/#/account')
+  const session = await read(page, '/auth/session')
+  const directory = await apiRequest(page, 'GET', `/api/portal/admins?query=${encodeURIComponent(original)}`, {
+    headers: { 'X-CSRF-Token': session.csrfToken },
+  })
+  expect(directory.status()).toBe(200)
+  const admin = (await directory.json()).items.find(row => row.details.email === original)
   expect(admin).toBeTruthy()
-  await page.goto(`/#/admins/${admin.id}`)
+  const adminId = admin.id
+  await page.goto(`/#/admins/${adminId}`)
   await page.getByRole('button', { name: 'Change Login Email', exact: true }).click()
   await page.getByLabel('New Admin login email', { exact: true }).fill(address)
   await page.getByRole('button', { name: 'Send code', exact: true }).click()
   await page.getByRole('dialog', { name: 'Change login email?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByLabel('Email verification code')).toBeVisible()
-  const details = () => read(page, `/api/staff/admins/${admin.id}`)
+  const details = () => read(page, `/api/staff/admins/${adminId}`)
   expect((await details()).details.email).toBe(original)
   const other = verifier === 'Admin' ? await freshContext(browser, page) : null
   try {

@@ -252,6 +252,14 @@ it.each(['completed', 'cancelled'])('summary capability keeps terminal %s cover 
   expect(within(document.querySelector('.client-summary-panel')).queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
 })
 
+async function signWhenReady(name) {
+  // The pad is already mounted while the server checks the current signoffs.
+  const pad = () => screen.getByRole('img', { name })
+  await waitFor(() => expect(pad()).toHaveAttribute('aria-disabled', 'false'))
+  drawSignature(pad())
+  expect(screen.getByRole('button', { name: 'Clear Signature' })).toBeEnabled()
+}
+
 it('acknowledgement recovery freezes the reviewed intent and never asks to confirm completion again', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session.date = '2026-01-01'
@@ -264,18 +272,20 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } }, notice)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
-  drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+  await signWhenReady('Draw client signature')
   fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
   await vi.waitFor(() => expect(signature).toHaveBeenCalledOnce())
   await vi.waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
   expect(refresh).not.toHaveBeenCalled()
   fireEvent.click(await screen.findByRole('button', { name: 'Trainer Sign', exact: true }))
-  drawSignature(await screen.findByRole('img', { name: 'Draw trainer signature' }))
+  await signWhenReady('Draw trainer signature')
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Record late / no-show instead' }))
   fireEvent.change(screen.getByLabelText('Acknowledgement note'), { target: { value: 'Absent' } })
   const confirmation = await screen.findByRole('dialog', { name: 'Trainer signature' })
   expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Complete Session', exact: true }))
+  const complete = within(confirmation).getByRole('button', { name: 'Complete Session', exact: true })
+  expect(complete).toBeEnabled()
+  fireEvent.click(complete)
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost completion response')
   expect(screen.getByLabelText('Acknowledgement note')).toBeDisabled()
   expect(within(screen.getByRole('dialog', { name: 'Trainer signature' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
@@ -594,7 +604,7 @@ it('updates the parent conditional detail after a signature save without a stale
   const view = show(services, { conditional: true, user: { ...staff, role: 'trainer', trainerId: data.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
-  drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+  await signWhenReady('Draw client signature')
   fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
   await screen.findByText('Updated after signature')
   expect(services.readPortalView).toHaveBeenCalledTimes(2)

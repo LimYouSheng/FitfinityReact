@@ -274,7 +274,7 @@ test('personal read/unread and renewal removal persist without changing client c
   try { await expect(remove).toBeDisabled() } finally { held.release() }
   await expect(remove).toBeEnabled()
   await remove.click()
-  await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(remove).toHaveCount(0)
   // The modal unmounts before history.back() finishes. A simultaneous reload
   // can be cancelled by the pending same-document navigation.

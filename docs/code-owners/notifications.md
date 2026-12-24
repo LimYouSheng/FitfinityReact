@@ -1,12 +1,14 @@
 # Notifications
 
-*Last updated · 24 December 2026, 13:09 SGT*
+*Last updated · 24 December 2026, 14:23 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
 ## Approved Message policy
 
 When a saved operation sends a message, each eligible recipient receives one copy. Stack all authorised changes inside that message. For a reassignment and time change, name both in one sentence and show **Trainer** above **Date & time**. Each group centres the earlier value under **Before** and the new value under **After**. For exercise changes show the exercise and field. Use only the values retained for that recipient, never a lookup of today’s records. Incoming Trainers receive their new assignment and slot. The package Trainer follows the reassignment. A departing cover receives only the old slot and a private removal notice. A successful creation shows one result banner when its destination is ready.
+
+On a Trainer assignment check, withhold open client and session links until the server confirms access, even when the inbox count did not change. If a message becomes unavailable, refresh the inbox pages that contained it.
 
 [Related records](../../backend/app/api/portal_message_context.py) are resolved from stored identifiers and current access. The API’s list, including an empty one, takes precedence over local data. [Local resolution](../../src/features/messages/messageLinks.js) must never infer a link from a name. A generic session notice links only to the session. A transfer can link the booking, the visible client and the new Trainer. A saved previous name alone does not authorise a profile link. A request can link both Trainers when it has both identifiers. Staff can only open authorised pay records, catalogue items and content. An outgoing Trainer gets no record links in the removal notice. Neither the author name nor an Admin name implies a profile link.
 

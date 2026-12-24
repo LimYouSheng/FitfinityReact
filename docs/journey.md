@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 24 December 2026, 13:51 SGT*
+*Last updated · 24 December 2026, 14:36 SGT*
+
+## Email recovery and assignment checks
+
+*24 December 2026*
+
+A background profile check could leave an open email confirmation unresponsive. [The editor](../src/features/account/ProfileEmailEditor.jsx) now resumes a valid review for the same account and retries interrupted status reads once. A changed version requires a fresh review. A Trainer assignment change [hides cached client and session links](../src/services/portalReadState.js) while access is checked, even if no new message arrived. An access denial removes affected inbox pages from the cache.
+
+[Client matching and notes](api-contract/clients-and-packages.md#directory-visibility-and-private-notes) also had stale reads. A preview without a current Trainer label now gets one additional check. A newer client or individual note version triggers a profile refresh before the matching notes can appear. A second mismatch stops recovery.
+
+The [connected checks](../tests-api/managed-admin-email.spec.js) use a filtered directory lookup and preserve the original submission and verification steps. Both verification paths passed on desktop Chromium and emulated phone and tablet WebKit against local PostgreSQL with a test provider. Thirteen other connected desktop checks covered interrupted saves and renewal removal. Nine simulator scenarios passed for remuneration, renewals, client creation and notes. The [signature recovery check](../src/features/sessions/ApiSessionDetailsRoute.test.jsx) waits until the pad accepts input before drawing and checks the stroke before submitting.
+
+The final local frontend run passed all 2,192 tests in 205 files. An existing video attachment test emitted a React timing warning. All three builds passed their PWA checks. Discovery found 1,200 browser and 504 API browser cases. Full GitHub CI, physical devices and the live identity provider still need verification.
 
 ## Owner-managed Admin email verification
 

@@ -1,6 +1,6 @@
 # Identity and staff
 
-*Documentation review · 24 December 2026, 13:09 SGT*
+*Documentation review · 24 December 2026, 14:23 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -145,6 +145,8 @@ An Admin starts a login email change from My Profile using the signed-in user’
 ## Email verification
 
 With managed verification enabled, only the Owner can start a change for an active Admin. Use `GET /api/staff/admins/{admin_id}/email-change` for the managed pending request and `POST` on that path with the proposed email, expected version and an idempotency key. Resolve an interrupted request through `GET /api/managed-admin-email-requests/{key}`. The Owner cannot inspect a private Admin self-service request. The affected Admin can use the self read. The Owner or affected Admin can verify the code against the same request. Recheck role, identity and current address before completion. Preserve MFA and sign out only the affected account.
+
+The [email editor](../../src/features/account/ProfileEmailEditor.jsx) retries a pending-change read once if it was superseded, interrupted by the network or failed with a server error. Reopening after a failed read asks for current status. A rejected version triggers a profile and pending-change check. A conflicting reservation triggers only the permitted pending-change read. These checks cannot send a code. Review the current address and confirm again before a new request. [Browser scenarios](../../tests-api/managed-admin-email.spec.js) exercise both verifiers.
 
 The portal context exposes optional `trainerEmailApproval` and `trainerEmailVerification` flags. A Trainer can request their own address change. Managers review the versioned Trainer and any pending change. An Admin without Add and Edit Trainers cannot start a reservation. When managed verification is enabled a fresh reservation attempts delivery to the new address. The Owner, originating Admin or Trainer can use the send, verify, reconcile and cancel routes under their own authority. Only the affected account signs out after completion. `GET /auth/email-change` remains a self read. Managers read the Trainer’s pending request on the Trainer resource. The private `trainer_email_verification`, `trainer_email_superseded`, `trainer_email_cancelled` and `trainer_email_completed` messages contain no address, code or action.
 

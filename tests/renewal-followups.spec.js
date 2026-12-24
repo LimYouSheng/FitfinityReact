@@ -117,7 +117,7 @@ for (const role of ['owner', 'trainer']) test(`renewal follow-ups: ${role} remov
   await expect(popup).toBeVisible(); await expect(page.locator('.renewal-count')).toHaveText('1')
   expect((await read(page)).messages[0].renewalDismissal).toBeUndefined()
   await activate(remove, isMobile)
-  await activate(confirm.getByRole('button', { name: 'Delete', exact: true }), isMobile)
+  await activate(confirm.getByRole('button', { name: 'Confirm', exact: true }), isMobile)
   await expect(popup).toHaveCount(0)
   await expect(page.locator('.renewal-count')).toHaveText('0')
   await expect(page).toHaveURL(/#\/dashboard$/)

@@ -222,8 +222,8 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   expect(writes).toHaveLength(1)
   expect(JSON.parse(writes[0].body)).toEqual({ expectedVersion: client.version, patch: { remarks: original } })
   if (!committed) {
-    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('button', { name: 'Save Notes', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Save notes?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   await expect(panel.getByText(original, { exact: true })).toBeVisible()
   await expect(page.getByText("Connection interrupted. We couldn't confirm the client notes save. Check the original request before trying again.", { exact: true })).toHaveCount(0)

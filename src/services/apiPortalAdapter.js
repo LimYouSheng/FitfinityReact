@@ -293,7 +293,7 @@ export function createApiPortalAdapter(options = {}) {
     trainerApprovals: { label: 'Trainer Permissions', command: saveTrainerApprovals.recovery },
     packages: { label: 'Package Setup', command: savePackage },
   })
-  const ownProfile = generation => { http.promoteRead('/api/owner-profile', generation); return reads.read('ownProfile', generation, 0, async () => ownerProfile.readForSession(await readSession(generation)), undefined, { maxAge: portalResourcePolicy.ownProfile.freshFor }) }
+  const ownProfile = (generation, fresh = false) => { http.promoteRead('/api/owner-profile', generation); return reads.read('ownProfile', generation, 0, async () => ownerProfile.readForSession(await readSession(generation)), undefined, { maxAge: fresh ? 0 : portalResourcePolicy.ownProfile.freshFor }) }
   const ownEmail = (generation, fresh = false) => { http.promoteRead('/auth/email-change', generation); return reads.read('ownEmail', generation, 0, async () => emailMethods.pendingEmailForSession(await readSession(generation)), undefined, { maxAge: fresh ? 0 : portalResourcePolicy.ownEmail.freshFor }) }
   const cachingEnabled = expected => expected === http.generation() && (currentIdentity?.sessionGeneration === expected && currentIdentity.readCaching === true || directoryGeneration === expected && cachedDirectory?.readCaching)
   const cachedDetail = (key, expected, fetch, fresh = false) => cachingEnabled(expected) ? reads.read(key, expected, 0, async () => {
@@ -959,7 +959,7 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'messageService' && ['markRead', 'markUnread'].includes(operation)) return personalMessages.save(input, operation === 'markRead', expectedGeneration)
       if (service === 'contentService') return content.save(input, expectedGeneration)
       if (service === 'packageService') return savePackage(input, expectedGeneration)
-      if (service === 'ownerService' && operation === 'getProfile') return cachingEnabled(expectedGeneration) ? ownProfile(expectedGeneration) : ownerProfile.read(expectedGeneration)
+      if (service === 'ownerService' && operation === 'getProfile') return cachingEnabled(expectedGeneration) ? ownProfile(expectedGeneration, input?.fresh === true) : ownerProfile.read(expectedGeneration)
       if (service === 'ownerService' && operation === 'saveProfile') return ownerProfile.save(input, expectedGeneration)
       if (service === 'staffService' && operation === 'getAll') return adminManagement.read(null, expectedGeneration)
       if (service === 'staffService' && operation === 'getById') return cachedDetail(`details/admins/${JSON.stringify(input.id)}`, expectedGeneration, () => adminManagement.read(input.id, expectedGeneration), input.fresh)

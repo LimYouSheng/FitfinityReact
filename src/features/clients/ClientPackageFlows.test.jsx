@@ -67,7 +67,7 @@ it('deactivation filters against other pending replacement selections before sav
 
 it('onboarding excludes occupied trainers and rechecks the dropdown when booked dates refresh', () => {
   const packageDraft = { clientName: 'New purchase', clientId: 'c1', packageId: 'package-12', startDate: '2027-06-07', sessionsPerWeek: 1,
-    clientPreferences: [{ days: ['Monday'], from: '18:00', to: '19:00' }], genderPreference: 'No gender preference', trainerId: '' }
+    clientPreferences: [{ id: 'client-preference-1', days: ['Monday'], from: '18:00', to: '19:00' }], genderPreference: 'No gender preference', trainerId: '' }
   const booked = { id: 'occupied', clientId: 'c2', trainerId: 't1', date: '2027-06-14', from: '18:30', to: '19:30', status: 'planned' }
   const props = { packageDraft, packages: seed.packages, trainers: seed.trainers.slice(0, 2), clients: seed.clients,
     sessions: [booked], policy: seed.settings, onCreate: vi.fn(), onCreated: vi.fn(), onCancel: vi.fn() }
@@ -663,7 +663,7 @@ it('remote onboarding preserves an explicit non-default trainer when matching se
   const trainers = seed.trainers.slice(0, 2).map(t => ({ ...t, version: 1 }))
   const packageDraft = { clientName: 'Selected trainer', clientId: 'c1', packageId: 'package-12',
     startDate: '2027-06-07', sessionsPerWeek: 1, genderPreference: 'No gender preference', trainerId: '',
-    clientPreferences: [{ days: ['Monday'], from: '18:00', to: '19:00' }] }
+    clientPreferences: [{ id: 'client-preference-1', days: ['Monday'], from: '18:00', to: '19:00' }] }
   const preview = vi.fn(async () => trainers.map(trainer => ({ trainerId: trainer.id, trainerVersion: 1,
     matches: 1, total: 1, schedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] })))
   render(<ClientOnboardingForm user={owner} packageDraft={packageDraft} packages={seed.packages}

@@ -3,7 +3,7 @@ const contract = (fields, access, result, api = false) => Object.freeze({ fields
 
 export const PORTAL_CONTRACTS = Object.freeze({
   ownerService: Object.freeze({
-    getProfile: contract({}, 'owner', 'OwnerProfile', true),
+    getProfile: contract({ 'fresh?': 'boolean' }, 'owner', 'OwnerProfile', true),
     saveProfile: contract({ id: 'string', expectedVersion: 'number', details: 'object' }, 'owner', 'OwnerProfile', true),
   }),
   staffService: Object.freeze({

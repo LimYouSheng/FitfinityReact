@@ -12,15 +12,21 @@ export default function useClientMatches(preview, draft, trainers, enabled, matc
     const trainer = match.trainerName
       ? { id: match.trainerId, version: match.trainerVersion, status: 'active', name: match.trainerName }
       : trainers.find(t => t.id === match.trainerId && t.version === match.trainerVersion && t.status === 'active')
-    if (!trainer) throw new Error('Trainer details changed. Reload and review matching again.')
+    if (!trainer) throw Object.assign(new Error('Trainer details changed. Go back and check availability again.'), { code: 'MATCH_CHANGED' })
     return { ...match, trainer, schedule: match.schedule.map((s, i) => ({ ...s, id: `new-slot-${i + 1}` })) }
   }))
   useEffect(() => {
     if (!request) return
     let current = true
-    void preview(JSON.parse(query)).then(matches => {
-      const resolved = resolveMatches(matches)
-      if (current) setResult({ request, matches: resolved, error: '' })
+    const check = async () => {
+      const matches = await preview(JSON.parse(query))
+      return current ? resolveMatches(matches) : []
+    }
+    void check().catch(error => {
+      if (current && ['MATCH_CHANGED', 'READ_SUPERSEDED'].includes(error.code)) return check()
+      throw error
+    }).then(matches => {
+      if (current) setResult({ request, matches, error: '' })
     }).catch(error => { if (current) setResult({ request, matches: [], error: error.message }) })
     return () => { current = false }
   }, [query, request, preview])

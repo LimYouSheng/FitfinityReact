@@ -262,7 +262,7 @@ export default function TrainerProfilePage({
             <ProfileInformation role="Trainer" record={trainer} loading={loading}
               hidden={activeEditor === 'general'} phone={phoneDraft(trainer.phone, policy.defaultCountryCode)}
               emailEditor={emailVerification && ((isManager && adminAllows(viewer, 'trainerDetails')) || emailVerification.self) &&
-                <ProfileEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending}
+                <ProfileEmailEditor {...emailVerification} onStaleProfile={onStaleProfile} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending}
                   editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)}
                   onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />}
             />

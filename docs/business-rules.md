@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 24 December 2026, 13:09 SGT*
+*Documentation review · 24 December 2026, 14:23 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -385,6 +385,8 @@ An authorized staff member may prepare the selected active person's 11 forms whe
 ### Owner contact profile and message controls
 
 Outside login email editing, show only the current address and pencil. The editor can resume a pending change. Cancel withdraws the request, releases its addresses and preserves the login, audit trail and delivery limits. If verification is in flight or its outcome is unknown, reconcile the result before allowing cancellation. Private messages provide notice only.
+
+While the app checks access, pause email submission. When access returns for the same account, the original confirmation can continue. If another editor has started verification, show only the pending change this user may see. When the profile version conflicts, refresh it and require a new decision. Never send another code automatically.
 
 An Admin can change their own login email from My Profile. With managed verification enabled, the Owner can also use the Email pencil on an active Admin’s Overview. Only the Owner can start a managed Admin change. Either the Owner or the affected Admin can enter the code sent to the new address. An Admin cannot manage a peer’s email, and the Owner cannot read private self-service requests. The current login remains valid until verification. Completion ends the affected Admin’s sessions while preserving their account, role and authenticator. The Owner’s session continues.
 

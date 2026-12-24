@@ -1,6 +1,6 @@
 # Reporting and operations
 
-*Documentation review · 24 December 2026, 13:09 SGT*
+*Documentation review · 24 December 2026, 14:23 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -89,6 +89,8 @@ Owners and Admins with Manage Remuneration can approve a Trainer as soon as all 
 ## Messages and reminders
 
 Recheck related records with the current identity. A package Trainer following a transfer gets the linked update and subsequent attendance changes. A departing cover gets a private, unlinked removal. The current covering Trainer may follow the client link while their grant lasts. See [recipient wording and push rules](../code-owners/notifications.md#direct-booking-transfer).
+
+When a Trainer’s assignment needs a fresh check, discard cached message details that link to a client or session. This includes a WebSocket update with no new message. A denied message detail also invalidates inbox pages containing its ID. Unrelated loaded pages keep their current data. See [cache handling](../../src/services/portalReadState.js) and the [handoff regression](../../src/services/portalReadState.test.js).
 
 Use the [current recipient rules](../code-owners/notifications.md#current-messages-audience) for inbox reads. An Admin sees eligible shared Owner notices with independent read state. Recheck current grants and assignments before opening a protected record or delivering a push. The actor’s own copy starts read, except for delivery problems requiring attention. Shared access alone does not select a device for push. Check the [supported events](../code-owners/notifications.md#device-alerts) separately.
 

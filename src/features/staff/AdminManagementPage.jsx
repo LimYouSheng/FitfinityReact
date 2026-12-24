@@ -155,7 +155,7 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
                 auth={emailAuth} editing={editor === 'email'} disabled={busy || Boolean(attempt)}
                 canCorrect={canCorrectEmail} onEdit={() => setEditor('email')} onClose={() => setEditor(null)}
                 onRequest={(patch, expectedVersion) => emailAuth.requestManagedAdminEmailChange({ id: record.id, ...patch, expectedVersion })}
-                onCompleted={onEmailUpdated} />} />}
+                onStaleProfile={onEmailUpdated} onCompleted={onEmailUpdated} />} />}
         </Panel>}
         {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('Permissions', 'approvals')}

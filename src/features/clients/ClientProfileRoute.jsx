@@ -27,7 +27,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   const beginPurchase = useReviewLifetime(false, selectedClient.id)
   const covering = selectedClient.temporaryCover === true
   const { activeEdit } = useEditGuard()
-  const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit))
+  const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit), revalidate)
   const previewRenewal = useCallback(draft => services.previewClientRenewalMatches({ id: selectedClient.id, draft }), [services, selectedClient.id])
   const reviewRenewal = useCallback(() => runAction(() => reviewProfile(expectedVersion => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion }))), [services, selectedClient.id, reviewProfile, runAction])
   return (<>

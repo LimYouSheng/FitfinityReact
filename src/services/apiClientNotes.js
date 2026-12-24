@@ -1,8 +1,12 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
-const fail = () => { throw new ApiError('API_RESPONSE', 'Client notes could not be verified. Reload and review again.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'Client notes could not be verified.') }
 export function withClientNotes(client, value) {
+  const newer = (note, row) => note?.id === row?.id && Number.isSafeInteger(note?.version) && note.version > row?.version
+  if (value?.id === client.id && (newer(value, client) || (Array.isArray(value.people) && value.people.some((note, i) => newer(note, client.people[i]))))) {
+    throw new ApiError('CLIENT_NOTES_CHANGED', 'Client notes changed while the profile was loading.')
+  }
   if (!value || value.id !== client.id || value.version !== client.version || typeof value.healthNotes !== 'string' || typeof value.remarks !== 'string' || !Array.isArray(value.people) || value.people.length !== client.people.length || Object.keys(value).some(key => !['id', 'version', 'healthNotes', 'remarks', 'people'].includes(key))) fail()
   const people = client.people.map((person, index) => {
     const note = value.people[index]

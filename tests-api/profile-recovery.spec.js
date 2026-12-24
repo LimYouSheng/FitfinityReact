@@ -79,7 +79,7 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
   expect(writes).toHaveLength(1)
   if (kind === 'client') expect(JSON.parse(writes[0].body).people[0].email, 'The original command must contain the edited email').toBe(`recovered-${committed}@example.test`)
   await page.getByRole('button', { name: `Save ${label}`, exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('dialog', { name: `Save ${label.toLowerCase()}?` }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: `Save ${label}`, exact: true })).toHaveCount(0)
   await expect.poll(() => writes.length).toBe(committed ? 1 : 2)
   if (!committed) expect(writes[1]).toEqual(writes[0])

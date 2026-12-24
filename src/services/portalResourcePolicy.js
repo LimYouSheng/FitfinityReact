@@ -33,7 +33,7 @@ export const readCollection = name => {
 
 // Subject denials retire only dependent records and pages which contained them.
 export const readSubject = name => {
-  if (name.startsWith('details/clients/resource=clients&') || name.startsWith('view/session/')) {
+  if (name.startsWith('details/clients/resource=clients&') || name.startsWith('view/session/') || name.startsWith('details/message/')) {
     const id = new URLSearchParams(name.slice(name.lastIndexOf('/') + 1)).get('subject')
     return id ? readDomain(name) + '/' + id : null
   }
@@ -52,6 +52,7 @@ export const readChildSubject = name => {
 export const readMembership = name => {
   if (name.startsWith('view/calendar/') || name.startsWith('sessions/')) return 'sessions'
   if (name.startsWith('clients/')) return 'clients'
+  if (name.startsWith('inbox/')) return 'inbox'
   return name.startsWith('remuneration/') && new URLSearchParams(name.slice('remuneration/'.length)).get('history') === 'true' ? 'remuneration' : null
 }
 export const membershipContains = (name, value, subject) => {

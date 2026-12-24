@@ -18,7 +18,7 @@ it('checks without writing and requires confirmation before resuming the origina
   fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   expect(services.resumeProfileSave).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Save', exact: true }))
   await waitFor(() => expect(services.resumeProfileSave).toHaveBeenCalledExactlyOnceWith({ kind: 'notes' }))
   await waitFor(() => expect(onRecovered).toHaveBeenCalledTimes(1))
 })

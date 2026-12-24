@@ -70,17 +70,24 @@ for (const role of ['owner', 'trainer']) {
     const value = sessionDetail(data, data.session.id, staff)
     value.session.date = name === 'Postpone' ? '2026-10-20' : '2026-10-12'
     const read = vi.fn(() => new Promise(() => {}))
+    const openClient = vi.fn(() => new Promise(() => {}))
     const services = { readSessionDetails: async () => value, readSessionClient: read, reviewSessionAcknowledgement: read,
       reviewSessionMedia: read, sessionService: { previousPlanFor: read, previewPostponement: read } }
     const user = { ...staff, role, trainerId: role === 'trainer' ? value.session.trainerId : null }
     const capabilities = { sessionMediaWorkflows: true, sessionAcknowledgementWrites: true, sessionPostponementWrites: true, sessionPlanWrites: true }
-    show(services, user, capabilities, <ApiSessionDetailsRoute selectedSession={{ id: data.session.id, version: 1 }} />)
+    show(services, user, capabilities, <ApiSessionDetailsRoute openClient={openClient} selectedSession={{ id: data.session.id, version: 1 }} />)
     await screen.findByText('Stored instruction')
     if (name === 'Previous Plan') {
       expect(screen.queryByRole('button', { name })).toBeNull()
       fireEvent.click(document.querySelector('.exercise-plan-panel [data-action-size="edit"]'))
     }
     fireEvent.click(screen.getByRole('button', { name, exact: true }))
+    if (name === 'View Client') {
+      expect(openClient).toHaveBeenCalledExactlyOnceWith(value.client.id)
+      expect(read).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      return
+    }
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(read).toHaveBeenCalledTimes(1)
   })

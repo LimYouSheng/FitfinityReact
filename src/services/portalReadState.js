@@ -99,8 +99,12 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
     invalidate(expected, matches = () => true, { withhold = false, assignment = false } = {}) {
       scope(expected)
       changes++
-      for (const [name, entry] of entries) if (matches(name, entry.value)) {
-        const retire = withhold || (assignment && entry.value?.scope?.temporaryCover)
+      for (const [name, entry] of entries) {
+        // A handoff can change existing message links without creating a new inbox row.
+        const linked = assignment && name.startsWith('details/message/') &&
+          entry.value?.items?.some(item => item.relatedLinks?.some(link => ['session', 'client'].includes(link.type)))
+        if (!linked && !matches(name, entry.value)) continue
+        const retire = withhold || linked || (assignment && entry.value?.scope?.temporaryCover)
         if (retire) entries.delete(name)
         else entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
         notify(name, { invalidated: true, ...(retire && { withhold: true }), ...(assignment && { assignment: true }) })

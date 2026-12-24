@@ -398,3 +398,27 @@ it('evicts revoked cover details, health data and matching sessions without losi
   expect(reads.retained(session, 0)).toBeNull()
   expect(reads.retained(calendar, 0)).toBeNull()
 })
+
+it('withholds stale cover links on a quiet wake and removes denied messages from their inbox pages', async () => {
+  const reads = createPortalReadState(() => 0)
+  const detail = 'details/message/subject=handoff'
+  const other = 'details/message/subject=pay'
+  const first = 'inbox/category=all&page=1'
+  const second = 'inbox/category=all&page=2'
+  const booking = { id: 'handoff', relatedLinks: [{ type: 'session', id: 'cover' }, { type: 'client', id: 'client' }] }
+  const pay = { id: 'pay', relatedLinks: [{ type: 'remuneration', id: 'pay' }] }
+  for (const [key, row] of [[detail, booking], [first, booking], [second, pay], [other, pay]]) {
+    await reads.read(key, 0, 0, async () => ({ items: [row] }))
+  }
+  const events = []
+  for (const key of [detail, first, second, other]) reads.subscribe(key, 0, event => { if (event) events.push([key, event]) })
+  // A quiet socket wake can change access without adding a message.
+  reads.invalidate(0, name => name.startsWith('view/session/'), { assignment: true })
+  expect(reads.retained(detail, 0)).toBeNull()
+  expect(events).toEqual([[detail, { invalidated: true, withhold: true, assignment: true }]])
+  const denied = Object.assign(new Error('Unavailable'), { resourceDenied: true, status: 404 })
+  await expect(reads.read(detail, 0, 0, async () => { throw denied })).rejects.toBe(denied)
+  expect(reads.retained(first, 0)).toBeNull()
+  expect(events).toContainEqual([first, { invalidated: true, withhold: true }])
+  for (const key of [other, second]) expect(reads.value(key, 0)).toEqual({ items: [pay] })
+})
