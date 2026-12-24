@@ -15,6 +15,7 @@ from app.api import session_booking_save as booking_save
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.session_mutation_journal import journal
+from app.api.session_receipts import receipt_with_access
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
@@ -53,6 +54,21 @@ class SessionChangeState(Contract):
     session: booking_review.BookingPosition
     requestId: UUID | None
     messageId: UUID | None
+
+
+class TransferredSession(Contract):
+    id: UUID
+    version: int
+
+
+class SessionTransferConfirmation(Contract):
+    """Confirm the actor's own completed handoff without returning the booking."""
+
+    kind: Literal["trainer"]
+    outcome: Literal["applied"]
+    session: TransferredSession
+    requestId: None
+    messageId: UUID
 
 
 def require_trainer(principal):
@@ -100,25 +116,34 @@ def review(session, principal, identity, kind):
 def receipt(session, principal, key):
     require_trainer(principal)
     transaction_lock(session, DECISION_LOCK)
-    return session.scalar(
-        select(SessionChangeReceipt).where(
-            SessionChangeReceipt.actor_id == principal.user_id,
-            SessionChangeReceipt.request_key == key,
-        )
+    saved, readable = receipt_with_access(session, principal, key, SessionChangeReceipt)
+    if saved is None:
+        return None, None
+    result = SessionChangeState.model_validate(saved.result)
+    if readable:
+        return saved, result
+    if result.kind != "trainer" or result.outcome != "applied" or result.messageId is None:
+        raise unavailable()
+    return saved, SessionTransferConfirmation(
+        kind="trainer",
+        outcome="applied",
+        session=TransferredSession(id=saved.session_id, version=result.session.version),
+        requestId=None,
+        messageId=result.messageId,
     )
 
 
 def reconcile(session, principal, key):
-    saved = receipt(session, principal, key)
+    saved, original_result = receipt(session, principal, key)
     if saved is None:
         raise unavailable()
-    return SessionChangeState.model_validate(saved.result)
+    return original_result
 
 
 @journal("session.change")
 def save(session, principal, identity, key, kind, body):
     """Commit proposal/application, history, notices and original retry receipt atomically."""
-    saved = receipt(session, principal, key)
+    saved, original_result = receipt(session, principal, key)
     digest = hashlib.sha256(
         json.dumps(
             {"id": str(identity), "kind": kind, **body.model_dump(mode="json")}, sort_keys=True
@@ -127,7 +152,7 @@ def save(session, principal, identity, key, kind, body):
     if saved:
         if saved.request_sha256 != digest:
             raise AuthError("idempotency_conflict", "Check the original session change.", 409)
-        return SessionChangeState.model_validate(saved.result)
+        return original_result
     reviewed, viewed, original, now = context(session, principal, identity, kind, write=True)
     view, booking, client, purchase, bookings, trainers, pending, previous = viewed
     if reviewed.expected != body.expected:

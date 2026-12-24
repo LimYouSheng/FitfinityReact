@@ -59,7 +59,7 @@ async function start(page, type = 'session_time') {
 
 async function confirmCancellation(page, dialog) {
   await dialog.getByRole('button', { name: 'Cancel Request', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
 for (const type of ['session_time', 'session_trainer', 'fixed_weekly_schedule', 'trainer_availability']) {
@@ -126,7 +126,7 @@ test('M4.1 an owner decision received during cancellation confirmation remains a
   await expect(background.getByText('Rejected', { exact: true })).toBeAttached()
   expect(await background.evaluate(element => Boolean(element.closest('[inert]')))).toBe(true)
   const decided = await current(page)
-  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Cancel Request', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('no longer pending')
   expect(await current(page)).toEqual(decided)
   await expect(dialog.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)

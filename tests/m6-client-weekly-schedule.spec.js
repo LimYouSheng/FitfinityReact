@@ -22,7 +22,7 @@ async function confirm(page, requested = false) {
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Save fixed weekly schedule?' })
   await expect(dialog).toContainText(requested ? 'owner approval' : '1 eligible upcoming session')
-  await dialog.getByRole('button', { name: 'Save Schedule', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 for (const [role, supervised] of [['owner', true], ['admin', true], ['trainer', false], ['trainer', true]]) test(`API ${role} ${supervised ? 'supervised' : 'direct'} weekly times persist with correct approval behavior`, async ({ page, staffApi }) => {
   await open(page, staffApi, role, supervised)
@@ -65,9 +65,22 @@ test('API retains confirmed weekly save when directory refresh fails', async ({ 
 })
 test('API rejects stale weekly preview without overwriting approved times', async ({ page, staffApi }) => {
   await open(page, staffApi); await edit(page)
-  staffApi.state.directory.clients[0].version++
+  const client = staffApi.state.directory.clients[0]
+  // An unrelated revision can refresh the review, but never bypass confirmation.
+  client.version++
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: 'Save fixed weekly schedule?' })
+  await expect(dialog).toContainText('1 eligible upcoming session')
   expect(staffApi.state.weeklyAttempts ?? []).toHaveLength(0)
-  expect(staffApi.state.directory.clients[0].purchases[0].schedule[0].starts_at).toBe('10:00:00')
+  expect(client.purchases[0].schedule[0].starts_at).toBe('10:00:00')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  // A competing time change must stop the same draft before it reaches Confirm.
+  client.version++
+  Object.assign(client.purchases[0].schedule[0], { starts_at: '14:00:00', ends_at: '15:00:00' })
+  await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('alert').first()).toContainText('The weekly schedule changed')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByLabel('Monday from', { exact: true })).toHaveValue('12:00')
+  expect(staffApi.state.weeklyAttempts ?? []).toHaveLength(0)
+  expect(client.purchases[0].schedule[0].starts_at).toBe('14:00:00')
 })

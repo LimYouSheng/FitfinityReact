@@ -53,7 +53,7 @@ export async function security({ id, page, open, data, tab, click, button, theme
     await click('Save')
     const dialog = page.getByRole('dialog', { name: 'Update permissions?' })
     await expect(dialog).toContainText('sign Jamie Tan out on all devices')
-    await dialog.getByRole('button', { name: 'Save' }).click()
+    await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByText('Permissions updated.', { exact: true })).toBeVisible()
     await click('Dismiss notification')
     await expect(page.locator('.notification-banner')).toHaveCount(0)

@@ -1,3 +1,4 @@
+import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import { useMemo } from 'react'
 import usePortalData, { PortalData } from '../../hooks/usePortalData.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
@@ -26,9 +27,10 @@ export default function ApiClientProfileEntry({ subject, parts, navigate, openSe
       clientNoteWrites: snapshot.capabilities.clientNoteWrites && scope.coachingNotes,
     } : snapshot.capabilities,
   } }), [portal, snapshot, selected, subject, scope, remote.directory])
-  if (remote.error?.resourceDenied || remote.error?.code === 'forbidden') return <p>This client is unavailable for your account.</p>
+  const denied = useReturnAfterCoverLoss(subject, scope?.temporaryCover, remote.error, navigate)
+  if (denied) return <p>This client is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <ClientProfileRoute key={`${subject}/${scope?.authority ?? 'pending'}`} selectedClient={selected ?? empty} progressAuthorized={scope ? scope.coachingNotes : true} loading={!selected} authorityPending={remote.authorityPending} parts={parts} navigate={navigate} openSession={openSession} />
+    <ClientProfileRoute revalidate={remote.revalidateProfile} key={`${subject}/${scope?.authority ?? 'pending'}`} selectedClient={selected ?? empty} progressAuthorized={scope ? scope.coachingNotes : true} loading={!selected} authorityPending={remote.authorityPending} parts={parts} navigate={navigate} openSession={openSession} />
   </PortalData>
 }

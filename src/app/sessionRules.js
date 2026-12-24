@@ -1,3 +1,4 @@
+import { canSeeBooking } from './sessionCover.js'
 import { managesOperations } from './permissions.js'
 import { today as currentDate } from './clock.js'
 import { parseDateOnly } from '../utils/date.js'
@@ -31,9 +32,9 @@ export function sessionDurationMinutes(session) {
   return start !== null && end !== null && end > start ? end - start : 0
 }
 
-export function visibleSessionsForUser(user, sessions) {
+export function visibleSessionsForUser(user, sessions, clients = []) {
   if (managesOperations(user)) return [...sessions]
-  return sessions.filter(session => Boolean(user.trainerId) && (session.trainerId === user.trainerId || session.readableByTrainerId === user.trainerId))
+  return sessions.filter(session => canSeeBooking(user, session, clients))
 }
 
 export const isOpenSession = session => session.scheduleState === 'open'

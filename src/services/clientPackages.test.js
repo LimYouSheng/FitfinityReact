@@ -543,7 +543,9 @@ it('queues future purchases without replacing current terms, progress, trainer o
   const newSessions = mockDb.read().sessions.filter(session => session.packageId === result.additionalPackages[0].id)
   expect(newSessions).toHaveLength(12)
   expect(mockDb.read().sessions.filter(session => before.sessions.some(old => old.id === session.id))).toEqual(before.sessions)
-  expect(mockDb.reload().clients.find(item => item.id === 'c1')).toEqual(result)
+  const { purchaseId, ...savedProfile } = result
+  expect(purchaseId).toBe(result.additionalPackages[0].id)
+  expect(mockDb.reload().clients.find(item => item.id === 'c1')).toEqual(savedProfile)
 })
 
 it('allows overlapping purchases with independent Trainers and credits while rejecting actual booking conflicts', async () => {
@@ -565,6 +567,10 @@ it('allows overlapping purchases with independent Trainers and credits while rej
   expect(sessions.filter(item => item.packageId === parallel.id)).toHaveLength(12)
   expect(sessions.filter(item => item.packageId === parallel.id).every(item => item.trainerId === 't2' && item.from === '19:00')).toBe(true)
   expect(new Set(sessions.map(item => item.id)).size).toBe(sessions.length)
+  const assigned = mockDb.read().users.find(item => item.id === 'u-marcus')
+  localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: assigned.id, expiresAt: Date.now() + 3600000 }))
+  const action = { id: 'other-package', kind: 'pdf_export', packageId: parallel.id }
+  await expect(clientService.recordProgressReportAction('c1', action, assigned)).rejects.toThrow('Report package not found')
 })
 
 it('keeps both package assignments unchanged across Singapore midnight', async () => {

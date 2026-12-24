@@ -50,7 +50,7 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
       try {
         const refreshView = dirty
         dirty = false
-        const result = await live.current.services.readMessageAlerts({ cursor })
+        const result = await live.current.services.readMessageAlerts({ cursor, ...(refreshView && { recheckAssignments: true }) })
         if (!current() || document.hidden) return
         cursor = result.cursor
         connected = Boolean(result.live)
@@ -76,7 +76,7 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
         if (again) { again = false; void check() }
       }
     }
-    const wake = event => { if (event.data?.type === 'FITFINITY_NEW_MESSAGE') void check() }
+    const wake = event => { if (event.data?.type === 'FITFINITY_NEW_MESSAGE') { dirty = true; void check() } }
     const visibility = event => {
       if (event.type === 'pageshow' && !event.persisted) return
       if (document.hidden || navigator.onLine === false) socket.stop()

@@ -6,7 +6,7 @@ import ClientProfileRoute from './ClientProfileRoute.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 
-const actions = vi.hoisted(() => ({ runAction: vi.fn(fn => fn()), reload: vi.fn(), props: null, renewPackage: vi.fn() }))
+const actions = vi.hoisted(() => ({ runAction: vi.fn(fn => fn()), reload: vi.fn(), refreshConfirmed: vi.fn(), props: null, renewPackage: vi.fn() }))
 vi.mock('../../hooks/usePortalActions.js', () => ({ default: () => actions }))
 vi.mock('../../hooks/usePortalData.js', async importOriginal => ({ ...await importOriginal(), default: () => ({ snapshot: { user: { role: 'owner' }, data: { trainers: [], clients: [], packages: [] }, policy: {}, capabilities: { apiBackedWorkflows: true, clientRenewalWrites: true } }, services: { clientService: { renewPackage: actions.renewPackage } } }) }))
 vi.mock('./useClientNotes.js', () => ({ default: client => ({ client }) }))
@@ -38,14 +38,24 @@ it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('accepts only the original reconcil
   const attempt = actions.props.onRenewPackage(pending.draft)
   if (code === 'SAVE_UNCERTAIN') await expect(attempt).rejects.toMatchObject({ code })
   else expect(await attempt).toEqual(result)
-  expect(actions.runAction).toHaveBeenCalledTimes(code === 'SAVE_UNCERTAIN' ? 1 : 2)
+  expect(actions.renewPackage).toHaveBeenCalledExactlyOnceWith(pending)
+  expect(actions.runAction).toHaveBeenCalledTimes(1)
+  expect(actions.refreshConfirmed).toHaveBeenCalledTimes(code === 'SAVE_UNCERTAIN' ? 0 : 1)
 })
-it('does not refresh a confirmed API save until the wizard releases its edit guard', async () => {
+it('keeps the purchase action pending until the confirmed refresh finishes', async () => {
+  const refresh = Promise.withResolvers()
+  actions.refreshConfirmed.mockReturnValueOnce(refresh.promise)
   const result = { id: 'client', version: 3, purchaseId: 'purchase' }
   actions.renewPackage.mockResolvedValue(result)
   render(<ActionConfirmationProvider><EditGuardProvider><ClientProfileRoute selectedClient={{ id: 'client' }} parts={['clients', 'client']} /></EditGuardProvider></ActionConfirmationProvider>)
-  expect(await actions.props.onRenewPackage(pending.draft)).toEqual(result)
+  const settled = vi.fn()
+  const action = actions.props.onRenewPackage(pending.draft).then(settled)
+  await act(async () => {})
+  expect(actions.refreshConfirmed).toHaveBeenCalledTimes(1)
+  expect(settled).not.toHaveBeenCalled()
+  refresh.resolve()
+  await action
+  expect(settled).toHaveBeenCalledExactlyOnceWith(result)
+  expect(actions.renewPackage).toHaveBeenCalledExactlyOnceWith(pending)
   expect(actions.reload).not.toHaveBeenCalled()
-  await actions.props.renewalWorkflow.saved()
-  expect(actions.reload).toHaveBeenCalledTimes(1)
 })

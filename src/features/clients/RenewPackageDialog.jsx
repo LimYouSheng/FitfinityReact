@@ -1,3 +1,4 @@
+import { useCreationReturn } from '../../hooks/useCreationReturn.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
 import { renewalMatchBody } from '../../services/apiClientRenewal.js'
@@ -7,6 +8,7 @@ import { packageDraftForClient } from '../../app/packageRenewal.js'
 import ClientOnboardingForm from './ClientOnboardingForm.jsx'
 
 export default function RenewPackageDialog({ saveDisabled = false, client, clients = [], trainers, sessions, packages, policy, today, onSave, onClose, renewalWorkflow }) {
+  const creationReturn = useCreationReturn()
   const { guardNavigation } = useEditGuard()
   const [initial, setInitial] = useState(() => renewalWorkflow ? null : packageDraftForClient(client, sessions, packages, today))
   const [readReview] = useState(() => renewalWorkflow?.review)
@@ -35,9 +37,15 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   return <CreationDialog open className="add-purchase" title={`Add Package · ${client.name}`} onCancel={cancel}>
     {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading retained />}
     {<ClientOnboardingForm saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
-      onCancel={cancel} onCreated={() => { onClose(); void renewalWorkflow?.saved() }} onCreate={async draft => {
+      onCancel={cancel} onCreated={(_id, result) => {
+        onClose()
+        if (!result.presented) creationReturn?.reveal('purchase', { id: result.purchaseId })
+      }} onCreate={async draft => {
         setSaving(true)
-        try { return await onSave(draft) ?? { id: client.id } }
+        try {
+          const result = await onSave(draft)
+          return result ?? { id: client.id }
+        }
         finally { setSaving(false) }
       }} />}
   </CreationDialog>

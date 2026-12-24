@@ -62,7 +62,7 @@ for (const [purpose, role] of [['ack', 'trainer'], ['ackadmin', 'admin']]) {
     await panel.getByRole('button', { name: 'Edit', exact: true }).click()
     await panel.getByRole('textbox', { name: 'Personal notes', exact: true }).fill('Outcome corrected after no-show, before client signature.')
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Save personal notes?', exact: true }).getByRole('button', { name: 'Save Notes', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Save personal notes?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByText('Personal notes saved.', { exact: true })).toBeVisible()
     const edited = await read(page, `/api/sessions/${session.id}/details`)
     expect(edited.purchase.used).toBe(1)

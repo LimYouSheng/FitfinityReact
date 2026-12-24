@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isTemporaryCover } from './sessionCover.js'
 import { canAddClient, hasPackagePermission, canEditClientGeneral, canEditClientCoachingNotes, canReadClientCoachingNotes, directChangeAllowed, routeTrainerChange } from './permissions.js'
 
 describe('legacy inverse schedule restrictions', () => {
@@ -29,6 +30,20 @@ it('grants coaching notes for a started concurrent purchase without general or f
   }
   expect(canEditClientCoachingNotes(trainer, { ...client, status: 'inactive' })).toBe(false)
   expect(canEditClientCoachingNotes({ role: 'unknown', trainerId: trainer.trainerId }, client)).toBe(false)
+
+  // Covering another Trainer's booking is an independent read grant until our own package starts.
+  const shared = { ...client, id: 'client', package: { ...purchase, id: 'original', trainerId: 'original-trainer' } }
+  const future = { ...shared, additionalPackages: [{ ...purchase, id: 'next', startDate: '2099-01-01' }] }
+  const booking = { clientId: shared.id, packageId: 'original', trainerId: trainer.trainerId, status: 'planned' }
+  const profile = row => ({ ...future, temporaryCover: isTemporaryCover(trainer, future, [row]) })
+  expect(profile(booking).temporaryCover).toBe(true)
+  expect(canReadClientCoachingNotes(trainer, profile(booking))).toBe(true)
+  expect(canEditClientCoachingNotes(trainer, profile(booking))).toBe(false)
+  for (const change of [{ trainerId: 'replacement' }, { status: 'completed' }, { status: 'cancelled' }]) {
+    expect(canReadClientCoachingNotes(trainer, profile({ ...booking, ...change }))).toBe(false)
+  }
+  expect(isTemporaryCover(trainer, shared, [booking])).toBe(false)
+  expect(canEditClientCoachingNotes(trainer, shared)).toBe(true)
 })
 
 it('uses the current grant for creation and editing assigned clients, independently of coaching', () => {

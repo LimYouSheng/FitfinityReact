@@ -65,7 +65,7 @@ it('shows verified permissions immediately and starts the next edit from the sav
     fireEvent.click(section.getByRole('button', { name: 'Edit' }))
     fireEvent.click(grant())
     fireEvent.click(section.getByRole('button', { name: 'Save' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Save Controls' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Controls' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(updateAutonomy).toHaveBeenLastCalledWith(expect.objectContaining({ id: trainer.id, expectedVersion: version }))
     expect(grant().checked).toBe(version === 8)

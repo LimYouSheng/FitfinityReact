@@ -63,7 +63,7 @@ class TrainerEmailProvider:
             or attrs.get("email_verified") != "true"
             or remote.get("UserStatus") != "CONFIRMED"
         ):
-            raise AuthError("EMAIL_IDENTITY_CONFLICT", "The Trainer account needs review.", 409)
+            raise AuthError("EMAIL_IDENTITY_CONFLICT", "The staff account needs review.", 409)
         return attrs.get("email", "").strip().lower()
 
     def update(self, username, email):

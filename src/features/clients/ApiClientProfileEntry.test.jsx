@@ -1,8 +1,10 @@
+import useProfileReview from '../../hooks/useProfileReview.js'
+import { renderHook } from '@testing-library/react'
 import { useMessageAlerts } from '../../hooks/useMessageAlerts.js'
 import { createPortalServices } from '../../services/portalService.js'
 import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
 import { directoryData, portalContextData } from '../../test/directory.js'
-import { authPolicy, jsonResponse, sessionInfo } from '../../test/api.js'
+import { authPolicy, failure, jsonResponse, sessionInfo } from '../../test/api.js'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
@@ -109,4 +111,77 @@ it('refreshes the open Trainer profile view and retained client page after a rem
   const cached = await services.readDirectoryPage({ resource: 'clients', subject })
   expect(cached.items[0].name).toBe('Updated Client')
   expect(fetchImpl).toHaveBeenCalledTimes(count)
+})
+
+it('refreshes a clean profile review once, stops on changed authority and never retries business conflicts', async () => {
+  const record = { id: 'client', version: 7, status: 'active' }
+  const snapshot = { sessionGeneration: 1, user: { id: 'owner' } }
+  const revalidate = vi.fn().mockResolvedValue({ ...record, version: 8 })
+  const wrapper = ({ children }) => <PortalData value={{ snapshot }}>{children}</PortalData>
+  const { result } = renderHook(() => useProfileReview('clients', record, revalidate), { wrapper })
+  const changed = { code: 'VERSION_CONFLICT', status: 409 }
+  const review = vi.fn().mockRejectedValueOnce(changed).mockResolvedValue('ready')
+  await expect(result.current(review)).resolves.toBe('ready')
+  expect(review.mock.calls).toEqual([[7], [8]])
+  expect(revalidate).toHaveBeenCalledOnce()
+  review.mockRejectedValueOnce({ code: 'state_conflict', status: 409 })
+  await expect(result.current(review)).rejects.toHaveProperty('code', 'state_conflict')
+  expect(revalidate).toHaveBeenCalledOnce()
+  revalidate.mockResolvedValueOnce(null)
+  review.mockRejectedValueOnce(changed)
+  await expect(result.current(review)).rejects.toThrow('no longer available')
+  expect(review).toHaveBeenCalledTimes(4)
+  review.mockRejectedValue(changed)
+  await expect(result.current(review)).rejects.toThrow('changed again')
+  expect(review).toHaveBeenCalledTimes(6)
+})
+
+it.each(['quiet assignment wake', 'denied health read'])('withholds a temporary profile on Back and closes it after a %s', async trigger => {
+  const source = { ...directoryData(), packages: [], clientAssessmentWorkflows: true }
+  const client = source.clients[0], subject = client.id
+  const own = source.trainers[0]
+  client.trainer_id = client.purchases[0].trainer_id = client.purchases[0].purchased_trainer_id = '00000000-0000-4000-8000-000000000099'
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'trainer', trainerId: own.id } }
+  const scope = { temporaryCover: true, authority: 'b'.repeat(64), coachingNotes: true, ownAvailability: false, personalWrite: false, personalNameWrite: false, rates: false }
+  const profile = { identity, scope, resource: 'clients', subject, revision: 'a'.repeat(64), unchanged: false, page: 1, pageCount: 1, total: 1, query: '', status: 'all', kind: '', gender: '', trainer: null, trainerChoices: [], typeChoices: [], value: source }
+  const back = Promise.withResolvers()
+  const directory = vi.fn().mockResolvedValueOnce(jsonResponse(profile)).mockReturnValueOnce(back.promise).mockResolvedValue(failure('not_found', 404))
+  const fetchImpl = vi.fn(async raw => {
+    const url = new URL(raw)
+    if (url.pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (url.pathname === '/me') return jsonResponse(identity)
+    if (url.pathname === '/api/portal/context') return jsonResponse(portalContextData(identity, source))
+    if (url.pathname === '/api/portal/directory') return directory()
+    if (url.pathname === `/api/clients/${subject}/assessment-records`) return failure('not_found', 404)
+    if (url.pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.pathname === '/api/portal/alerts') return jsonResponse({ live: true, cursor: 'after', messages: [], publicKey: null, bindings: [] })
+    throw new Error('Unexpected request ' + url.pathname)
+  })
+  const services = createPortalServices(createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl }))
+  const snapshot = await services.load({ resources: [], path: 'clients/' + subject })
+  expect(snapshot.capabilities.clientAssessmentWorkflows).toBe(true)
+  expect(snapshot.capabilities.clientCreation).toBeFalsy()
+  const ready = await services.readDirectoryPage({ resource: 'clients', subject })
+  const navigate = vi.fn()
+  const page = () => render(<PortalData value={{ snapshot, services, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiClientProfileEntry subject={subject} parts={['clients', subject]} navigate={navigate} openSession={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
+  const previous = page()
+  await act(async () => {})
+  expect(screen.queryByText(client.name)).not.toBeInTheDocument()
+  expect(directory).toHaveBeenCalledTimes(2)
+  await act(async () => back.resolve(jsonResponse({ ...profile, value: null, unchanged: true })))
+  expect(screen.getByRole('heading', { name: client.name })).toBeVisible()
+  await act(async () => {
+    if (trigger === 'denied health read') {
+      await expect(services.readClientAssessments(ready.items[0])).rejects.toMatchObject({ status: 404 })
+    } else await services.readMessageAlerts({ cursor: 'before', recheckAssignments: true })
+  })
+  expect(screen.getByText('This client is unavailable for your account.')).toBeVisible()
+  expect(screen.queryByText(client.name)).not.toBeInTheDocument()
+  expect(directory).toHaveBeenCalledTimes(3)
+  expect(navigate).toHaveBeenCalledExactlyOnceWith('sessions', { replace: true })
+  previous.unmount()
+  navigate.mockClear()
+  page()
+  expect(await screen.findByText('This client is unavailable for your account.')).toBeVisible()
+  expect(navigate).not.toHaveBeenCalled()
 })

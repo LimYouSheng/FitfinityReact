@@ -39,7 +39,7 @@ export function normalizeSessionPage(http, value, query) {
   const fail = () => { throw new ApiError('API_RESPONSE', 'The session page could not be verified.') }
   if (['query', 'period', 'status'].some(name => value[name] !== query[name]) || ['start', 'end'].some(name => value[name] !== (query[name] ?? null)) || !Number.isSafeInteger(value.total) || value.total < 0 || value.pageCount !== Math.max(1, Math.ceil(value.total / LIST_PAGE_SIZE)) || value.page !== Math.min(query.page, value.pageCount) || !/^\d{4}-\d{2}-\d{2}$/.test(value.businessDate)) fail()
   const data = sessionCalendar(value.value, identity.user)
-  if ((value.client ?? null) !== (query.client ?? null) || (query.client && data.sessions.some(row => row.clientId !== query.client || (identity.user.role === 'trainer' && row.trainerId !== identity.user.trainerId)))) fail()
+  if ((value.client ?? null) !== (query.client ?? null) || (query.client && data.sessions.some(row => row.clientId !== query.client))) fail()
   if (data.sessions.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE)) fail()
   return { ...data, items: data.sessions, currentPage: value.page, pageCount: value.pageCount, total: value.total, businessDate: value.businessDate }
 }

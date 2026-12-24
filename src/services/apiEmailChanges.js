@@ -29,6 +29,17 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     if (!uuid(id)) throw new ApiError('INVALID_REQUEST', 'Reload the email verification request.')
     return id
   }
+  const requestManagedAdminEmailChange = reconciledCommand(http, actionSession, {
+    label: 'Admin login email', roles: ['owner'],
+    path: input => `/api/staff/admins/${checkedId(input.id)}/email-change`,
+    receiptPath: '/api/managed-admin-email-requests',
+    bodyFor: ({ id: _id, ...body }) => body,
+    validate(value, input) {
+      const state = emailChangeState(value)
+      if (state.email !== input.email.trim().toLowerCase() || state.signedOut) throw new ApiError('API_RESPONSE', 'Check the original Admin email request.')
+      return state
+    },
+  })
   const pendingForSession = async (input, { sessionGeneration }, trainer = false, readPriority = 'foreground') => {
     const response = await http.get(trainer ? `/api/trainers/${checkedId(input.id)}/email-change` : '/auth/email-change', { expectedGeneration: sessionGeneration, sessionBound: true, readPriority })
     return pendingEmailState(response)
@@ -48,6 +59,12 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     })
   }
   return {
+    requestManagedAdminEmailChange,
+    async pendingManagedAdminEmailChange({ id }, generation) {
+      const { user, sessionGeneration } = await readSession(generation)
+      if (user.role !== 'owner') throw new ApiError('forbidden', 'Only the Owner can change an Admin login email.', 403)
+      return pendingEmailState(await http.get(`/api/staff/admins/${checkedId(id)}/email-change`, { expectedGeneration: sessionGeneration, sessionBound: true }))
+    },
     requestOwnerEmailChange: personalEmail('owner', 'Owner email'),
     requestAdminEmailChange: personalEmail('admin', 'Admin email'),
     request({ id, patch, expectedVersion }, generation) {

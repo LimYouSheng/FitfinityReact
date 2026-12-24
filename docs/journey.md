@@ -1,6 +1,82 @@
 # Fitfinity complete journey
 
-*Last updated · 23 December 2026, 15:34 SGT*
+*Last updated · 24 December 2026, 16:33 SGT*
+
+## Recovering interrupted exercise uploads
+
+*24 December 2026*
+
+The [connected exercise check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51542474518/job/159295100577) reproduced a focus refresh that retained an earlier upload while the original save was being confirmed. After confirmation, the recovery screen displaced the new row. The [portal](../src/App.jsx) now checks the current login’s [pending exercise operation](../src/services/apiExerciseLibrary.js) before showing that recovery screen.
+
+The connected checks now verify that a competing email request reopens automatically and that a stale client profile refreshes on a notes mismatch. The Admin permission checks use Confirm in the final dialog. The 36 affected dark and light Oracle checks passed locally across all three viewports, including the permission dialog and replacement Trainer indicators.
+
+## Cancelling a conflicting session edit
+
+*24 December 2026*
+
+The [phone walkthrough](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51542474518/job/159295100382) received the Trainer’s saved summary but displayed the Owner’s earlier text after Cancel. A completed refresh could suppress a later editor’s read. The [session route](../src/features/sessions/ApiSessionDetailsRoute.jsx) now clears that marker when another edit starts and gives a conflict priority on close. A regression test verifies that the losing draft stays editable until Cancel, the winning text appears and the losing edit does not write.
+
+All 56 session route tests and 12 database checks for concurrent packages and attribution passed locally. The database checks distinguish temporary note access from a Trainer’s own future or inactive purchase, and verify that retained assignment history cannot reopen a booking. All 15 [visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51542474509/job/159294656012) for the revised Create and Confirm actions and session time change passed locally on the three viewport sizes after review.
+
+## Read-only temporary Trainer profiles
+
+*24 December 2026*
+
+A future purchase could suppress the demo’s cover indicator before the replacement Trainer had independent coaching access. [Cover detection](../src/app/sessionCover.js) now uses the same started-purchase rule as coaching notes. Changing cover status retires the previous editor. The profile excludes management workflows while cover is temporary. The [Trainer walkthrough](uat/trainer.md) checks view access with every Trainer grant enabled.
+
+The [PostgreSQL test](../backend/tests/test_directory_api.py) verifies that even a valid Owner review cannot authorise a covering Trainer to deactivate the client, deactivate the package or delete upcoming sessions. The video test now dispatches the file selection during the original mount and waits for React to finish before assertions.
+
+All 2,196 frontend tests across 205 files passed. Of the 89 focused database checks, 88 passed while the frontend suite was running. One concurrent package command exceeded the one-second PostgreSQL lock limit. All 23 package checks then passed in isolation with the original deadline and assertions.
+
+## Email recovery and assignment checks
+
+*24 December 2026*
+
+A background profile check could leave an open email confirmation unresponsive. [The editor](../src/features/account/ProfileEmailEditor.jsx) now resumes a valid review for the same account and retries interrupted status reads once. A changed version requires a fresh review. A Trainer assignment change [hides cached client and session links](../src/services/portalReadState.js) while access is checked, even if no new message arrived. An access denial removes affected inbox pages from the cache.
+
+[Client matching and notes](api-contract/clients-and-packages.md#directory-visibility-and-private-notes) also had stale reads. A preview without a current Trainer label now gets one additional check. A newer client or individual note version triggers a profile refresh before the matching notes can appear. A second mismatch stops recovery.
+
+The [connected checks](../tests-api/managed-admin-email.spec.js) use a filtered directory lookup and preserve the original submission and verification steps. Both verification paths passed on desktop Chromium and emulated phone and tablet WebKit against local PostgreSQL with a test provider. Thirteen other connected desktop checks covered interrupted saves and renewal removal. Nine simulator scenarios passed for remuneration, renewals, client creation and notes. The [signature recovery check](../src/features/sessions/ApiSessionDetailsRoute.test.jsx) waits until the pad accepts input before drawing and checks the stroke before submitting.
+
+The final local frontend run passed all 2,192 tests in 205 files. An existing video attachment test emitted a React timing warning. All three builds passed their PWA checks. Discovery found 1,200 browser and 504 API browser cases. Full GitHub CI, physical devices and the live identity provider still need verification.
+
+## Owner-managed Admin email verification
+
+*24 December 2026*
+
+The [connected browser checks](../tests-api/managed-admin-email.spec.js) now follow the Owner’s pencil through confirmation, sending a code and verification by either the Owner or the affected Admin. The pending address appears in the form before the server accepts the code. The Owner check waits for the form to close and the pencil to return before inspecting the saved profile. Both cases read the original address during verification, check the new address after it finishes and confirm that the Owner remains signed in.
+
+Both paths passed locally in desktop Chromium against the isolated API and PostgreSQL with a test identity provider. Discovering both paths on three browser profiles raises the API inventory from 498 to 504. WebKit and live provider checks remain outstanding.
+
+## Creation and cover recheck
+
+*24 December 2026*
+
+A connected Add Package check reproduced a successful purchase followed by an unavailable-list warning. Refreshing the portal alone left the open client profile unchanged. [The route](../src/features/clients/ClientProfileRoute.jsx) now reads the profile and publishes the purchase ID before the new access scope replaces the editor. The [browser check](../tests-api/records.spec.js) samples every frame from Confirm to the outlined purchase.
+
+A separate package for the same client previously allowed some actions on a covered booking. Corrections and progress sharing now check the selected purchase. [Session receipts](../backend/app/api/session_receipts.py) check current access. A former cover can confirm their own transfer without recovering the booking. Earlier Messages preserve the original participants when a later transfer changes the current Trainer.
+
+The connected browser checks also caught two older assertions for the conflict alert. The Trainer keeps their unsaved values when a competing save changes the same time. Cancel shows the Owner’s new time without reloading the app. Neither competing edit sent a write. Another test confirmed that reassignment closes an open plan editor and keeps only authorised history.
+
+Local verification covered 269 frontend cases, 138 backend cases, 18 connected desktop Chromium scenarios and six simulated renewal scenarios. The connected tests checked all seven creation flows frame by frame. The local browser database exceeded the worker setup deadline on a cold start. Initialising the isolated test database before the rerun left every test deadline and assertion in place. GitHub CI and physical device acceptance remain separate.
+
+## Creation, correspondence and recovery
+
+*24 December 2026*
+
+The Owner saw a success banner while the creation form was still open and a separate receipt after it closed. A frame-by-frame check exposed intermediate screens in the Admin, Trainer, package purchase and package template journeys. The [creation return](../src/hooks/useCreationReturn.js) now prepares the authorised page and commits the banner and exact row outline before paint. [Browser checks](../tests/creation-feedback.js) cover seven creation journeys, including a delayed read and duplicate names on page two.
+
+One booking save can change both the Trainer and the time. One message now contains both comparisons for authorised readers. The demo preserves the original slot alongside the new slot. Staff and client email sections share the OneFitfinity design. The Owner can initiate an active Admin’s email change and either the Owner or that Admin can verify the new address.
+
+The read-only audit reproduced 15 stale review paths with synthetic newer records and no writes. Targeted tests exercise refreshed reviews, a second conflict, changed draft inputs, revoked access, interrupted post-save reads and the separate approval, reset and attachment checks. New Oracle states cover confirmation, saving, the highlighted row and a combined reassignment. Physical devices, real delivery and the complete CI suite remain separate checks.
+
+Local checks passed for 240 frontend cases, 68 staff and API cases, 10 more PostgreSQL cases for session transfers and cover, 11 desktop browser cases and 30 strict Oracle comparisons across both themes and three device sizes. Later [cover rules](business-rules.md#br-015) replace the earlier assumption that every participant keeps access.
+
+## One-session cover and private handoffs
+
+*24 December 2026*
+
+A session-level change was being treated as permanent access history. The package Trainer now follows their purchase. The temporary Trainer can read the full client profile while conducting an eligible session. An onward handoff retires temporary access. The [delivery tests](../backend/tests/test_web_push.py) exercise A to B to C, repeated saves, delayed delivery, and the distinct package Trainer’s attendance alerts. The [profile tests](../backend/tests/test_directory_api.py) verify the temporary read and later denial. The [Oracle](../tests/visual/oracle/sessions.js) covers both Trainers and the shared help popup. Local checks passed in two overlapping frontend groups of 292 and 197 tests. The latter includes the [rejected demo save](../src/portalReadLifecycle.test.jsx), which fetches current data without submitting the command again. The focused PostgreSQL and contract run passed 57 checks. Nine desktop Chromium scenarios passed after rebuilding both bundles. All 24 cover snapshots passed strict comparison across both themes and three device sizes. The resting list is captured before the tap to avoid mixing a transient pressed row with an idle state. Dismissal and the unchanged destination are asserted separately. Live push settings, installed-device checks and the complete hosted suite remain separate.
 
 ## Profile and recording branch verification
 

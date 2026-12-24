@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import ProfileEmailEditor from './ProfileEmailEditor.jsx'
 
-export default function PersonalEmailEditor({ role, auth, version, currentEmail, onCompleted, cachedChange, canCorrect }) {
+export default function PersonalEmailEditor({ role, auth, version, currentEmail, onCompleted, onStaleProfile = onCompleted, cachedChange, canCorrect }) {
   const [editing, setEditing] = useState(false)
   const { setActiveEdit } = useEditGuard()
   const label = `${role} login email`
@@ -10,5 +10,5 @@ export default function PersonalEmailEditor({ role, auth, version, currentEmail,
   return <ProfileEmailEditor accountRole={role} self auth={auth} trainer={{ email: currentEmail, version }} editing={editing} cachedChange={cachedChange} canCorrect={canCorrect}
     onEdit={() => { setActiveEdit(label); setEditing(true) }}
     onClose={() => { setActiveEdit(value => value === label ? null : value); setEditing(false) }}
-    onRequest={(patch, expectedVersion) => request({ ...patch, expectedVersion })} onCompleted={onCompleted} />
+    onRequest={(patch, expectedVersion) => request({ ...patch, expectedVersion })} onStaleProfile={onStaleProfile} onCompleted={onCompleted} />
 }

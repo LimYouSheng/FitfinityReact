@@ -23,7 +23,7 @@ async function review() {
 }
 async function approve() {
   fireEvent.click(screen.getByRole('button', { name: 'Approve', exact: true }))
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Approve?' })).getByRole('button', { name: 'Approve', exact: true }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Approve?' })).getByRole('button', { name: 'Confirm', description: 'Approve', exact: true }))
 }
 
 it('reviews the exact content and recovers a lost decision response without repeating its write', async () => {
@@ -52,7 +52,7 @@ it('offers an Admin only cancellation of their own pending request', async () =>
   expect(screen.queryByRole('button', { name: 'Approve', exact: true })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Reject', exact: true })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Cancel Request', exact: true }))
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Cancel Request?' })).getByRole('button', { name: 'Cancel Request', exact: true }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Cancel Request?' })).getByRole('button', { name: 'Confirm', description: 'Cancel Request', exact: true }))
   await screen.findByText('Test Admin · cancelled')
   expect(services.decideAdminRequest).toHaveBeenCalledExactlyOnceWith({ id: proposal.id, expectedVersion: 1, decision: 'cancelled' })
 })

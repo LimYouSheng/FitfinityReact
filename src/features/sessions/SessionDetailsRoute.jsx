@@ -2,6 +2,8 @@ import { completionNotice, currentSessionSignoffs } from '../../app/sessionSigno
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
+import { canCoachBooking, isTemporaryCover } from '../../app/sessionCover.js'
+import { clientAssignedToTrainer } from '../../app/clientPackages.js'
 import { managesOperations } from '../../app/permissions.js'
 import { planNotification, scheduleNotification, withMessage } from '../../app/actionNotifications.js'
 
@@ -13,21 +15,26 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
   const messages = db.messages ?? []
   const { sessionService } = services
   const sessionClient = clients.find(item => item.id === selectedSession.clientId)
+  const readOnly = user.role === 'trainer' && !canCoachBooking(user, sessionClient, selectedSession)
+  const profile = managesOperations(user) || clientAssignedToTrainer(sessionClient, user.trainerId) ||
+    isTemporaryCover(user, sessionClient, db.sessions)
   const sessionTrainer = trainers.find(item => item.id === selectedSession.trainerId)
   return (
     <SessionDetailsPage
-      key={selectedSession.id}
+      key={`${selectedSession.id}/${readOnly}`}
+      readOnly={readOnly}
+      videoWorkflows={readOnly}
       today={today}
       policy={policy}
       user={user}
-      session={selectedSession}
+      session={readOnly ? { ...selectedSession, readableByTrainerId: user.trainerId } : selectedSession}
       messages={messages}
       exerciseCatalog={libraryExercises}
       client={sessionClient}
       trainer={sessionTrainer}
       trainers={trainers}
-      onOpenClient={() => openClient(sessionClient.id)}
-      onOpenTrainer={() => navigate(managesOperations(user) ? `trainers/${sessionTrainer.id}` : 'my-profile')}
+      onOpenClient={profile ? () => openClient(sessionClient.id) : undefined}
+      onOpenTrainer={user.role === 'trainer' && selectedSession.trainerId !== user.trainerId ? undefined : () => navigate(managesOperations(user) ? `trainers/${sessionTrainer.id}` : 'my-profile')}
       onLoadVideo={async (exerciseId, forExport) => {
         const blob = await sessionService.loadVideo({ sessionId: selectedSession.id, exerciseId })
         if (!forExport) return blob
@@ -85,6 +92,7 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
       onRequestTrainerChange={async trainerId => {
         const result = await runAction(() => sessionService.requestTrainerChange({ sessionId: selectedSession.id, replacementTrainerId: trainerId }), result => withMessage(scheduleNotification('Trainer change', result), result.messageId, navigate))
         await reload()
+        if (result.outcome === 'applied' && !clientAssignedToTrainer(sessionClient, user.trainerId)) navigate('sessions', { replace: true })
         return result
       }}
     />

@@ -20,7 +20,7 @@ from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar, SessionDetailRead
 from app.auth.errors import AuthError
 from app.authorization import (
-    client_profile_scope,
+    client_view_scope,
     limited_session_client,
     session_write_actor,
     session_write_state,
@@ -50,7 +50,7 @@ def detail_scope(session, principal, value, *, visible_clients=None):
         if visible_clients is not None
         else bool(
             session.scalar(
-                select(Client.id).where(Client.id == client.id, client_profile_scope(principal))
+                select(Client.id).where(Client.id == client.id, client_view_scope(principal))
             )
         )
     )
@@ -59,7 +59,7 @@ def detail_scope(session, principal, value, *, visible_clients=None):
     purchase = session.get(PackagePurchase, value.purchase.id)
     limited = limited_session_client(principal, booking, client, purchase)
     correction = session_write_actor(
-        principal, booking, client, allow_final_notes=True
+        principal, booking, purchase, allow_final_notes=True
     ) and session_write_state(booking, client, purchase, allow_final_notes=True)
     trainer_profile = operational or value.trainer.id == principal.trainer_id
     facts = [

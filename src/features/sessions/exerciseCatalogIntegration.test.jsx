@@ -28,7 +28,7 @@ it('keeps a saved inactive exercise name when editing another plan field', async
   fireEvent.click(screen.getByRole('combobox'))
   fireEvent.change(screen.getByLabelText('Exercise 1 weight'), { target: { value: '12 kg' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save Plan' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Save Plan' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledWith([expect.objectContaining({ id: 'old', name: 'Historical movement', weight: '12 kg' })]))
 })
 

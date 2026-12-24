@@ -1,4 +1,4 @@
-"""Calendar scope is actual session assignment; cover context never becomes a profile."""
+"""Cover opens a read-only profile while calendar labels stay minimal."""
 
 from uuid import uuid4
 
@@ -81,7 +81,7 @@ def test_owner_calendar_is_persisted_scoped_labels_and_read_only(api, domain_db,
     assert snapshot(domain_db) == before
 
 
-def test_cover_calendar_uses_minimal_context_and_never_grants_profile_access(
+def test_cover_calendar_keeps_minimal_labels_and_allows_separate_notes_read(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
     covered_client, booking, other_trainer = covered_session(domain_db, graph)
@@ -94,7 +94,7 @@ def test_cover_calendar_uses_minimal_context_and_never_grants_profile_access(
     assert context["name"] == "Covered Couple"
     assert api.get(f"/api/sessions/{booking}/details").status_code == 200
     assert str(covered_client) not in [c["id"] for c in api.get("/api/directory").json()["clients"]]
-    assert api.get(f"/api/clients/{covered_client}/notes").status_code == 404
+    assert api.get(f"/api/clients/{covered_client}/notes").status_code == 200
     with domain_db.transaction() as session:
         excluded = session.scalar(
             select(TrainingSession.id).where(
@@ -277,6 +277,24 @@ def test_completed_cover_keeps_session_evidence_but_not_temporary_profile(
     assert set(data["client"]) == {"id", "name", "kind", "status"}
     assert api.get(f"/api/sessions/{booking_id}/client").status_code == 404
     assert api.get(f"/api/clients/{client_id}/notes").status_code == 404
+
+    # An independent relationship never turns completed cover into an editable booking.
+    from app.models.people import Client
+
+    with domain_db.transaction() as session:
+        session.get(Client, client_id).trainer_id = graph["trainer_id"]
+    assert api.get(f"/api/sessions/{booking_id}/summary-review").status_code == 404
+    selection = {
+        "kind": "session",
+        "targetId": str(booking_id),
+        "purchaseId": data["purchase"]["id"],
+    }
+    assert (
+        api.post(
+            "/api/report-sharing/review", headers={"Idempotency-Key": str(uuid4())}, json=selection
+        ).status_code
+        == 404
+    )
 
 
 @pytest.mark.parametrize("expired", [False, True])
@@ -552,9 +570,7 @@ def test_client_session_pages_require_full_profile_scope_and_keep_foreign_rows_o
     assert all(
         row["trainerId"] == str(graph["trainer_id"]) for row in response.json()["value"]["sessions"]
     )
-    assert (
-        api.get(
-            "/api/portal/sessions", params={**params, "client": str(covered_client)}
-        ).status_code
-        == 404
-    )
+    covered = api.get("/api/portal/sessions", params={**params, "client": str(covered_client)})
+    assert covered.status_code == 200, covered.text
+    [row] = covered.json()["value"]["sessions"]
+    assert row["trainerId"] == str(graph["trainer_id"])

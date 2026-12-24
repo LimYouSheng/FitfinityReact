@@ -16,6 +16,7 @@ from app.api.session_media_schemas import (
     RecordingReview,
     RecordingSaved,
 )
+from app.api.session_receipts import session_receipt
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_record, unavailable
 from app.media_storage import ObjectEvidence
@@ -106,13 +107,7 @@ def inspect(session, principal, identity, item_id, *, write=False):
 
 
 def original(session, principal, key):
-    row = session.scalar(
-        select(SessionMediaIntent)
-        .where(
-            SessionMediaIntent.actor_id == principal.user_id, SessionMediaIntent.request_key == key
-        )
-        .with_for_update()
-    )
+    row = session_receipt(session, principal, key, SessionMediaIntent, for_update=True)
     if row is None:
         raise unavailable()
     return row
@@ -128,13 +123,7 @@ def reserve(session, principal, key, body, bucket):
     require_admin_access(session, principal, "sessionContent")
     """Reserve only a reviewed writable target; the private original command cannot drift."""
     fingerprint = digest(body.model_dump(mode="json"))
-    found = session.scalar(
-        select(SessionMediaIntent)
-        .where(
-            SessionMediaIntent.actor_id == principal.user_id, SessionMediaIntent.request_key == key
-        )
-        .with_for_update()
-    )
+    found = session_receipt(session, principal, key, SessionMediaIntent, for_update=True)
     if found:
         if found.request_sha256 != fingerprint:
             raise AuthError("idempotency_conflict", "Check the original recording save.", 409)

@@ -1,3 +1,5 @@
+import ProfileEmailEditor from '../account/ProfileEmailEditor.jsx'
+import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import AuthenticatorSecurity from './AuthenticatorSecurity.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
@@ -20,24 +22,30 @@ import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { phoneDraft, staffProfilePhone } from '../../app/contact.js'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
 
-export default function AdminManagementPage({ viewerRole, demo, services, selectedId, readPage, readRevision, today, onNavigate, onCreate, creating = false }) {
+export default function AdminManagementPage({ viewerRole, emailAuth, canCorrectEmail, demo, services, selectedId, readPage, readRevision, today, onNavigate, onCreate, creating = false }) {
+  const arrival = useCreatedList('admins')
   const [loaded, setLoaded] = useState(null)
   const selection = `${selectedId ?? 'list'}/${creating}`
   const retained = selectedId ? services.peekRead?.({ key: `details/admins/${JSON.stringify(selectedId)}` }) : null
-  const records = loaded?.selection === selection ? loaded.value : retained?.value ?? null
+  const records = arrival?.admins ?? (loaded?.selection === selection ? loaded.value : retained?.value ?? null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
-  const load = useEffectEvent(() => selectedId ? services.staffService.getById({ id: selectedId }) : services.staffService.getAll())
+  const prepared = useEffectEvent(() => arrival?.admins)
+  const load = useEffectEvent(() => selectedId ? services.staffService.getById({ id: selectedId, ...(revision && { fresh: true }) }) : services.staffService.getAll())
   useEffect(() => {
     if (!selectedId && readPage) return
+    const ready = prepared()
+    setError('')
+    if (ready) { setLoaded({ selection, value: ready }); return }
     let current = true
-    setLoaded(null); setError('')
+    setLoaded(null)
     load().then(value => { if (current) setLoaded({ selection, value }) }).catch(failure => { if (current) setError(failure.message) })
     return () => { current = false }
   }, [selectedId, revision, selection, readPage])
   return <>
     {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading retained />}
-    {selectedId ? <AdminProfile demo={demo} readStatus={services.authenticatorStatus} onReset={viewerRole === 'owner' ? services.resetAuthenticator : undefined} key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
+    {selectedId ? <AdminProfile demo={demo} emailAuth={viewerRole === 'owner' ? emailAuth : undefined} canCorrectEmail={canCorrectEmail}
+      onEmailUpdated={() => setRevision(n => n + 1)} readStatus={services.authenticatorStatus} onReset={viewerRole === 'owner' ? services.resetAuthenticator : undefined} key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
       onSave={body => services.staffService.update({ id: selectedId, body })} onSaved={value => setLoaded({ selection, value })} />
       : <AdminDirectory loading={!records} records={records ?? []} readPage={readPage} revision={readRevision} onNavigate={onNavigate} onCreate={onCreate} />}
   </>
@@ -58,7 +66,7 @@ function PermissionCategory({ title, danger = false, children }) {
   </section>
 }
 
-function AdminProfile({ demo, readStatus, onReset, loading = false, record, today, onSave, onSaved }) {
+function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readStatus, onReset, loading = false, record, today, onSave, onSaved }) {
   const { notify } = useNotifications()
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
@@ -135,13 +143,19 @@ function AdminProfile({ demo, readStatus, onReset, loading = false, record, toda
       </ProfileNavigation>
       <div className="stack-gap">
         {tab === 'security' && onReset && <AuthenticatorSecurity demo={demo} readStatus={readStatus} role="admin" profileId={record.id} name={record.details.name}
-          email={record.details.email} disabled={loading || busy || record.status !== 'active'} onReset={onReset} />}
-        {tab === 'general' && <Panel className={editor === 'details' ? 'detail-surface editing-section' : 'detail-surface'}>
+          email={record.details.email} disabled={loading || busy || record.status !== 'active'} onReset={onReset} onStaleProfile={onEmailUpdated} />}
+        {tab === 'general' && <Panel className={editor === 'details' || editor === 'email' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('General Information', 'details')}
           {editor === 'details' ? <fieldset className="onboarding-step-body" disabled={busy || Boolean(attempt)}><div className="onboarding-grid">
             <StaffPersonalFields label="Admin" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} />
           </div><p className="helper">Login email cannot be changed through general details.</p></fieldset>
-            : <ProfileInformation role="Admin" record={record.details} loading={loading} />}
+            : <ProfileInformation role="Admin" record={record.details} loading={loading}
+              emailEditor={emailAuth && record.status === 'active' && <ProfileEmailEditor accountRole="Admin"
+                trainer={{ ...record.details, id: record.id, version: record.version, status: record.status }}
+                auth={emailAuth} editing={editor === 'email'} disabled={busy || Boolean(attempt)}
+                canCorrect={canCorrectEmail} onEdit={() => setEditor('email')} onClose={() => setEditor(null)}
+                onRequest={(patch, expectedVersion) => emailAuth.requestManagedAdminEmailChange({ id: record.id, ...patch, expectedVersion })}
+                onStaleProfile={onEmailUpdated} onCompleted={onEmailUpdated} />} />}
         </Panel>}
         {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('Permissions', 'approvals')}

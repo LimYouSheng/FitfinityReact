@@ -22,13 +22,26 @@ it('ignores a late match from an older draft', async () => {
 })
 
 it('rejects a match whose Trainer profile was not reviewed and supports an explicit retry', async () => {
-  const preview = vi.fn().mockResolvedValueOnce([{ ...match, trainerVersion: 2 }]).mockResolvedValueOnce([match])
+  const stale = [{ ...match, trainerVersion: 2 }]
+  const preview = vi.fn().mockResolvedValueOnce(stale).mockResolvedValueOnce(stale).mockResolvedValueOnce([match])
   const { result } = renderHook(() => useClientMatches(preview, draft, trainers, true))
   await waitFor(() => expect(result.current.error).toContain('Trainer details changed'))
   expect(result.current.matches).toEqual([])
+  expect(result.current.error).not.toMatch(/reload/i)
+  expect(preview).toHaveBeenCalledTimes(2)
   act(() => result.current.retry())
   await waitFor(() => expect(result.current.matches[0]?.trainer).toEqual(trainer))
   expect(result.current.error).toBe('')
+})
+
+it('checks a changed Trainer version once and only presents the latest authorized match', async () => {
+  const updated = { ...match, trainerVersion: 2 }
+  const preview = vi.fn().mockResolvedValueOnce([updated]).mockResolvedValueOnce([{ ...updated, trainerName: 'Current Trainer' }])
+  const { result } = renderHook(() => useClientMatches(preview, draft, trainers, true))
+  await waitFor(() => expect(result.current.matches[0]?.trainer.name).toBe('Current Trainer'))
+  expect(result.current.matches[0].trainer.version).toBe(2)
+  expect(preview).toHaveBeenCalledTimes(2)
+  expect(preview.mock.calls[1]).toEqual(preview.mock.calls[0])
 })
 
 it('does not request matching while a creation is being reconciled', () => {

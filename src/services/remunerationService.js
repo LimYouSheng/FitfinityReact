@@ -1,5 +1,5 @@
 import { canViewRemuneration, canManageRemuneration } from '../app/permissions.js'
-import { delay, mockDb } from './mockDb.js'
+import { delay, mockDb, staleRecord } from './mockDb.js'
 import { businessNow, requireActiveActor } from '../app/scheduleChanges.js'
 import { formatDate } from '../utils/date.js'
 import { cycleForDate, remunerationDraft, remunerationRecord, remunerationCycles, cycleTrainers } from '../app/remuneration.js'
@@ -12,7 +12,7 @@ function payManager(db, actor) {
 function freshDraft(db, cycle, trainerId, revision) {
   const draft = remunerationDraft(db, cycle, trainerId)
   if ((db.remunerationApprovals ?? []).some(record => record.cycle.key === cycle && record.trainerId === trainerId)) throw new Error('This trainer’s pay cycle is already approved.')
-  if (draft.revision !== revision) throw new Error('The sessions or rates changed. Refresh the page and review them again.')
+  if (draft.revision !== revision) throw staleRecord('The sessions or rates changed.')
   return draft
 }
 

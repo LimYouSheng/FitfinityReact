@@ -2,13 +2,16 @@
 
 ALL = ("owner", "admin", "trainer")
 TRAINER = ("trainer",)
+# A package Trainer following a transfer shares the assigned switch with
+# the incoming Trainer, but gets a different lock-screen action.
+TRANSFER_OVERSIGHT = ("Session reassigned", "Open OneFitfinity to view the new Trainer.")
 ATTENDANCE = {
     "session_completed": ("Session completed", "Open OneFitfinity to view the session."),
     "session_no_show": ("Late / No-show", "Open OneFitfinity to review attendance."),
     "session_corrected": ("Attendance corrected", "Late / No-show changed to Completed."),
 }
 EVENTS = {
-    **{event: (("owner", "admin"), title, text) for event, (title, text) in ATTENDANCE.items()},
+    **{event: (ALL, title, text) for event, (title, text) in ATTENDANCE.items()},
     "permissions": (
         ("admin", "trainer"),
         "Permissions updated",

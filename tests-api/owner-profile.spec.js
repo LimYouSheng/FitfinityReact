@@ -21,7 +21,7 @@ test('Owner contact edits preserve login and only verified email changes switch 
   await page.getByLabel('Owner birthday', { exact: true }).fill('1990-01-02')
   await page.getByLabel('Owner gender', { exact: true }).selectOption('Other')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save Owner details?', exact: true }).getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save Owner details?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Updated Owner Contact', exact: true })).toBeVisible()
   const saved = await read(page, '/api/owner-profile')
   expect(saved).toMatchObject({ id: before.id, email: before.email, version: before.version + 1, name: 'Updated Owner Contact', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' })

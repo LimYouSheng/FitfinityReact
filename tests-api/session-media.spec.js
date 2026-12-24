@@ -105,7 +105,7 @@ test('camera cancellation or unavailable notice, MP4 attachment, playback and re
   await page.getByRole('button', { name: 'Custom Exercise', exact: true }).click()
   await page.getByLabel('Exercise 1 custom name', { exact: true }).fill('Recorded squat')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('button', { name: 'Save Plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByText('Exercise plan saved.', { exact: true })).toBeVisible()
   const [item] = (await read(page, details)).exercisePlan
   const nameOnly = { name: 'Recorded squat', weight: '', reps: '', rounds: '', rest: '', customDetails: [] }

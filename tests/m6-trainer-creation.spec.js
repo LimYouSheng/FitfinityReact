@@ -45,12 +45,13 @@ async function review(page, role = 'owner') {
   await page.getByRole('button', { name: 'Create Trainer', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Create API New Trainer?', exact: true })
   await expect(dialog).toContainText('request a login invitation')
-  await dialog.getByRole('button', { name: 'Create Trainer', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 const saved = page => expect(page.getByRole('heading', { name: 'API New Trainer', exact: true })).toBeVisible()
 for (const role of ['owner', 'admin']) test(`API ${role} creates a complete Trainer and reloads the durable profile`, async ({ page, staffApi }) => {
   await open(page, staffApi, role)
   await review(page, role)
+  await page.locator('[data-created-row]').click()
   await saved(page)
   const body = staffApi.state.trainerCreationAttempts[0].body
   expect(body.approvalNeeded).toEqual(staffApi.state.directory.trainerOnboardingPolicy.approvalDefaults)
@@ -66,6 +67,7 @@ test('API creation reconciles a committed response without another invitation re
   staffApi.state.trainerCreationUnknown = true
   await review(page)
   await page.getByRole('button', { name: 'Check Trainer Creation', exact: true }).click()
+  await page.locator('[data-created-row]').click()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)
 })
@@ -81,6 +83,7 @@ test('API pending invitation resumes the identical request after a directory out
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Trainer Creation', exact: true }).click()
+  await page.locator('[data-created-row]').click()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(2)
   expect(staffApi.state.trainerCreationAttempts[0]).toEqual(staffApi.state.trainerCreationAttempts[1])
@@ -89,8 +92,9 @@ test('API unconfirmed invitation is truthful and never automatically resent', as
   await open(page, staffApi)
   staffApi.state.trainerInvitationUnknown = true
   await review(page)
-  await saved(page)
   await expect(page.getByText('Account created. Invitation delivery could not be confirmed.', { exact: true })).toBeVisible()
+  await page.locator('[data-created-row]').click()
+  await saved(page)
   await page.reload()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)
@@ -102,6 +106,7 @@ test('API confirmed creation survives failed refresh without inviting another sa
   await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
+  await page.getByRole('button', { name: 'View API New Trainer' }).click()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)
 })

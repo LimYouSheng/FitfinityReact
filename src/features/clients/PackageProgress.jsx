@@ -39,7 +39,7 @@ export default function PackageProgress({ loading = false, client, sessions = []
         <span className="package-purchase-chevron" aria-hidden="true">{expanded ? '⌃' : '⌄'}</span>
       </button>
       {expanded && <div className="package-purchase-body progress-body">
-        <StrengthProgress key={item.id} loading={loading} client={scopedClient} completed={count} total={item.total} user={user} {...props}/>
+        <StrengthProgress key={item.id} loading={loading} client={scopedClient} completed={count} total={item.total} user={user} {...props} reportsAvailable={props.reportsAvailable !== false && (user?.role !== 'trainer' || item.trainerId === user.trainerId)}/>
       </div>}
     </article>
   }

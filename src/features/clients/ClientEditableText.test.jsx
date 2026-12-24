@@ -26,7 +26,7 @@ it('restores the original draft and reviewed version after remount, and clears o
   expect(screen.getByRole('textbox', { name: 'Remarks' })).toHaveValue('Unsaved private draft')
   for (let attempt = 0; attempt < 2; attempt++) {
     fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
-    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Save Changes', exact: true })) })
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Changes', exact: true })) })
     if (!attempt) expect(screen.getByRole('textbox', { name: 'Remarks' })).toHaveValue('Unsaved private draft')
   }
   await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument())

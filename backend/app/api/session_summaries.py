@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
+from app.api.session_receipts import session_receipt
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, unavailable
@@ -76,12 +77,7 @@ def review(session, principal, identity):
 
 def receipt(session, principal, key):
     transaction_lock(session, DECISION_LOCK)
-    return session.scalar(
-        select(SessionSummaryReceipt).where(
-            SessionSummaryReceipt.actor_id == principal.user_id,
-            SessionSummaryReceipt.request_key == key,
-        )
-    )
+    return session_receipt(session, principal, key, SessionSummaryReceipt)
 
 
 @supervised_recovery("session.summary")

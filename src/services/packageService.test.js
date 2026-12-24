@@ -75,7 +75,9 @@ it('rejects invalid counts, duplicate names, stale updates and deactivated selec
   const item = before.packages[0]
   const inactive = await save({ ...item, status: 'inactive' }, { id: item.id, expectedVersion: item.version })
   expect(() => selectedPackage(mockDb.read(), { packageId: item.id })).toThrow('active PT package')
-  await expect(save({ ...item, name: 'Stale' }, { id: item.id, expectedVersion: item.version })).rejects.toThrow('changed')
+  await expect(save({ ...item, name: 'Stale' }, { id: item.id, expectedVersion: item.version }))
+    .rejects.toMatchObject({ code: 'STALE_DEMO_RECORD', status: 409, message: 'Package changed.' })
+  expect(mockDb.read().packages[0]).toEqual(inactive)
   const active = await save({ ...inactive, status: 'active' }, { id: item.id, expectedVersion: inactive.version })
   expect(() => selectedPackage(mockDb.read(), { packageId: item.id, packageVersion: item.version })).toThrow('changed')
   expect(selectedPackage(mockDb.read(), { packageId: item.id, packageVersion: active.version })).toEqual(active)

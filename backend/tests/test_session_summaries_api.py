@@ -188,7 +188,14 @@ def test_trainer_scope_and_original_receipt_after_reassignment(
         assert api.get(f"/api/sessions/{cover}/summary-review").status_code == 404
         assert save(api, cover, {"expected": "a" * 64}).status_code == 404
     else:
-        assert save(api, cover, review(api, cover)).status_code == 200
+        cover_view, cover_key = review(api, cover), uuid4()
+        cover_saved = save(api, cover, cover_view, key=cover_key)
+        assert cover_saved.status_code == 200, cover_saved.text
+        assert api.get(f"/api/session-summaries/{cover_key}").json() == cover_saved.json()
+        with domain_db.transaction() as session:
+            session.get(TrainingSession, cover).trainer_id = other_trainer
+        assert api.get(f"/api/session-summaries/{cover_key}").status_code == 404
+        assert save(api, cover, cover_view, key=cover_key).status_code == 404
     identity, key = graph["session_id"], uuid4()
     viewed = review(api, identity)
     saved = save(api, identity, viewed, key=key)

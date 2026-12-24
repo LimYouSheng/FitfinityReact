@@ -358,6 +358,10 @@ export function PortalDataProvider({ services = portalServices, children }) {
         return result
       }
       catch (error) {
+        if (error.code === 'STALE_DEMO_RECORD' && isCurrent()) {
+          await refresh({ waitForBackground: true }).catch(() => null)
+          throw error
+        }
         const handled = isCurrent() && applyAuthenticationFailure(error, scopeAtStart)
         if (handled === 'recheck') void refresh().catch(() => {})
         const denied = trainerSession && isCurrent() && deniedTrainerAction(readName, error)

@@ -1,6 +1,5 @@
-import { useContext, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import { ConfirmationRefreshing } from '../hooks/useDialogReturn.js'
-import CreateLabel from './CreateLabel.jsx'
 import BusyLabel from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
@@ -38,6 +37,7 @@ function DialogContents({
   title,
   children,
   confirmLabel = 'Confirm',
+  confirmDescription,
   confirmIcon = null,
   busyLabel,
   busyTextOnly = false,
@@ -57,9 +57,9 @@ function DialogContents({
   className = '',
   onKeyDown,
 }) {
+  const descriptionId = useId()
   const dismiss = useBackdropDismiss(explicitClose || cancelDisabled || busyLabel ? null : onCancel)
   if (!open) return null
-  const creating = ['Create Trainer', 'Create Client'].includes(confirmLabel)
 
   return (
     <ModalPortal blocking={blocking} committing={Boolean(busyLabel)}>
@@ -73,6 +73,7 @@ function DialogContents({
           {(cancelLabel || !hideConfirm) && (
             <div className="modal-actions"><div className="modal-action-group">
               {secondaryAction}
+              {confirmDescription && <span id={descriptionId} className="visually-hidden">{confirmDescription}</span>}
               {cancelLabel && <button data-action-size="confirmation" type="button" className="secondary-button" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}>{cancelLabel}</button>}
               {draftAction}
               {!hideConfirm && (
@@ -82,9 +83,9 @@ function DialogContents({
                   className={danger ? 'danger-button' : 'primary-button'}
                   disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
                   onClick={onConfirm}
-                  aria-busy={Boolean(busyLabel)} aria-label={creating ? confirmLabel : busyLabel || preparingLabel || confirmLabel}
+                  aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel)} aria-label={confirmDescription ? confirmLabel : busyLabel || preparingLabel || confirmLabel}
                 >
-                  {creating ? <CreateLabel busy={Boolean(busyLabel)} /> : busyLabel || preparingLabel ? busyTextOnly ? <span role="status">{busyLabel || preparingLabel}</span> : <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
+                  {confirmDescription ? <span className="confirmation-label">{confirmLabel}{busyLabel && <BusyLabel />}</span> : busyLabel || preparingLabel ? busyTextOnly ? <span role="status">{busyLabel || preparingLabel}</span> : <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
                 </button>
               )}
             </div></div>

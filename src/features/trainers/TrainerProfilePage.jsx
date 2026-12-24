@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import { trainerPending } from '../../app/status.js'
 import { TrainerPendingGuidance } from '../../components/PendingGuidance.jsx'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
@@ -30,7 +31,7 @@ import AuthenticatorSecurity from '../staff/AuthenticatorSecurity.jsx'
 
 export default function TrainerProfilePage({
   demo,
-  onResetAuthenticator, readAuthenticatorStatus,
+  onResetAuthenticator, onStaleProfile, readAuthenticatorStatus,
   loading = false,
   authorityPending = false,
   policy,
@@ -248,7 +249,7 @@ export default function TrainerProfilePage({
                     setGeneralDraft(trainerProfileDraft(trainer, policy))
                     setActiveEditor(null)
                   }}>Cancel</button>
-                  <button data-action-size="form" type="button" className="primary-button" disabled={generalBusy || authorityPending} onClick={saveGeneral}>Save</button>
+                  <button data-action-size="form" type="button" className="primary-button" disabled={generalBusy || authorityPending} onClick={saveGeneral} aria-busy={generalBusy}>{generalBusy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
                 </div>
               ))}
             </div>
@@ -261,7 +262,7 @@ export default function TrainerProfilePage({
             <ProfileInformation role="Trainer" record={trainer} loading={loading}
               hidden={activeEditor === 'general'} phone={phoneDraft(trainer.phone, policy.defaultCountryCode)}
               emailEditor={emailVerification && ((isManager && adminAllows(viewer, 'trainerDetails')) || emailVerification.self) &&
-                <ProfileEmailEditor {...emailVerification} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending}
+                <ProfileEmailEditor {...emailVerification} onStaleProfile={onStaleProfile} trainer={trainer} recordLoading={loading} saveDisabled={authorityPending}
                   editing={activeEditor === 'email'} disabled={loading || authorityPending || Boolean(activeEditor)}
                   onEdit={() => setActiveEditor('email')} onClose={() => setActiveEditor(null)} />}
             />
@@ -286,7 +287,7 @@ export default function TrainerProfilePage({
                   >
                     Cancel
                   </button>
-                  <button data-action-size="form" type="button" className="primary-button" disabled={ratesBusy || authorityPending} onClick={saveRates}>Save</button>
+                  <button data-action-size="form" type="button" className="primary-button" disabled={ratesBusy || authorityPending} onClick={saveRates} aria-busy={ratesBusy}>{ratesBusy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
                 </div>
               ))}
             </div>
@@ -342,7 +343,7 @@ export default function TrainerProfilePage({
       )}
 
       {tab === 'security' && allowReset && <AuthenticatorSecurity key={viewer.id} actorRole={viewer.role} demo={demo} readStatus={readAuthenticatorStatus} role="trainer" profileId={trainer.id}
-        name={trainer.name} email={trainer.email} disabled={loading || authorityPending || trainer.status !== 'active'} onReset={onResetAuthenticator} />}
+        name={trainer.name} email={trainer.email} disabled={loading || authorityPending || trainer.status !== 'active'} onReset={onResetAuthenticator} onStaleProfile={onStaleProfile} />}
       {tab === 'permissions' && (          <Panel className={activeEditor === 'autonomy' ? 'detail-surface editing-section' : 'detail-surface'}>
             <div className="section-head">
               <h2>Permissions</h2>
@@ -373,7 +374,7 @@ export default function TrainerProfilePage({
                       } catch { /* The action banner reports failure; keep the draft open. */ }
                       finally { setAutonomyBusy(false) }
                     })
-                  }}>Save</button>
+                  }} aria-busy={autonomyBusy}>{autonomyBusy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
                 </div>
               ))}
             </div>

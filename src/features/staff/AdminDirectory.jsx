@@ -1,3 +1,4 @@
+import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -19,13 +20,14 @@ export default function AdminDirectory({ loading = false, records: initialRecord
   const [gender, setGender] = usePageState('AdminDirectory.gender', '')
   const [searchOpen, setSearchOpen] = useState(false)
   const resetKey = `${query}|${status}|${gender}`
-  const remote = useResourcePage({ query, status, gender }, resetKey, readPage, revision, adminPageQuery, adminPageKey)
+  const arrival = useCreatedList('admins')
+  const remote = useResourcePage({ created: arrival, query, status, gender }, resetKey, readPage, revision, adminPageQuery, adminPageKey)
   const records = remote ? remote.items : initialRecords
   const pending = remote ? remote.pending : loading
   const matches = record => `${record.details.name} ${record.details.email}`.toLowerCase().includes(query.trim().toLowerCase())
   const suggestions = query.trim() ? records.filter(matches).slice(0, 6) : []
   const visible = records.filter(record => matches(record) && (status === 'all' || record.status === status) && (!gender || record.details.gender === gender))
-  const pagination = usePagination(visible, resetKey, 'AdminDirectory.page', remote)
+  const pagination = usePagination(visible, resetKey, 'AdminDirectory.page', remote, arrival, pending)
   return <>
     <RecordPanel icon="admin" title="Admin" count={pagination.total} unit="admin" pending={pending}
         action={<button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onCreate} aria-label="Create Admin"><span className="new-object">Admin<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
@@ -48,7 +50,7 @@ export default function AdminDirectory({ loading = false, records: initialRecord
       </div>
       <div className="compact-list" aria-label="Admin list">
         <div className="compact-list-head trainer-compact-grid"><span>Admin</span><span>Email</span><span>View</span></div>
-        {pagination.items.map(record => <RecordRow className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id} onOpen={() => onNavigate(`admins/${record.id}`)}>
+        {pagination.items.map(record => <RecordRow recordId={record.id} className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id} onOpen={() => onNavigate(`admins/${record.id}`)}>
           <div className="compact-name-wrap"><strong className="compact-primary">{record.details.name}</strong>{record.status === 'inactive' && <span className="inline-inactive">Inactive</span>}</div>
           <span className="compact-secondary">{record.details.email}</span>
           <RecordLink className="compact-view" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)} />

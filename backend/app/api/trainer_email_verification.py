@@ -1,4 +1,4 @@
-"""Trainer verification shared by the account holder and authorized staff."""
+"""Managed email verification shared by the account holder and authorized staff."""
 
 import hmac
 from contextlib import contextmanager
@@ -15,7 +15,7 @@ from app.authorization import conflict, unavailable
 from app.email_delivery import enqueue
 from app.email_notices import close_notice
 from app.models.email_changes import StaffEmailChange
-from app.models.people import StaffIdentity
+from app.models.people import StaffIdentity, StaffUser
 
 
 def provider(request):
@@ -47,15 +47,20 @@ def lock_target(request, session, actor, change_id, target, *, cancelling=False)
     if not target or (not actor.manages_operations and actor.user_id != target):
         raise unavailable()
     user, trainer = lock_trainer_pair(session, target)
+    if not user and (actor.role == "owner" or actor.user_id == target):
+        user = session.get(StaffUser, target, with_for_update=True)
+    if not user or user.status != "active":
+        raise unavailable()
     row = session.get(StaffEmailChange, change_id, with_for_update=True)
-    if (
-        not user
-        or user.role != "trainer"
-        or user.status != "active"
+    if not row or row.user_id != target:
+        raise unavailable()
+    if user.role == "admin":
+        if row.actor_id == target or not (actor.role == "owner" or actor.user_id == target):
+            raise unavailable()
+    elif (
+        user.role != "trainer"
         or not trainer
         or trainer.status != "active"
-        or not row
-        or row.user_id != target
         or (actor.role == "admin" and actor.user_id != row.actor_id)
     ):
         raise unavailable()
@@ -70,7 +75,7 @@ def lock_target(request, session, actor, change_id, target, *, cancelling=False)
         or identity.status != "active"
         or identity.issuer != request.app.state.auth_settings.cognito_issuer
         or not identity.provider_username
-        or user.email != trainer.email
+        or (trainer and user.email != trainer.email)
         or (row.state != "completed" and user.email != row.old_email)
     ):
         raise conflict()
@@ -197,7 +202,9 @@ def confirm(request, change_id, username, subject, old, new, lease, verifying):
         row.lease_id = row.lease_until = None
         row.state, row.completed_at = "completed", auth.clock()
         row.reservation_released_at = row.completed_at
-        user.email = trainer.email = new
+        user.email = new
+        if trainer:
+            trainer.email = new
         target = user.id
         enqueue(
             session,

@@ -1,11 +1,11 @@
 # Fitfinity API contracts
 
-*Documentation review · 18 December 2026, 10:10 SGT*
+*Documentation review · 24 December 2026, 13:09 SGT*
 
 Choose a workflow to see its rules, permissions, tests and HTTP routes. Each request and response links to its schema.
 
 <!-- inventory -->
-62 named operations · 210 HTTP operations across 195 paths · 310 schemas
+62 named operations · 213 HTTP operations across 197 paths · 312 schemas
 <!-- /inventory -->
 
 ## HTTP endpoint index

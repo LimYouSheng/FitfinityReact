@@ -49,3 +49,32 @@ it('links library messages only by stored exercise ID and only for the owner', (
   expect(relatedMessageLinks({ exerciseId: 'exercise-a' }, { user: { role: 'trainer' }, exercises })).toEqual([])
   expect(relatedMessageLinks({ exerciseId: 'missing', title: 'Renamed exercise' }, { user: { role: 'owner' }, exercises })).toEqual([])
 })
+
+it('follows the exact package and active cover for links, then retires temporary access at completion', () => {
+  const client = { id: 'c1', status: 'active', name: 'Amanda', trainerId: 'other',
+    package: { id: 'p1', trainerId: 'other', status: 'active' },
+    additionalPackages: [{ id: 'p2', trainerId: 'main', status: 'active' }] }
+  const session = { id: 's1', clientId: client.id, trainerId: 'cover', packageId: 'p2', date: '2026-09-02', status: 'planned' }
+  const message = { kind: 'session_transfer', sessionId: session.id, clientId: client.id, trainerId: session.trainerId }
+  const links = (trainerId, notice = message) => relatedMessageLinks(notice,
+    { user: { role: 'trainer', trainerId }, clients: [client], sessions: [session], trainers: [{ id: 'cover', name: 'Daniel' }] }
+  ).map(link => link.type)
+  expect(links('main')).toEqual(['session', 'client'])
+  expect(links('other')).toEqual(['client'])
+  expect(links('cover')).toEqual(['session', 'client', 'trainer'])
+  expect(links('cover', { ...message, relatedLinks: [] })).toEqual([])
+  expect(links('cover', { ...message, kind: 'session_reassigned' })).toEqual([])
+  const afterHandoff = {
+    user: { role: 'owner' },
+    clients: [client],
+    sessions: [{ ...session, trainerId: 'next' }],
+    trainers: [{ id: 'cover', name: 'Daniel' }, { id: 'next', name: 'Rachel' }],
+  }
+  for (const kind of ['session_transfer', 'session_update']) {
+    const original = relatedMessageLinks({ ...message, kind }, afterHandoff)
+    expect(original.map(link => link.id)).toEqual(['s1', 'c1', 'cover'])
+  }
+  session.status = 'completed'
+  expect(links('cover')).toEqual(['session', 'trainer'])
+  expect(links('main')).toEqual(['session', 'client'])
+})

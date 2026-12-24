@@ -43,8 +43,8 @@ it('requires matching client/person versions and rejects assessment data in note
   const client = { id, version: 2, people: [{ id: directoryId(3), version: 1 }] }
   const notes = { id, version: 2, remarks: '', healthNotes: '', people: [{ ...client.people[0], healthNotes: '' }] }
   expect(withClientNotes(client, notes)).toMatchObject({ notesAvailable: true, healthNotes: '' })
-  expect(() => withClientNotes(client, { ...notes, version: 3 })).toThrow()
-  expect(() => withClientNotes(client, { ...notes, people: [{ ...notes.people[0], version: 2 }] })).toThrow()
+  expect(() => withClientNotes(client, { ...notes, version: 3 })).toThrow(expect.objectContaining({ code: 'CLIENT_NOTES_CHANGED' }))
+  expect(() => withClientNotes(client, { ...notes, people: [{ ...notes.people[0], version: 2 }] })).toThrow(expect.objectContaining({ code: 'CLIENT_NOTES_CHANGED' }))
   expect(() => withClientNotes(client, { ...notes, assessments: {} })).toThrow()
 })
 

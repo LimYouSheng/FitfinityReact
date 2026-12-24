@@ -24,7 +24,13 @@ from app.api.session_read_schemas import (
 )
 from app.api.session_signoffs import project as project_signoff
 from app.auth.errors import AuthError
-from app.authorization import session_record, session_scope
+from app.authorization import (
+    session_aggregate,
+    session_scope,
+    session_write_actor,
+    session_write_state,
+    unavailable,
+)
 from app.models.media import MediaAsset
 from app.models.people import Client, Trainer
 from app.models.session_signoffs import SessionSignoff
@@ -177,14 +183,21 @@ def trainer_label(trainer, pending):
     )
 
 
-def detail(session, principal, identity):
-    booking = session_record(session, principal, identity)
-    client = session.get(Client, booking.client_id)
+def detail(session, principal, identity, *, for_share=False):
+    booking, client, purchase = session_aggregate(session, principal, identity)
+    if (
+        for_share
+        and not principal.manages_operations
+        and not (
+            session_write_actor(principal, booking, purchase, allow_final_notes=True)
+            and session_write_state(booking, client, purchase, allow_final_notes=True)
+        )
+    ):
+        raise unavailable()
     trainer, pending = session.execute(
         select(Trainer, trainer_pending()).where(Trainer.id == booking.trainer_id)
     ).one()
     trainer = trainer_label(trainer, pending)
-    purchase = session.get(PackagePurchase, booking.purchase_id)
     return project_details(session, principal, [(booking, client, trainer, purchase)])[0]
 
 

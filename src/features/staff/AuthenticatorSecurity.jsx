@@ -16,7 +16,7 @@ const statuses = {
   offline: ['neutral', 'Status unavailable'],
 }
 
-export default function AuthenticatorSecurity({ demo, actorRole, role, profileId, name, email, onReset, readStatus, disabled }) {
+export default function AuthenticatorSecurity({ demo, actorRole, role, profileId, name, email, onReset, onStaleProfile, readStatus, disabled }) {
   const { notify } = useNotifications()
   const form = useId()
   const [review, setReview] = useState(null)
@@ -80,7 +80,17 @@ export default function AuthenticatorSecurity({ demo, actorRole, role, profileId
       notify({ tone: 'success', message: result.simulated ? 'Demo reset complete. No account was changed.' : 'Authenticator reset. Setup required at next sign-in.' })
     } catch (failure) {
       if (!active.current) return
-      if (failure.code === 'RESET_NOT_SENT' || failure.code === 'RESET_UNAVAILABLE') {
+      if (failure.code === 'STALE_PROFILE') {
+        // The code was issued for the previous identity. Never reuse it.
+        setReview(null)
+        setStatus('checking')
+        try {
+          await onStaleProfile?.()
+          if (active.current) notify({ tone: 'info', message: 'Staff details changed. Check the email before starting a new reset.' })
+        } catch {
+          if (active.current) setStatus('offline')
+        }
+      } else if (failure.code === 'RESET_NOT_SENT' || failure.code === 'RESET_UNAVAILABLE') {
         setError(failure.message)
       } else if (failure.code === 'RESET_REVIEW_REQUIRED' || !failure.status || failure.status >= 500) {
         setStatus('unconfirmed')

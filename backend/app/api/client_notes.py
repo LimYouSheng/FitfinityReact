@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
-from app.authorization import coaching_scope, conflict, unavailable
+from app.authorization import active_cover, coaching_scope, conflict, unavailable
 from app.models.api import ClientNoteAccess, ClientNoteReceipt
 from app.models.people import Client, ClientPerson
 
@@ -51,7 +51,11 @@ class NoteView(NoteState):
 def record(session, principal, client_id, *, write=False):
     query = select(Client).where(Client.id == client_id)
     if not principal.manages_operations:
-        query = query.where(coaching_scope(principal))
+        query = query.where(
+            coaching_scope(principal)
+            if write
+            else coaching_scope(principal) | active_cover(principal)
+        )
     client = session.scalar(query.with_for_update(read=not write))
     if client is None:
         raise unavailable()

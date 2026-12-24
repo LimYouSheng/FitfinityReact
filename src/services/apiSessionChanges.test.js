@@ -34,6 +34,20 @@ it.each(['time', 'trainer'])('lost %s response retains original intent and recov
   expect(command.pendingInput(0)).toBeNull()
 })
 
+it('confirms a lost cover transfer without needing or reconstructing the booking', async () => {
+  const applied = { ...result('trainer', 'applied'), session: { id: id(1), version: 3 } }
+  const http = { post: vi.fn(async () => { throw new ApiError('NETWORK_ERROR', 'response lost') }), get: vi.fn(async () => applied) }
+  const command = sessionChangeCommands(http, trainer), data = input('trainer', 'applied')
+  await expect(command.save(data, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  for (const session of [{ id: id(9), version: 3 }, { id: id(1), version: 2 }, { ...applied.session, date: '2026-10-24' }]) {
+    http.get.mockResolvedValueOnce({ ...applied, session })
+    await expect(command.reconcile(0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  }
+  expect((await command.reconcile(0)).result).toEqual(applied)
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(command.pendingInput(0)).toBeNull()
+})
+
 it('does not project a command in flight as recovery and drops it across login generations', async () => {
   let reject, generation = 0
   const command = sessionChangeCommands({ post: () => new Promise((_, fail) => { reject = fail }), get: async () => review('time') }, async () => ({ user: { role: 'trainer' }, sessionGeneration: generation }))

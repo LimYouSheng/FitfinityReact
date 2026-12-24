@@ -113,7 +113,28 @@ export function createApiPortalAdapter(options = {}) {
   } }
   const reads = createPortalReadState(http.generation, { authority: () => authorityRevision })
   const readSessionPage = portalSessionPage(http, reads, () => 0, () => cachedDirectory && businessClock(new Date(Date.parse(cachedDirectory.serverAt) + Date.now() - directoryReceivedAt)).date)
-  const readView = portalViews(http, reads, () => 0)
+  const readValidatedView = portalViews(http, reads, () => 0)
+  // Session commands retain their original intent during an uncertain save.
+  // Only the server's current direct booking decision may retire that intent.
+  const sessionIntents = []
+  const readView = async (query, generation, options) => {
+    try { return await readValidatedView(query, generation, options) }
+    catch (error) {
+      if (query.view === 'session' && query.subject && error.resourceDenied &&
+          http.generation() === generation && currentIdentity?.sessionGeneration === generation && currentIdentity.user.role === 'trainer') {
+        await Promise.all(sessionIntents.map(intent => intent.retire(query.subject, generation)))
+      }
+      throw error
+    }
+  }
+  const sessionHttp = { ...http,
+    trackSessionIntent: intent => sessionIntents.push(intent),
+    async verifySessionAccess(subject, generation) {
+      if (currentIdentity?.sessionGeneration === generation && currentIdentity.user.role === 'trainer' && currentIdentity.readCaching) {
+        await readView({ view: 'session', subject }, generation, { force: true })
+      }
+    },
+  }
   const readDirectory = portalDirectory(http, reads, () => 0)
   const readInbox = portalInbox(http, reads, () => 0)
   const readCatalogue = portalCatalogue(http, reads, () => 0)
@@ -204,22 +225,25 @@ export function createApiPortalAdapter(options = {}) {
   const readProfileDirectory = (query, expectedGeneration, options = {}) => {
     const identity = currentIdentity?.sessionGeneration === expectedGeneration ? currentIdentity : null
     const selfAuthority = identity?.readCaching === true && identity.user.role === 'trainer' && query.resource === 'trainers' && query.subject === identity.user.trainerId ? identity.user.selfProfileAuthority : null
-    return readDirectory(query, expectedGeneration, { ...options, selfAuthority, force: Boolean(options.force) })
+    // A retained cover may have expired while another device was completing
+    // or transferring the booking. Verify before showing the profile on Back.
+    const cover = query.resource === 'clients' && query.subject && reads.value(directoryPageKey(query), expectedGeneration)?.scope?.temporaryCover
+    return readDirectory(query, expectedGeneration, { ...options, selfAuthority, force: Boolean(options.force || cover) })
   }
   const adminManagement = adminManagementCommands(http, actionSession, readSession)
   const saveTrainerRates = trainerRateCommands(http, actionSession)
-  const sessionPostponement = sessionPostponementCommands(http, actionSession)
-  const sessionPlans = sessionPlanCommands(http, actionSession)
-  const sessionMedia = sessionMediaCommands(http, actionSession, options.fetchImpl)
-  const sessionHandoffs = sessionHandoffCommands(http, actionSession)
+  const sessionPostponement = sessionPostponementCommands(sessionHttp, actionSession)
+  const sessionPlans = sessionPlanCommands(sessionHttp, actionSession)
+  const sessionMedia = sessionMediaCommands(sessionHttp, actionSession, options.fetchImpl)
+  const sessionHandoffs = sessionHandoffCommands(sessionHttp, actionSession)
   const exerciseLibrary = exerciseLibraryCommands(http, actionSession, options.fetchImpl)
   const remuneration = remunerationCommands(http, actionSession, (_receipt, generation) => reads.invalidate(generation, name => name.startsWith('remuneration/') || name.startsWith('details/remuneration/') || name.startsWith('inbox/') || name === 'summary'))
   const readPayDetail = portalPayDetail(reads, () => 0, remuneration.detail, () => cachedDirectory && businessClock(new Date(Date.parse(cachedDirectory.serverAt) + Date.now() - directoryReceivedAt)).date)
   const progressReports = progressReportCommands(http, actionSession)
-  const sessionAcknowledgements = sessionAcknowledgementCommands(http, actionSession)
-  const sessionSummaries = sessionSummaryCommands(http, actionSession)
-  const sessionOutcomes = sessionOutcomeCommands(http, actionSession)
-  const sessionChanges = sessionChangeCommands(http, actionSession)
+  const sessionAcknowledgements = sessionAcknowledgementCommands(sessionHttp, actionSession)
+  const sessionSummaries = sessionSummaryCommands(sessionHttp, actionSession)
+  const sessionOutcomes = sessionOutcomeCommands(sessionHttp, actionSession)
+  const sessionChanges = sessionChangeCommands(sessionHttp, actionSession)
   const sessionBooking = sessionBookingCommands(http, actionSession)
   const clientWeeklySchedule = clientWeeklyScheduleCommands(http, actionSession)
   const trainerDeactivation = trainerDeactivationCommands(http, actionSession)
@@ -269,7 +293,7 @@ export function createApiPortalAdapter(options = {}) {
     trainerApprovals: { label: 'Trainer Permissions', command: saveTrainerApprovals.recovery },
     packages: { label: 'Package Setup', command: savePackage },
   })
-  const ownProfile = generation => { http.promoteRead('/api/owner-profile', generation); return reads.read('ownProfile', generation, 0, async () => ownerProfile.readForSession(await readSession(generation)), undefined, { maxAge: portalResourcePolicy.ownProfile.freshFor }) }
+  const ownProfile = (generation, fresh = false) => { http.promoteRead('/api/owner-profile', generation); return reads.read('ownProfile', generation, 0, async () => ownerProfile.readForSession(await readSession(generation)), undefined, { maxAge: fresh ? 0 : portalResourcePolicy.ownProfile.freshFor }) }
   const ownEmail = (generation, fresh = false) => { http.promoteRead('/auth/email-change', generation); return reads.read('ownEmail', generation, 0, async () => emailMethods.pendingEmailForSession(await readSession(generation)), undefined, { maxAge: fresh ? 0 : portalResourcePolicy.ownEmail.freshFor }) }
   const cachingEnabled = expected => expected === http.generation() && (currentIdentity?.sessionGeneration === expected && currentIdentity.readCaching === true || directoryGeneration === expected && cachedDirectory?.readCaching)
   const cachedDetail = (key, expected, fetch, fresh = false) => cachingEnabled(expected) ? reads.read(key, expected, 0, async () => {
@@ -369,6 +393,7 @@ export function createApiPortalAdapter(options = {}) {
       if (resource === 'messageUndo' && ['owner', 'admin', 'trainer'].includes(currentIdentity.user.role)) return { pendingId: messageUndo.pendingId(expectedGeneration) }
       if (!['owner', 'admin'].includes(currentIdentity.user.role)) return null
       if (resource === 'booking') return sessionBooking.pendingInput(expectedGeneration)
+      if (resource === 'exercises') return { pending: exerciseLibrary.hasPending(expectedGeneration) }
       if (resource === 'content') return { pending: content.pending(expectedGeneration) }
       if (resource === 'approvals') return { pending: adminRequests.pending(expectedGeneration) }
       return null
@@ -381,20 +406,25 @@ export function createApiPortalAdapter(options = {}) {
       return retained && age >= 0 ? retained : null
     },
     retainReads({ owner, keys }, { expectedGeneration = http.generation() } = {}) { reads.retain(owner, keys, expectedGeneration) },
-    async readCataloguePage(query, { expectedGeneration = http.generation() } = {}) { return readCatalogue(query, expectedGeneration) },
-    async readPayPage(query, { expectedGeneration = http.generation() } = {}) { return readPay(query, expectedGeneration) },
+    async readCataloguePage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readCatalogue(query, expectedGeneration, { force: revalidate === true }) },
+    async readPayPage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readPay(query, expectedGeneration, { force: revalidate === true }) },
     async readPayDetail(query, { expectedGeneration = http.generation() } = {}) { return readPayDetail(query, expectedGeneration) },
     async readContentPage(query, { expectedGeneration = http.generation() } = {}) { return readContentPage(query, expectedGeneration) },
     async readAdminPage(query, { expectedGeneration = http.generation() } = {}) { return readAdmins(query, expectedGeneration) },
-    async readMessageAlerts({ cursor }, { expectedGeneration = http.generation() } = {}) {
+    async readMessageAlerts({ cursor, recheckAssignments }, { expectedGeneration = http.generation() } = {}) {
       if (!cursor && alertBaseline?.generation === expectedGeneration && expectedGeneration === http.generation()) return alertBaseline.page
       const result = await http.get('/api/portal/alerts' + (cursor ? '?' + new URLSearchParams({ cursor }) : ''), { expectedGeneration, sessionBound: true })
       if (http.generation() !== expectedGeneration || !Array.isArray(result?.messages) || !result.cursor) throw new ApiError('API_RESPONSE', 'Check your messages.')
       alertBaseline = { generation: expectedGeneration, page: { ...result, messages: [] } }
-      if (result.messages.length) {
+      const assignment = currentIdentity?.user.role === 'trainer' && (recheckAssignments || result.messages.length > 0)
+      if (result.messages.length || assignment) {
+        // A quiet wake can revoke a booking even when the recipient's inbox
+        // has no new rows. Do not wait for a draft to close to check access.
         writeRevision++
-        reads.invalidate(expectedGeneration)
-        cachedDirectory = undefined
+        reads.invalidate(expectedGeneration, (name, value) => result.messages.length > 0 ||
+          name.startsWith('view/session/') || name.startsWith('sessions/') || name.startsWith('view/calendar/') ||
+          value?.scope?.temporaryCover, { assignment })
+        if (result.messages.length) cachedDirectory = undefined
       }
       return result
     },
@@ -419,7 +449,7 @@ export function createApiPortalAdapter(options = {}) {
       if (cachingEnabled(expectedGeneration)) sessionPagePreparation.prepare(sessionPageKey(query), value, expectedGeneration)
       return { ...value, validatedAt: reads.states(expectedGeneration)[sessionPageKey(query)]?.validatedAt }
     },
-    async readDirectoryPage(query, { expectedGeneration = http.generation() } = {}) { return readProfileDirectory(query, expectedGeneration) },
+    async readDirectoryPage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readProfileDirectory(query, expectedGeneration, { force: revalidate === true }) },
     async readPortalView({ revalidate = false, ...query }, { expectedGeneration = http.generation() } = {}) { return readView(query, expectedGeneration, { force: revalidate }) },
     async authenticatorStatus({ role, profileId }, { expectedGeneration = http.generation() } = {}) {
       const result = await http.get('/auth/authenticator/status/' + encodeURIComponent(role) + '/' + encodeURIComponent(profileId), { expectedGeneration })
@@ -633,6 +663,15 @@ export function createApiPortalAdapter(options = {}) {
           const clientAssignmentPending = await guarded(() => clientAssignment.reconcile(sessionGeneration))
           const packageReactivationPending = await guarded(() => packageReactivation.recover(sessionGeneration))
           const renewalRecovery = await guarded(() => clientRenewal.recover(sessionGeneration))
+          if (user.role === 'trainer' && verifiedSession.readCaching) {
+            // Recovery screens precede detail routes. Check access before
+            // exposing a saved draft or offering the original request again.
+            const subjects = new Set(sessionIntents.map(intent => intent.subject(sessionGeneration)).filter(Boolean))
+            for (const subject of subjects) {
+              try { await guarded(() => sessionHttp.verifySessionAccess(subject, sessionGeneration)) }
+              catch (error) { if (!error.resourceDenied) throw error }
+            }
+          }
           const sessionChangePending = user.role === 'trainer' ? sessionChanges.pendingInput(sessionGeneration) : null
           const availabilityRecovery = await guarded(() => trainerAvailability.recover(sessionGeneration))
           const clientReactivationPending = await guarded(() => clientReactivation.recover(sessionGeneration))
@@ -702,7 +741,7 @@ export function createApiPortalAdapter(options = {}) {
             const ownTrainer = user.role === 'trainer' && reads.retained(directoryPageKey({ resource: 'trainers', subject: user.trainerId }), sessionGeneration)
             const trainerProfile = ownTrainer && ownTrainer.value.scope?.authority === user.selfProfileAuthority && Date.now() - ownTrainer.validatedAt < portalResourcePolicy.ownProfile.freshFor ? { ...ownTrainer.value, validatedAt: ownTrainer.validatedAt } : undefined
             const data = { clients: [], trainers: [], packages: [], ...directory.data, ...calendar, ...(library ? { exerciseLibrary: library.items } : {}), ...(inbox ? { messages: inbox.messages } : {}) }
-            return { ...snapshot, ...directory, homeSummary: summary, accountReads: { profile: reads.value('ownProfile', sessionGeneration), emailChange: reads.value('ownEmail', sessionGeneration), ...(trainerProfile ? { trainerProfile } : {}) }, sessionExpiresAt: expiresAt, dailyMfa, exerciseLibraryPending: exerciseLibrary.pendingInput(sessionGeneration), remunerationPending: remuneration.pendingInput(sessionGeneration), progressReportPending: progressReports.pendingInput(sessionGeneration), sessionAcknowledgementPending: sessionAcknowledgements.pendingInput(sessionGeneration), sessionSignoffPending: sessionAcknowledgements.pendingSignoff(sessionGeneration), sessionSummaryPending: sessionSummaries.pendingInput(sessionGeneration), sessionOutcomePending: sessionOutcomes.pendingInput(sessionGeneration), sessionPlanPending: sessionPlans.pendingInput(sessionGeneration), sessionChangePending, data, clientWeeklySchedulePending, trainerDeactivationPending, clientAssignmentPending, packageReactivationPending, clientRenewalPending: renewalRecovery.pending, clientRenewalRecovered: renewalRecovery.recovered, clientDeactivationPending, clientReactivationPending, trainerAvailabilityPending: availabilityRecovery.pending, trainerAvailabilityRecovered: availabilityRecovery.recovered, ...(inbox ? { messageReadPending: inbox.pending, renewalDismissalPending: inbox.dismissalPending, requestCancellationPending: inbox.cancellationPending, requestResolutionPending: inbox.resolutionPending } : {}), user, sessionGeneration, policy: { ...snapshot.policy, ...(library ? { exerciseCategories: library.categories } : {}), ...directory.packagePolicy, ...directory.trainerProfilePolicy, ...directory.clientOnboardingPolicy, ...directory.trainerOnboardingPolicy }, capabilities: { ...snapshot.capabilities, readCaching: directory.readCaching, sessionUndoWrites: directory.sessionUndoWrites, sessionMediaWorkflows: directory.sessionMediaWorkflows, packageActionWrites: directory.packageActionWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), staffWorkflows: true, apiBackedWorkflows: true, exerciseLibraryWorkflows: directory.exerciseLibraryWorkflows, remunerationWorkflows: directory.remunerationWorkflows && canViewRemuneration(user), sessionPlanWrites: directory.sessionPlanWrites, sessionOutcomeWrites: directory.sessionOutcomeWrites, progressReportWrites: directory.progressReportWrites, sessionAcknowledgementWrites: directory.sessionAcknowledgementWrites, sessionSummaryWrites: directory.sessionSummaryWrites, sessionChangeWrites: directory.sessionChangeWrites && user.role === 'trainer', sessionPostponementWrites: directory.sessionPostponementWrites, sessionBookingWrites: directory.sessionBookingWrites && ['owner', 'admin'].includes(user.role), sessionReads: directory.sessionReads, clientWeeklyScheduleWrites: directory.clientWeeklyScheduleWrites, trainerDeactivationWrites: directory.trainerDeactivationWrites && ['owner', 'admin'].includes(user.role), clientAssignmentWrites: directory.clientAssignmentWrites && ['owner', 'admin'].includes(user.role), trainerCreation: directory.trainerCreation && ['owner', 'admin'].includes(user.role), packageReactivationWrites: directory.packageReactivationWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientRenewalWrites: directory.clientRenewalWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientReactivationWrites: directory.clientReactivationWrites && ['owner', 'admin'].includes(user.role), clientDeactivationWrites: directory.clientDeactivationWrites && ['owner', 'admin'].includes(user.role), personalMessages: directory.personalMessages, trainerAvailabilityWrites: directory.trainerAvailabilityWrites && user.role === 'trainer', requestResolutionWrites: directory.personalMessages && directory.requestResolutionWrites && ['owner', 'admin'].includes(user.role), requestCancellationWrites: directory.personalMessages && directory.requestCancellationWrites && user.role === 'trainer', renewalDismissalWrites: directory.personalMessages && directory.renewalDismissalWrites, contentWorkflows: directory.contentWorkflows && ['owner', 'admin'].includes(user.role), clientAssessmentWorkflows: directory.clientAssessmentWorkflows && (['owner', 'admin'].includes(user.role) || directory.canAddClient === true), clientCreation: directory.clientCreation && (directory.canAddClient ?? canAddClient(user, data.trainers)), trainerReactivationWrites: directory.trainerReactivationWrites && ['owner', 'admin'].includes(user.role), trainerPersonalWrites: directory.trainerPersonalWrites && ['owner', 'admin'].includes(user.role), trainerEmailWrites: directory.trainerEmailWrites, trainerEmailCorrections: directory.trainerEmailCorrections, trainerEmailVerification: directory.trainerEmailVerification, trainerEmailApproval: directory.trainerEmailApproval, trainerRateWrites: directory.trainerRateWrites && canEditTrainerRates(user), clientNoteWrites: directory.clientNoteWrites, clientPersonalWrites: directory.clientPersonalWrites, trainerApprovalWrites: directory.trainerApprovalWrites && canManageTrainerGrants(user), packageWrites: Boolean(directory.packagePolicy) && ['owner', 'admin'].includes(user.role) } }
+            return { ...snapshot, ...directory, homeSummary: summary, accountReads: { profile: reads.value('ownProfile', sessionGeneration), emailChange: reads.value('ownEmail', sessionGeneration), ...(trainerProfile ? { trainerProfile } : {}) }, sessionExpiresAt: expiresAt, dailyMfa, exerciseLibraryPending: exerciseLibrary.pendingInput(sessionGeneration), remunerationPending: remuneration.pendingInput(sessionGeneration), progressReportPending: progressReports.pendingInput(sessionGeneration), sessionAcknowledgementPending: sessionAcknowledgements.pendingInput(sessionGeneration), sessionSignoffPending: sessionAcknowledgements.pendingSignoff(sessionGeneration), sessionSummaryPending: sessionSummaries.pendingInput(sessionGeneration), sessionOutcomePending: sessionOutcomes.pendingInput(sessionGeneration), sessionPlanPending: sessionPlans.pendingInput(sessionGeneration), sessionChangePending, data, clientWeeklySchedulePending, trainerDeactivationPending, clientAssignmentPending, packageReactivationPending, clientRenewalPending: renewalRecovery.pending, clientRenewalRecovered: renewalRecovery.recovered, clientDeactivationPending, clientReactivationPending, trainerAvailabilityPending: availabilityRecovery.pending, trainerAvailabilityRecovered: availabilityRecovery.recovered, ...(inbox ? { messageReadPending: inbox.pending, renewalDismissalPending: inbox.dismissalPending, requestCancellationPending: inbox.cancellationPending, requestResolutionPending: inbox.resolutionPending } : {}), user, sessionGeneration, policy: { ...snapshot.policy, ...(library ? { exerciseCategories: library.categories } : {}), ...directory.packagePolicy, ...directory.trainerProfilePolicy, ...directory.clientOnboardingPolicy, ...directory.trainerOnboardingPolicy }, capabilities: { ...snapshot.capabilities, readCaching: directory.readCaching, sessionUndoWrites: directory.sessionUndoWrites, sessionMediaWorkflows: directory.sessionMediaWorkflows, packageActionWrites: directory.packageActionWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), staffWorkflows: true, apiBackedWorkflows: true, exerciseLibraryWorkflows: directory.exerciseLibraryWorkflows, remunerationWorkflows: directory.remunerationWorkflows && canViewRemuneration(user), sessionPlanWrites: directory.sessionPlanWrites, sessionOutcomeWrites: directory.sessionOutcomeWrites, progressReportWrites: directory.progressReportWrites, sessionAcknowledgementWrites: directory.sessionAcknowledgementWrites, sessionSummaryWrites: directory.sessionSummaryWrites, sessionChangeWrites: directory.sessionChangeWrites && user.role === 'trainer', sessionPostponementWrites: directory.sessionPostponementWrites, sessionBookingWrites: directory.sessionBookingWrites && ['owner', 'admin'].includes(user.role), sessionReads: directory.sessionReads, clientWeeklyScheduleWrites: directory.clientWeeklyScheduleWrites, trainerDeactivationWrites: directory.trainerDeactivationWrites && ['owner', 'admin'].includes(user.role), clientAssignmentWrites: directory.clientAssignmentWrites && ['owner', 'admin'].includes(user.role), trainerCreation: directory.trainerCreation && ['owner', 'admin'].includes(user.role), packageReactivationWrites: directory.packageReactivationWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientRenewalWrites: directory.clientRenewalWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientReactivationWrites: directory.clientReactivationWrites && ['owner', 'admin'].includes(user.role), clientDeactivationWrites: directory.clientDeactivationWrites && ['owner', 'admin'].includes(user.role), personalMessages: directory.personalMessages, trainerAvailabilityWrites: directory.trainerAvailabilityWrites && user.role === 'trainer', requestResolutionWrites: directory.personalMessages && directory.requestResolutionWrites && ['owner', 'admin'].includes(user.role), requestCancellationWrites: directory.personalMessages && directory.requestCancellationWrites && user.role === 'trainer', renewalDismissalWrites: directory.personalMessages && directory.renewalDismissalWrites, contentWorkflows: directory.contentWorkflows && ['owner', 'admin'].includes(user.role), clientAssessmentWorkflows: directory.clientAssessmentWorkflows, clientCreation: directory.clientCreation && (directory.canAddClient ?? canAddClient(user, data.trainers)), trainerReactivationWrites: directory.trainerReactivationWrites && ['owner', 'admin'].includes(user.role), trainerPersonalWrites: directory.trainerPersonalWrites && ['owner', 'admin'].includes(user.role), trainerEmailWrites: directory.trainerEmailWrites, trainerEmailCorrections: directory.trainerEmailCorrections, trainerEmailVerification: directory.trainerEmailVerification, trainerEmailApproval: directory.trainerEmailApproval, trainerRateWrites: directory.trainerRateWrites && canEditTrainerRates(user), clientNoteWrites: directory.clientNoteWrites, clientPersonalWrites: directory.clientPersonalWrites, trainerApprovalWrites: directory.trainerApprovalWrites && canManageTrainerGrants(user), packageWrites: Boolean(directory.packagePolicy) && ['owner', 'admin'].includes(user.role) } }
           }
           const pendingResources = new Set()
           const publish = () => {
@@ -921,10 +960,10 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'messageService' && ['markRead', 'markUnread'].includes(operation)) return personalMessages.save(input, operation === 'markRead', expectedGeneration)
       if (service === 'contentService') return content.save(input, expectedGeneration)
       if (service === 'packageService') return savePackage(input, expectedGeneration)
-      if (service === 'ownerService' && operation === 'getProfile') return cachingEnabled(expectedGeneration) ? ownProfile(expectedGeneration) : ownerProfile.read(expectedGeneration)
+      if (service === 'ownerService' && operation === 'getProfile') return cachingEnabled(expectedGeneration) ? ownProfile(expectedGeneration, input?.fresh === true) : ownerProfile.read(expectedGeneration)
       if (service === 'ownerService' && operation === 'saveProfile') return ownerProfile.save(input, expectedGeneration)
       if (service === 'staffService' && operation === 'getAll') return adminManagement.read(null, expectedGeneration)
-      if (service === 'staffService' && operation === 'getById') return cachedDetail(`details/admins/${JSON.stringify(input.id)}`, expectedGeneration, () => adminManagement.read(input.id, expectedGeneration))
+      if (service === 'staffService' && operation === 'getById') return cachedDetail(`details/admins/${JSON.stringify(input.id)}`, expectedGeneration, () => adminManagement.read(input.id, expectedGeneration), input.fresh)
       if (service === 'staffService' && operation === 'update') return adminManagement.update(input, expectedGeneration)
       if (service === 'staffService' && operation === 'createAdmin') {
         const { user, sessionGeneration } = await actionSession(expectedGeneration)

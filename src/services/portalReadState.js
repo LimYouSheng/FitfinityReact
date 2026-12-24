@@ -96,13 +96,18 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
     },
     remove(name, expected) { scope(expected); changes++; entries.delete(name); notify(name) },
     // Replace the entry identity so even a previously dispatched reply loses ownership.
-    invalidate(expected, matches = () => true, { withhold = false } = {}) {
+    invalidate(expected, matches = () => true, { withhold = false, assignment = false } = {}) {
       scope(expected)
       changes++
-      for (const [name, entry] of entries) if (matches(name)) {
-        if (withhold) entries.delete(name)
+      for (const [name, entry] of entries) {
+        // A handoff can change existing message links without creating a new inbox row.
+        const linked = assignment && name.startsWith('details/message/') &&
+          entry.value?.items?.some(item => item.relatedLinks?.some(link => ['session', 'client'].includes(link.type)))
+        if (!linked && !matches(name, entry.value)) continue
+        const retire = withhold || linked || (assignment && entry.value?.scope?.temporaryCover)
+        if (retire) entries.delete(name)
         else entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
-        notify(name, withhold ? { invalidated: true, withhold: true } : { invalidated: true })
+        notify(name, { invalidated: true, ...(retire && { withhold: true }), ...(assignment && { assignment: true }) })
       }
     },
     states(expected) {
@@ -167,11 +172,21 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         if (error.code === 'forbidden' && error.status === 403) {
           error.resourceDenied = true
           for (const candidate of entries.keys()) if (readDomain(candidate) === readDomain(name)) { entries.delete(candidate); notify(candidate, { denied: error, domain: true }) }
-        } else if (error.resourceDenied) {
+        } else if (error.resourceDenied || (error.status === 404 && readChildSubject(name)?.startsWith('clients/'))) {
           const subject = readSubject(name)
+          // A denied form or progress read can arrive before a handoff wake.
+          // Recheck only its temporary parent. A missing child alone does not
+          // prove the Trainer lost access to the whole profile.
+          const parent = readChildSubject(name)
+          if (parent) for (const [candidate, profile] of entries) {
+            if (profile.value?.scope?.temporaryCover && readSubject(candidate) === parent) {
+              notify(candidate, { invalidated: true, recheckAuthority: true })
+            }
+          }
           for (const candidate of entries.keys()) if (candidate === name || (subject && (readSubject(candidate) === subject || readChildSubject(candidate) === subject))) { entries.delete(candidate); notify(candidate, { denied: error }) }
           if (subject) for (const [candidate, membership] of entries) if (readMembership(candidate) === readDomain(name)) {
             const withhold = membershipContains(candidate, membership.value, subject)
+            if (!withhold && !membership.pending && readDomain(name) !== 'remuneration') continue
             entries.set(candidate, { ...membership, ...(withhold ? { value: undefined, validatedAt: undefined, bytes: 0 } : {}), stale: true, pending: null })
             notify(candidate, { invalidated: true, withhold })
           }

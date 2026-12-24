@@ -16,7 +16,7 @@ import * as recording from './liveRecording.js'
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 function show(services, patch = {}, onChangeSaved) {
   const snapshot = { user: staff, policy: { timeZone: 'Asia/Singapore' }, sessionGeneration: 0, serverAt: '2026-10-13T06:00:00Z', data: { clients: [], trainers: [], messages: [] }, ...patch }
-  const node = selectedSession => <PortalData.Provider value={{ snapshot, services, refresh: services.refresh ?? (async () => snapshot), today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider>{patch.conditional ? <ApiSessionEntry id={selectedSession.id} onChangeSaved={onChangeSaved} navigate={vi.fn()} openClient={vi.fn()} /> : <ApiSessionDetailsRoute onChangeSaved={onChangeSaved} selectedSession={selectedSession} navigate={vi.fn()} openClient={vi.fn()} />}</EditGuardProvider></ActionConfirmationProvider></PortalData.Provider>
+  const node = selectedSession => <PortalData.Provider value={{ snapshot, services, refresh: services.refresh ?? (async () => snapshot), today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider>{patch.conditional ? <ApiSessionEntry id={selectedSession.id} onChangeSaved={onChangeSaved} navigate={services.navigate ?? vi.fn()} openClient={services.openClient ?? vi.fn()} /> : <ApiSessionDetailsRoute onChangeSaved={onChangeSaved} selectedSession={selectedSession} navigate={vi.fn()} openClient={services.openClient ?? vi.fn()} />}</EditGuardProvider></ActionConfirmationProvider></PortalData.Provider>
   let selected = { id: directoryId(30), version: 1, ...patch.selectedSession }
   const rendered = render(node(selected))
   const select = next => { selected = next; rendered.rerender(node(selected)) }
@@ -33,21 +33,21 @@ it('shows stored plan/outcome evidence and keeps every unavailable mutation disa
   for (const button of screen.queryAllByRole('button', { name: 'Edit', exact: true })) expect(button).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Client Sign', exact: true })).toBeNull()
 })
-it('opens only limited cover names and keeps completed cover profile access disabled', async () => {
+it('opens the current cover profile directly and disables it on completion', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
-  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), readSessionClient: vi.fn().mockResolvedValue({ name: 'Covered Couple', person_names: ['First', 'Second'] }) }
-  const view = show(services)
+  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), openClient: vi.fn() }
+  const user = { ...staff, role: 'trainer', trainerId: value.session.trainerId }
+  const view = show(services, { user })
   await waitFor(() => expect(screen.getByRole('button', { name: 'View Client' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'View Client' }))
-  const dialog = await screen.findByRole('dialog', { name: 'Session Client' })
-  expect(within(dialog).getByText('First')).toBeVisible()
-  expect(within(dialog).getByText('Second')).toBeVisible()
+  expect(services.openClient).toHaveBeenCalledWith(value.client.id)
+  expect(screen.queryByRole('dialog', { name: 'Session Client' })).toBeNull()
   cleanup()
   services.readSessionDetails.mockResolvedValue({ ...value, session: { ...value.session, status: 'completed' } })
-  show(services)
+  show(services, { user })
   await screen.findByText('Stored instruction')
   expect(screen.getByRole('button', { name: 'View Client' })).toBeDisabled()
-  expect(services.readSessionClient).toHaveBeenCalledTimes(1)
+  expect(services.openClient).toHaveBeenCalledTimes(1)
   view.unmount()
 })
 it('ignores a late response for the previous session after navigation', async () => {
@@ -112,7 +112,7 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   }
   fireEvent.click(panel.getByRole('button', { name: 'Save' }))
   const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true })
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Save Changes', exact: true }))
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Save Changes', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost committed response')
   expect(panel.getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeDisabled()
   // Receipt recovery must remain possible even after the originally reviewed start passes.
@@ -169,7 +169,7 @@ it('plan-only capability freezes an uncertain save and keeps media/outcome/ackno
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   const dialog = await screen.findByRole('dialog', { name: 'Save exercise plan?', exact: true })
   expect(dialog).not.toHaveTextContent('Videos can be filmed')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save Plan', exact: true }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Plan', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost plan response')
   expect(weight).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Add Exercise', exact: true })).toBeDisabled()
@@ -198,7 +198,7 @@ it('recovers an uncertain outcome with its original review and an explicit recov
   fireEvent.change(screen.getByDisplayValue('Stored outcome'), { target: { value: 'Measured' } })
   fireEvent.click(within(panel).getByRole('button', { name: 'Save', exact: true }))
   const confirmation = await screen.findByRole('dialog', { name: 'Save personal notes?', exact: true })
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Save Notes', exact: true }))
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Save Notes', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost outcome response')
   expect(within(panel).getByLabelText('Personal notes', { exact: true })).toBeDisabled()
   fireEvent.click(within(panel).getByRole('button', { name: 'Check original notes', exact: true }))
@@ -211,8 +211,9 @@ it('recovers an uncertain outcome with its original review and an explicit recov
 it.each(['completed', 'cancelled'])('outcome capability keeps terminal %s cover evidence read-only', async status => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session = { ...value.session, status }
+  value.client.package.trainerId = directoryId(98)
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value) }
-  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionOutcomeWrites: true } })
+  show(services, { data: { clients: [{ ...value.client, trainerId: value.session.trainerId }], trainers: [], messages: [] }, user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionOutcomeWrites: true } })
   await screen.findByText('Stored outcome')
   expect(within(document.querySelector('.session-outcome-panel')).queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
 })
@@ -232,7 +233,7 @@ it('recovers an uncertain summary with its original review and an explicit recov
   fireEvent.change(screen.getByDisplayValue('Stored client summary'), { target: { value: 'Reviewed client summary' } })
   fireEvent.click(within(panel).getByRole('button', { name: 'Save', exact: true }))
   const confirmation = await screen.findByRole('dialog', { name: 'Save client-facing summary?', exact: true })
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Save Summary', exact: true }))
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Save Summary', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost summary response')
   expect(within(panel).getByLabelText('Client-facing summary', { exact: true })).toBeDisabled()
   fireEvent.click(within(panel).getByRole('button', { name: 'Check original summary', exact: true }))
@@ -244,11 +245,20 @@ it('recovers an uncertain summary with its original review and an explicit recov
 it.each(['completed', 'cancelled'])('summary capability keeps terminal %s cover evidence read-only', async status => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session = { ...value.session, status }
+  value.client.package.trainerId = directoryId(98)
   const services = { readSessionDetails: vi.fn().mockResolvedValue(value) }
-  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionSummaryWrites: true } })
+  show(services, { data: { clients: [{ ...value.client, trainerId: value.session.trainerId }], trainers: [], messages: [] }, user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionSummaryWrites: true } })
   await screen.findByText('Stored outcome')
   expect(within(document.querySelector('.client-summary-panel')).queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
 })
+
+async function signWhenReady(name) {
+  // The pad is already mounted while the server checks the current signoffs.
+  const pad = () => screen.getByRole('img', { name })
+  await waitFor(() => expect(pad()).toHaveAttribute('aria-disabled', 'false'))
+  drawSignature(pad())
+  expect(screen.getByRole('button', { name: 'Clear Signature' })).toBeEnabled()
+}
 
 it('acknowledgement recovery freezes the reviewed intent and never asks to confirm completion again', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
@@ -262,18 +272,20 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } }, notice)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
-  drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+  await signWhenReady('Draw client signature')
   fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
   await vi.waitFor(() => expect(signature).toHaveBeenCalledOnce())
   await vi.waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
   expect(refresh).not.toHaveBeenCalled()
   fireEvent.click(await screen.findByRole('button', { name: 'Trainer Sign', exact: true }))
-  drawSignature(await screen.findByRole('img', { name: 'Draw trainer signature' }))
+  await signWhenReady('Draw trainer signature')
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Record late / no-show instead' }))
   fireEvent.change(screen.getByLabelText('Acknowledgement note'), { target: { value: 'Absent' } })
   const confirmation = await screen.findByRole('dialog', { name: 'Trainer signature' })
   expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
-  fireEvent.click(within(confirmation).getByRole('button', { name: 'Complete Session', exact: true }))
+  const complete = within(confirmation).getByRole('button', { name: 'Complete Session', exact: true })
+  expect(complete).toBeEnabled()
+  fireEvent.click(complete)
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost completion response')
   expect(screen.getByLabelText('Acknowledgement note')).toBeDisabled()
   expect(within(screen.getByRole('dialog', { name: 'Trainer signature' })).getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
@@ -287,6 +299,7 @@ it('acknowledgement recovery freezes the reviewed intent and never asks to confi
 it.each(['completed', 'cancelled'])('acknowledgement capability cannot mutate terminal %s cover evidence', async status => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session = { ...value.session, status }
+  value.client.package.trainerId = directoryId(98)
   show({ readSessionDetails: vi.fn().mockResolvedValue(value) }, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
   await screen.findByText('Stored outcome')
   expect(screen.queryByRole('button', { name: /Client Sign/ })).toBeNull()
@@ -368,17 +381,15 @@ it('keeps saved session controls guarded until fresh details arrive and retries 
   show(services, { capabilities: { sessionPostponementWrites: true } })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
-  // A rejected read can settle before React installs the recovery listener.
+  // The first failed read recovers silently. No navigation or second write.
   const reported = vi.fn()
   window.addEventListener(PORTAL_FAILURE_REPORTED, reported, { once: true })
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm', exact: true }))
-  await waitFor(() => expect(reported).toHaveBeenCalledOnce())
-  expect(reported.mock.calls[0][0].detail.message).toContain('Saved. The latest details could not be loaded.')
-  expect(read).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+  expect(read).toHaveBeenLastCalledWith({ id: value.session.id, revalidate: true })
+  expect(reported).not.toHaveBeenCalled()
+  window.removeEventListener(PORTAL_FAILURE_REPORTED, reported)
   expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
-  window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
-  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
   await act(async () => finishRead({ ...value, session: { ...value.session, scheduleState: 'open', date: null, from: null, to: null, sessionNo: null } }))
   expect(await screen.findByText('Date/time not set')).toBeVisible()
@@ -480,7 +491,7 @@ it.each(['assignment', 'completion'])('a calendar %s change hides the old editor
   expect(screen.queryByText('Stored client summary')).toBeNull()
 })
 
-it('retires a completed-session summary editor when permanent client assignment is lost', async () => {
+it('retires a completed-session summary editor when the booking purchase is reassigned', async () => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session.status = 'completed'
   const data = { clients: [{ id: value.client.id, trainerId: value.session.trainerId, status: 'active' }], trainers: [], messages: [] }
@@ -490,9 +501,11 @@ it('retires a completed-session summary editor when permanent client assignment 
   fireEvent.click(within(document.querySelector('.client-summary-panel')).getByRole('button', { name: 'Edit', exact: true }))
   fireEvent.change(screen.getByDisplayValue('Stored client summary'), { target: { value: 'Private draft' } })
   expect(screen.getByDisplayValue('Private draft')).toBeVisible()
-  data.clients = []
+  const reassigned = structuredClone(value)
+  reassigned.client.package.trainerId = directoryId(98)
+  services.readSessionDetails.mockResolvedValue(reassigned)
   view.refresh()
-  expect(screen.queryByDisplayValue('Private draft')).toBeNull()
+  await waitFor(() => expect(screen.queryByDisplayValue('Private draft')).toBeNull())
   await screen.findByText('Stored client summary')
   expect(within(document.querySelector('.client-summary-panel')).queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
 })
@@ -552,7 +565,7 @@ it('keeps a conditional summary draft through a transient read but retires it on
   fireEvent.change(field, { target: { value: 'Unsaved independent draft' } })
   expect(services.reviewSessionSummary).not.toHaveBeenCalled()
   fireEvent.click(panel.getByRole('button', { name: 'Save' }))
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save Summary' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Save Summary' }))
   await screen.findByText('Review unavailable')
   expect(panel.getByRole('button', { name: 'Save' })).toBeEnabled()
   expect(services.reviewSessionSummary).toHaveBeenCalledTimes(1)
@@ -591,7 +604,7 @@ it('updates the parent conditional detail after a signature save without a stale
   const view = show(services, { conditional: true, user: { ...staff, role: 'trainer', trainerId: data.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
-  drawSignature(await screen.findByRole('img', { name: 'Draw client signature' }))
+  await signWhenReady('Draw client signature')
   fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
   await screen.findByText('Updated after signature')
   expect(services.readPortalView).toHaveBeenCalledTimes(2)
@@ -616,15 +629,14 @@ it.each(['loaded', 'failed'])('holds Save Plan through the write and detail refr
   fireEvent.change(await screen.findByLabelText('Exercise 1 weight'), { target: { value: '20 kg' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   const dialog = await screen.findByRole('dialog', { name: 'Save exercise plan?' })
-  const save = within(dialog).getByRole('button', { name: 'Save Plan' })
-  fireEvent.click(save)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Plan' }))
   await waitFor(() => expect(saveExercisePlan).toHaveBeenCalledTimes(1))
   expect(dialog).toBeInTheDocument()
-  expect(save).toHaveAccessibleName('Saving')
-  expect(save.querySelector('.saving-spinner')).toBeVisible()
+  const save = within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Plan' })
   for (const button of within(dialog).getAllByRole('button')) expect(button).toBeDisabled()
+  expect(save.querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
   fireEvent.click(save)
-  fireEvent.mouseDown(dialog.parentElement)
   await act(async () => write.resolve({}))
   await waitFor(() => expect(services.readSessionDetails).toHaveBeenCalledTimes(2))
   expect(save.querySelector('.saving-spinner')).toBeVisible()
@@ -637,6 +649,11 @@ it.each(['loaded', 'failed'])('holds Save Plan through the write and detail refr
     await act(async () => read.reject(new Error('Offline')))
     expect(await screen.findByText(/Saved. The latest details could not be loaded/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Edit exercise plan' })).toBeNull()
+    expect(services.readSessionDetails).toHaveBeenCalledTimes(3)
+    services.readSessionDetails.mockResolvedValue(value)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('button', { name: 'Edit exercise plan' })).toBeEnabled()
+    expect(services.readSessionDetails).toHaveBeenCalledTimes(4)
   }
   expect(dialog).not.toBeInTheDocument()
   expect(saveExercisePlan).toHaveBeenCalledTimes(1)
@@ -753,4 +770,224 @@ it.each(['slow', 'failed', 'stale', 'conditional'])('holds a 55 second recording
     expect(saveVideo).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).toBeNull()
   }
+})
+
+it('rechecks a stale signature opener once and never submits when the client already signed', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  value.session.date = '2026-01-01'
+  const latest = structuredClone(value)
+  latest.session.version++
+  latest.session.clientSummary = 'Saved on the other device'
+  latest.session.signoffHistory = [{ kind: 'client', signerName: value.client.name, recordedAt: '2026-01-01T10:00:00Z' }]
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockResolvedValue(latest),
+    reviewSessionAcknowledgement: vi.fn().mockRejectedValueOnce({ code: 'VERSION_CONFLICT', status: 409 })
+      .mockResolvedValue({ reviewed: { signoffs: latest.session.signoffHistory } }),
+    sessionService: { signoff: vi.fn(), acknowledge: vi.fn() },
+  }
+  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
+  fireEvent.click(await screen.findByRole('button', { name: 'Client Sign', exact: true }))
+  await screen.findByText('Saved on the other device')
+  expect(services.reviewSessionAcknowledgement.mock.calls.map(([input]) => input.expectedVersion)).toEqual([value.session.version, latest.session.version])
+  expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText(/reload/i)).toBeNull()
+  expect(services.sessionService.signoff).not.toHaveBeenCalled()
+  expect(services.sessionService.acknowledge).not.toHaveBeenCalled()
+})
+
+it('retires the export when a recording changed without loading or sharing a replacement', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  value.session.date = '2026-01-01'
+  value.session.exercisePlan[0].videoAttached = true
+  const latest = structuredClone(value)
+  latest.session.version++
+  latest.session.clientSummary = 'Revised by the Trainer'
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockResolvedValue(latest),
+    sessionService: { loadVideo: vi.fn().mockRejectedValue({ code: 'VERSION_CONFLICT', status: 409 }) },
+  }
+  const share = vi.fn()
+  vi.spyOn(window, 'navigator', 'get').mockReturnValue({ share, onLine: true })
+  show(services, { capabilities: { sessionSummaryWrites: true, sessionMediaWorkflows: true } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeEnabled())
+  fireEvent.click(await screen.findByRole('button', { name: 'Export Summary', exact: true }))
+  await screen.findByText('Revised by the Trainer')
+  expect(services.readSessionDetails).toHaveBeenCalledTimes(2)
+  expect(services.readSessionDetails).toHaveBeenLastCalledWith({ id: value.session.id, revalidate: true })
+  expect(services.sessionService.loadVideo).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText(/reload/i)).toBeNull()
+  expect(share).not.toHaveBeenCalled()
+})
+
+it.each(['unrelated', 'overlapping', 'second conflict'])('recovers a stale summary review with an %s change without duplicating the write', async kind => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const latest = structuredClone(value)
+  latest.session.version++
+  latest.session.outcome.trainerComments = 'New notes'
+  if (kind === 'overlapping') latest.session.clientSummary = 'Another summary'
+  const conflict = Object.assign(new Error('Reload before saving.'), { code: 'VERSION_CONFLICT', status: 409 })
+  const review = vi.fn().mockRejectedValueOnce(conflict)
+  if (kind === 'second conflict') review.mockRejectedValue(conflict)
+  else review.mockResolvedValue({ reviewed: { version: latest.session.version } })
+  const save = vi.fn().mockResolvedValue({})
+  const read = vi.fn().mockResolvedValueOnce(value).mockResolvedValue(latest)
+  show({ readSessionDetails: read, reviewSessionSummary: review, sessionService: { saveClientSummary: save } },
+    { capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.client-summary-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const field = panel.getByLabelText('Client-facing summary')
+  fireEvent.change(field, { target: { value: 'My draft' } })
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Save client-facing summary?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(read).toHaveBeenNthCalledWith(2, { id: value.session.id, revalidate: true })
+  expect(review.mock.calls.map(([input]) => input.expectedVersion)).toEqual(kind === 'overlapping'
+    ? [value.session.version] : [value.session.version, latest.session.version])
+  if (kind === 'unrelated') {
+    expect(save).toHaveBeenCalledExactlyOnceWith({ sessionId: value.session.id, reviewed: { version: latest.session.version }, summary: 'My draft' })
+  } else {
+    expect(save).not.toHaveBeenCalled()
+    expect(field).toHaveValue('My draft')
+    expect(field).toBeEnabled()
+    expect(await screen.findByRole('alert')).not.toHaveTextContent(/reload/i)
+  }
+})
+
+it('rechecks a covering Trainer during editing and withdraws the session only after access is lost', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const user = { ...staff, role: 'trainer', trainerId: data.session.trainerId }
+  const subscribers = new Set()
+  const services = {
+    navigate: vi.fn(),
+    readPortalView: vi.fn().mockResolvedValue({ data, scope: conditionalScope }),
+    observeRead({ key, onChange }) {
+      if (!key.startsWith('view/session/')) return
+      subscribers.add(onChange)
+      return () => subscribers.delete(onChange)
+    },
+    reviewSessionSummary: vi.fn(),
+  }
+  show(services, { user, conditional: true, capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.client-summary-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit', exact: true }))
+  const field = panel.getByLabelText('Client-facing summary', { exact: true })
+  fireEvent.change(field, { target: { value: 'Unsent cover draft' } })
+  const wake = () => subscribers.forEach(update => update({ invalidated: true, assignment: true }))
+  await act(async () => wake())
+  expect(services.readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
+  expect(field).toHaveValue('Unsent cover draft')
+  expect(field).toBeVisible()
+  services.readPortalView.mockRejectedValueOnce({ code: 'READ_SUPERSEDED' })
+    .mockRejectedValueOnce(Object.assign(new Error('Denied'), { status: 404, resourceDenied: true }))
+  await act(async () => wake())
+  expect(services.readPortalView).toHaveBeenCalledTimes(4)
+  expect(services.readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
+  expect(field).not.toBeInTheDocument()
+  expect(screen.getByText('This session is unavailable for your account.')).toBeVisible()
+  expect(services.navigate).toHaveBeenCalledExactlyOnceWith('sessions', { replace: true })
+  expect(services.reviewSessionSummary).not.toHaveBeenCalled()
+})
+
+it('withholds an open cover session on Back until access is checked, even with a fresh cached read', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  data.client.package.trainerId = directoryId(98)
+  const user = { ...staff, role: 'trainer', trainerId: data.session.trainerId }
+  const back = Promise.withResolvers()
+  const services = {
+    navigate: vi.fn(),
+    peekRead: () => ({ value: { data, scope: conditionalScope } }),
+    readPortalView: vi.fn().mockReturnValue(back.promise),
+  }
+  show(services, { user, conditional: true })
+  expect(screen.queryByText('Stored client summary')).not.toBeInTheDocument()
+  expect(services.readPortalView).toHaveBeenCalledExactlyOnceWith({ view: 'session', subject: data.session.id, revalidate: true })
+  await act(async () => back.reject({ status: 404, resourceDenied: true }))
+  expect(screen.getByText('This session is unavailable for your account.')).toBeVisible()
+  expect(services.navigate).not.toHaveBeenCalled()
+})
+
+it.each(['second review', 'submit', 'action only'])('checks the open cover session after a denied %s without replaying a write', async stage => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const updated = structuredClone(data)
+  updated.session.version++
+  const user = { ...staff, role: 'trainer', trainerId: data.session.trainerId }
+  const denied = Object.assign(new Error('Unavailable'), { status: 404 })
+  const save = vi.fn().mockRejectedValue(denied)
+  const services = {
+    navigate: vi.fn(),
+    readPortalView: vi.fn().mockResolvedValueOnce({ data, scope: conditionalScope }),
+    reviewSessionSummary: vi.fn(),
+    sessionService: { saveClientSummary: save },
+  }
+  if (stage === 'second review') {
+    services.readPortalView.mockResolvedValueOnce({ data: updated, scope: conditionalScope })
+    services.reviewSessionSummary.mockRejectedValueOnce({ code: 'VERSION_CONFLICT', status: 409 })
+  }
+  if (stage === 'submit') services.reviewSessionSummary.mockResolvedValue({ reviewed: { version: data.session.version } })
+  else services.reviewSessionSummary.mockRejectedValue(denied)
+  if (stage === 'action only') services.readPortalView.mockResolvedValue({ data, scope: conditionalScope })
+  else services.readPortalView.mockRejectedValue(denied)
+  show(services, { user, conditional: true, capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.client-summary-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const field = panel.getByLabelText('Client-facing summary')
+  fireEvent.change(field, { target: { value: 'My private draft' } })
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Save client-facing summary?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  expect(services.readPortalView).toHaveBeenCalledTimes(stage === 'second review' ? 3 : 2)
+  expect(services.readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
+  expect(services.reviewSessionSummary).toHaveBeenCalledTimes(stage === 'second review' ? 2 : 1)
+  expect(save).toHaveBeenCalledTimes(stage === 'submit' ? 1 : 0)
+  if (stage === 'action only') {
+    expect(field).toHaveValue('My private draft')
+    expect(field).toBeEnabled()
+    expect(services.navigate).not.toHaveBeenCalled()
+  } else {
+    expect(field).not.toBeInTheDocument()
+    expect(services.navigate).toHaveBeenCalledExactlyOnceWith('sessions', { replace: true })
+  }
+})
+
+it('shows the winning summary after cancelling a conflict following a successful save in the same view', async () => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const detail = (offset, clientSummary) => ({ scope: conditionalScope, data: { ...data,
+    // A refreshed booking can replace the original editor before its close effect runs.
+    session: { ...data.session, status: 'completed', version: data.session.version + offset, clientSummary } } })
+  const readPortalView = vi.fn().mockResolvedValueOnce({ data, scope: conditionalScope })
+    .mockResolvedValueOnce(detail(1, 'Owner first save')).mockResolvedValue(detail(2, 'Trainer won'))
+  const reviewSessionSummary = vi.fn().mockResolvedValueOnce({ reviewed: {} })
+    .mockRejectedValueOnce(Object.assign(new Error('Changed'), { code: 'VERSION_CONFLICT', status: 409 }))
+  const saveClientSummary = vi.fn().mockResolvedValue({})
+  show({ readPortalView, reviewSessionSummary, sessionService: { saveClientSummary } },
+    { conditional: true, capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = () => within(document.querySelector('.client-summary-panel'))
+  const submit = async text => {
+    fireEvent.click(panel().getByRole('button', { name: 'Edit' }))
+    fireEvent.change(panel().getByLabelText('Client-facing summary'), { target: { value: text } })
+    fireEvent.click(panel().getByRole('button', { name: 'Save' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Save client-facing summary?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  }
+  await submit('Owner first save')
+  expect(await screen.findByText('Owner first save', { selector: '.client-summary-copy' })).toBeVisible()
+  expect(readPortalView).toHaveBeenCalledTimes(2)
+  await submit('Owner second draft')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/changed/i)
+  expect(panel().getByLabelText('Client-facing summary')).toHaveValue('Owner second draft')
+  fireEvent.click(panel().getByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByText('Trainer won', { selector: '.client-summary-copy' })).toBeVisible()
+  expect(readPortalView).toHaveBeenCalledTimes(4)
+  expect(readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
+  expect(saveClientSummary).toHaveBeenCalledOnce()
 })

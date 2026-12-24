@@ -9,7 +9,7 @@ import { flushExerciseVideoDeletions } from './exerciseVideoRetention.js'
 
 function undoTarget(db, id, actor) {
   const message = db.messages.find(item => item.id === id)
-  if (!messageVisibleTo(actor, message)) throw new PortalContractError('FORBIDDEN', 'This message is unavailable.')
+  if (!messageVisibleTo(actor, message, db)) throw new PortalContractError('FORBIDDEN', 'This message is unavailable.')
   const entry = db.sessionMutations?.find(item => item.id === message.mutationId)
   requireUndoReady(db, entry, actor)
   return entry
@@ -20,7 +20,7 @@ async function setRead(id, actor, read) {
   const state = mockDb.mutate(db => {
     const staff = requireActiveActor(db, actor)
     const message = db.messages.find(item => item.id === id)
-    if (!messageVisibleTo(staff, message)) throw new PortalContractError('FORBIDDEN', 'This message is unavailable.')
+    if (!messageVisibleTo(staff, message, db)) throw new PortalContractError('FORBIDDEN', 'This message is unavailable.')
     message.readBy ??= {}
     if (read) message.readBy[staff.id] = { readAt: message.readBy[staff.id]?.readAt ?? new Date().toISOString() }
     else delete message.readBy[staff.id]
@@ -35,7 +35,7 @@ export const messageService = {
       const staff = requireMutationActor(db, actor)
       const message = db.messages.find(item => item.id === id)
       const client = db.clients.find(item => item.id === message?.clientId)
-      if (!messageVisibleTo(staff, message) || !canDismissRenewal(staff, message, client)) throw new PortalContractError('FORBIDDEN', 'This renewal follow-up is unavailable.')
+      if (!messageVisibleTo(staff, message, db) || !canDismissRenewal(staff, message, client)) throw new PortalContractError('FORBIDDEN', 'This renewal follow-up is unavailable.')
       if (message.renewalDismissal || renewalStatus(message, client) === 'renewed') return
       message.renewalDismissal = { at: new Date().toISOString(), by: { id: staff.id, name: staff.name } }
     })

@@ -62,7 +62,7 @@ export function directoryPackage(row) {
   return { ...base(row), revision: number(row.revision) || fail(), total: number(row.total_sessions) || fail(), validityDays: number(row.validity_days) || fail() }
 }
 
-export function directorySnapshot(value, user) {
+export function directorySnapshot(value, user, coverSubject = null) {
   try {
     if (value.schemaVersion !== 1 || value.viewerId !== user.id || value.timeZone !== 'Asia/Singapore' || !Number.isFinite(Date.parse(value.serverAt))) fail()
     const clients = unique(list(value.clients).map(client)), trainers = unique(list(value.trainers).map(row => trainer(row, user)))
@@ -70,8 +70,12 @@ export function directorySnapshot(value, user) {
     if (user.role === 'trainer') {
       date(value.businessDate)
       if (trainers.some(row => row.id !== user.trainerId) || (packages.length && !trainers.some(row => row.id === user.trainerId && row.status === 'active' && (row.approvalNeeded.addClient || row.approvalNeeded.managePackages))) || clients.some(row =>
-        !((row.intakePending || row.status === 'inactive') && !clientPackages(row).length && row.trainerId === user.trainerId) && !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
+        !(row.id === coverSubject && row.status === 'active' && clientPackages(row).some(p => p.status === 'active')) && !((row.intakePending || row.status === 'inactive') && !clientPackages(row).length && row.trainerId === user.trainerId) && !clientPackages(row).some(purchased => purchased.trainerId === user.trainerId))) fail()
     } else if (clients.some(row => row.trainerId != null && !trainers.some(t => t.id === row.trainerId))) fail()
+    if (coverSubject) {
+      if (user.role !== 'trainer' || clients.length !== 1 || clients[0].id !== coverSubject || clients[0].status !== 'active') fail()
+      clients[0].temporaryCover = true
+    }
     const ownTrainer = trainers.find(row => row.id === user.trainerId && row.status === 'active')
     return { ...directoryCapabilities(value, user),
       ...(user.role === 'trainer' && { canManagePackages: ownTrainer?.approvalNeeded.managePackages === true }),

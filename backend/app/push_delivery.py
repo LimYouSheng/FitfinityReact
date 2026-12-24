@@ -9,7 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, delete, func, literal_column, select
 
-from app.alerts import ATTENDANCE, EVENTS
+from app.alerts import ATTENDANCE, EVENTS, TRANSFER_OVERSIGHT
 from app.auth.security import TokenVault
 from app.models.admin_requests import AdminOperationRequest
 from app.models.authentication import AuthAccount, AuthSession
@@ -109,10 +109,27 @@ def audience(session, notice, event, proposal, user, trainer):
         and trainer != notice.trainer_id
     ):
         return None
+    # Attendance receipts also belong to the performing Trainer. Only the
+    # separate, current package Trainer qualifies for the Trainer push.
+    if user.role == "trainer" and event in ATTENDANCE:
+        if not trainer or not notice.trainer_id:
+            return None
+        purchase = session.get(PackagePurchase, notice.purchase_id) if notice.purchase_id else None
+        if not purchase or purchase.trainer_id != trainer or trainer == notice.trainer_id:
+            return None
     if trainer and event in {"assigned", "schedule"} and notice.session_id:
         booking = session.get(TrainingSession, notice.session_id)
-        if not booking or booking.trainer_id != trainer:
+        if not booking or (event == "assigned" and booking.trainer_id != notice.trainer_id):
             return None
+        if booking.trainer_id != trainer:
+            purchase = session.get(PackagePurchase, booking.purchase_id)
+            if (
+                event != "assigned"
+                or notice.kind != "session_transfer"
+                or not purchase
+                or purchase.trainer_id != trainer
+            ):
+                return None
     return event
 
 
@@ -124,6 +141,7 @@ class Target:
     message: UUID
     event: str
     generation: str
+    oversight: bool = False
 
 
 def targets(session, alerts, hours, binding=None):
@@ -163,7 +181,17 @@ def targets(session, alerts, hours, binding=None):
             selected = audience(session, notice, event, proposal, user, trainer)
             if selected and enabled(flags, selected, user.role):
                 yield (
-                    Target(device.binding, user.id, user.role, identity, selected, generation),
+                    Target(
+                        device.binding,
+                        user.id,
+                        user.role,
+                        identity,
+                        selected,
+                        generation,
+                        selected == "assigned"
+                        and notice.kind == "session_transfer"
+                        and trainer != notice.trainer_id,
+                    ),
                     device,
                 )
 
@@ -208,6 +236,8 @@ def dispatch(database, batch, deadline):
             if remaining <= 0:
                 return
             _, title, body = EVENTS[target.event]
+            if target.oversight:
+                title, body = TRANSFER_OVERSIGHT
             ttl = (
                 300
                 if target.event

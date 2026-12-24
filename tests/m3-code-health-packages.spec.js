@@ -1,3 +1,4 @@
+import { confirmCreation } from './creation-feedback.js'
 import { expandFilters } from './expand-filters.js'
 import { fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity, expandSidebarSection } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
@@ -18,7 +19,8 @@ const routeTo = (page, route) => page.evaluate(route => { location.hash = `#/${r
 async function confirm(page, title, action) {
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: action, exact: true }).click()
+  if (action.startsWith('Create ')) return confirmCreation(page)
+  await dialog.getByRole('button', { name: action === 'Leave' ? action : 'Confirm', exact: true }).click()
 }
 async function openMenu(page) {
   await expandSidebarSection(page, 'Packages', { keepOpen: true })
@@ -58,8 +60,10 @@ test('M3 Setup upgrades old data, preloads packages and confirms create, edit an
   await page.getByRole('button', { name: 'Create Package', exact: true }).click()
   expect(await database(page)).toEqual(migrated)
   await confirm(page, 'Create Package?', 'Create Package')
-  await expect(page.getByRole('heading', { name: 'Package details', exact: true })).toBeVisible()
   await expect(page.locator('.notification-success')).toContainText('Package created.')
+  await page.locator('[data-created-row]').click()
+  await expect(page.getByRole('heading', { name: 'Package details', exact: true })).toBeVisible()
+  await expect(page.locator('[data-created-row]')).toHaveCount(0)
   const created = (await database(page)).packages.find(item => item.name === 'Strength programme')
   expect(created).toMatchObject({ total: 36, validityDays: 270 })
   await page.getByRole('button', { name: 'Edit Package' }).click()
@@ -117,6 +121,7 @@ for (const [total, validity, frequency] of [[12, 90, 2], [24, 180, 1], [36, 270,
     await expect(summary.locator('dt').filter({ hasText: /^Gym membership$/ }).locator('..')).toContainText(frequency >= 2 ? 'Included' : 'Not included')
     await page.getByRole('button', { name: 'Create Client', exact: true }).click()
     await confirm(page, `Create ${name}?`, 'Create Client')
+    await page.locator('[data-created-row]').click()
     // The assessment review also contains the client name; wait for the saved profile and persisted record.
     await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
     await expect.poll(async () => (await database(page)).clients.filter(item => item.name === name).length).toBe(1)
@@ -285,7 +290,7 @@ for (const role of ['owner', 'trainer']) {
       await page.locator('.modal-actions').getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect.poll(() => review.evaluate(element => element.contains(document.activeElement))).toBe(true)
       await review.getByRole('button', { name: 'Reject Request', exact: true }).click()
-      await page.locator('.modal-actions').getByRole('button', { name: 'Reject Request', exact: true }).click()
+      await page.locator('.modal-actions').getByRole('button', { name: 'Confirm', exact: true }).click()
       await expect(review).toContainText('Rejected')
       await review.getByRole('button', { name: 'Close message', exact: true }).click()
       await expect(review).toHaveCount(0)

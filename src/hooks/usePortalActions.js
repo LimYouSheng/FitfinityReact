@@ -1,3 +1,5 @@
+import { readAfterSave } from '../services/readAfterSave.js'
+import useReviewLifetime from './useReviewLifetime.js'
 import { useCallback } from 'react'
 import usePortalData from './usePortalData.js'
 import { useNotifications } from '../components/NotificationProvider.jsx'
@@ -8,5 +10,7 @@ export default function usePortalActions() {
   const { refresh } = usePortalData()
   const { runAction } = useNotifications()
   const reload = useCallback(() => refresh().catch(() => null), [refresh])
-  return { runAction, reload }
+  const begin = useReviewLifetime(false, refresh)
+  const refreshConfirmed = useCallback(() => readAfterSave(() => refresh(), begin()).catch(() => null), [refresh, begin])
+  return { runAction, reload, refreshConfirmed }
 }

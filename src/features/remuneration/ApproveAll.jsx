@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import { useRef, useState } from 'react'
 import { payReady } from '../../app/remuneration.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -19,14 +20,14 @@ async function review(cycle, rows, readDetail) {
   for (const row of rows) {
     const detail = row.revision ? row : await readDetail({ cycle, trainerId: row.trainerId })
     if (!payReady(detail) || detail.status === 'Approved' || ['trainerId', 'trainerName', 'sessions', 'minutes', 'amountCents'].some(key => row[key] !== detail[key])) {
-      throw new Error('The pay cycle changed. Refresh and review it again.')
+      return null
     }
     reviews[row.trainerId] = { revision: detail.revision }
   }
   return { cycle, reviews }
 }
 
-export default function ApproveAll({ view, label, money, hidden, onApproveAll, readDetail }) {
+export default function ApproveAll({ onStale, view, label, money, hidden, onApproveAll, readDetail }) {
   const confirm = useActionConfirmation()
   const { notify } = useNotifications()
   const lock = useRef(false)
@@ -38,6 +39,7 @@ export default function ApproveAll({ view, label, money, hidden, onApproveAll, r
   const eligible = rows.length > 0 && view.trainers.every(payReady)
   const commit = async intent => {
     try {
+      setBusy(true)
       await onApproveAll(intent)
       setPending(null)
       setSaved(true)
@@ -58,8 +60,14 @@ export default function ApproveAll({ view, label, money, hidden, onApproveAll, r
     try {
       if (pending) return await commit(pending)
       const intent = await review(view.key, rows, readDetail)
+      if (!intent) {
+        await onStale?.()
+        notify({ tone: 'info', message: 'Pay details changed. Check the new totals before approving.' })
+        return
+      }
+      setBusy(false)
       await confirm({
-        title: 'Approve all remuneration?', message: label, confirmLabel: 'Approve All', busyLabel: 'Approving',
+        title: 'Approve all remuneration?', message: `Approve the following payments for ${label}?`, confirmLabel: 'Approve All', busyLabel: 'Approving',
         detail: <BatchReview rows={rows} money={money} />,
       }, () => commit(intent))
     } catch (error) { setFailure(error) }
@@ -69,7 +77,7 @@ export default function ApproveAll({ view, label, money, hidden, onApproveAll, r
   return <>
     {failure && <FailureFeedback error={failure} />}
     <div className="remuneration-actions"><button className="primary-button" data-action-size="remuneration" type="button" disabled={busy || (!pending && !eligible)} onClick={approve}>
-      {pending ? 'Check approval' : busy ? 'Checking…' : 'Approve All'}
+      {busy ? <BusyLabel>{pending ? 'Check approval' : 'Approve All'}</BusyLabel> : pending ? 'Check approval' : 'Approve All'}
     </button></div>
   </>
 }

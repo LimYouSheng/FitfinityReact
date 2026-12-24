@@ -57,7 +57,7 @@ test('API client creation retries matching and recovers the original save throug
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   staffApi.state.clientCreateUnknown = true
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Create Client', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Check Client Creation', exact: true })).toBeVisible()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -66,6 +66,7 @@ test('API client creation retries matching and recovers the original save throug
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Check Client Creation', exact: true }).click()
+  await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
   await page.reload()
@@ -84,10 +85,11 @@ test('API Admin client creation remains successful when the follow-up directory 
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   staffApi.state.clientCreateRefreshFailure = true
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Create Client', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
+  await page.getByRole('button', { name: 'View Created API Client' }).click()
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path === '/api/clients')).toHaveLength(1)
@@ -120,7 +122,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   await page.getByRole('dialog', { name: 'Trainer birthday calendar', exact: true }).getByRole('button', { name: 'Clear', exact: true }).click()
   const save = async () => {
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.trainerDetailUnknown = true
   await save()
@@ -328,12 +330,13 @@ test('API package setup reconciles interruption and retains a committed save thr
   await page.getByLabel('Package validity in days', { exact: true }).fill('135')
   const confirm = async name => {
     await page.getByRole('button', { name, exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.packageUnknown = true
   await confirm('Create Package')
   await expect(page.getByRole('alert')).toBeVisible()
   await confirm('Create Package')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'API Eighteen', exact: true })).toBeVisible()
   await expect(page.getByText('135 days', { exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path === '/api/packages')).toHaveLength(1)
@@ -372,7 +375,7 @@ test('API approval settings reconcile interrupted saves and survive refresh fail
   await panel.getByRole('checkbox', { name: 'Manage Schedules' }).check()
   const save = async () => {
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Controls', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.approvalUnknown = true
   await save()
@@ -409,7 +412,7 @@ test('API client optional contacts stay cleared after saving and reloading', asy
   await page.getByLabel('Client birthday', { exact: true }).click()
   await page.getByRole('dialog', { name: 'Client birthday calendar', exact: true }).getByRole('button', { name: 'Clear', exact: true }).click()
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -433,7 +436,7 @@ test('API client contact edits preserve purchases and reconcile before retrying 
   await page.getByLabel('Client name', { exact: true }).fill('Updated API Client')
   const save = async () => {
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.clientDetailUnknown = true
   await save()
@@ -470,7 +473,7 @@ test('API general notes reconcile saves and survive reload without enabling asse
   await page.getByLabel('Health / Limitation Notes', { exact: true }).fill('General knee guidance')
   const save = async () => {
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.clientNoteUnknown = true
   await save()
@@ -505,7 +508,7 @@ test('API Owner rates reconcile uncertain saves and persist exact cents after re
   await page.getByLabel('Peak rate', { exact: true }).fill('65.43')
   const save = async () => {
     await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Rates', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.rateUnknown = true
   await save()
@@ -542,7 +545,7 @@ test('API trainer reactivation reconciles an interrupted response and persists a
   await page.getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Reactivate API Trainer?', exact: true })
   await expect(dialog).toContainText('A fresh sign-in is required')
-  await dialog.getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
   await profileTab(page, 'Check Reactivation')
   await expect(page.getByLabel('Trainer status', { exact: true })).toContainText('Active')
   await page.reload()
@@ -555,7 +558,7 @@ test('API Admin trainer reactivation remains successful after directory refresh 
   await inactiveApiTrainer(page, staffApi, true)
   staffApi.state.trainerReactivationRefreshFailure = true
   await page.getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Reactivate API Trainer?', exact: true }).getByRole('button', { name: 'Reactivate Trainer', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Reactivate API Trainer?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expectBackgroundReadFailure(page)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)

@@ -29,7 +29,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   useEffect(() => {
     if (cachedProfile !== undefined && revision === 0) { setRecord(cachedProfile); return }
     let current = true
-    services.ownerService.getProfile().then(value => { if (current) setRecord(value) }).catch(reason => { if (current) setError(reason.message) })
+    services.ownerService.getProfile({ fresh: Boolean(revision) }).then(value => { if (current) setRecord(value) }).catch(reason => { if (current) setError(reason.message) })
     return () => { current = false }
   }, [services, user.id, revision, cachedProfile])
   // Cancel must release the guard before the next native Back event.
@@ -55,9 +55,10 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
         const result = await services.ownerService.saveProfile(input)
         setRecord(result); setAttempt(null); setDraft(null)
         notify({ tone: 'success', message: 'Profile updated.' })
-        try { await onSaved() } catch { setError('Saved. Refresh to update the account heading.') }
+        try { await onSaved() } catch { setRevision(value => value + 1) }
       } catch (reason) {
         setError(reason.message)
+        if (reason.status === 409) setRevision(value => value + 1)
         if (reason.status >= 400 && reason.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }
@@ -74,7 +75,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
       {error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading={!record} retained />}
       {draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => { setErrors({}); setError(''); setDraft(value => ({ ...value, ...patch })) }} /></div></fieldset>
         </form> : <ProfileInformation role="Owner" record={record} loading={!record}
-          emailEditor={emailAuth && record && <PersonalEmailEditor role="Owner" canCorrect={canCorrectEmail}
+          emailEditor={emailAuth && record && <PersonalEmailEditor role="Owner" onStaleProfile={() => setRevision(value => value + 1)} canCorrect={canCorrectEmail}
             cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={record.email} onCompleted={onSaved} />}
         />}
     </Panel>

@@ -62,7 +62,7 @@ for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing 
       await page.getByLabel('New password', { exact: true }).fill(nextPassword)
       await page.getByLabel('Confirm new password').fill(nextPassword)
       await page.getByRole('button', { name: 'Save Password', exact: true }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Change Password', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     } else {
       await page.goto('/#/account')
       // Reproduce the CI race with a real signed-out /me response delivered only

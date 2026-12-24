@@ -1,3 +1,4 @@
+import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
 import { ClientPendingGuidance } from '../../components/PendingGuidance.jsx'
 import { clientActivity, lastAttendance, pendingIntake } from '../../app/clientActivity.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
@@ -123,7 +124,7 @@ export default function ClientProfilePage({
 
           <div>
             <span className="eyebrow">Client</span>
-            <h1>{loading ? <LoadingIndicator label="Loading client name…" /> : client.name}</h1>
+            <h1>{loading ? <LoadingIndicator label="Loading client name…" /> : client.name}{!loading && client.temporaryCover && <SessionCoverHelp profile />}</h1>
           </div>
         </div>
 
@@ -139,7 +140,7 @@ export default function ClientProfilePage({
         </div>
         {!loading && activity.pending && <ClientPendingGuidance intake={pendingIntake(client)} couple={client.people?.length > 1}
           activePerson={activePerson} canReadForms={canAccessAssessments}
-          canCompleteForms={canAccessAssessments && (user.role === 'owner' || user.healthFormExchange === true)} canAddPackage={!renewalReadOnly && canManageClientPackage(user, client, trainers)}
+          canCompleteForms={!client.temporaryCover && canAccessAssessments && (user.role === 'owner' || user.healthFormExchange === true)} canAddPackage={!renewalReadOnly && canManageClientPackage(user, client, trainers)}
           tab={tab} onSelect={selectTab} />}
       </div>
 

@@ -196,6 +196,20 @@ def test_plain_templates_exclude_private_fields_and_credentials():
         for copy in (email.subject, email.text, html_body(email)):
             assert "OneFitfinity" in copy, kind
             assert "fitfinity" not in copy.replace("OneFitfinity", "").casefold(), kind
+        if kind != "progress_report":
+            html = html_body(email)
+            assert "border:1px solid" in html
+            if kind.startswith("session_"):
+                assert html.count(">Session details<") == 1
+            if kind in {"client_welcome", "package_added", "package_update"}:
+                assert html.count(">Package details<") == 1
+                assert html.count(">Package balance<") == 1
+            if kind.endswith(("_changed", "_reset", "_termination")):
+                assert ">Account update<" in html and ">Need help?<" in html
+    code = SimpleNamespace(subject="Verify your OneFitfinity email", text="123456")
+    assert ">Verification code<" in html_body(code) and ">123456<" in html_body(code)
+    unsafe = render("package_added", {**sample, "package": "<script>alert(1)</script>"})
+    assert "&lt;script&gt;" in html_body(unsafe) and "<script>" not in html_body(unsafe)
     with pytest.raises(ValueError):
         render("unknown", {"name": "One"})
 

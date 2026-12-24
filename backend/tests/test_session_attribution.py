@@ -112,15 +112,19 @@ def test_assignment_history_retains_actor_and_original_read_scope(domain_db, gra
             )
         )
         booking.trainer_id = graph["trainer_id"]
-    # This Trainer is neither original, current nor permanent: only the immutable
-    # assignment edge grants history, and it grants no other scope or writes.
+    # Immutable handoff evidence is retained without giving former cover access.
     historical = Principal(uuid4(), "Former cover", "trainer", replacement)
     with domain_db.transaction() as session:
+        edges = session.scalars(select(SessionTrainerAssignmentHistory)).all()
+        assert {(row.old_trainer_id, row.new_trainer_id) for row in edges} == {
+            (graph["trainer_id"], replacement),
+            (replacement, graph["trainer_id"]),
+        }
         assert (
-            session_record(session, historical, graph["session_id"]).trainer_id
-            == graph["trainer_id"]
+            session_record(session, original, graph["session_id"]).trainer_id == graph["trainer_id"]
         )
         for operation in (
+            lambda: session_record(session, historical, graph["session_id"]),
             lambda: session_record(session, historical, graph["session_id"], write=True),
             lambda: session_record(session, historical, graph["second_session_id"]),
             lambda: client_record(session, historical, graph["client_id"]),

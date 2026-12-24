@@ -183,7 +183,7 @@ def test_changed_or_final_records_reject_without_partial_effects(api, domain_db,
 def test_assigned_trainer_writes_open_plan_but_foreign_and_historical_scope_cannot(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
-    _, _, other_trainer = covered_session(domain_db, graph)
+    _, cover, other_trainer = covered_session(domain_db, graph)
     identity = graph["session_id"]
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, identity)
@@ -196,6 +196,11 @@ def test_assigned_trainer_writes_open_plan_but_foreign_and_historical_scope_cann
     viewed, key = review(api, identity), uuid4()
     saved = save(api, identity, dict(expected=viewed["expected"], items=[item()]), key)
     assert saved.status_code == 200, saved.text
+    cover_body = dict(expected=review(api, cover)["expected"], items=[item()])
+    cover_key = uuid4()
+    cover_saved = save(api, cover, cover_body, cover_key)
+    assert cover_saved.status_code == 200, cover_saved.text
+    assert api.get(f"/api/session-plans/{cover_key}").json() == cover_saved.json()
     for forbidden in [graph["second_session_id"], uuid4()]:
         assert api.get(f"/api/sessions/{forbidden}/plan-review").status_code == 404
         assert (
@@ -204,6 +209,9 @@ def test_assigned_trainer_writes_open_plan_but_foreign_and_historical_scope_cann
         )
     with domain_db.transaction() as session:
         session.get(TrainingSession, identity).trainer_id = other_trainer
+        session.get(TrainingSession, cover).trainer_id = other_trainer
+    assert api.get(f"/api/session-plans/{cover_key}").status_code == 404
+    assert save(api, cover, cover_body, cover_key).status_code == 404
     assert api.get(f"/api/sessions/{identity}/plan-review").status_code == 404
     assert api.get(f"/api/session-plans/{key}").json() == saved.json()
     assert api.get(f"/api/session-plans/{uuid4()}").status_code == 404

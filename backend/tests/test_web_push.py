@@ -227,6 +227,11 @@ def test_terminal_problem_is_private_even_for_owner(api, domain_db, graph, state
 
 
 def test_flags_must_be_explicit_and_cannot_broaden_roles():
+    for event in ("session_completed", "session_no_show", "session_corrected"):
+        flags = {event: {"owner": True, "admin": True}}
+        assert not enabled(flags, event, "trainer")
+        flags[event]["trainer"] = True
+        assert all(enabled(flags, event, role) for role in ("owner", "admin", "trainer"))
     for event, (roles, title, body) in EVENTS.items():
         for copy in (title, body):
             assert "fitfinity" not in copy.replace("OneFitfinity", "").casefold(), event
@@ -478,8 +483,95 @@ def test_owner_gets_one_private_alert_for_trainer_created_client(
         assert ("Package pending" in message.body) is not with_package
 
 
+def add_cover(session, name):
+    from app.models.people import StaffUser, Trainer
+
+    account = StaffUser(name=name, email=f"{name.lower()}@example.test", role="trainer")
+    session.add(account)
+    session.flush()
+    trainer = Trainer(
+        user_id=account.id,
+        name=name,
+        email=account.email,
+        phone_country_code="+65",
+        phone_number="91234567",
+        gender="Other",
+        trainer_type="Strength",
+        peak_rate_cents=8000,
+        off_peak_rate_cents=5500,
+        approve_session_trainer=False,
+    )
+    session.add(trainer)
+    session.flush()
+    return Principal.from_staff(account, trainer.id)
+
+
 @pytest.mark.database
-@pytest.mark.parametrize("role", ["owner", "admin"])
+@pytest.mark.parametrize("watcher", ["main", "cover"])
+def test_package_trainer_push_after_onward_cover(
+    api, domain_db, graph, receiver, auth_settings, auth_service, fake_cognito, watcher
+):
+    """A hands to B, then B hands to C. No late delivery to B after the second save."""
+    import time
+
+    from app.api import session_changes
+    from app.models.people import Trainer
+    from tests.test_staff_api import trainer_login
+
+    identity = graph["session_id"]
+    sent, _, device = receiver
+    main = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
+    with domain_db.transaction() as session:
+        session.get(Trainer, main.trainer_id).approve_session_trainer = False
+        cover = add_cover(session, "Cover")
+        final = add_cover(session, "Final")
+    viewer = main if watcher == "main" else cover
+    trainer_login(
+        api, domain_db, {"user_id": viewer.user_id}, auth_settings, auth_service, fake_cognito
+    )
+    enable(domain_db, {"assigned": {"trainer": True}, "removed": {"trainer": True}})
+    subscribe(api, device)
+
+    def reassign(actor, recipient):
+        with domain_db.transaction() as session:
+            review = session_changes.review(session, actor, identity, "trainer")
+            body = session_changes.ChangeTrainer(
+                expected=review.expected, trainerId=recipient.trainer_id
+            )
+        key_id = uuid4()
+        for _ in range(2):
+            with domain_db.transaction() as session:
+                session_changes.save(session, actor, identity, key_id, "trainer", body)
+
+    reassign(main, cover)
+    if watcher == "main":
+        assert not sent
+    else:
+        assert [row["title"] for row in sent] == ["New session assigned"]
+        with domain_db.transaction() as session:
+            stage(session, session.get(Message, sent[0]["id"]), "assigned")
+            delayed = capture(session, domain_db.push_hours)
+            assert len(delayed) == 1
+    cursor = feed(api)["cursor"]
+    reassign(cover, final)
+    if watcher == "main":
+        assert [row["title"] for row in sent] == ["Session reassigned"]
+        assert sent[0]["body"] == "Open OneFitfinity to view the new Trainer."
+        assert feed(api, cursor)["messages"] == [sent[0]["id"]]
+        with domain_db.transaction() as session:
+            notice = session.get(Message, sent[0]["id"])
+            assert notice.kind == "session_transfer" and notice.trainer_id == final.trainer_id
+            assert "Cover → Final" in notice.body
+    else:
+        dispatch(domain_db, delayed, time.monotonic() + 5)
+        assert len(sent) == 1
+        [removed] = api.get("/api/messages").json()
+        assert removed["kind"] == "session_reassigned"
+        assert not removed.get("sessionId") and not removed.get("clientId")
+
+
+@pytest.mark.database
+@pytest.mark.parametrize("role", ["owner", "admin", "trainer"])
 @pytest.mark.parametrize("attended", [True, False])
 def test_attendance_notifies_management_once(
     api,
@@ -497,7 +589,17 @@ def test_attendance_notifies_management_once(
     from tests.test_session_acknowledgements_api import STROKES, signed_review
 
     identity = graph["session_id"]
+    actor = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
+    if role == "trainer":
+        from app.models.training import TrainingSession
+        from tests.test_staff_api import trainer_login
+
+        with domain_db.transaction() as session:
+            actor = add_cover(session, "Cover")
+            session.get(TrainingSession, identity).trainer_id = actor.trainer_id
     viewed = signed_review(api, domain_db, identity, attended=attended)
+    if role == "trainer":
+        trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     if role == "admin":
         admin = create_admin(api).json()["id"]
         login_admin(api, auth_service, auth_settings, fake_cognito, admin)
@@ -512,11 +614,13 @@ def test_attendance_notifies_management_once(
     )
     enable(domain_db, {event: {role: True} for event, _ in steps})
     subscribe(api, device)
-    actor = Principal(graph["user_id"], "Trainer One", "trainer", graph["trainer_id"])
     for index, (event, title) in enumerate(steps):
         cursor = feed(api)["cursor"]
         key_id = uuid4()
         if index:
+            if role == "trainer":
+                # After no-show the cover has lost profile access. Management corrects it.
+                actor = Principal(graph["owner_id"], "Owner Original", "owner", None)
             with domain_db.transaction() as session:
                 viewed = attendance.review(session, actor, identity).model_dump()
         signed = {"method": "signature", "signerName": "Client", "signature": STROKES}
@@ -538,6 +642,9 @@ def test_attendance_notifies_management_once(
             assert notice.title.startswith(title + " · ")
             assert "Session · 1" in notice.body.splitlines()
             assert notice.actor_id == actor.user_id
+            if role == "trainer":
+                assert notice.trainer_id != graph["trainer_id"]
+                assert "Trainer · Cover" in notice.body
             assert session.scalar(select(Message).where(scope(actor), Message.id == notice.id))
             other = Principal(uuid4(), "Unassigned", "trainer", uuid4())
             assert not session.scalar(select(Message).where(scope(other), Message.id == notice.id))

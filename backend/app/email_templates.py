@@ -33,35 +33,77 @@ def email_frame(title, trusted_html):
     )
 
 
+def email_section(title, body):
+    """Use table borders and cell padding for mobile clients and Outlook."""
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="border:1px solid #dfe2ef;border-collapse:collapse;margin:16px 0">'
+        '<tr><td style="padding:10px 14px;background-color:#f1f2fb;color:#502698;'
+        'font:bold 16px/1.4 Arial,sans-serif">'
+        f"{escape(title)}</td></tr>"
+        '<tr><td style="padding:12px 14px;font:16px/1.5 Arial,sans-serif;'
+        f'color:#202438;overflow-wrap:anywhere">{body}</td></tr></table>'
+    )
+
+
 def html_body(content):
-    """Use only the frozen receipt. Never interpret client input as markup."""
+    """Group related fields from the frozen receipt, escaping every user value."""
     fields = {
-        "Trainer",
-        "Package",
-        "Validity",
-        "Sessions used",
-        "Sessions remaining",
-        "Date",
-        "Time",
-        "Package expiry",
+        "Trainer": "Session details" if "Date: " in content.text else "Package details",
+        "Date": "Session details",
+        "Time": "Session details",
+        "Package": "Package details",
+        "Validity": "Package details",
+        "Sessions used": "Package balance",
+        "Sessions remaining": "Package balance",
+        "Package expiry": "Package balance",
     }
-    lines = []
-    for raw in content.text.rstrip().removesuffix("\n\nOneFitfinity").splitlines():
+    blocks = []
+    title = None
+    parts = []
+
+    def flush():
+        if parts:
+            body = "".join(parts)
+            blocks.append(email_section(title, body) if title else body)
+            parts.clear()
+
+    text = content.text.rstrip().removesuffix("\n\nOneFitfinity")
+    for raw in text.splitlines():
         label, colon, value = raw.partition(": ")
-        if content.subject == "Verify your OneFitfinity email" and raw.isdigit() and len(raw) == 6:
-            lines.append(
-                '<div style="background-color:#f1f2fb;padding:14px;color:#202438;'
-                f'font-size:26px;letter-spacing:3px"><strong>{raw}</strong></div>'
-            )
-        elif colon and label in fields:
-            lines.append(
-                '<div style="background-color:#f1f2fb;border-bottom:1px solid #dfe2ef;'
-                'padding:10px 14px"><span style="color:#535974;font-size:14px">'
+        section = fields.get(label) if colon else None
+        if section:
+            markup = (
+                '<div style="padding:4px 0"><span style="color:#535974;font-size:14px">'
                 f"{escape(label)}</span><br><strong>{escape(value)}</strong></div>"
             )
+        elif (
+            content.subject == "Verify your OneFitfinity email" and raw.isdigit() and len(raw) == 6
+        ):
+            section = "Verification code"
+            markup = f'<strong style="font-size:26px;letter-spacing:3px">{raw}</strong>'
+        elif not raw or (content.subject == "Welcome to OneFitfinity" and raw == "Your package"):
+            continue
         else:
-            lines.append(f'<div style="white-space:pre-wrap">{escape(raw) or "<br>"}</div>')
-    return email_frame(content.subject, "".join(lines))
+            if raw.startswith(("If you did not request", "If this wasn't you", "Please contact")):
+                section = "Need help?"
+            elif not raw.startswith("Hi "):
+                section = (
+                    "Account update"
+                    if content.subject.startswith("Your OneFitfinity")
+                    and any(
+                        word in content.subject
+                        for word in ("authenticator", "password", "login email", "account")
+                    )
+                    else None
+                )
+            markup = f'<p style="margin:8px 0;white-space:pre-wrap">{escape(raw)}</p>'
+        if section != title:
+            flush()
+            title = section
+        parts.append(markup)
+    flush()
+    return email_frame(content.subject, "".join(blocks))
 
 
 def display_date(value):

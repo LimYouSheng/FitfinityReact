@@ -396,7 +396,7 @@ def test_trainer_reads_and_saves_assigned_recording_but_foreign_scope_and_receip
 
     _, item, _ = recording
     owner_key, _ = publish(api, graph, item)
-    client_id, covered, _ = covered_session(domain_db, graph)
+    client_id, covered, permanent = covered_session(domain_db, graph)
     with domain_db.transaction() as session:
         foreign_session = session.scalar(
             select(TrainingSession).where(
@@ -406,8 +406,10 @@ def test_trainer_reads_and_saves_assigned_recording_but_foreign_scope_and_receip
         foreign_item = ExercisePlanItem(
             session_id=foreign_session.id, position=1, name="Foreign private exercise"
         )
-        session.add(foreign_item)
+        cover_item = ExercisePlanItem(session_id=covered, position=1, name="Cover exercise")
+        session.add_all([foreign_item, cover_item])
         session.flush()
+        cover_graph, cover_id = {**graph, "session_id": covered}, cover_item.id
         foreign_graph, foreign_id = {**graph, "session_id": foreign_session.id}, foreign_item.id
     publish(api, foreign_graph, foreign_id)
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
@@ -415,6 +417,15 @@ def test_trainer_reads_and_saves_assigned_recording_but_foreign_scope_and_receip
     assert api.get(path(foreign_graph, foreign_id)).status_code == 404
     assert api.get(path(foreign_graph, foreign_id) + "/review").status_code == 404
     assert api.get(f"/api/session-media/intents/{owner_key}").status_code == 404
+    viewed = api.get(path(cover_graph, cover_id) + "/review")
+    cover_key, cover_saved = publish(api, cover_graph, cover_id)
+    assert api.get(f"/api/session-media/intents/{cover_key}").json()["result"] == cover_saved
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, covered).trainer_id = permanent
+    assert api.get(f"/api/session-media/intents/{cover_key}").status_code == 404
+    assert commit(api, cover_key).status_code == 404
+    _, _, replay = reserve(api, cover_graph, cover_id, key=cover_key, viewed=viewed)
+    assert replay.status_code == 404
     _, _, reserved = reserve(api, graph, item, remove=True)
     assert reserved.status_code == 200
 

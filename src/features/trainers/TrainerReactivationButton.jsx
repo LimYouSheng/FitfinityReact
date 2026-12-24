@@ -14,12 +14,12 @@ export default function TrainerReactivationButton({ trainer, disabled, onReview,
   return <button type="button" className="profile-menu-reactivate" disabled={disabled || busy} onClick={async () => {
     if (working.current) return
     working.current = true
-    setBusy(true)
     const isCurrent = beginReview()
     let submitted = false
     try {
       const commit = async () => {
         if (!isCurrent()) return
+        setBusy(true)
         const review = onReview ? await onReview() : null
         if (!isCurrent()) return
         submitted = true

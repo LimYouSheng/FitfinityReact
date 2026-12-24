@@ -7,7 +7,7 @@ from sqlalchemy import case, func, select
 from app.api.portal_session_page import SessionPage, historical_session
 from app.api.portal_snapshot import PAGE_SIZE
 from app.api.session_reads import calendar
-from app.authorization import client_profile_scope, session_scope, unavailable
+from app.authorization import client_view_scope, package_session_scope, session_scope, unavailable
 from app.models.people import Client
 from app.models.training import TrainingSession
 
@@ -16,7 +16,7 @@ def first_pages(session, principal, identity, client_ids, today):
     if not client_ids:
         return {}
     booking = TrainingSession
-    visible = select(Client.id).where(Client.id.in_(client_ids), client_profile_scope(principal))
+    visible = select(Client.id).where(Client.id.in_(client_ids), client_view_scope(principal))
     historical = historical_session(today)
     # Open slots sort first in both periods. A single ranked statement retains independent
     # counts, deterministic ties and the first ten rows of each client and period.
@@ -37,7 +37,9 @@ def first_pages(session, principal, identity, client_ids, today):
         func.row_number().over(partition_by=partition, order_by=ordering).label("position"),
     ).where(booking.client_id.in_(visible), session_scope(principal))
     if principal.role == "trainer":
-        query = query.where(booking.trainer_id == principal.trainer_id)
+        query = query.where(
+            (booking.trainer_id == principal.trainer_id) | package_session_scope(principal)
+        )
     ranked = query.subquery()
     ids = {(key, period): [] for key in client_ids for period in ("history", "upcoming")}
     totals = {}

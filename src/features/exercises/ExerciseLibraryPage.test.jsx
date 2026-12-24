@@ -1,3 +1,4 @@
+import { CreationReturn } from '../../hooks/useCreationReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { useState } from 'react'
@@ -18,6 +19,7 @@ function Harness({ detailId, onSave, onOutsideClick, apiRecovery, user = { id: '
     canGoBack={Boolean(detail)} onBack={() => guardNavigation(() => setDetail(null))}
     onRoute={path => guardNavigation(() => setDetail(path.split('/')[1]))} onUserChange={vi.fn()} onReset={vi.fn()}>
     {onOutsideClick && <button type="button" onClick={onOutsideClick}>Outside action</button>}
+    <CreationReturn value={{ reveal: resource => guardNavigation(() => setDetail(resource.split('/')[1])) }}>
     <ExerciseLibraryPage apiRecovery={apiRecovery} categories={mockPolicy.exerciseCategories} user={user} exercises={exercises} detailId={detail}
     onNavigate={path => guardNavigation(() => setDetail(path.split('/')[1]))}
     onBack={() => guardNavigation(() => setDetail(null))}
@@ -27,6 +29,7 @@ function Harness({ detailId, onSave, onOutsideClick, apiRecovery, user = { id: '
       setExercises(current => [saved, ...current.filter(item => item.id !== saved.id)])
       return saved
     }} />
+    </CreationReturn>
   </AppShell>
 }
 function mount(props = {}) {
@@ -38,7 +41,7 @@ const click = name => fireEvent.click(screen.getByRole('button', { name, exact: 
 const nameField = () => screen.getByLabelText('Exercise name', { exact: false })
 const setName = value => fireEvent.change(nameField(), { target: { value } })
 async function confirm(name) {
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name, exact: true }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', name === 'Leave' ? { name, exact: true } : { name: 'Confirm', description: name, exact: true }))
 }
 describe('exercise library form and summary', () => {
   it('keeps creation disabled before catalogue readiness is published and submits the displayed category once ready', async () => {
@@ -46,10 +49,12 @@ describe('exercise library form and summary', () => {
     const view = categories => <ActionConfirmationProvider><EditGuardProvider><ExerciseLibraryPage
       user={{ id: 'u-owner', role: 'owner' }} exercises={[]} categories={categories} detailId="new"
       onSave={save} onNavigate={vi.fn()} onBack={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider>
-    const { rerender } = render(view([]))
+    const reveal = vi.fn()
+    const tree = categories => <CreationReturn value={{ reveal }}>{view(categories)}</CreationReturn>
+    const { rerender } = render(tree([]))
     expect(nameField()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Create Exercise', exact: true })).toBeDisabled()
-    rerender(view(['Provider category']))
+    rerender(tree(['Provider category']))
     await waitFor(() => expect(nameField()).toBeEnabled())
     setName('Provider movement'); click('Create Exercise'); await confirm('Create Exercise')
     await waitFor(() => expect(save).toHaveBeenCalledOnce())
@@ -62,7 +67,7 @@ describe('exercise library form and summary', () => {
     const check = await screen.findByRole('button', { name: 'Check original exercise save' })
     expect(nameField()).toBeDisabled()
     fireEvent.click(check)
-    expect(await screen.findByRole('heading', { name: 'Original movement' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'View exercise Original movement' })).toBeVisible()
     expect(save).toHaveBeenCalledTimes(2)
     expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0])
   })
@@ -89,6 +94,7 @@ describe('exercise library form and summary', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel', exact: true }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create Exercise', exact: true })).toBeEnabled())
     expect(nameField()).toHaveValue('Band row'); click('Create Exercise'); await confirm('Create Exercise')
+    fireEvent.click(await screen.findByRole('button', { name: 'View exercise Band row' }))
     expect(await screen.findByRole('heading', { name: 'Band row' })).toBeVisible()
     expect(save).toHaveBeenCalledOnce()
     click('Edit Exercise'); expect(nameField()).toHaveValue('Band row')
@@ -101,7 +107,7 @@ describe('exercise library form and summary', () => {
     click('Remove Attachment'); click('Create Exercise'); await confirm('Create Exercise')
     expect(await screen.findByRole('alert')).toHaveTextContent('Storage full'); expect(nameField()).toHaveValue('Band row')
     click('Create Exercise'); await confirm('Create Exercise')
-    expect(await screen.findByRole('heading', { name: 'Band row' })).toBeVisible(); expect(save).toHaveBeenCalledTimes(2)
+    expect(await screen.findByRole('button', { name: 'View exercise Band row' })).toBeVisible(); expect(save).toHaveBeenCalledTimes(2)
   })
   it('preserves the draft when navigation is cancelled and discards it only when confirmed', async () => {
     const save = mount({ detailId: 'new' })

@@ -99,6 +99,7 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
       await sessionFor(generation)
       return pending && !pending.inFlight ? inspect(pending) : null
     },
+    hasPending(generation) { return Boolean(pending && pending.generation === generation) },
     pendingInput(generation) { return pending?.generation === generation && !pending.inFlight ? structuredClone(pending.input) : null },
     async loadMedia({ id }, generation) {
       if (!uuid(id)) fail()

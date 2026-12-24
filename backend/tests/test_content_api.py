@@ -65,6 +65,8 @@ def test_content_pages_omit_bodies_but_search_them_and_open_off_page_records(api
     assert {row["id"] for row in all_rows} == {str(value) for value in ids}
     assert all("body" not in row for row in all_rows)
     subject = second.json()["items"][0]["id"]
+    located = api.get("/api/portal/content", params={"locate": subject}).json()
+    assert located["page"] == 2 and located["items"] == second.json()["items"]
     direct = api.get("/api/portal/content", params={"subject": subject})
     assert direct.status_code == 200, direct.text
     assert direct.json()["items"][0]["body"].startswith("Private complete body")

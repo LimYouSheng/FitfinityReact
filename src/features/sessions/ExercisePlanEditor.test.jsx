@@ -76,7 +76,7 @@ it('confirms clearing the last saved exercise and allows cancelling before savin
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
   expect(props.onSave).not.toHaveBeenCalled()
   fireEvent.click(save)
-  fireEvent.click(await screen.findByRole('button', { name: 'Save Plan' }))
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Save exercise plan?' })).getByRole('button', { name: 'Confirm', description: 'Save Plan' }))
   await waitFor(() => expect(props.onEndEdit).toHaveBeenCalledOnce())
   expect(props.onSave).toHaveBeenCalledWith([])
 })

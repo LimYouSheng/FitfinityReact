@@ -4433,7 +4433,10 @@ body .detail-surface .approval-group.danger-zone h3{color:light-dark(#a11734,#ff
 .ipad-rotation p{margin:0;color:var(--grey);font-size:var(--size-body)}
 body:has(.ipad-rotation) .notification-region{visibility:hidden}
 
-.modal-actions button:has(.create-label){min-width:100px}
+body .modal-actions button[data-action-size]:has(.confirmation-label){min-width:104px}
+.confirmation-label{display:inline-flex;position:relative;align-items:center}
+.confirmation-label .saving-spinner{position:absolute;left:calc(100% + 7px)}
+body .modal-actions .primary-button[aria-busy=true]:disabled:has(.confirmation-label){background:light-dark(#e0e2e6,#34363d);color:light-dark(#484c53,#d3d5dc);border-color:light-dark(#c7cbd2,#50525b);opacity:1;cursor:wait}
 .create-label{position:relative;display:inline-flex;align-items:center}
 .create-label .saving-spinner{position:absolute;left:calc(100% + 8px)}
 body main .panel.detail-surface>.section-head button.security-status{display:grid;place-items:center;filter:none;background:transparent;border:0;width:44px;height:44px;margin-block:-6px;margin-right:-6px;padding:0}
@@ -4485,3 +4488,39 @@ body .permission-details p{font-size:12px;line-height:1.4;color:light-dark(#5762
 .maintenance-state svg{width:48px;height:48px;color:var(--blue)}
 .maintenance-state h1{margin:0;color:var(--white);font-size:22px}
 .maintenance-state p{margin:0;color:var(--grey);line-height:1.5}
+
+/* Keep the new row in its normal position without changing column widths. */
+/* Leave the list gutter available for the saved row without moving its columns. */
+.record-panel .compact-list:has(> [data-created-row="true"]){overflow:visible}
+body [data-created-row="true"]{position:relative;scroll-margin-block:calc(var(--notification-height,0px) + 5rem)}
+body [data-created-row="true"]::after{content:"";position:absolute;inset:0 -6px;border:2px solid light-dark(#14805a,#51d6a0);pointer-events:none}
+
+/* Historical changes and proposed changes share the same visual hierarchy. */
+.message-change{min-width:0;text-align:center;overflow-wrap:anywhere}
+.message-change>strong{display:block;font-size:14px;margin-bottom:8px}
+.message-comparison,.message-review .request-comparison{
+  position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;text-align:center
+}
+.message-comparison::after,.message-review .request-comparison::after{
+  content:'→';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;
+  place-items:center;width:28px;height:28px;border-radius:50%;background:var(--panel);color:var(--grey)
+}
+.message-comparison>div,.message-review .request-comparison>section{
+  display:flex;flex-direction:column;gap:6px;padding:11px 14px 13px;
+  background:light-dark(#f0f2f7,#1d202a);line-height:1.45;min-width:0
+}
+.message-comparison>div+div,.message-review .request-comparison>.request-proposed{
+  background:light-dark(#e7eafe,#252843);color:light-dark(#2c3d99,#d5daff)
+}
+.message-comparison span,.message-review .request-comparison h4{font-size:12px;font-weight:600;color:var(--grey);margin:0}
+.message-comparison strong,.message-review .request-comparison dd{margin:auto 0;font-size:14px;font-weight:600;white-space:pre-line;overflow-wrap:anywhere;color:inherit}
+body .message-detail-modal:has(.message-change) .message-detail-meta{min-height:20px}
+body .message-detail-modal:has(.message-change) .message-detail-body>p{margin:0!important;line-height:1.5}
+
+/* Keep the name and its help button independent of the surrounding row action. */
+:is(.calendar-event,.session-overview-item):has(>.cover-open){position:relative}
+body button.cover-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;background:transparent}
+.cover-open:hover~.session-overview-value .record-link{color:var(--blue)}
+body .info-anchor.cover-help{display:inline-block;position:relative;z-index:2;vertical-align:baseline;width:19px;height:0;line-height:0;margin-inline-start:6px}
+body .info-anchor.cover-help button.permission-info{position:absolute;bottom:-8px;left:-6px;display:grid;place-items:center;width:31px;min-width:31px;height:31px;min-height:31px;margin:0;padding:0;border:0;background:transparent;color:light-dark(#5531b5,#b6a2ff);filter:none;box-shadow:none}
+body .cover-help .permission-info svg{width:19px;height:19px}

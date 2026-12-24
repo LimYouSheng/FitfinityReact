@@ -83,6 +83,10 @@ def test_admin_pages_are_bounded_filtered_and_hydrated_without_per_row_queries(a
     assert len(profile_queries) == 1 and "count(" in profile_queries[0]
     assert sum("admin_approval_requirements" in statement for statement in statements) == 1
     second = api.get("/api/portal/admins", params={"query": "Roster", "page": 2}).json()
+    located = api.get(
+        "/api/portal/admins", params={"query": "Roster", "locate": second["items"][1]["id"]}
+    ).json()
+    assert located["page"] == 2 and located["items"] == second["items"]
     assert [row["details"]["name"] for row in second["items"]] == ["Roster 10", "Roster 11"]
     filtered = api.get(
         "/api/portal/admins", params={"query": "Roster", "status": "inactive", "gender": "Other"}

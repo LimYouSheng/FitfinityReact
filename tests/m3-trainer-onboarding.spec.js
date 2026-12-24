@@ -1,3 +1,4 @@
+import { confirmCreation } from './creation-feedback.js'
 import { checkCreationDraft } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
@@ -44,12 +45,13 @@ async function reviewTrainer(page) {
   if (!(await heading(page, 'Review & Confirm').isVisible())) await next(page, 'Review & Confirm')
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
 }
-async function confirm(page, name) {
+async function confirm(page, name, trace = true) {
   await reviewTrainer(page)
   await page.getByRole('button', { name: 'Create Trainer', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: `Create ${name}?`, exact: true })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Create Trainer', exact: true }).click()
+  if (trace) return confirmCreation(page)
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 async function saved(page, email = 'm3-trainer@example.com') {
   return page.evaluate(({ key, email }) => {
@@ -149,6 +151,7 @@ test('M3 owner creates a trainer with rates, phone, availability, controls, iden
   }
   await page.getByRole('checkbox', { name: 'Manage Schedules', exact: true }).uncheck()
   await confirm(page, 'M3 New Trainer')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Leave without saving?', exact: true })).toHaveCount(0)
   const result = await saved(page)
@@ -231,6 +234,7 @@ test('M3 trainer confirmation can be cancelled and retried without duplicate rec
   await page.getByRole('dialog', { name: 'Create M3 New Trainer?', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click()
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
   await confirm(page, 'M3 New Trainer')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   expect((await saved(page)).count).toBe(1)
 })
@@ -242,7 +246,7 @@ test('M3 duplicate trainer email leaves the draft recoverable and writes nothing
   expect(original.trainer.name).toBe('Marcus Tan')
   await ready(page)
   const before = await page.evaluate(key => localStorage.getItem(key), KEY)
-  await confirm(page, 'M3 Duplicate Trainer')
+  await confirm(page, 'M3 Duplicate Trainer', false)
   await expect(page.locator('.notification-error').getByRole('alert')).toContainText('already belongs')
   await expect(page.locator('.onboarding-error[role="alert"]')).toHaveCount(0)
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
@@ -251,6 +255,7 @@ test('M3 duplicate trainer email leaves the draft recoverable and writes nothing
   await page.getByLabel('Trainer email', { exact: true }).fill('corrected@example.com')
   await page.getByRole('button', { name: 'Return to Review & Confirm', exact: true }).click()
   await confirm(page, 'M3 Duplicate Trainer')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'M3 Duplicate Trainer', level: 1, exact: true })).toBeVisible()
   expect((await saved(page, 'corrected@example.com')).count).toBe(1)
   expect(await saved(page, 'marcus@fitfinity.sg')).toEqual(original)
@@ -279,6 +284,7 @@ test('M3 a newly created trainer is immediately available in automatic client ma
   await block(page, 'Sunday', '14:00', '15:00')
   await next(page, 'Permissions')
   await confirm(page, 'M3 New Trainer')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   const trainer = await saved(page)
   await page.goto('/#/clients/new')
@@ -295,7 +301,8 @@ test('M3 a newly created trainer is immediately available in automatic client ma
   await next(page, 'Review & Confirm')
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Create Assigned To New Trainer?', exact: true }).getByRole('button', { name: 'Create Client', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Create Assigned To New Trainer?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'Assigned To New Trainer', level: 1, exact: true })).toBeVisible()
   await selectDemoIdentity(page, trainer.user.id)
   await expect(page.getByRole('heading', { name: 'Welcome back, M3 New Trainer', exact: true })).toBeVisible()
@@ -340,6 +347,7 @@ test('M3 trainer summary shows all sections and saves the reviewed rate and appr
   await expect(trainerSummary(page, 'Permissions')).toContainText('Manage SchedulesNot allowed')
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBe(before)
   await confirm(page, 'M3 New Trainer')
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
   const result = await saved(page)
   expect(result.count).toBe(1)

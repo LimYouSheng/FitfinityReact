@@ -115,7 +115,7 @@ def reserve(session, principal, trainer_id, key, body):
     return reserve_account(session, principal, trainer_id, key, body)
 
 
-def reserve_account(session, principal, trainer_id, key, body, *, personal=False):
+def reserve_account(session, principal, trainer_id, key, body, *, personal=False, admin_id=None):
     """Bind the verified identity and reviewed target revision before reserving email."""
     context = session.info["email_change_context"]
     if personal or principal.role != "trainer" or principal.trainer_id != trainer_id:
@@ -124,7 +124,13 @@ def reserve_account(session, principal, trainer_id, key, body, *, personal=False
         raise AuthError(
             "EMAIL_CORRECTION_UNAVAILABLE", "Pending email correction is not enabled.", 409
         )
-    if personal:
+    if admin_id is not None:
+        principal.owner()
+        user = session.get(StaffUser, admin_id, with_for_update=True)
+        if not user or user.role != "admin":
+            raise unavailable()
+        trainer = None
+    elif personal:
         # The caller already holds the exclusive actor lock.
         user = session.get(StaffUser, principal.user_id)
         trainer = None
@@ -146,7 +152,7 @@ def reserve_account(session, principal, trainer_id, key, body, *, personal=False
         ):
             raise conflict()
         return result(prior)
-    if (user.version if personal else trainer.version) != body.expectedVersion or (
+    if (trainer.version if trainer else user.version) != body.expectedVersion or (
         trainer and trainer.email != user.email
     ):
         raise conflict()
@@ -190,6 +196,12 @@ def reserve_account(session, principal, trainer_id, key, body, *, personal=False
         .with_for_update()
     )
     if pending:
+        if admin_id is not None and pending.actor_id == pending.user_id:
+            raise AuthError(
+                "EMAIL_CHANGE_PENDING",
+                "The Admin must finish or cancel their current email change first.",
+                409,
+            )
         if body.supersedes != pending.id:
             raise AuthError(
                 "EMAIL_CHANGE_PENDING",
@@ -205,7 +217,7 @@ def reserve_account(session, principal, trainer_id, key, body, *, personal=False
         if pending.new_email == body.email:
             raise AuthError("EMAIL_UNCHANGED", "Enter a different pending email address.", 422)
         pending.state, pending.superseded_at = "superseded", context["clock"]()
-        if not personal:
+        if not personal or pending.actor_id != pending.user_id:
             close_notice(session, pending, pending.superseded_at)
         session.flush()
     elif body.supersedes is not None:
@@ -226,12 +238,77 @@ def reserve_account(session, principal, trainer_id, key, body, *, personal=False
     )
     session.add(change)
     session.flush()
-    if personal:
+    if admin_id is not None:
+        session.info["new_managed_admin_email"] = change
+    elif personal:
         session.info["new_personal_email"] = change
     else:
         notify_trainer(session, change)
         session.info["new_trainer_email"] = change
     return result(change)
+
+
+@router.post(
+    "/api/staff/admins/{admin_id}/email-change",
+    response_model=EmailState,
+    operation_id="requestManagedAdminEmailChange",
+)
+def request_managed_admin_change(
+    admin_id: UUID, body: EmailRequest, request: Request, key: RequestKey
+):
+    """The Owner may start verification for an active Admin without impersonating them."""
+    with authorized_transaction(request, exclusive_user=True, staff_write=True) as (session, actor):
+        actor.owner()
+        if not trainer_codes.provider(request):
+            raise unavailable()
+        bind_request_context(session, request)
+        response = reserve_account(session, actor, None, key, body, admin_id=admin_id)
+        initial = session.info.get("new_managed_admin_email")
+        if not initial:
+            return response
+        action = (
+            partial(trainer_codes.send, request, initial.id, initial=True)
+            if initial.sends >= 6
+            else trainer_codes.prepare_send(request, initial, initial=True)
+        )
+    return action() if callable(action) else action
+
+
+@router.get(
+    "/api/staff/admins/{admin_id}/email-change",
+    response_model=PendingEmail,
+    operation_id="pendingManagedAdminEmailChange",
+)
+def pending_managed_admin_change(admin_id: UUID, request: Request):
+    """The Owner sees only a managed reservation, never a private Admin request."""
+    with authorized_transaction(request) as (session, actor):
+        actor.owner()
+        user = session.get(StaffUser, admin_id)
+        if not user or user.role != "admin" or user.status != "active":
+            raise unavailable()
+        change = session.scalar(
+            select(StaffEmailChange).where(
+                StaffEmailChange.user_id == admin_id,
+                StaffEmailChange.actor_id != admin_id,
+                StaffEmailChange.state.not_in(["completed", "superseded"]),
+            )
+        )
+        return PendingEmail(change=result(change) if change else None)
+
+
+@router.get(
+    "/api/managed-admin-email-requests/{key}",
+    response_model=EmailState,
+    operation_id="managedAdminEmailRequestReceipt",
+)
+def managed_admin_receipt(key: UUID, request: Request):
+    with authorized_transaction(request) as (session, actor):
+        actor.owner()
+        change = email_receipt(session, actor, key)
+        target = session.get(StaffUser, change.user_id) if change else None
+        if not target or target.role != "admin" or target.status != "active":
+            raise unavailable()
+        return result(change)
 
 
 @router.post(
@@ -531,7 +608,24 @@ def transition(request, change_id, action, code=None):
         target = (
             trainer_codes.target_id(session, change_id) if trainer_codes.provider(request) else None
         )
-        managed = target is not None and (actor.role == "trainer" or actor.user_id != target)
+        # An Admin may finish an Owner-started request using the same managed
+        # code. A personal Admin request still uses that holder's Cognito session.
+        managed_admin = (
+            actor.role == "admin"
+            and session.scalar(
+                select(StaffEmailChange.id).where(
+                    StaffEmailChange.id == change_id,
+                    StaffEmailChange.user_id == actor.user_id,
+                    StaffEmailChange.actor_id != actor.user_id,
+                )
+            )
+            is not None
+        )
+        if managed_admin and target is None:
+            raise unavailable()
+        managed = target is not None and (
+            actor.role == "trainer" or actor.user_id != target or managed_admin
+        )
         if managed:
             _, row, _, _, identity, _ = trainer_codes.lock_target(
                 request, session, actor, change_id, target

@@ -24,7 +24,7 @@ async function openRenewals(page, staffApi, role = 'owner') {
 const remove = page => page.getByRole('button', { name: 'Delete Renewal follow-up from renewals', exact: true })
 async function confirmRemoval(page) {
   await remove(page).click()
-  await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 async function retainedNotice(page, origin) {
   // Finish the removal's history-backed dialog close before changing routes.
@@ -82,7 +82,7 @@ test('API Trainer renewal removal rechecks current assignment after confirmation
   await openRenewals(page, staffApi, 'trainer')
   await remove(page).click()
   staffApi.state.directory.clients[0].purchases[0].trainer_id = directoryId(888)
-  await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('alert').first()).toBeVisible()
   expect(staffApi.state.renewalDismissalReceipts.size).toBe(0)
   staffApi.state.directory.clients[0].purchases[0].trainer_id = directoryId(1)

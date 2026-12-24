@@ -240,11 +240,44 @@ def test_open_session_retains_identity_through_autonomous_change(
     if kind == "trainer":
         assert saved["date"] is None and saved["sessionNumber"] is None
         assert saved["trainerId"] == str(replacement)
-        # The original actor may recover their receipt after losing current assignment.
+        # The package Trainer can still recover the complete receipt.
         with domain_db.transaction() as session:
             receipt = session.scalar(select(SessionChangeReceipt))
             key = receipt.request_key
-        assert trainer_api.get(f"/api/session-changes/{key}").status_code == 200
+        assert trainer_api.get(f"/api/session-changes/{key}").json() == response.json()
+
+    from tests.test_directory_api import covered_session
+
+    _, cover, _ = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        make_open(session, cover)
+    target = {**graph, "session_id": cover}
+    patch = body_for(review(trainer_api, target, kind), replacement)
+    if kind == "time":
+        patch.update(date=day, startsAt="14:00", endsAt="15:00")
+    cover_key = uuid4()
+    applied = save(trainer_api, target, kind, patch, cover_key)
+    assert applied.status_code == 200, applied.text
+    path = f"/api/session-changes/{cover_key}"
+    if kind == "time":
+        assert trainer_api.get(path).json() == applied.json()
+        with domain_db.transaction() as session:
+            session.get(TrainingSession, cover).trainer_id = replacement
+        assert trainer_api.get(path).status_code == 404
+        assert save(trainer_api, target, kind, patch, cover_key).status_code == 404
+    else:
+        confirmation = {
+            "kind": "trainer",
+            "outcome": "applied",
+            "session": {"id": str(cover), "version": applied.json()["session"]["version"]},
+            "requestId": None,
+            "messageId": applied.json()["messageId"],
+        }
+        assert trainer_api.get(f"/api/sessions/{cover}").status_code == 404
+        assert trainer_api.get(path).json() == confirmation
+        assert save(trainer_api, target, kind, patch, cover_key).json() == confirmation
+        changed = {**patch, "expected": "0" * 64}
+        assert save(trainer_api, target, kind, changed, cover_key).status_code == 409
 
 
 def test_receipt_is_immutable_and_populated_downgrade_refuses(
@@ -329,17 +362,16 @@ def test_concurrent_duplicate_and_competing_intents_apply_once(
         notices = {row.kind: row for row in session.scalars(select(Message))}
         recipients = {graph["owner_id"]}
         if kind == "trainer":
-            assert set(notices) == {"session_transfer", "session_reassigned"}
-            removal = notices["session_reassigned"]
-            assert removal.session_id is None and removal.client_id is None
-            assert str(removal.id) == results[0][1]["messageId"]
+            assert set(notices) == {"session_transfer"}
+            assert str(notices["session_transfer"].id) == results[0][1]["messageId"]
+            recipients.add(principal.user_id)
             recipients.add(session.get(Trainer, replacement).user_id)
         else:
             assert set(notices) == {"session_update"}
             recipients.add(principal.user_id)
         assert session.scalar(select(func.count()).select_from(Message)) == len(notices)
-        for name, notice in notices.items():
-            audience = {principal.user_id} if name == "session_reassigned" else recipients
+        for notice in notices.values():
+            audience = recipients
             copies = session.scalars(
                 select(MessageReceipt).where(MessageReceipt.message_id == notice.id)
             )

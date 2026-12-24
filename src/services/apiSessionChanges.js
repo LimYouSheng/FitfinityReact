@@ -19,6 +19,13 @@ export function sessionChangeCommands(http, actionSession) {
     bodyFor: v => v.kind === 'time' ? { expected: v.reviewed.expected, date: v.patch.date, startsAt: v.patch.from, endsAt: v.patch.to } : { expected: v.reviewed.expected, trainerId: v.patch.replacementTrainerId },
     validate(value, input) {
       const { reviewed, patch, kind } = input
+      // An outgoing cover may recover a committed transfer without reading the booking.
+      if (kind === 'trainer' && value?.session && Object.keys(value.session).length === 2) {
+        if (Object.keys(value).length !== 5 || value.kind !== kind || value.outcome !== 'applied' || reviewed.outcome !== 'applied'
+          || value.requestId !== null || !uuid(value.messageId) || value.session.id !== input.sessionId
+          || !Number.isSafeInteger(value.session.version) || value.session.version <= reviewed.version) fail()
+        return value
+      }
       if (!value || Object.keys(value).length !== 5 || value.kind !== kind || !['applied', 'requested'].includes(value.outcome) || !validBookingPosition(value.session) || value.session.id !== input.sessionId || value.session.version < reviewed.version
         || (value.messageId !== null && !uuid(value.messageId))) fail()
       if (value.outcome === 'requested') {

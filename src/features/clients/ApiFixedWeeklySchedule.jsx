@@ -6,16 +6,26 @@ export default function ApiFixedWeeklySchedule({ client, workflow, editable, edi
   const { activeEdit } = useEditGuard()
   const [draft, setDraft] = useState(null)
   const [saved, setSaved] = useState(false)
+  const submittedVersion = useRef(null)
   const baseline = useRef(null)
   const finishing = useRef(false)
   useEffect(() => {
+    // An interrupted post-save read may be repaired by a later portal refresh.
+    // Only release this guard when a newer server version proves the change.
+    if (saved && finishing.current && submittedVersion.current != null && client.version > submittedVersion.current) {
+      finishing.current = false
+      setSaved(false)
+      setDraft(null)
+      return
+    }
     if (saved && !activeEdit && !finishing.current) {
+      submittedVersion.current = client.version
       finishing.current = true
       void workflow.saved().then(snapshot => {
         if (snapshot) { finishing.current = false; setSaved(false); setDraft(null) }
       }).catch(() => {})
     }
-  }, [saved, activeEdit, workflow])
+  }, [saved, activeEdit, workflow, client.version])
   return <FixedWeeklySchedule key={client.id} slots={client.fixedWeeklySchedule} editable={editable && !saved} recordLoading={loading} saveDisabled={saveDisabled}
     editing={editing} editDisabled={disabled} uncertain={draft?.uncertain}
     onBeginEdit={() => {

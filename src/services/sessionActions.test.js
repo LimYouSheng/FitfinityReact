@@ -727,7 +727,7 @@ it('permanently reassigns open sessions without dates without Undo', async () =>
   expect(mockDb.read().packageCreditTransactions).toEqual(before.packageCreditTransactions)
 })
 
-it('keeps the old slot private to the outgoing Trainer and the booking receipt with operations', async () => {
+it('gives the package Trainer one complete receipt for a simultaneous cover and time change', async () => {
   const input = { sessionId: 's1', patch: { date: '2026-10-06', from: '11:00', to: '12:00', trainerId: 't2' } }
   const saved = await api.sessionService.updateDetails(input)
   await api.sessionService.updateDetails(input)
@@ -735,19 +735,64 @@ it('keeps the old slot private to the outgoing Trainer and the booking receipt w
     const { user, data } = await api.load()
     return data.messages.filter(row => messageVisibleTo(user, row))
   }
-  expect((await inbox()).map(row => row.id)).toEqual([saved.messageId])
+  const ownerMessages = await inbox()
+  expect(ownerMessages.map(row => row.id)).toEqual([saved.messageId])
+  expect(ownerMessages[0].body).toContain('Marcus Tan → Rachel')
+  expect(ownerMessages[0].body).toContain('05/10/2026 · 10:00–11:00 → 06/10/2026 · 11:00–12:00')
   login('u-marcus')
   const messages = await inbox()
   expect(messages).toHaveLength(1)
-  expect(messages[0]).toMatchObject({ title: 'Session reassigned', body: '05/10/2026 · 10:00–11:00\nThis session is no longer assigned to you.' })
-  for (const key of ['sessionId', 'trainerId', 'clientId', 'purchaseId', 'undo', 'mutationId']) expect(messages[0][key] == null).toBe(true)
+  expect(messages[0]).toMatchObject({ id: saved.messageId, body: ownerMessages[0].body, sessionId: 's1', clientId: 'c1' })
+  expect(messages[0].undo).toBeUndefined()
 })
 
-it.each(['active', 'inactive'])('sends an undated removal only to an active previous login (%s)', async status => {
+it('retires prior cover messages when the cover passes the session on, while the package Trainer keeps oversight', async () => {
+  login('u-marcus')
+  const first = await api.sessionService.requestTrainerChange({ sessionId: 's1', replacementTrainerId: 't3' })
+  expect((await api.load()).data.messages).toMatchObject([{ id: first.messageId, read: true }])
+  login('u-daniel')
+  const incoming = (await api.load()).data.messages
+  expect(incoming).toMatchObject([{ id: first.messageId, title: 'Session assigned · Amanda Lim', read: false }])
+  expect(incoming[0].body).not.toContain(' → ')
+  const next = await api.sessionService.requestTrainerChange({ sessionId: 's1', replacementTrainerId: 't2' })
+  const removed = (await api.load()).data.messages
+  expect(removed).toHaveLength(1)
+  expect(removed[0]).toMatchObject({ id: next.messageId, title: 'Session reassigned', body: '05/10/2026 · 10:00–11:00\nThis session is no longer assigned to you.' })
+  for (const key of ['sessionId', 'trainerId', 'clientId', 'purchaseId', 'undo', 'mutationId']) expect(removed[0][key] == null).toBe(true)
+  await expect(api.messageService.markRead({ id: first.messageId })).rejects.toThrow(/unavailable/)
+  login('u-marcus')
+  const oversight = (await api.load()).data.messages
+  expect(oversight.map(row => row.kind)).toEqual(['session_transfer', 'session_transfer'])
+  expect(oversight[1]).toMatchObject({ actorName: 'Daniel Lee', read: false, sessionId: 's1', clientId: 'c1' })
+  expect(oversight[1].body).toContain('Daniel Lee → Rachel Ong')
+})
+
+it.each(['signature', 'late_no_show'])('copies cover %s and any correction to the package Trainer exactly once', async method => {
+  mockDb.mutate(db => { Object.assign(db.sessions[0], { date: '2026-10-03', trainerId: 't3' }) })
+  login('u-daniel')
+  const acknowledgement = method === 'signature' ? signed : { method }
+  await prepareSessionSignatures('s1', acknowledgement)
+  await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement })
+  if (method === 'late_no_show') {
+    login()
+    await api.sessionService.acknowledge({ sessionId: 's1', acknowledgement: signed })
+  }
+  for (const account of ['u-marcus', 'u-daniel', 'u-owner']) {
+    login(account)
+    const messages = (await api.load()).data.messages
+    expect(messages.map(row => row.kind)).toEqual(method === 'signature' ? ['session_completed'] : ['session_no_show', 'session_corrected'])
+    expect(messages[0]).toMatchObject({ actorName: 'Daniel Lee', trainerId: 't3', read: account === 'u-daniel' })
+    expect(messages[0].body).toContain('Trainer · Daniel Lee')
+  }
+  expect(client().package.used).toBe(1)
+})
+
+it.each(['active', 'inactive'])('sends an undated removal only to an active outgoing cover login (%s)', async status => {
+  mockDb.mutate(db => { db.sessions[0].trainerId = 't3' })
   await postpone()
-  mockDb.mutate(db => { db.users.find(user => user.id === 'u-marcus').status = status })
+  mockDb.mutate(db => { db.users.find(user => user.id === 'u-daniel').status = status })
   await api.sessionService.updateDetails({ sessionId: 's1', patch: { date: '2026-10-13', from: '13:00', to: '14:00', trainerId: 't2' } })
   const removals = mockDb.read().messages.filter(row => row.kind === 'session_reassigned')
   if (status === 'inactive') expect(removals).toEqual([])
-  else expect(removals).toEqual([expect.objectContaining({ recipientUserId: 'u-marcus', body: 'An open session is no longer assigned to you.' })])
+  else expect(removals).toEqual([expect.objectContaining({ recipientUserId: 'u-daniel', body: 'An open session is no longer assigned to you.' })])
 })

@@ -68,16 +68,17 @@ it('uses the scoped notes reader without reloading the full directory', async ()
   await waitFor(() => expect(result.current.client?.healthNotes).toBe('Scoped note'))
   expect(service.getById).not.toHaveBeenCalled()
   expect(read).toHaveBeenCalledWith(client)
+  read.mockRejectedValueOnce(Object.assign(new Error('Superseded'), { code: 'READ_SUPERSEDED' }))
   act(() => changed({ invalidated: true }))
-  await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(3))
   rerender({ editing: true })
   act(() => changed({ invalidated: true }))
-  expect(read).toHaveBeenCalledTimes(2)
+  expect(read).toHaveBeenCalledTimes(3)
   expect(result.current.client?.healthNotes).toBe('Scoped note')
   unmount()
   act(() => changed({ invalidated: true }))
   expect(dispose).toHaveBeenCalledTimes(1)
-  expect(read).toHaveBeenCalledTimes(2)
+  expect(read).toHaveBeenCalledTimes(3)
 })
 
 it('accepts a refreshed directory version on retry and keeps its editor through equivalent refreshes', async () => {
@@ -94,6 +95,24 @@ it('accepts a refreshed directory version on retry and keeps its editor through 
   rerender({ row: structuredClone(fresh) })
   expect(result.current.client).toBe(displayed)
   expect(service.getById).not.toHaveBeenCalled()
+})
+
+it('rechecks a changed note version once and never exposes a newer note against an older profile', async () => {
+  const client = { id: 'one', version: 2, people: [] }
+  const changed = Object.assign(new Error('Profile changed'), { code: 'CLIENT_NOTES_CHANGED' })
+  const read = vi.fn().mockRejectedValueOnce(changed).mockRejectedValueOnce(changed)
+    .mockResolvedValue({ ...client, version: 4, healthNotes: 'Fresh' })
+  const revalidate = vi.fn().mockResolvedValue({ ...client, version: 3 })
+  const { result, rerender } = renderHook(({ row }) => useClientNotes(row, true, null, 1, read, false, revalidate), { initialProps: { row: client } })
+  await waitFor(() => expect(revalidate).toHaveBeenCalledOnce())
+  expect(result.current.client).toBeNull()
+  rerender({ row: { ...client, version: 3 } })
+  await waitFor(() => expect(result.current.error).toBe(changed))
+  expect(result.current.client).toBeNull()
+  expect(revalidate).toHaveBeenCalledOnce()
+  rerender({ row: { ...client, version: 4 } })
+  await waitFor(() => expect(result.current.client?.healthNotes).toBe('Fresh'))
+  expect(read).toHaveBeenCalledTimes(3)
 })
 
 it('preserves the reviewed client during edits and reads the latest version after editing ends', async () => {
@@ -114,7 +133,7 @@ it('preserves the reviewed client during edits and reads the latest version afte
 })
 
 it.each([
-  { trainerId: 'another' }, { status: 'inactive' }, { people: [{ id: 'another' }] }, { id: 'another' },
+  { trainerId: 'another' }, { temporaryCover: true }, { status: 'inactive' }, { people: [{ id: 'another' }] }, { id: 'another' },
 ])('immediately retires an active editor when its authority changes: %j', async patch => {
   const client = { id: 'one', trainerId: 'trainer', status: 'active', people: [{ id: 'person' }] }
   const service = { getById: vi.fn().mockResolvedValueOnce(client).mockReturnValue(new Promise(() => {})) }

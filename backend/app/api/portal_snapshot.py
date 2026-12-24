@@ -29,6 +29,22 @@ def consistent_read(operation):
     return read
 
 
+def record_page(session, statement, identifier, ordering, locate, page):
+    """Find a newly saved row within the same authorized, filtered list snapshot."""
+    if locate is None:
+        return page
+    if page != 1:
+        raise AuthError("INVALID_REQUEST", "Choose either a record or a page.", 422)
+    ranked = statement.with_only_columns(
+        identifier.label("record_id"),
+        func.row_number().over(order_by=ordering).label("position"),
+        maintain_column_froms=True,
+    ).subquery()
+    position = session.scalar(select(ranked.c.position).where(ranked.c.record_id == locate))
+    # Missing and inaccessible rows both fall back to the ordinary first page.
+    return (position - 1) // PAGE_SIZE + 1 if position else 1
+
+
 def page_rows(session, ordered, page, size, *, count_source=None):
     """Read exact totals alongside a bounded page, preserving last-page clamping.
 

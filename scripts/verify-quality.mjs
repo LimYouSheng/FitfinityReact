@@ -207,6 +207,9 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   for (const name of ['quality', 'unit', 'browser-build', 'backend-checks', 'infrastructure', 'backend-group', 'api-browser-shard', 'master-regression']) {
     if (!jobs[name] || (['unit', 'browser-build', 'backend-group', 'api-browser-shard', 'master-regression'].includes(name) ? jobs[name].needs !== 'scope' : jobs[name].needs != null)) fail('only scoped application jobs may wait for scope')
   }
+  for (const name of ['unit', 'browser-build']) {
+    if (jobs[name]['runs-on'] !== 'ubuntu-24.04') fail(`${name} must run on Ubuntu 24.04`)
+  }
   if (browser?.['runs-on'] !== 'macos-15' || !equal(browser.needs, ['scope', 'browser-build']) || !equal(browser.strategy, { 'fail-fast': false, matrix: { profile: ['desktop-chromium', 'phone', 'tablet'] } })) fail('complete macOS browser profile matrix required')
   if (!equal(jobs['backend-group'].strategy, { 'fail-fast': false, matrix: { group: ['identity-clients', 'scheduling-packages', 'records-platform'] } })) fail('complete backend domain partition required')
   if (jobs['backend-group'].env?.FITFINITY_TEST_GROUP !== '${{ matrix.group }}' || jobs['backend-group'].steps.find(step => step.name === 'Isolated backend group')?.env?.FITFINITY_BACKEND_RECEIPT !== '${{ runner.temp }}/backend-group.json') fail('backend group binding required')

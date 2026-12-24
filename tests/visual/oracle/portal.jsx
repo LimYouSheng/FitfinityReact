@@ -24,17 +24,21 @@ const services = createPortalServices({
     // Match the API receipt for a successful reset screenshot.
     return [277, 291].includes(state) ? { completedAt: result.completedAt } : result
   },
+  async invoke(request) {
+    if (state === 331 && request.operation === 'createAdmin') await new Promise(resolve => { window.finishCreation = resolve })
+    return mockPortalAdapter.invoke(request)
+  },
   async load() {
     if (state === 319 || state === 321) {
       throw Object.assign(new Error('Service unavailable'), { code: state === 319 ? 'MAINTENANCE' : 'SERVICE_UNAVAILABLE' })
     }
     const snapshot = await mockPortalAdapter.load()
-    const trainerEmail = [36, 37, 38, 41].includes(state)
+    const trainerEmail = [36, 37, 38, 39, 41].includes(state)
       ? { trainerEmailWrites: true, trainerEmailVerification: true } : {}
     return { ...snapshot, capabilities: { ...snapshot.capabilities, ...trainerEmail, demoControls: false } }
   },
   session(request) {
-    if (['pendingTrainerEmailChange', 'pendingEmailChange'].includes(request.operation)) return Promise.resolve(null)
+    if (['pendingManagedAdminEmailChange', 'pendingTrainerEmailChange', 'pendingEmailChange'].includes(request.operation)) return Promise.resolve(null)
     return mockPortalAdapter.session(request)
   },
   async readClientAssessments(client) {

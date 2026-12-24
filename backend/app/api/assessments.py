@@ -22,6 +22,7 @@ from app.auth.errors import AuthError
 from app.authorization import (
     assigned_client,
     conflict,
+    profile_reader,
     require_form_exchange,
     require_form_read,
     unavailable,
@@ -261,7 +262,7 @@ def reconcile(session, principal, key):
 
 def current_records(session, principal, client_id):
     require_form_read(session, principal)
-    client = assigned_client(session, principal, client_id)
+    client = profile_reader(session, principal, client_id, forms=True)
     people = session.scalars(
         select(ClientPerson)
         .where(
@@ -306,7 +307,7 @@ def project_records(session, principal, client, people, latest, day):
     # Managers batch this projection. Trainer reads are authorized per client.
     if not principal.manages_operations:
         require_form_read(session, principal)
-        assigned_client(session, principal, client.id)
+        profile_reader(session, principal, client.id, forms=True)
     result = []
     for person in people:
         records = latest[person.id]

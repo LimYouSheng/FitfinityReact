@@ -74,6 +74,30 @@ def recipient_scope(user_id, admin, remuneration, rates, grants=False):
             ),
         ),
     )
+    # A previous cover must not be able to reopen an assignment notice with
+    # client details. The package Trainer retains the operational history.
+    viewer = aliased(Trainer)
+    own = and_(
+        own,
+        or_(
+            Message.kind.not_in(("session_transfer", "session_update")),
+            Message.session_id.is_(None),
+            ~exists(select(viewer.id).where(viewer.user_id == user_id).correlate_except(viewer)),
+            exists(
+                select(TrainingSession.id)
+                .join(PackagePurchase, PackagePurchase.id == TrainingSession.purchase_id)
+                .join(
+                    viewer,
+                    or_(
+                        viewer.id == TrainingSession.trainer_id,
+                        viewer.id == PackagePurchase.trainer_id,
+                    ),
+                )
+                .where(TrainingSession.id == Message.session_id, viewer.user_id == user_id)
+                .correlate_except(TrainingSession, PackagePurchase, viewer)
+            ),
+        ),
+    )
     if admin is False:
         return own
     # Admins receive permitted Owner notices, including retained notices
@@ -387,7 +411,7 @@ def project_inbox(session, principal, messages, receipts):
                         "Package added", "Package assigned to you", 1
                     )
                 fields["body"] = personal
-            elif row.kind == "session_transfer":
+            elif row.kind == "session_transfer" and row.trainer_id == principal.trainer_id:
                 slot = row.body.partition("\n")[0]
                 fields.update(
                     title=row.title.replace("Session reassigned", "Session assigned", 1),

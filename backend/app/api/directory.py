@@ -18,7 +18,13 @@ from app.api.schemas import (
     TrainerOnboardingPolicy,
 )
 from app.auth.errors import AuthError
-from app.authorization import client_profile_scope, coaching_scope, session_scope
+from app.authorization import (
+    active_cover,
+    client_profile_scope,
+    client_view_scope,
+    coaching_scope,
+    session_scope,
+)
 from app.models.communications import ChangeRequest, RequestSlot
 from app.models.people import Client, ClientPerson, Trainer, TrainerAvailability
 from app.models.staff import StaffInvitation
@@ -82,8 +88,10 @@ def last_attendance(principal):
     )
 
 
-def client_records(principal):
-    return select(Client).where(client_profile_scope(principal))
+def client_records(principal, *, direct=False):
+    return select(Client).where(
+        client_view_scope(principal) if direct else client_profile_scope(principal)
+    )
 
 
 def awaiting_first_sign_in():
@@ -119,8 +127,9 @@ def snapshot(
     trainer_ids=None,
     include_packages=True,
     coaching=None,
+    direct=False,
 ):
-    client_query = client_records(principal).order_by(Client.id)
+    client_query = client_records(principal, direct=direct).order_by(Client.id)
     trainer_query = trainer_records(principal).order_by(Trainer.id)
     if client_ids is not None:
         client_query = client_query.where(Client.id.in_(client_ids))
@@ -180,7 +189,10 @@ def snapshot(
         if principal.manages_operations or not client_ids
         else set(
             session.scalars(
-                select(Client.id).where(Client.id.in_(client_ids), coaching_scope(principal))
+                select(Client.id).where(
+                    Client.id.in_(client_ids),
+                    coaching_scope(principal) | (active_cover(principal) if direct else False),
+                )
             )
         )
     )

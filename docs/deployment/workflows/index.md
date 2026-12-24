@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 21 December 2026, 20:39 SGT*
+*Documentation review · 24 December 2026, 12:39 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -309,25 +309,37 @@ RETURNING enabled, events;
 
 ### Attendance alerts
 
-Deploy the API that registers all three [attendance events](../../code-owners/notifications.md#device-alerts) before enabling push. Inbox delivery is independent. In the approved target’s private PostgreSQL session, save the current policy for comparison. Confirm the database, global switch and role grants. The example adds only absent keys and stops on any pre-existing key, including explicit opt-outs.
+Deploy the [attendance and cover rules](../../code-owners/notifications.md#direct-booking-transfer) first. Inbox delivery is independent of Web Push. For the reviewed developer policy, enabling all three Trainer switches brings 35 events from 57 to 60 enabled role switches. Reassignment reuses `assigned` and `removed`. No new service, event key or signing key is needed for cover.
+
+In the authorised target’s private PostgreSQL session, record the database identity and save the policy returned under lock. Check each event is absent or an object of boolean flags. Stop for unexpected keys or a disabled global policy. Run only for approved roles. The defaults below enable missing roles while retaining explicit settings, including false. Existing unrelated events stay unchanged.
 
 ```sql
 BEGIN;
 SELECT current_database(), enabled, events FROM push_policy WHERE singleton FOR UPDATE;
-UPDATE push_policy
-SET events = events || '{
-  "session_completed":{"owner":true,"admin":true},
-  "session_no_show":{"owner":true,"admin":true},
-  "session_corrected":{"owner":true,"admin":true}
-}'::jsonb
-WHERE singleton AND enabled
-  AND NOT (events ?| ARRAY['session_completed','session_no_show','session_corrected'])
+
+WITH desired AS (
+  SELECT jsonb_object_agg(k, '{"owner":true,"admin":true,"trainer":true}'::jsonb
+                         || COALESCE(events->k, '{}'::jsonb)) AS additions
+  FROM push_policy CROSS JOIN unnest(ARRAY[
+    'session_completed','session_no_show','session_corrected'
+  ]) AS attendance(k)
+  WHERE singleton AND enabled
+)
+UPDATE push_policy SET events = events || desired.additions
+FROM desired
+WHERE singleton AND enabled AND desired.additions IS NOT NULL
+  AND events IS DISTINCT FROM events || desired.additions
 RETURNING enabled, events;
+
+SELECT count(DISTINCT event.key) AS events, count(*) FILTER (WHERE flag.value = 'true'::jsonb) AS enabled_roles
+FROM push_policy p CROSS JOIN LATERAL jsonb_each(p.events) AS event
+CROSS JOIN LATERAL jsonb_each(event.value) AS flag
+WHERE singleton AND enabled;
 ```
 
-Commit only if exactly one row changed, the three additions match and every original grant is unchanged. Otherwise roll back and reconcile. To reverse this addition after checking the stored before and after values, remove only the three newly added keys with the JSONB minus operator inside a locked transaction. Never overwrite intervening changes. No key rotation or new infrastructure is needed.
+Compare every grant with the saved policy, including the original 20 events. Commit only if the expected changes are the sole differences. Zero rows updated means verify the policy is already correct, then roll back. Roll back any discrepancy. For reversal compare the current and saved policies under lock and remove only newly introduced switches that still match this operation. Preserve subsequent edits.
 
-On separate sessions, have the Trainer complete one attended session, record a Late / No-show, then correct it. Verify each Message and foreground banner with the Owner and an Admin. Check each opted-in locked device for a matching alert without client details. Verify another Trainer gets none, the original Trainer sees the inbox item and correction leaves the credit count unchanged.
+Have A hand a booking to B and B hand it to C. Check A receives the onward transfer, B loses access and C can open the client. Check completion, Late / No-show and a correction on separate eligible sessions. Verify the Owner, permitted Admins and A receive each authorised inbox item and foreground banner. Verify opted-in device alerts with no personal details. Check the actor gets no self-push, B receives no further changes, and correction leaves the credit count unchanged.
 
 ### Protected release operations
 

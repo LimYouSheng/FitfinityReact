@@ -38,7 +38,11 @@ for (const [label, button, Component, result] of cases) it.each(['removed', 'dis
   fireEvent.click(screen.getByRole('button', { name: button, exact: true }))
   if (Component === TrainerReactivationButton) {
     expect(review).not.toHaveBeenCalled()
-    await act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: button })))
+    const dialog = within(screen.getByRole('dialog', { name: 'Reactivate Trainer?' }))
+    const confirm = dialog.getByRole('button', { name: 'Confirm', description: button })
+    await act(async () => fireEvent.click(confirm))
+    expect(confirm).toBeDisabled()
+    expect(confirm).toHaveAttribute('aria-busy', 'true')
   } else if (Component === ApiFixedWeeklySchedule) {
     expect(review).not.toHaveBeenCalled()
     expect(onEditing).toHaveBeenCalledExactlyOnceWith(true)

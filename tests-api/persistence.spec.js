@@ -1,3 +1,4 @@
+import { confirmCreation } from '../tests/creation-feedback.js'
 import { randomUUID } from 'node:crypto'
 import { apiRequest, test, expect, signIn, read, confirm, post, account, freshContext } from './fixtures.js'
 
@@ -9,7 +10,9 @@ for (const role of ['owner', 'admin']) test(`${role} package edits persist throu
   await page.getByLabel('Package name', { exact: true }).fill(name)
   await page.getByLabel('Package session count', { exact: true }).fill('18')
   await page.getByLabel('Package validity in days', { exact: true }).fill('47')
-  await confirm(page, 'Create Package')
+  await page.getByRole('button', { name: 'Create Package', exact: true }).click()
+  await confirmCreation(page)
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByText('47 days', { exact: true })).toBeVisible()
   const created = (await read(page, '/api/directory')).packages.find(p => p.name === name)

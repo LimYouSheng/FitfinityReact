@@ -14,6 +14,8 @@ async function begin(page, couple = false) {
   }
   await expect(page.getByRole('checkbox', { name: 'Add package now' })).not.toBeChecked()
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
+  await page.getByRole('dialog', { name: /^Create .*\?$/ }).getByRole('button', { name: 'Confirm', exact: true }).click()
+  await page.locator('[data-created-row]').click()
   await openForms(page)
 }
 

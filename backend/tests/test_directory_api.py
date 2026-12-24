@@ -11,7 +11,12 @@ from app.auth.errors import AuthError
 from app.authorization import Principal, session_record
 from app.models.api import AssessmentAccess, ClientNoteAccess
 from app.models.people import Client, ClientPerson, Trainer
-from app.models.training import CreditDebit, PackageTemplateRevision, TrainingSession
+from app.models.training import (
+    CreditDebit,
+    PackagePurchase,
+    PackageTemplateRevision,
+    TrainingSession,
+)
 from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
 from tests.test_admin_api import create_admin, login_admin
@@ -155,6 +160,12 @@ def test_completion_ends_temporary_client_access_but_keeps_both_trainers_history
         row = session.get(TrainingSession, session_id)
         acknowledge(session, row.id, row.version, graph["user_id"], method="late_no_show")
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    assert (
+        api.get(
+            "/api/portal/directory", params={"resource": "clients", "subject": str(client_id)}
+        ).status_code
+        == 404
+    )
     assert api.get(f"/api/sessions/{session_id}/client").status_code == 404
     assert api.get(f"/api/clients/{client_id}").status_code == 404
     assert api.get(f"/api/sessions/{session_id}").json()["status"] == "completed"
@@ -352,11 +363,36 @@ def test_directory_pages_are_bounded_and_detail_does_not_depend_on_page_membersh
     )
 
 
-def test_directory_page_and_direct_subject_keep_temporary_cover_private(
+def test_temporary_cover_has_read_only_profile_until_onward_transfer(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
-    covered_client, _, _ = covered_session(domain_db, graph)
+    from tests import test_client_deactivation_api as lifecycle
+    from tests import test_package_actions as packages
+
+    covered_client, booking, original = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_manage_packages = True
+        trainer.can_add_client = True
+        trainer.can_exchange_health_forms = True
+        purchase = session.get(TrainingSession, booking).purchase_id
+    # Legitimate Owner previews cannot be replayed by the covering Trainer.
+    target = {**graph, "client_id": covered_client}
+    deactivate = lifecycle.command(lifecycle.review(api, target))
+    package = packages.review(api, target, purchase)
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    base = f"/api/clients/{covered_client}"
+    assert api.get(f"{base}/deactivation").status_code == 403
+    assert lifecycle.save(api, target, deactivate).status_code == 403
+    action = f"{base}/purchases/{purchase}/action-review"
+    for operation in ("deactivate", "delete_sessions"):
+        assert api.get(action, params={"operation": operation}).status_code == 404
+    for delete in (False, True):
+        assert packages.save(api, target, package, delete=delete).status_code == 404
+    with domain_db.transaction() as session:
+        assert session.get(Client, covered_client).status == "active"
+        assert session.get(PackagePurchase, purchase).status == "active"
+        assert session.get(TrainingSession, booking).purchase_id == purchase
     response = api.get("/api/portal/directory", params={"resource": "clients"})
     assert response.status_code == 200, response.text
     assert str(covered_client) not in [row["id"] for row in response.json()["value"]["clients"]]
@@ -365,12 +401,35 @@ def test_directory_page_and_direct_subject_keep_temporary_cover_private(
     assert str(covered_client) not in [
         row["profile"]["subject"] for row in initial.json()["clients"]["prepared"]
     ]
+    profile = {"resource": "clients", "subject": str(covered_client)}
+    viewed = api.get("/api/portal/directory", params=profile)
+    assert viewed.status_code == 200, viewed.text
+    scope = viewed.json()["scope"]
+    assert scope["temporaryCover"] and scope["coachingNotes"] and not scope["personalWrite"]
+    assert len(viewed.json()["value"]["clients"][0]["people"]) == 2
+    paths = [
+        f"/api/clients/{covered_client}/{part}"
+        for part in ("notes", "assessment-records", "progress")
+    ]
+    for path in paths:
+        assert api.get(path).status_code == 200, path
+    from app.api import client_notes
+    from app.authorization import assigned_client
+
+    principal = Principal(graph["user_id"], "Coach", "trainer", graph["trainer_id"])
+    for fn in (client_notes.record, assigned_client):
+        with pytest.raises(AuthError), domain_db.transaction() as session:
+            fn(session, principal, covered_client, write=True)
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, booking).trainer_id = original
     assert (
         api.get(
-            "/api/portal/directory", params={"resource": "clients", "subject": str(covered_client)}
+            "/api/portal/directory", params={**profile, "revision": viewed.json()["revision"]}
         ).status_code
         == 404
     )
+    for path in [*paths, f"/api/sessions/{booking}/details"]:
+        assert api.get(path).status_code == 404, path
     trainers = api.get("/api/portal/directory", params={"resource": "trainers"})
     assert trainers.status_code == 200, trainers.text
     assert [row["id"] for row in trainers.json()["value"]["trainers"]] == [str(graph["trainer_id"])]
@@ -524,13 +583,20 @@ def test_directory_pages_sort_names_before_limiting_and_keep_hydrated_order(api,
         for page in [1, 2]
     ]
     assert all(response.status_code == 200 for response in pages)
+    subject = pages[1].json()["value"]["clients"][0]["id"]
+    located = api.get(
+        "/api/portal/directory",
+        params={"resource": "clients", "query": "Alphabet", "locate": subject},
+    ).json()
+    assert located["page"] == 2
+    assert located["value"]["clients"] == pages[1].json()["value"]["clients"]
     assert [[row["name"] for row in response.json()["value"]["clients"]] for response in pages] == [
         names[:10],
         names[10:],
     ]
 
 
-def test_assigned_client_page_includes_session_coverage_without_expanding_trainer_profile_rights(
+def test_assigned_client_filter_is_manager_only_but_current_cover_can_open_subject(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
     covered_client, _, _ = covered_session(domain_db, graph)
@@ -558,12 +624,11 @@ def test_assigned_client_page_includes_session_coverage_without_expanding_traine
     assert [row["id"] for row in searched.json()["value"]["clients"]] == [str(covered_client)]
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert api.get("/api/portal/directory", params=params).status_code == 403
-    assert (
-        api.get(
-            "/api/portal/directory", params={"resource": "clients", "subject": str(covered_client)}
-        ).status_code
-        == 404
+    direct = api.get(
+        "/api/portal/directory", params={"resource": "clients", "subject": str(covered_client)}
     )
+    assert direct.status_code == 200, direct.text
+    assert direct.json()["scope"]["temporaryCover"] is True
 
 
 @pytest.mark.parametrize("role", ["owner", "admin", "trainer"])

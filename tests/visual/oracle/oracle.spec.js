@@ -6,12 +6,15 @@ import { checkPhoneSessionStatus, sessionReview } from './session-review.js'
 import { scenario } from './scenario.js'
 import { account, directory, onboarding } from './profiles.js'
 import { checkSignOut, security } from './security.js'
-import { session, signing, video } from './sessions.js'
-import { inbox, remuneration } from './operations.js'
+import { checkCoverHelp, cover, session, signing, video } from './sessions.js'
+import { creation, inbox, remuneration } from './operations.js'
 
 const theme = process.env.FITFINITY_ORACLE_THEME
 
 function workflow(id) {
+  if (id >= 337) return cover
+  if (id === 335) return inbox
+  if (id >= 329) return creation
   if (id === 323 || id === 325) return directory
   if (id >= 297) return sessionReview
   if (id <= 13 || id === 223 || id === 224) return account
@@ -32,6 +35,7 @@ for (const screen of themeScreens(theme)) {
     await mockPhysicalOrientation(page)
     const ui = await scenario(page, theme, state)
     await workflow(state)(ui)
+    if (state === 39) await expect(ui.button('Change Login Email')).toBeEnabled()
     if ([46, 47, 57].includes(state)) {
       const create = page.getByRole('button', { name: state === 57 ? 'Create Trainer' : 'Create Client', exact: true })
       await expect(create).toHaveText('Create')
@@ -40,13 +44,13 @@ for (const screen of themeScreens(theme)) {
     }
     expect(await page.evaluate(() => document.characterSet)).toBe('UTF-8')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-    const saved = { 217: 'Client signature saved.', 218: 'Session completed.', 219: 'No-show recorded.' }[state]
+    const saved = { 333: 'Admin created.', 217: 'Client signature saved.', 218: 'Session completed.', 219: 'No-show recorded.' }[state]
     if (saved) {
       const banner = page.locator('.notification-success')
       await expect(banner.getByRole('status')).toHaveText(saved)
       await banner.hover()
       await expect(banner).toHaveAttribute('data-timed', 'false')
-    } else if (![269, 271, 277, 291, 317, 323, 325].includes(state)) await page.mouse.move(1, 1)
+    } else if (![269, 271, 277, 291, 317, 323, 325, 339, 343].includes(state)) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const backdrop = page.locator('.modal-backdrop:visible').last()
@@ -64,6 +68,8 @@ for (const screen of themeScreens(theme)) {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     }
     await expect(page).toHaveScreenshot(screen.filename, { fullPage })
+    // Capture the resting row before testing the transient touch and focus styles.
+    if (state === 337 || state === 341) await checkCoverHelp(ui)
     if (test.info().project.name === 'phone' && [297, 299, 301].includes(state)) {
       await checkPhoneSessionStatus(page)
     }
@@ -82,6 +88,10 @@ for (const screen of themeScreens(theme)) {
       else await page.mouse.move(1, 1)
       await expect(info).toHaveAttribute('aria-expanded', 'false')
       await expect(page.getByRole('tooltip')).toHaveCount(0)
+    }
+    if (state === 331) {
+      await page.evaluate(() => window.finishCreation())
+      await expect(page.locator('[data-created-row]')).toContainText('alex@example.test')
     }
     if (state === 4) {
       await ui.click('Sign out')

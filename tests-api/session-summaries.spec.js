@@ -23,7 +23,7 @@ async function open(page, info, purpose, role = 'trainer') {
 
 async function submit(page, panel) {
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Save client-facing summary?', exact: true }).getByRole('button', { name: 'Save Summary', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Save client-facing summary?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
 function unchanged(after, before) {

@@ -23,14 +23,15 @@ async function confirm() {
   fireEvent.click(screen.getByRole('button', { name: 'Create Trainer', exact: true }))
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByText(/request a login invitation/)).toBeVisible()
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Create Trainer', exact: true }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Create Trainer', exact: true }))
 }
 it('explains Pending before creating a Trainer without availability', async () => {
   const onCreate = vi.fn()
   setup(workflow({ ...draft, availabilityBlocks: [] }), onCreate)
   fireEvent.click(screen.getByRole('button', { name: 'Create Trainer', exact: true }))
   const dialog = await screen.findByRole('dialog')
-  expect(dialog).toHaveTextContent('Pending until they sign in and their first availability slot is saved.')
+  expect(screen.getByText('Pending until first sign-in and availability')).toBeInTheDocument()
+  expect(dialog.querySelectorAll('p')).toHaveLength(1)
   expect(dialog).toHaveTextContent('request a login invitation')
   expect(dialog).not.toHaveTextContent('approved availability')
   expect(onCreate).not.toHaveBeenCalled()

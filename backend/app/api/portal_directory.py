@@ -17,7 +17,7 @@ from app.api.portal_roster import (
     prepare_roster,
     subset,
 )
-from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.renewal_policy import client_active, usable_purchase
 from app.api.schemas import ERROR_RESPONSES
 from app.auth.errors import AuthError
@@ -34,6 +34,7 @@ def read_page(
     request: Request,
     resource: Literal["clients", "trainers"],
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    locate: UUID | None = None,
     subject: UUID | None = None,
     revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
     query: Annotated[str, Query(max_length=100)] = "",
@@ -45,6 +46,8 @@ def read_page(
     frequency: Literal[0, 1, 2] = 0,
     prepare: bool = False,
 ):
+    if locate and (subject or prepare or assigned):
+        raise AuthError("INVALID_REQUEST", "Locate a record in the main directory.", 422)
     if prepare and (
         subject
         or trainer
@@ -95,6 +98,7 @@ def read_page(
             assigned,
             frequency,
             prepare,
+            locate,
         )
 
 
@@ -115,6 +119,7 @@ def scoped_read_page(
     assigned=False,
     frequency=0,
     prepare=False,
+    locate=None,
 ):
     ids, metadata = select_page(
         session,
@@ -129,6 +134,7 @@ def scoped_read_page(
         trainer,
         assigned,
         frequency,
+        locate,
     )
     coaching = directory.CoachingRows(set(ids)) if prepare and resource == "clients" else None
     value = directory.snapshot(
@@ -137,9 +143,12 @@ def scoped_read_page(
         client_ids=ids if resource == "clients" else [],
         trainer_ids=ids if resource == "trainers" else None,
         coaching=coaching,
+        direct=bool(subject and resource == "clients"),
         include_packages=False,
         email_corrections=request.app.state.auth_settings.staff_email_corrections_enabled,
     )
+    if subject and not getattr(value, resource):
+        raise unavailable()
     positions = {key: index for index, key in enumerate(ids)}
     getattr(value, resource).sort(key=lambda record: positions[record.id])
     scope = subject_scope(session, principal, resource, value) if subject else None
@@ -230,12 +239,13 @@ def select_page(
     trainer=None,
     assigned=False,
     frequency=0,
+    locate=None,
 ):
     if assigned and not principal.manages_operations:
         raise AuthError("forbidden", "Assigned Client lists are available to Owner or Admin.", 403)
     if assigned and session.get(Trainer, trainer) is None:
         raise AuthError("not_found", "This Trainer is unavailable.", 404)
-    clients = directory.client_records(principal)
+    clients = directory.client_records(principal, direct=bool(subject and resource == "clients"))
     trainers = directory.trainer_records(principal)
     search = query.strip().lower()
     trainer_choices, type_choices = [], []
@@ -388,6 +398,7 @@ def select_page(
             )
         ordering.append(first_start.desc().nulls_last())
     ordering.extend([func.lower(entity.name), entity.name, entity.id])
+    page = record_page(session, statement, entity.id, ordering, locate, page)
     selected, total, current_page, page_count = page_rows(
         session,
         statement.with_only_columns(entity.id).order_by(*ordering),

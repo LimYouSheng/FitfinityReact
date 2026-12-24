@@ -10,6 +10,7 @@ from sqlalchemy import func, select, text
 
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
+from app.api.session_receipts import session_receipt
 from app.api.session_summaries import inspect as summary_scope
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
@@ -59,12 +60,7 @@ def review(session, principal, identity):
 
 def receipt(session, principal, key):
     transaction_lock(session, DECISION_LOCK)
-    return session.scalar(
-        select(SessionHandoffReceipt).where(
-            SessionHandoffReceipt.actor_id == principal.user_id,
-            SessionHandoffReceipt.request_key == key,
-        )
-    )
+    return session_receipt(session, principal, key, SessionHandoffReceipt)
 
 
 def reconcile(session, principal, key):

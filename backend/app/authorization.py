@@ -10,7 +10,6 @@ from app.auth.errors import AuthError
 from app.models.admin_management import AdminApprovalRequirement
 from app.models.people import Client, Trainer
 from app.models.session_attribution import (
-    SessionTrainerAssignmentHistory,
     SessionTrainerAttribution,
 )
 from app.models.training import (
@@ -45,6 +44,51 @@ def client_profile_scope(principal):
             PackagePurchase.trainer_id == principal.trainer_id,
         )
     )
+
+
+def active_cover(principal):
+    """A read grant tied to a live booking, never an assignment or a write grant."""
+    if principal.role != "trainer" or not principal.trainer_id:
+        return False
+    return (Client.status == "active") & exists(
+        select(TrainingSession.id)
+        .join(PackagePurchase, PackagePurchase.id == TrainingSession.purchase_id)
+        .where(
+            TrainingSession.client_id == Client.id,
+            PackagePurchase.client_id == Client.id,
+            PackagePurchase.trainer_id != principal.trainer_id,
+            PackagePurchase.status == "active",
+            TrainingSession.trainer_id == principal.trainer_id,
+            TrainingSession.status.in_(("scheduled", "planned")),
+        )
+        .correlate(Client)
+    )
+
+
+def client_view_scope(principal):
+    """Direct profile reads only. Do not widen the permanent roster."""
+    return client_profile_scope(principal) | active_cover(principal)
+
+
+def profile_reader(session, principal, identity, *, forms=False):
+    """Lock in client-first order and verify the grant again after any lock wait."""
+    client = session.scalar(
+        select(Client)
+        .where(Client.id == identity, client_view_scope(principal))
+        .with_for_update(read=True)
+    )
+    if client is None:
+        raise unavailable()
+    permanent = (
+        (intake_assignment(principal) | _assigned_purchase(principal, started=False))
+        if forms and not principal.manages_operations
+        else coaching_scope(principal)
+    )
+    if session.scalar(
+        select(Client.id).where(Client.id == identity, permanent | active_cover(principal))
+    ) is None or (forms and not principal.manages_operations and client.status != "active"):
+        raise unavailable()
+    return client
 
 
 def conflict():
@@ -195,6 +239,21 @@ def can_coach_client(session: Session, principal: Principal, identity: UUID):
     )
 
 
+def report_purchase(session, principal, client_id, purchase_id):
+    """A profile read or a separate purchase cannot confer progress sharing rights."""
+    purchase = session.scalar(
+        select(PackagePurchase)
+        .where(PackagePurchase.id == purchase_id, PackagePurchase.client_id == client_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    if purchase is None or (
+        not principal.manages_operations and purchase.trainer_id != principal.trainer_id
+    ):
+        raise unavailable()
+    return purchase
+
+
 def client_record(session: Session, principal: Principal, identity: UUID, *, write=False):
     record = session.scalar(
         select(Client)
@@ -225,34 +284,39 @@ def trainer_record(session: Session, principal: Principal, identity: UUID, *, wr
     return record
 
 
+def package_session_scope(principal):
+    """Only the current package Trainer oversees all bookings of this purchase."""
+    return (
+        exists()
+        .where(
+            PackagePurchase.id == TrainingSession.purchase_id,
+            PackagePurchase.trainer_id == principal.trainer_id,
+        )
+        .correlate(TrainingSession)
+    )
+
+
 def session_scope(principal: Principal):
     if principal.manages_operations:
         return true()
+    # A temporary handoff is audit history, never an enduring read grant. Keep
+    # independent permanent relationships and the actual performing Trainer.
     return or_(
         TrainingSession.trainer_id == principal.trainer_id,
+        package_session_scope(principal),
         exists().where(
             SessionTrainerAttribution.session_id == TrainingSession.id,
-            or_(
-                SessionTrainerAttribution.original_trainer_id == principal.trainer_id,
-                SessionTrainerAttribution.performed_by_trainer_id == principal.trainer_id,
-            ),
+            SessionTrainerAttribution.performed_by_trainer_id == principal.trainer_id,
         ),
-        exists().where(
-            SessionTrainerAssignmentHistory.session_id == TrainingSession.id,
-            or_(
-                SessionTrainerAssignmentHistory.old_trainer_id == principal.trainer_id,
-                SessionTrainerAssignmentHistory.new_trainer_id == principal.trainer_id,
-            ),
-        ),
-        exists().where(
-            Client.id == TrainingSession.client_id, Client.trainer_id == principal.trainer_id
-        ),
-        exists().where(
+        exists()
+        .where(
             PackagePurchase.id == TrainingSession.purchase_id,
             PackagePurchase.purchased_trainer_id == principal.trainer_id,
-        ),
+        )
+        .correlate(TrainingSession),
         exists().where(
-            AssignmentChange.session_id == TrainingSession.id,
+            AssignmentChange.purchase_id == TrainingSession.purchase_id,
+            AssignmentChange.session_id.is_(None),
             or_(
                 AssignmentChange.old_trainer_id == principal.trainer_id,
                 AssignmentChange.new_trainer_id == principal.trainer_id,
@@ -271,14 +335,14 @@ def limited_session_client(principal, record, client, purchase):
     )
 
 
-def session_write_actor(principal, record, client, *, allow_final_notes=False):
+def session_write_actor(principal, record, purchase, *, allow_final_notes=False):
     """Retain historical evidence without granting terminal cover coaching edits."""
     return principal.manages_operations or (
         record.trainer_id == principal.trainer_id
         and (
             not allow_final_notes
             or record.status not in {"completed", "cancelled"}
-            or client.trainer_id == principal.trainer_id
+            or purchase.trainer_id == principal.trainer_id
         )
     )
 
@@ -330,7 +394,9 @@ def session_aggregate(
     if record is None:
         raise unavailable()
     if write:
-        if not session_write_actor(principal, record, client, allow_final_notes=allow_final_notes):
+        if not session_write_actor(
+            principal, record, purchase, allow_final_notes=allow_final_notes
+        ):
             raise unavailable()
         if not session_write_state(record, client, purchase, allow_final_notes=allow_final_notes):
             raise conflict()

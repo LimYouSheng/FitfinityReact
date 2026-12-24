@@ -4,7 +4,7 @@ const panel = page => page.locator('.client-summary-panel')
 const savedSummary = page => panel(page).locator('.client-summary-copy')
 const field = page => panel(page).getByLabel('Client-facing summary', { exact: true })
 const button = (root, name) => root.getByRole('button', { name, exact: true })
-const confirm = page => button(page.getByRole('dialog', { name: 'Save client-facing summary?' }), 'Save Summary')
+const confirm = page => button(page.getByRole('dialog', { name: 'Save client-facing summary?' }), 'Confirm')
 
 async function prepare(page, text) {
   await button(panel(page), 'Edit').click()

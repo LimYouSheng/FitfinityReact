@@ -335,7 +335,7 @@ def test_incoming_trainer_gets_personal_assignment_on_the_same_receipt(
     assert assigned["body"] == f"{slot}\n{owner['actorName']} assigned this session to you."
 
 
-def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt(
+def test_transfer_keeps_package_trainer_informed_once_and_preserves_booking_receipt(
     api, domain_db, graph, replacement, auth_settings, auth_service, fake_cognito
 ):
     identity = graph["second_session_id"]
@@ -345,9 +345,7 @@ def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt
         session.add(incoming)
         session.flush()
         trainer.user_id = incoming_id = incoming.id
-    from datetime import date
 
-    previous = review(api, identity)["session"]
     body = payload(api, identity, trainerId=str(replacement))
     key = uuid4()
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -361,27 +359,28 @@ def test_transfer_delivers_one_private_removal_and_preserves_the_booking_receipt
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     messages = api.get("/api/messages").json()
     assert len(messages) == 1
-    removed = messages[0]
-    assert removed["title"] == "Session reassigned"
-    assert removed["body"] == (
-        f"{date.fromisoformat(previous['date']):%d/%m/%Y} · "
-        f"{previous['startsAt']}–{previous['endsAt']}\n"
-        "This session is no longer assigned to you."
-    )
-    assert removed["read"] is False
-    for field in ("clientId", "purchaseId", "sessionId", "trainerId", "requestId", "undo"):
-        assert removed.get(field) is None
-    assert api.get("/api/portal/inbox", params={"subject": result["messageId"]}).status_code == 404
+    oversight = messages[0]
+    assert oversight["id"] == result["messageId"]
+    assert oversight["title"].startswith("Session reassigned · ")
+    assert " → " in oversight["body"]
+    assert oversight["read"] is False and oversight["sessionId"] == str(identity)
+    assert api.get("/api/portal/inbox", params={"subject": result["messageId"]}).status_code == 200
+    rows = api.get(
+        "/api/portal/sessions", params={"client": str(graph["client_id"]), "period": "all"}
+    ).json()["value"]["sessions"]
+    [row] = [s for s in rows if s["id"] == str(identity)]
+    assert row["readAccess"] == "historical" and row["trainerId"] == str(replacement)
+    assert api.get(f"/api/sessions/{identity}/plan-review").status_code == 404
     with domain_db.transaction() as session:
         receipts = session.execute(select(MessageReceipt.message_id, MessageReceipt.user_id))
         assert {(str(mid), str(uid)) for mid, uid in receipts} == {
             (result["messageId"], str(graph["owner_id"])),
             (result["messageId"], str(incoming_id)),
-            (removed["id"], str(graph["user_id"])),
+            (result["messageId"], str(graph["user_id"])),
         }
 
 
-def test_blocked_admin_transfer_sends_removal_only_after_permission_is_enabled(
+def test_blocked_admin_transfer_sends_oversight_only_after_permission_is_enabled(
     api, domain_db, graph, replacement, identities
 ):
     identity = graph["second_session_id"]
@@ -406,10 +405,11 @@ def test_blocked_admin_transfer_sends_removal_only_after_permission_is_enabled(
     assert save(api, identity, body, key).status_code == 200
     assert all(row["kind"] != "session_reassigned" for row in api.get("/api/messages").json())
     with domain_db.transaction() as session:
-        notice = session.scalars(removal).one()
-        assert notice.body == "An open session is no longer assigned to you."
+        assert session.scalar(removal) is None
+        notice = session.scalars(select(Message).where(Message.kind == "session_transfer")).one()
+        assert "Open → " in notice.body
         users = select(MessageReceipt.user_id).where(MessageReceipt.message_id == notice.id)
-        assert session.scalars(users).all() == [graph["user_id"]]
+        assert graph["user_id"] in session.scalars(users).all()
 
 
 def test_inactive_previous_login_gets_no_removal(api, domain_db, graph, replacement):

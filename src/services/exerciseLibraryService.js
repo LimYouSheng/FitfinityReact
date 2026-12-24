@@ -1,5 +1,5 @@
 import { managesOperations } from '../app/permissions.js'
-import { delay, mockDb } from './mockDb.js'
+import { delay, mockDb, staleRecord } from './mockDb.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
 import { exerciseCatalog, exerciseDraftErrors, exerciseMediaError } from '../app/exerciseCatalog.js'
 import { appendSavedEditMessage } from './editMessage.js'
@@ -16,7 +16,7 @@ function validateSave(db, options, actor) {
   const catalog = exerciseCatalog(db)
   const current = options.id ? catalog.find(item => item.id === options.id) : null
   if (options.id && !current) throw new Error('Exercise not found.')
-  if (current && current.version !== options.expectedVersion) throw new Error('This exercise changed. Refresh the page before editing again.')
+  if (current && current.version !== options.expectedVersion) throw staleRecord('This exercise changed.')
   const errors = exerciseDraftErrors(options.draft, catalog, options.id, db.settings.exerciseCategories)
   if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
   if (options.mediaFile) {

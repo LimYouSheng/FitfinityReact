@@ -1,3 +1,4 @@
+import { confirmCreation } from './creation-feedback.js'
 import { checkCreationDraft } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
@@ -81,7 +82,8 @@ async function createClient(page, name) {
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: `Create ${name}?`, exact: true })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Create Client', exact: true }).click()
+  await confirmCreation(page)
+  await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
 }
 

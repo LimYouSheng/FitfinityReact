@@ -6,7 +6,7 @@ import MessageUndo from './MessageUndo.jsx'
 import { PortalData } from '../../hooks/usePortalData.js'
 
 const base = Date.parse('2026-10-03T01:00:00Z')
-const message = { id: 'message', title: 'Sessions postponed', undo: { id: 'operation', status: 'available', expiresAt: '2026-10-04T01:00:00Z', count: 3 } }
+const message = { id: 'message', title: 'Upcoming sessions deleted', undo: { id: 'operation', status: 'available', expiresAt: '2026-10-04T01:00:00Z', count: 3 } }
 const show = (onUndo = vi.fn().mockResolvedValue({ status: 'undone' }), data = message) => {
   const view = render(<ActionConfirmationProvider><MessageUndo message={data} timeZone="Asia/Singapore" onUndo={onUndo} /></ActionConfirmationProvider>)
   return { ...view, onUndo }
@@ -16,20 +16,20 @@ afterEach(() => { cleanup(); vi.useRealTimers() })
 it('shows a prominent Undo and deadline, requires confirmation and prevents duplicate clicks', async () => {
   const { onUndo } = show()
   expect(screen.getByText(/Until/)).toHaveTextContent('04/10/2026')
-  const button = screen.getByRole('button', { name: 'Undo Sessions postponed' })
+  const button = screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' })
   expect(button).toHaveClass('primary-button')
   fireEvent.click(button); fireEvent.click(button)
   expect(screen.getAllByRole('dialog', { name: 'Undo session change?' })).toHaveLength(1)
   expect(screen.getByText(/all 3 affected sessions/)).toBeVisible()
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Undo Change' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
   expect(onUndo).toHaveBeenCalledExactlyOnceWith('message')
   expect(screen.getByRole('status')).toHaveTextContent('Undone')
 })
 it('cancels without submitting or changing the deadline', async () => {
   const { onUndo } = show()
-  fireEvent.click(screen.getByRole('button', { name: 'Undo Sessions postponed' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true })))
-  expect(onUndo).not.toHaveBeenCalled(); expect(screen.getByRole('button', { name: 'Undo Sessions postponed' })).toBeEnabled()
+  expect(onUndo).not.toHaveBeenCalled(); expect(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' })).toBeEnabled()
 })
 it('expires at exactly 24 hours while the Message stays open', async () => {
   for (const statusOnly of [false, true]) {
@@ -38,27 +38,27 @@ it('expires at exactly 24 hours while the Message stays open', async () => {
     if (statusOnly) expect(screen.queryByRole('button')).not.toBeInTheDocument()
     await act(async () => vi.advanceTimersByTime(86400000))
     expect(screen.getByText('Undo expired')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Undo Sessions postponed' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo Upcoming sessions deleted' })).not.toBeInTheDocument()
     cleanup()
   }
 })
 it('refuses confirmation if its 24-hour deadline passed while reviewing', async () => {
-  const { onUndo } = show(); fireEvent.click(screen.getByRole('button', { name: 'Undo Sessions postponed' }))
+  const { onUndo } = show(); fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
   await act(async () => vi.advanceTimersByTime(86400000))
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Undo Change' })))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
   expect(onUndo).not.toHaveBeenCalled(); expect(screen.getByRole('alert')).toHaveTextContent('expired')
 })
 it('keeps an unavailable Undo visible with its dependency reason', () => {
   show(undefined, { ...message, undo: { ...message.undo, status: 'blocked', reason: 'The session changed again.' } })
-  expect(screen.getByRole('button', { name: 'Undo Sessions postponed' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' })).toBeDisabled()
   expect(screen.getByText('The session changed again.')).toBeVisible()
 })
 it('preserves retry feedback after failure without claiming the change was undone', async () => {
   const onUndo = vi.fn().mockRejectedValue(new Error('New booking conflicts'))
-  show(onUndo); fireEvent.click(screen.getByRole('button', { name: 'Undo Sessions postponed' }))
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Undo Change' })))
+  show(onUndo); fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
   expect(screen.getByRole('alert')).toHaveTextContent('New booking conflicts')
-  expect(screen.getByRole('button', { name: 'Undo Sessions postponed' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' })).toBeEnabled()
   expect(screen.queryByText('Undone')).not.toBeInTheDocument()
 })
 it('keeps a private receipt check after the refreshed inbox reports Undone', async () => {
@@ -78,19 +78,19 @@ it('keeps a private receipt check after the refreshed inbox reports Undone', asy
 it('does not submit a confirmation after its owning Message unmounts', async () => {
   function Host({ visible, onUndo }) { return <ActionConfirmationProvider>{visible && <MessageUndo message={message} onUndo={onUndo} />}</ActionConfirmationProvider> }
   const onUndo = vi.fn(); const view = render(<Host visible onUndo={onUndo} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Undo Sessions postponed' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
   await act(async () => view.rerender(<Host visible={false} onUndo={onUndo} />))
   expect(screen.queryByRole('dialog', { name: 'Undo session change?' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Undo Change' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Confirm', description: 'Undo Change' })).not.toBeInTheDocument()
   expect(onUndo).not.toHaveBeenCalled()
 })
 it('marks a supervised Undo as pending without claiming compensation or offering duplicate submission', async () => {
   const onUndo = vi.fn().mockRejectedValue(Object.assign(new Error('Submitted for Owner approval.'), { code: 'APPROVAL_PENDING', status: 409 }))
   show(onUndo)
-  fireEvent.click(screen.getByRole('button', { name: 'Undo Sessions postponed' }))
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Undo Change' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
   expect(screen.getByRole('status')).toHaveTextContent('Undo submitted for Owner approval. The original change remains.')
   expect(screen.queryByText('Undone')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Undo Sessions postponed' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Undo Upcoming sessions deleted' })).not.toBeInTheDocument()
   expect(onUndo).toHaveBeenCalledExactlyOnceWith('message')
 })

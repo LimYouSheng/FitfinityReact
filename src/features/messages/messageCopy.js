@@ -5,6 +5,11 @@ const period = /^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/
 const join = new Intl.ListFormat('en', { type: 'conjunction' })
 const plural = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`
 
+export function isSlotChange(line) {
+  const parts = line.split(' → ')
+  return parts.length === 2 && parts.every(value => value === 'Open' || timing.test(value))
+}
+
 function bookingChange(actor, name, first) {
   const [from, to] = first.split(' → ')
   const before = timing.exec(from)
@@ -125,8 +130,13 @@ function shortCopy(message, user) {
   }
   if (kind === 'session_transfer' || kind === 'client_assignment') {
     const what = kind === 'session_transfer' ? 'session' : 'package'
-    const to = trainer ? 'you' : lines.find(line => line.includes(' → '))?.split(' → ')[1]
-    return copy(`${actor} reassigned ${who} ${what}${to ? ' to ' + to : ''}.`, trainer && kind === 'session_transfer' ? [first] : facts)
+    const incoming = trainer && (kind !== 'session_transfer' || !message.trainerId || user.trainerId === message.trainerId)
+    const to = incoming ? 'you' : facts.find(line => line.includes(' → ') && !isSlotChange(line))?.split(' → ')[1]
+    const time = !incoming && kind === 'session_transfer' && facts.find(isSlotChange)
+    const details = time ? facts.filter(line => line !== time.split(' → ')[1]) : facts
+    const change = !time ? '' : time.startsWith('Open → ') ? ' and scheduled it'
+      : time.endsWith(' → Open') ? ' and cleared its date and time' : ' and rescheduled it'
+    return copy(`${actor} reassigned ${who} ${what}${to ? ' to ' + to : ''}${change}.`, incoming && kind === 'session_transfer' ? [first] : details)
   }
   if (kind === 'schedule_update') {
     const moved = body.match(/^(\d+ sessions?) moved\.$/m)?.[1]
@@ -176,6 +186,6 @@ export function messageCopy(message, user) {
   if (known) return known
   const { title } = message
   const lines = (message.body ?? '').split('\n')
-  const sentence = lines.find(line => /^[^\n]{1,180}[.!?]$/.test(line) && !line.startsWith('Request ')) ?? ''
+  const sentence = lines.find(line => /^[^\n]{1,180}[.!?]$/.test(line) && !line.includes(' → ') && !line.startsWith('Request ')) ?? ''
   return { heading: title, sentence, details: lines.filter(line => line !== sentence).join('\n') }
 }

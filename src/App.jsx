@@ -1,3 +1,5 @@
+import usePortalActions from './hooks/usePortalActions.js'
+import { CreationReturn, useCreationDestination } from './hooks/useCreationReturn.js'
 import { setInstallName } from './app/installPrompt.js'
 import { forgetDevice } from './app/deviceNotifications.js'
 import { useMessageAlerts } from './hooks/useMessageAlerts.js'
@@ -56,6 +58,7 @@ import useSwipeBack from './hooks/useSwipeBack.js'
 import useAppNavigation from './hooks/useAppNavigation.js'
 import { PageState } from './hooks/usePageState.js'
 import useZoomLock from './hooks/useZoomLock.js'
+import { isTemporaryCover } from './app/sessionCover.js'
 import { visibleClientsForUser } from './app/status.js'
 import { PortalDataProvider } from './components/PortalDataProvider.jsx'
 import usePortalData from './hooks/usePortalData.js'
@@ -158,6 +161,7 @@ function StaffPortal({ navigation }) {
   // A committed save stays successful even if its follow-up refresh fails.
   // Read recovery retains the page; do not invite duplicate writes.
   const reload = () => refreshData().catch(() => null)
+  const { refreshConfirmed } = usePortalActions()
   const { user, data: db, policy } = snapshot
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const clientCreationEnabled = adminAllows(user, 'clientCreation') && (!apiMode || (snapshot.capabilities?.clientCreation === true && typeof services.previewClientMatches === 'function'))
@@ -168,6 +172,7 @@ function StaffPortal({ navigation }) {
   const switchingAccount = useRef(false)
   const { clientService, trainerService, exerciseLibraryService, packageService, messageService, requestService, remunerationService } = services
   const { path, navigate, goBack, replacePath, canGoBack, pageState } = navigation
+  const creationReturn = useCreationDestination(navigation, services, snapshot.capabilities?.readCaching, refreshData)
   // The workspace stays mounted behind daily verification. Retire its
   // shortcuts on lock, and ignore a response from an old login or page.
   const sessionNotices = useRef(null)
@@ -240,13 +245,12 @@ function StaffPortal({ navigation }) {
   const creatingClient = route === 'clients' && detailId === 'new'
   const creatingTrainer = route === 'trainers' && detailId === 'new'
 
-  const selectedClient = useMemo(
-    () =>
-      route === 'clients' && detailId && !creatingClient
-        ? visibleClientsForUser(user, clients, sessions).find(item => item.id === detailId) ?? null
-        : null,
-    [clients, sessions, creatingClient, detailId, route, user],
-  )
+  const selectedClient = useMemo(() => {
+    if (route !== 'clients' || !detailId || creatingClient) return null
+    const client = clients.find(row => row.id === detailId)
+    if (!apiMode && isTemporaryCover(user, client, sessions)) return { ...client, temporaryCover: true }
+    return visibleClientsForUser(user, clients).find(row => row.id === detailId) ?? null
+  }, [apiMode, clients, sessions, creatingClient, detailId, route, user])
 
   const selectedTrainer = useMemo(
     () =>
@@ -297,17 +301,17 @@ function StaffPortal({ navigation }) {
         tone: decision === 'approved' ? 'success' : 'warning',
         message: decision === 'approved' ? 'Request approved.' : 'Request rejected.',
       })
-      try { await reload() } catch { notify({ tone: 'warning', message: 'Decision saved. Refresh to update the request list.' }) }
+      await refreshConfirmed()
       return result
     },
     onCancelRequest: async (id, reviewed) => {
       const result = await runAction(() => requestService.cancel({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messages.find(message => message.requestId === id))?.requestVersion } : {}) }), { message: 'Request cancelled.' })
-      try { await reload() } catch { notify({ tone: 'warning', message: 'Cancelled. Refresh to update the request list.' }) }
+      await refreshConfirmed()
       return result
     },
     onDismissRenewal: async (id, reviewed) => {
       const result = await runAction(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version } : {}) }), { message: 'Renewal follow-up removed.' })
-      try { await reload() } catch { notify({ tone: 'warning', message: 'Removed. Refresh to update the renewal list.' }) }
+      await refreshConfirmed()
       return result
     },
     onMarkRead: async (id, reviewed) => {
@@ -339,7 +343,7 @@ function StaffPortal({ navigation }) {
   const dashboard = <DashboardPage
       renewals={<MessageInbox {...messageInboxProps} readPage={snapshot.capabilities?.readCaching ? services.readInboxPage : undefined} revision={snapshot.serverAt} {...(snapshot.homeSummary ? { messages: snapshot.homeSummary.renewals, totalCount: snapshot.homeSummary.renewalCount } : {})} embedded category="renewals" onViewAll={() => navigate('messages/renewals')} />}
       state={calendarState} onState={setCalendarState} user={user}
-      sessions={visibleSessionsForUser(user, sessions)} clients={sessionClients} trainers={sessionTrainers}
+      sessions={visibleSessionsForUser(user, sessions, clients)} clients={sessionClients} trainers={sessionTrainers}
       selectedDay={calendarDay} onOpenDay={day => navigate(`dashboard/day/${day}`, { preserveView: true })} onCloseDay={() => goBack('dashboard')}
       today={today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
       onAddClient={openAddClient} onAddTrainer={openAddTrainer}
@@ -360,14 +364,8 @@ function StaffPortal({ navigation }) {
         onCancel={() => goBack('clients')}
         recovery={apiMode ? clientCreation : undefined}
         previewMatches={apiMode ? services.previewClientMatches : undefined}
-        onCreate={async draft => {
-          const created = await runAction(() => clientService.create({ draft }), { message: 'Client created.' })
-          return created
-        }}
-        onCreated={async id => {
-          navigate(`clients/${id}`, { replace: true, preserveNotification: true })
-          try { await refreshData() } catch { notify({ tone: 'warning', message: 'Client created. Navigate to Clients to load it.' }) }
-        }}
+        onCreate={async draft => creationReturn.prepare('clients', await runAction(() => clientService.create({ draft }), null))}
+        onCreated={(id, result) => creationReturn.reveal('clients', result ?? { id })}
       />
     )
   } else if (route === 'clients' && apiMode && snapshot.progressReportPending) {
@@ -384,7 +382,7 @@ function StaffPortal({ navigation }) {
     page = <ClientReactivationRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientReactivationPending} services={services} />
   } else if (route === 'clients' && apiMode && snapshot.clientDeactivationPending) {
     page = <ClientDeactivationRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientDeactivationPending} services={services} />
-  } else if (route === 'clients' && detailId && apiMode && snapshot.capabilities?.readCaching) {
+  } else if (route === 'clients' && detailId && apiMode && (snapshot.capabilities?.readCaching || (!selectedClient && user.role === 'trainer' && services.readDirectoryPage))) {
     page = <ApiClientProfileEntry subject={detailId} parts={parts} navigate={navigate} openSession={openSession} />
   } else if (route === 'clients' && selectedClient) {
     page = (
@@ -397,7 +395,6 @@ function StaffPortal({ navigation }) {
     page = (
       <ClientsPage
         readPage={snapshot.capabilities?.readCaching ? services.readDirectoryPage : undefined} revision={snapshot.serverAt}
-        sessions={sessions}
         user={user}
         clients={clients}
         trainers={trainers}
@@ -415,18 +412,8 @@ function StaffPortal({ navigation }) {
         policy={policy}
         trainers={trainers}
         onCancel={() => goBack('trainers')}
-        onCreate={async draft => {
-          const created = await runAction(() => trainerService.create({ draft }), { message: 'Trainer created.' })
-          if (!apiMode) await reload()
-          return created
-        }}
-        onCreated={async (id, result) => {
-          navigate(`trainers/${id}`, { replace: true, preserveNotification: true })
-          if (result.invitation === 'unknown') notify({ tone: 'warning', message: 'Account created. Invitation delivery could not be confirmed.' })
-          if (apiMode) {
-            try { await refreshData() } catch { notify({ tone: 'warning', message: 'Trainer created. Navigate to Trainers to load it.' }) }
-          }
-        }}
+        onCreate={async draft => creationReturn.prepare('trainers', await runAction(() => trainerService.create({ draft }), null))}
+        onCreated={(id, result) => creationReturn.reveal('trainers', result ?? { id })}
       />
     )
   } else if (route === 'trainers' && apiMode && snapshot.trainerDeactivationPending) {
@@ -493,13 +480,16 @@ function StaffPortal({ navigation }) {
         await reload()
       }}
     />
-  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending && activeEdit !== EXERCISE_EDIT_LABEL) {
+  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending && activeEdit !== EXERCISE_EDIT_LABEL &&
+      services.peekRecovery?.({ resource: 'exercises' })?.pending !== false) {
+    // A focus snapshot can predate a confirmed upload. Only show recovery while it is unresolved.
     page = <ExerciseLibraryRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.exerciseLibraryPending} services={services} onRecovered={saved => navigate(`exercises/${saved.id}`, { replace: true })} />
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
       onSave={async options => {
-        const saved = await runAction(() => exerciseLibraryService.save(options), saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved))
+        const saved = await runAction(() => exerciseLibraryService.save(options), options.id ? saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved) : null)
+        if (!options.id) return creationReturn.prepare('exercises', saved)
         await reload()
         return saved
       }}
@@ -507,22 +497,25 @@ function StaffPortal({ navigation }) {
   } else if (route === 'packages' && managesOperations(user)) {
     page = <PackagesPage readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} readOnly={packageReadOnly} policy={policy} key={detailId ?? 'list'} packages={packageDefinitions(db)} selectedId={detailId} onNavigate={navigate} onBack={() => goBack('packages')} onSaved={reload}
       onSave={async options => {
-        const saved = await runAction(() => packageService.save(options), { tone: options.draft.status === 'inactive' ? 'warning' : 'success',
-          message: options.draft.status === 'inactive' ? 'Package deactivated.' : options.id ? 'Package saved.' : 'Package created.' })
+        const saved = await runAction(() => packageService.save(options), options.id ? { tone: options.draft.status === 'inactive' ? 'warning' : 'success',
+          message: options.draft.status === 'inactive' ? 'Package deactivated.' : 'Package saved.' } : null)
+        if (!options.id) return creationReturn.prepare('packages', saved)
         return saved
       }} />
   } else if (route === 'packages') {
     page = <div className="page-head"><div><h1>Packages</h1><p>Package setup is available to the owner.</p></div></div>
   } else if (route === 'admins' && user.role === 'owner') {
-    page = <AdminManagementPage viewerRole={user.role} demo={snapshot.capabilities?.demoControls} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
+    page = <AdminManagementPage viewerRole={user.role}
+      emailAuth={user.role === 'owner' && snapshot.capabilities?.trainerEmailVerification && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined}
+      canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} demo={snapshot.capabilities?.demoControls} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
   } else if (route === 'change-password') {
     page = <ChangePasswordPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), null) }} />
   } else if (route === 'owner-profile' && user.role === 'owner') {
-    page = <OwnerProfilePage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} cachedProfile={snapshot.accountReads?.profile} cachedEmailChange={snapshot.accountReads?.emailChange} services={services} today={today} emailAuth={apiMode && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined} canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} />
+    page = <OwnerProfilePage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} cachedProfile={snapshot.accountReads?.profile} cachedEmailChange={snapshot.accountReads?.emailChange} services={services} today={today} emailAuth={apiMode && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined} canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={refreshConfirmed} />
   } else if (route === 'owner-profile') {
     page = <UnavailablePage message="This profile is available to the owner." />
   } else if (route === 'content' && managesOperations(user)) {
-    page = apiMode ? <ApiContentWorkspace readOnly={!adminAllows(user, 'content')} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage readOnly={!adminAllows(user, 'content')} entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), { message: 'Content saved.' }); await reload(); return result }} />
+    page = apiMode ? <ApiContentWorkspace readOnly={!adminAllows(user, 'content')} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage readOnly={!adminAllows(user, 'content')} entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), options.id ? { message: 'Content saved.' } : null); if (!options.id) return creationReturn.prepare('content', result); await reload(); return result }} />
   } else if (route === 'account' || (apiMode && !snapshot.capabilities?.sessionReads && route === 'dashboard')) {
     page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} adminContact={snapshot.adminContact} profile={route === 'account'}
       emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}
@@ -538,7 +531,7 @@ function StaffPortal({ navigation }) {
     const close = () => goBack(creatingClient ? 'clients' : 'trainers')
     const readPage = snapshot.capabilities?.readCaching ? services.readDirectoryPage : undefined
     const background = creationOrigin === 'dashboard' ? dashboard : creatingClient
-      ? <ClientsPage readPage={readPage} revision={snapshot.serverAt} sessions={sessions} user={user} clients={clients} trainers={trainers} onOpen={openClient} onAdd={openAddClient} />
+      ? <ClientsPage readPage={readPage} revision={snapshot.serverAt} user={user} clients={clients} trainers={trainers} onOpen={openClient} onAdd={openAddClient} />
       : <TrainersPage readPage={readPage} revision={snapshot.serverAt} trainers={trainers} user={user} onAdd={openAddTrainer} />
     page = <>
       <div inert>{background}</div>
@@ -550,7 +543,7 @@ function StaffPortal({ navigation }) {
   }
 
   return (
-    <PageState.Provider value={pageState}><AppShell
+    <CreationReturn value={creationReturn}><PageState.Provider value={pageState}><AppShell
       accountBusy={accountBusy}
       noConnection={noConnection}
       enabledRoutes={enabledRoutes}
@@ -573,15 +566,9 @@ function StaffPortal({ navigation }) {
       <ProfileSaveRecovery />
       <PortalResourceContent path={path} snapshot={snapshot}>{page}</PortalResourceContent>
       {creatingAdmin && adminCreation && <CreateAdminDialog today={today} creation={adminCreation} realAuthentication={snapshot.capabilities?.realAuthentication === true}
-        onClose={() => goBack('admins')} onCreate={async (body, key) => {
-          const created = await runAction(() => services.staffService.createAdmin({ body, requestKey: key }), account =>
-            ['sent', 'demo'].includes(account.invitation)
-              ? { message: 'Admin created.' }
-              : { tone: 'warning', message: 'Account created. Invitation delivery could not be confirmed.' })
-          await reload()
-          return created
-        }} />}
-    </AppShell></PageState.Provider>
+        onClose={() => goBack('admins')} onCreated={record => creationReturn.reveal('admins', record)}
+        onCreate={async (body, key) => creationReturn.prepare('admins', await runAction(() => services.staffService.createAdmin({ body, requestKey: key }), null))} />}
+    </AppShell></PageState.Provider></CreationReturn>
   )
 }
 

@@ -49,6 +49,18 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       return { found: false }
     }
   }
+  http.trackSessionIntent?.({
+    subject: generation => pending?.generation === generation && !pending.inFlight ? pending.body.sessionId : null,
+    async retire(id, generation) {
+      const attempt = pending
+      if (attempt?.generation !== generation || attempt.body.sessionId !== id) return
+      // An outgoing Trainer can still confirm their own successful handoff.
+      // Never resubmit after revocation, even if a receipt read is in flight.
+      pending = null
+      attempt.revoked = true
+      if (attempt.body.kind === 'trainer' && !attempt.inFlight) await readReceipt(attempt, generation).catch(() => {})
+    },
+  })
   const command = async (input, expectedGeneration) => {
     const sessionGeneration = await sessionFor(expectedGeneration)
     const body = structuredClone(input)
@@ -63,6 +75,8 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       if (retrying) {
         const receipt = await readReceipt(attempt, sessionGeneration)
         if (receipt.found) return receipt.result
+        if (attempt.body.sessionId && !attempt.revoked) await http.verifySessionAccess?.(attempt.body.sessionId, sessionGeneration)
+        if (attempt.revoked) throw new ApiError('not_found', 'This session is no longer available.', 404)
         // Hold the guard across the receipt read: concurrent retries must not
         // both reach POST, even though the server also enforces idempotency.
       }

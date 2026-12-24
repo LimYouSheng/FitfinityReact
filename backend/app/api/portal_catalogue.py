@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.api.dependencies import authorized_transaction
 from app.api.exercise_library import project, project_with_media
 from app.api.library_schemas import CATEGORIES, LibraryExercise
-from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, DirectoryPackage, SessionInfo
 from app.auth.errors import AuthError
 from app.models.media import MediaAsset
@@ -75,6 +75,7 @@ def catalogue(
     resource: Literal["packages", "exercises"],
     request: Request,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    locate: UUID | None = None,
     subject: UUID | None = None,
     query: Annotated[str, Query(max_length=100)] = "",
     status: Literal["", "active", "inactive"] = "",
@@ -82,7 +83,8 @@ def catalogue(
     selection: bool = False,
 ):
     if (
-        (selection and (resource != "packages" or subject or status != "active"))
+        (locate and (subject or selection))
+        or (selection and (resource != "packages" or subject or status != "active"))
         or (subject and (page != 1 or query or status or category))
         or (resource == "packages" and category)
     ):
@@ -105,6 +107,7 @@ def catalogue(
             status,
             category,
             selection,
+            locate=locate,
         )
 
 
@@ -121,6 +124,7 @@ def scoped_catalogue(
     selection=False,
     *,
     details=None,
+    locate=None,
 ):
     packages = resource == "packages"
     model = PackageTemplate if packages else Exercise
@@ -154,8 +158,10 @@ def scoped_catalogue(
                 MediaAsset.content_type.label("mediaType"),
             )
     order = model.id if selection else model.id.desc() if packages else Exercise.created_at.desc()
+    ordering = [order, model.id]
+    page = record_page(session, statement, model.id, ordering, locate, page)
     rows, total, current_page, page_count = page_rows(
-        session, statement.order_by(order, model.id), page, PAGE_SIZE
+        session, statement.order_by(*ordering), page, PAGE_SIZE
     )
     if subject and total != 1:
         raise AuthError("not_found", "This catalogue entry is unavailable.", 404)

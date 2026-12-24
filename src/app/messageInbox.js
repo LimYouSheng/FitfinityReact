@@ -1,8 +1,20 @@
+import { packageForRecord } from './purchaseLookup.js'
 import { adminMessageAllowed } from './adminProjection.js'
 
 /** Recipient selectors are additive: renewal notices reach operations and a trainer. */
-export function messageVisibleTo(user, message) {
+export function messageVisibleTo(user, message, db) {
   if (!user?.id || !message || (user.role === 'admin' && !adminMessageAllowed(message, user))) return false
+  // Recheck demo reads against current ownership, including direct mark-read
+  // calls. The connected app supplies its own server-checked receipt list.
+  if (db && user.role === 'trainer' && message.sessionId) {
+    const row = db.sessions.find(session => session.id === message.sessionId)
+    if (message.kind === 'session_plan' && row?.trainerId !== user.trainerId) return false
+    if (['session_transfer', 'session_update', 'session_time_update', 'saved_edit'].includes(message.kind)) {
+      if (!row) return false
+      const client = db.clients.find(item => item.id === row.clientId)
+      if (row.trainerId !== user.trainerId && packageForRecord(client, row)?.trainerId !== user.trainerId) return false
+    }
+  }
   return message.recipientUserId === user.id ||
     (Boolean(user.role) && message.recipientRole === user.role) ||
     (user.role === 'admin' && message.recipientRole === 'owner') ||
@@ -21,7 +33,7 @@ export function messageForUser(message, user) {
     result.title = 'Session rates updated'
     result.body = `${message.body}\nView your profile to check your new rates.`
   }
-  if (user?.role === 'trainer' && message.kind === 'session_transfer') {
+  if (user?.role === 'trainer' && message.kind === 'session_transfer' && (!message.trainerId || user.trainerId === message.trainerId)) {
     result.title = message.title.replace('Session reassigned', 'Session assigned')
     result.body = `${message.body.split('\n')[0]}\n${message.actorName} assigned this session to you.`
   }

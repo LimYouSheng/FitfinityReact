@@ -2,7 +2,7 @@ import { hasPackagePermission } from '../../app/permissions.js'
 import CreateLabel from '../../components/CreateLabel.jsx'
 import usePackageChoices from './usePackageChoices.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
-import SavingLabel from '../../components/SavingLabel.jsx'
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { businessClock } from '../../app/clock.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -106,10 +106,10 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
 
   // Navigation occurs on the render after the edit guard has been released,
   // not through a stale App callback captured before the asynchronous save.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!created || activeEdit || navigationCompleted.current) return
     navigationCompleted.current = true
-    onCreated(created.id)
+    onCreated(created.id, created)
   }, [activeEdit, created, onCreated])
 
   useEffect(() => {
@@ -226,7 +226,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
       if (personError) setActivePerson(Number(personError.split('.')[1]))
       return
     }
-    if (step.key === 'general' && draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).some(person => !person.email?.trim())) {
+    if (!pendingOnly && step.key === 'general' && draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).some(person => !person.email?.trim())) {
       const accepted = await confirmAction({ title: 'Continue without email?', message: 'Clients without an email will not receive a welcome email or package-credit updates until an email is provided. Past emails will not be sent.', confirmLabel: 'Continue' })
       if (!accepted || !isCurrent()) return
     }
@@ -235,9 +235,17 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
       const version = recovery?.version()
       submissionPending.current = true
       try {
-        if (!isCurrent() || !updateCreation({ saving: true, submitted: previewMatches ? structuredClone(input) : null }, version)) return
-        const result = await onCreate(input)
-        updateCreation({ created: result, submitted: null, saving: false }, version)
+        const people = draft.people.slice(0, draft.type === 'Couple' ? 2 : 1)
+        const missingEmail = people.some(person => !person.email?.trim())
+        await confirmAction({
+          title: `Create ${people.map(person => person.name.trim()).join(' & ')}?`,
+          message: missingEmail ? 'Create without a package and skip welcome and package-credit emails for anyone without an email address?' : 'Create this client without a package?',
+          confirmLabel: 'Create Client', busyLabel: 'Creating',
+        }, async () => {
+          if (!isCurrent() || !updateCreation({ saving: true, submitted: previewMatches ? structuredClone(input) : null }, version)) return
+          const result = await onCreate(input)
+          updateCreation({ created: result, submitted: null, saving: false }, version)
+        })
       } catch (error) {
         updateCreation({ saving: false, errors: { save: error.message }, ...((error.status >= 400 && error.status < 500) ? { submitted: null } : {}) }, version)
       } finally { submissionPending.current = false }
@@ -267,7 +275,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
       const displayName = (draft.type === 'Couple' ? draft.people : draft.people.slice(0, 1)).map(person => person.name.trim()).join(' & ')
       await confirmAction({ busyLabel: addingPackage ? 'Adding' : 'Creating',
         title: addingPackage ? `Add package for ${packageDraft.clientName}?` : `Create ${displayName}?`,
-        message: `${selectedTrainer.name} will be assigned. ${selectedPack.total} sessions will be created with ${selectedPack.validityDays}-day validity. ${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? 'Gym membership included.' : ''}`,
+        message: `Assign ${selectedTrainer.name} and create ${selectedPack.total} sessions with ${selectedPack.validityDays}-day validity${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? ' and gym membership' : ''}?`,
         confirmLabel: addingPackage ? 'Add Package' : 'Create Client',
       }, async () => {
         if (!isCurrent()) return
@@ -370,9 +378,9 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
             {!addingPackage && (packageAllowed ?? hasPackagePermission(user, trainers)) && step.key === 'general' && !returningToReview && <label className="include-package">
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
-            {!submitted && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
+            {(!submitted || saving) && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
             <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={loading || saveDisabled || saving || ((step.key === 'package' || reviewing) && choices.pending)} aria-busy={saving} aria-label={saving ? (addingPackage ? 'Saving' : 'Create Client') : submitted ? (addingPackage ? 'Check Package Addition' : 'Check Client Creation') : pendingOnly ? 'Create Client' : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`}>
-              {saving && addingPackage ? <SavingLabel /> : submitted && !saving ? (addingPackage ? "Check Package" : "Check Client") : pendingOnly || reviewing || saving ? (addingPackage ? 'Add Package' : <CreateLabel busy={saving} />) : returningToReview ? "Review & Confirm" : 'Continue'}
+              {saving && addingPackage ? <BusyLabel>Add Package</BusyLabel> : submitted && !saving ? (addingPackage ? "Check Package" : "Check Client") : pendingOnly || reviewing || saving ? (addingPackage ? <span className="create-label">Add Package</span> : <CreateLabel busy={saving} />) : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

@@ -1,3 +1,6 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
+import CreateLabel from '../../components/CreateLabel.jsx'
+import { useCreatedList, useCreationReturn } from '../../hooks/useCreationReturn.js'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import RecordLink from '../../components/RecordLink.jsx'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
@@ -6,7 +9,7 @@ import useResourcePage from '../../hooks/useResourcePage.js'
 import { catalogueQuery, catalogueKey } from '../../services/apiPortalCatalogue.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
@@ -16,7 +19,8 @@ import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { packageErrors } from '../../app/packages.js'
 
 export default function PackagesPage({ readOnly = false, packages, policy, readPage, revision, selectedId, onNavigate, onBack, onSave, onSaved }) {
-  const remote = useResourcePage({ resource: 'packages', ...(selectedId ? { subject: selectedId } : {}) }, `packages/${selectedId ?? ''}`, selectedId === 'new' ? undefined : readPage, revision, catalogueQuery, catalogueKey)
+  const arrival = useCreatedList('packages')
+  const remote = useResourcePage({ created: arrival, resource: 'packages', ...(selectedId ? { subject: selectedId } : {}) }, `packages/${selectedId ?? ''}`, selectedId === 'new' ? undefined : readPage, revision, catalogueQuery, catalogueKey)
   const records = remote ? remote.items : packages
   const current = records.find(item => item.id === selectedId)
   const confirm = useActionConfirmation()
@@ -26,21 +30,23 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
   const [reviewedVersion, setReviewedVersion] = useState(current?.version)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
+  const creationReturn = useCreationReturn()
   const [saved, setSaved] = useState(null)
   const [approvalSubmitted, setApprovalSubmitted] = useState(false)
   const pending = useRef(false)
-  const pagination = usePagination(remote ? records : [...records].reverse(), `packages/${selectedId ?? ''}`, undefined, remote)
+  const pagination = usePagination(remote ? records : [...records].reverse(), `packages/${selectedId ?? ''}`, undefined, remote, arrival)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setActiveEdit(editing ? 'Package setup' : null)
     return () => setActiveEdit(null)
   }, [editing, setActiveEdit])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (saved && !activeEdit) {
       setSaved(null)
+      if (selectedId === 'new') return creationReturn.reveal('packages', saved)
       void Promise.resolve(onNavigate(`packages/${saved.id}`, { replace: true, preserveNotification: true })).then(() => onSaved?.())
     }
-  }, [activeEdit, onNavigate, onSaved, saved])
+  }, [activeEdit, onNavigate, onSaved, saved, selectedId, creationReturn])
 
   const save = async (status = current?.status ?? 'active') => {
     if (pending.current) return
@@ -51,12 +57,12 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
     pending.current = true
-    setBusy(true)
     try {
       const action = current && status !== current.status ? (status === 'active' ? 'Reactivate Package' : 'Deactivate Package') : current ? 'Save Package' : 'Create Package'
       await confirm({ title: `${action}?`,
-        message: `${values.name.trim()} · ${values.total} sessions · ${values.validityDays} days. Existing client packages keep their purchased terms.`,
+        message: `${action} “${values.name.trim()}” with ${values.total} sessions over ${values.validityDays} days without changing existing purchases?`,
         confirmLabel: action }, async () => {
+        setBusy(true)
         const result = await onSave({ id: current?.id, expectedVersion, draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } })
         setEditing(false)
         setSaved(result)
@@ -82,7 +88,7 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
             <label className="package-required"><span>Session count <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package session count" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.total} aria-invalid={Boolean(errors.total)} aria-describedby={errors.total ? 'package-count-error' : undefined} onChange={event => setDraft(value => ({ ...value, total: event.target.value }))} />{errors.total && <small id="package-count-error">{errors.total}</small>}</label>
             <label className="package-required"><span>Validity (days) <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package validity in days" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.validityDays} aria-invalid={Boolean(errors.validityDays)} onChange={event => setDraft(value => ({ ...value, validityDays: event.target.value }))} />{errors.validityDays && <small>{errors.validityDays}</small>}</label>
           </fieldset>
-          <div className="inline-actions"><button data-action-size="creation" type="button" className="onboarding-button" disabled={busy} onClick={() => { if (current) { setEditing(false); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }) } else onBack() }}>Cancel</button><button data-action-size="creation" className="onboarding-button primary" type="submit" disabled={busy}>{current ? 'Save Package' : 'Create Package'}</button></div>
+          <div className="inline-actions"><button data-action-size="creation" type="button" className="onboarding-button" disabled={busy} onClick={() => { if (current) { setEditing(false); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }) } else onBack() }}>Cancel</button><button data-action-size="creation" className="onboarding-button primary" type="submit" disabled={busy} aria-busy={busy} aria-label={current ? 'Save Package' : 'Create Package'}>{current ? busy ? <BusyLabel>Save</BusyLabel> : 'Save' : <CreateLabel busy={busy} />}</button></div>
           {errors.form && <FailureFeedback error={errors.form} />}
         </form>
       </Panel> : current ? <Panel>
@@ -95,7 +101,7 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
       </Panel> : <RecordPanel icon="packages" title="Packages" count={pagination.total} unit="package" pending={remote?.pending}
         action={!readOnly && <LifecycleAction add label="Add Package" onClick={() => onNavigate('packages/new')} />}>
         {!remote?.pending && !remote?.error && !records.length && <p className="empty">No packages yet.</p>}
-        <div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><StatusBadge><LoadingIndicator label="Loading package status…" /></StatusBadge><RecordLink disabled aria-label="View package" /></div>}{pagination.items.map(item => <RecordRow className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
+        <div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><StatusBadge><LoadingIndicator label="Loading package status…" /></StatusBadge><RecordLink disabled aria-label="View package" /></div>}{pagination.items.map(item => <RecordRow recordId={item.id} className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
         <div><strong>{item.name}</strong><span>{item.total} sessions · {item.validityDays} days</span></div><StatusBadge tone={item.status === 'active' ? 'green' : 'amber'}>{item.status === 'active' ? 'Active' : 'Inactive'}</StatusBadge><RecordLink aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)} />
       </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></RecordPanel>}
   </div>

@@ -6,9 +6,11 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
+from sqlalchemy import select
 
 from app.api.schemas import Contract, DirectorySnapshot, SessionInfo
-from app.authorization import can_coach_client
+from app.authorization import active_cover, coaching_scope
+from app.models.people import Client
 from app.trainer_scope import trainer_scope
 
 
@@ -18,6 +20,7 @@ class DirectoryChoice(Contract):
 
 
 class DirectoryScope(Contract):
+    temporaryCover: bool = False
     coachingNotes: bool
     personalWrite: bool
     personalNameWrite: bool
@@ -35,7 +38,14 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         )
     record = value.clients[0]
     if coaching is None:
-        coaching = can_coach_client(session, principal, record.id)
+        coaching = (
+            session.scalar(
+                select(Client.id).where(
+                    Client.id == record.id, coaching_scope(principal) | active_cover(principal)
+                )
+            )
+            is not None
+        )
     granted = principal.role == "trainer" and any(
         t.id == principal.trainer_id and t.status == "active" and t.can_add_client
         for t in value.trainers
@@ -75,6 +85,15 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         ),
     ]
     return DirectoryScope(
+        temporaryCover=principal.role == "trainer"
+        and coaching
+        and not any(
+            p.trainer_id == principal.trainer_id
+            and p.status == "active"
+            and p.used < p.total_sessions
+            and p.start_date <= value.businessDate
+            for p in record.purchases
+        ),
         coachingNotes=coaching,
         personalWrite=personal,
         personalNameWrite=personal,

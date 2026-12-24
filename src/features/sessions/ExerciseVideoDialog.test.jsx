@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { useLayoutEffect } from 'react'
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExerciseVideoDialog from './ExerciseVideoDialog.jsx'
 import { prepareExerciseVideo, readVideoDuration } from './exerciseVideo.js'
@@ -10,7 +10,7 @@ vi.mock('./exerciseVideo.js', async original => ({
 }))
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-function setup() {
+function setupVideoEnvironment() {
   vi.stubGlobal('MediaRecorder', class {})
   vi.stubGlobal('HTMLCanvasElement', { prototype: { captureStream: vi.fn() } })
   vi.stubGlobal('URL', class extends URL {
@@ -21,6 +21,10 @@ function setup() {
   prepareExerciseVideo.mockReset().mockImplementation(async (_file, _lines, _progress, options) => ({
     blob: new Blob(['converted'], { type: 'video/webm' }), duration: 1, audioIncluded: options.includeAudio,
   }))
+}
+
+function setup() {
+  setupVideoEnvironment()
   const onSaved = vi.fn().mockResolvedValue(undefined)
   render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat' }} onLoad={vi.fn()} onSaved={onSaved} onCancel={vi.fn()} />)
   return onSaved
@@ -173,20 +177,21 @@ it.each(['cancel', 'failure'])('preserves the saved clip when removal ends in %s
 })
 
 it('retains a file selected as the dialog opens before passive effects flush', async () => {
-  setup()
-  cleanup()
+  setupVideoEnvironment()
   vi.stubGlobal('MediaRecorder', undefined)
   const saved = vi.fn().mockResolvedValue(undefined)
   const file = new File(['original'], 'immediate.webm', { type: 'video/webm' })
   function SelectOnOpen() {
     useLayoutEffect(() => {
-      fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
+      // Dispatch inside the mounting act, before passive effects can register.
+      const input = screen.getByLabelText('Attach video for Squat')
+      input.dispatchEvent(createEvent.change(input, { target: { files: [file] } }))
     }, [])
     return <ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat' }} onLoad={vi.fn()} onSaved={saved} onCancel={vi.fn()} />
   }
-  render(<SelectOnOpen />)
+  await act(async () => { render(<SelectOnOpen />) })
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save Video' })).toBeEnabled())
-  fireEvent.click(screen.getByRole('button', { name: 'Save Video' }))
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save Video' })) })
   await waitFor(() => expect(saved).toHaveBeenCalledWith(file, expect.objectContaining({ name: 'immediate.webm', processingStatus: 'deferred', audioIncluded: null })))
 })
 
@@ -296,7 +301,7 @@ it('retains prepared bytes when automatic save fails without falling back to the
 })
 
 it('does not automatically save a late prepared result after editing authority is removed', async () => {
-  setup(); cleanup()
+  setupVideoEnvironment()
   let finish
   prepareExerciseVideo.mockImplementation(() => new Promise(resolve => { finish = resolve }))
   const props = { open: true, sessionId: 'session', exercise: { id: 'exercise', name: 'Squat' }, onSaved: vi.fn(), onCancel: vi.fn() }

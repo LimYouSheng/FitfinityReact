@@ -11,7 +11,18 @@ async function open(page, staffApi, role = 'owner', cover = false, completed = f
   calendar.sessions[0].date = state.directory.businessDate
   if (role === 'admin') for (const t of state.directory.trainers) { delete t.peak_rate_cents; delete t.off_peak_rate_cents }
   if (role === 'trainer') state.directory.packages = []
-  if (cover) { state.directory.clients = []; calendar.clients[0].name = 'Covered Couple'; calendar.clients[0].kind = 'couple' }
+  if (cover) {
+    const value = structuredClone(state.directory)
+    const client = value.clients[0]
+    const other = directoryId(38)
+    client.trainer_id = client.purchases[0].trainer_id = client.purchases[0].purchased_trainer_id = calendar.purchases[0].trainerId = other
+    client.name = calendar.clients[0].name = 'Covered Couple'
+    client.kind = calendar.clients[0].kind = 'couple'
+    client.people[0].name = 'Covered First'
+    client.people.push({ ...client.people[0], id: directoryId(39), position: 2, name: 'Covered Second' })
+    state.directory.clients = []
+    if (!completed) state.coverProfile = value
+  }
   const detail = { ...sessionDetailData(), session: calendar.sessions[0], client: calendar.clients[0], trainer: calendar.trainers[0], purchase: calendar.purchases[0] }
   if (completed) {
     detail.session.status = 'completed'; detail.purchase.used = 1
@@ -64,15 +75,24 @@ test('API session list search and period survive detail Back and reload', async 
   await page.reload(); await expect(page.getByLabel('Filter sessions by period', { exact: true })).toHaveValue('all')
   await expect(page.locator('.session-list-row')).toHaveCount(2)
 })
-test('API active cover opens limited client names without exposing a full profile', async ({ page, staffApi }) => {
+test('API active cover opens the full read-only client profile without adding to the roster', async ({ page, staffApi }) => {
   await open(page, staffApi, 'trainer', true)
   await page.goto(`${staffApi.origin}/#/sessions/${directoryId(30)}`)
   const clientRow = page.getByRole('button', { name: 'View Client', exact: true })
   await expect(clientRow).toBeEnabled()
-  await clientRow.locator('.session-fact-label').click()
-  const dialog = page.getByRole('dialog', { name: 'Session Client' })
-  await expect(dialog).toContainText('Covered First'); await expect(dialog).toContainText('Covered Second')
-  await expect(dialog).not.toContainText('Health')
+  const fact = page.locator('.session-overview-item').filter({ has: clientRow })
+  await expect(fact.locator('.session-fact-label')).toHaveText('Client')
+  await fact.getByRole('button', { name: 'About session cover' }).click()
+  await expect(page.getByRole('tooltip')).toContainText('package Trainer')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  const label = await fact.locator('.session-fact-label').boundingBox()
+  await page.mouse.click(label.x + 8, label.y + label.height / 2)
+  await expect(page.getByRole('heading', { name: 'Covered Couple' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
+  await expect(page.getByText('client@fixture.test', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Session Client' })).toHaveCount(0)
   await page.goto(`${staffApi.origin}/#/clients`)
   await expect(page.locator('main')).not.toContainText('Covered Couple')
 })

@@ -22,7 +22,7 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
     people: (client.people ?? []).map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
   const active = ['active', 'pending'].includes(client.status)
-  const editable = active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
+  const editable = !client.temporaryCover && active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
   // A successful import stays committed even if reading its updated cards fails.
   // Superseded reads cannot update a different client or release a newer refresh.
   const readForms = useCallback(async (afterWrite = false) => {

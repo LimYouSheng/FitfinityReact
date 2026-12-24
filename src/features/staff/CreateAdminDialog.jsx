@@ -1,3 +1,4 @@
+import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import CreateLabel from '../../components/CreateLabel.jsx'
 import OnboardingReview from '../../components/OnboardingReview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -26,8 +27,16 @@ export function AdminCreationRecovery({ creation }) {
   return dirty || submitted || created ? <FailureFeedback error="Your Admin setup progress is retained in this tab. We’ll verify your account and resume when the connection returns." /> : null
 }
 
-export default function CreateAdminDialog({ today, realAuthentication, creation, onCreate, onClose }) {
+export default function CreateAdminDialog({ today, realAuthentication, creation, onCreate, onClose, onCreated }) {
+  const confirm = useActionConfirmation()
+  const { activeEdit } = useEditGuard()
+  const returned = useRef(false)
   const { draft, errors, saving, submitted, created } = useCreation(creation)
+  useLayoutEffect(() => {
+    if (!created || activeEdit || returned.current) return
+    returned.current = true
+    onCreated(created)
+  }, [created, activeEdit, onCreated])
   const form = useRef(null)
   const [review, setReview] = useState(false)
   const reviewing = review || Boolean(submitted)
@@ -44,6 +53,14 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
     const validation = adminErrors(draft, today)
     if (Object.keys(validation).length) { creation.update({ errors: validation }); return }
     if (!reviewing) { setReview(true); return }
+    if (submitted) return commit()
+    await confirm({
+      title: `Create ${draft.name.trim()}?`, confirmLabel: 'Create Admin', busyLabel: 'Creating',
+      message: realAuthentication ? `Create this Admin and request a login invitation for ${draft.email.trim()}?` : 'Create this demo Admin without sending an email?',
+    }, commit)
+  }
+  const commit = async () => {
+    if (creation.getSnapshot().saving || creation.getSnapshot().created) return
     const version = creation.version()
     if (!creation.update({ saving: true, errors: {} }, version)) return
     let dispatched = false
@@ -65,14 +82,10 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
     } finally { creation.update({ saving: false }, version) }
   }
   const close = () => { if (!creation.getSnapshot().saving) onClose() }
+  if (created) return null
   return <CreationDialog open title={`Add Admin${draft.name ? ' · ' + draft.name : ''}`} className="add-purchase new-person"
-    cancelDisabled={saving} cancelLabel={created ? 'Done' : null} onCancel={close}>
-    {created ? <div className="stack-gap" role="status">
-      <p><strong>{created.name}</strong> has been created as an Admin.</p>
-      <p>{created.invitation === 'sent' ? `An invitation email was requested for ${created.email}.`
-        : created.invitation === 'demo' ? 'This is a demo account. No email was sent.'
-        : 'Invitation unconfirmed. Contact support before resending.'}</p>
-    </div> : <form autoComplete="off" aria-label="Admin creation" ref={form} noValidate onSubmit={save}>
+    cancelDisabled={saving} onCancel={close}>
+    <form autoComplete="off" aria-label="Admin creation" ref={form} noValidate onSubmit={save}>
       <div className="create-card">
       <div className="section-head onboarding-step-head">
         <h2>{reviewing ? 'Review & Confirm' : 'General Information'}</h2>
@@ -97,6 +110,6 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
         </button>
       </div>
       </div>
-    </form>}
+    </form>
   </CreationDialog>
 }

@@ -31,7 +31,7 @@ test('package deactivation, deletion and Messages Undo persist after fresh login
   await page.goto('/#/messages')
   await page.getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
   await page.getByRole('button', { name: `Undo ${notice.title}`, exact: true }).click()
-  await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Undo Change', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(page.getByRole('dialog', { name: notice.title, exact: true }).getByText('Undone', { exact: true })).toBeVisible()
   const context = await freshContext(browser, page)
   try {

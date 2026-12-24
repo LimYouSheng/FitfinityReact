@@ -246,6 +246,8 @@ def notify_attendance(session, principal, booking, method, correction, used, tot
         recipients = set(owner_ids or ())
         if trainer_user:
             recipients.add(trainer_user)
+        if notice is attendance and package_trainer.status == "active" and package_trainer.user_id:
+            recipients.add(package_trainer.user_id)
         for user_id in recipients:
             session.add(copy_for(notice, user_id))
 

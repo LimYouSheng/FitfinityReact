@@ -1,14 +1,16 @@
+import useProfileReview from '../../hooks/useProfileReview.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import TrainerProfilePage from './TrainerProfilePage.jsx'
 import { scheduleNotification } from '../../app/actionNotifications.js'
 
-export default function TrainerProfileRoute({ trainer, onPermissionsSaved, ownerMode, navigate, openClient, loading = false, authorityPending = false }) {
+export default function TrainerProfileRoute({ revalidate, trainer, onPermissionsSaved, ownerMode, navigate, openClient, loading = false, authorityPending = false }) {
   const { snapshot, services } = usePortalData()
   const { runAction, reload } = usePortalActions()
   const { user, data: db, policy } = snapshot
   const { trainers, clients } = db
   const sessions = db.sessions ?? []
+  const reviewProfile = useProfileReview('trainers', trainer, revalidate)
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const { trainerService } = services
   return (
@@ -16,12 +18,12 @@ export default function TrainerProfileRoute({ trainer, onPermissionsSaved, owner
       key={trainer.id}
       demo={snapshot.capabilities?.demoControls}
       readAuthenticatorStatus={services.authenticatorStatus}
-      onResetAuthenticator={services.resetAuthenticator}
+      onResetAuthenticator={services.resetAuthenticator} onStaleProfile={revalidate ?? reload}
       loading={loading}
       authorityPending={authorityPending}
       readOnly={apiMode}
       deactivationWorkflow={apiMode && snapshot.capabilities?.trainerDeactivationWrites ? {
-        review: () => runAction(() => services.reviewTrainerDeactivation({ id: trainer.id, expectedVersion: trainer.version })),
+        review: () => runAction(() => reviewProfile(expectedVersion => services.reviewTrainerDeactivation({ id: trainer.id, expectedVersion }))),
         preview: input => runAction(() => services.previewTrainerDeactivation({ id: trainer.id, ...input })),
         save: input => runAction(() => trainerService.deactivate({ id: trainer.id, ...input }), { tone: 'warning', message: 'Account deactivated.' }),
         saved: async () => { const result = await reload(); if (result) navigate('trainers', { replace: true }); return result },
@@ -29,7 +31,7 @@ export default function TrainerProfileRoute({ trainer, onPermissionsSaved, owner
       availabilityReadOnly={apiMode && !snapshot.capabilities?.trainerAvailabilityWrites}
       onAvailabilitySaved={reload}
       reactivationReadOnly={apiMode && !(snapshot.capabilities?.trainerReactivationWrites && services.previewTrainerReactivation)}
-      onReviewReactivation={apiMode ? () => runAction(() => services.previewTrainerReactivation({ id: trainer.id, expectedVersion: trainer.version })) : undefined}
+      onReviewReactivation={apiMode ? () => runAction(() => reviewProfile(expectedVersion => services.previewTrainerReactivation({ id: trainer.id, expectedVersion }))) : undefined}
       generalReadOnly={apiMode && !snapshot.capabilities?.trainerPersonalWrites}
       onGeneralSaved={reload}
       ratesReadOnly={apiMode && !snapshot.capabilities?.trainerRateWrites}

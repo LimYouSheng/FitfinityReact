@@ -75,7 +75,8 @@ describe('saved edit messages', () => {
     await prepareSessionSignatures('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture });
     await sessionService.acknowledge('s1', { method: 'signature', signerName: 'Amanda Lim', signature: signatureFixture }, acknowledgementActor())
 
-    const messages = mockDb.read().messages.filter(message => message.sessionId === 's1' && ['saved_edit', 'session_completed', 'session_plan'].includes(message.kind))
+    const messages = mockDb.read().messages.filter(message => message.sessionId === 's1')
+    expect(messages.map(message => message.kind)).toEqual(['session_update', 'session_plan', 'session_completed'])
     expect(messages.map(message => message.title)).toEqual(expect.arrayContaining([
       'Session details saved: Amanda Lim',
       expect.stringMatching(/^Exercise plan (created|updated) · Amanda Lim$/),

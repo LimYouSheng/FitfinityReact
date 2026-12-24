@@ -12,7 +12,7 @@ from app.api.admin_management import AdminDetails, project
 from app.api.admin_requests import AdminRequestView, private_query
 from app.api.admin_requests import project as project_request
 from app.api.dependencies import authorized_transaction
-from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
+from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.auth.errors import AuthError
 from app.authorization import unavailable
@@ -40,6 +40,7 @@ class AdminPage(Contract):
 def read_admins(
     request: Request,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
+    locate: UUID | None = None,
     query: Annotated[str, Query(max_length=100)] = "",
     status: Literal["all", "active", "inactive"] = "all",
     gender: Annotated[str, Query(max_length=40)] = "",
@@ -51,10 +52,12 @@ def read_admins(
         principal,
         identity,
     ):
-        return scoped_read_admins(session, principal, identity, page, query, status, gender)
+        return scoped_read_admins(session, principal, identity, page, query, status, gender, locate)
 
 
-def scoped_read_admins(session, principal, identity, page=1, query="", status="all", gender=""):
+def scoped_read_admins(
+    session, principal, identity, page=1, query="", status="all", gender="", locate=None
+):
     principal.owner()
     statement = (
         select(StaffUser, AdminProfile)
@@ -71,8 +74,15 @@ def scoped_read_admins(session, principal, identity, page=1, query="", status="a
         statement = statement.where(StaffUser.status == status)
     if gender:
         statement = statement.where(AdminProfile.gender == gender)
+    ordering = [
+        StaffUser.status != "active",
+        func.lower(StaffUser.name),
+        StaffUser.name,
+        StaffUser.id,
+    ]
+    page = record_page(session, statement, StaffUser.id, ordering, locate, page)
     selected, total, current_page, page_count = page_rows(
-        session, statement.order_by(StaffUser.name, StaffUser.id), page, PAGE_SIZE
+        session, statement.order_by(*ordering), page, PAGE_SIZE
     )
     rows = [record[:2] for record in selected]
     if any(profile is None for _, profile in rows):

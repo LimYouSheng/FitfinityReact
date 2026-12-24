@@ -1,3 +1,4 @@
+import MessageChanges from './MessageChanges.jsx'
 import { messageCopy } from './messageCopy.js'
 import { onOverlayTraversal } from '../../app/historyTraversal.js'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
@@ -57,7 +58,7 @@ function MessageText({ message, copy, reviewing }) {
   const { sentence, details } = copy
   return <>
     {sentence && <p>{sentence}</p>}
-    {details && <p>{details}</p>}
+    <MessageChanges kind={message.kind} details={details} />
   </>
 }
 
@@ -185,11 +186,14 @@ export function MessageInbox({
     ? /^Request ([a-f0-9-]{36})\./i.exec(selected.body)?.[1] : null
   const relatedLinks = useMemo(
     () => {
+      // A roster retained from before a handoff cannot authorize navigation.
+      // Wait for the server's current links on a connected Trainer account.
+      if (readPage && user.role === 'trainer' && !Array.isArray(selectedDetail?.value?.relatedLinks)) return []
       const links = relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries })
       if (!selected?.request) return links
       return [...links].sort((left, right) => Number(left.type === 'session') - Number(right.type === 'session'))
     },
-    [clients, contentEntries, exercises, packages, selected, sessions, trainers, user],
+    [clients, contentEntries, exercises, packages, readPage, selected, selectedDetail, sessions, trainers, user],
   )
   const inTab=visible.filter(m=>embedded||readTab===null||Boolean(m.read)===readTab).sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id))||Date.parse(b.createdAt)-Date.parse(a.createdAt))
   const pagination = usePagination(inTab, resetKey, 'pagination', remote)

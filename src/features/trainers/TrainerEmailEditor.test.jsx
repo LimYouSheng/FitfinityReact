@@ -9,9 +9,9 @@ import { PORTAL_FAILURE_REPORTED } from '../../components/NotificationProvider.j
 afterEach(cleanup)
 const trainer = { id: 'trainer-id', version: 1, status: 'active', email: 'current@example.test' }
 const pending = { id: 'pending-id', email: 'new@example.test', state: 'pending', signedOut: false }
-function Wrapper({ trainer: current, auth, request, canCorrect = true }) {
+function Wrapper({ trainer: current, auth, request, canCorrect = true, saveDisabled, onStaleProfile }) {
   const [editing, setEditing] = useState(false)
-  return <ActionConfirmationProvider><ProfileEmailEditor canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
+  return <ActionConfirmationProvider><ProfileEmailEditor saveDisabled={saveDisabled} onStaleProfile={onStaleProfile} canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
 }
 
 async function openEmail() {
@@ -76,6 +76,10 @@ it('keeps status errors and their retry inside the pencil editor', async () => {
   expect(screen.getByText(trainer.email)).toBeVisible()
   expect(screen.getByRole('button', { name: 'Close' })).toBeEnabled()
   expect(screen.queryByText('Waiting for content…')).not.toBeInTheDocument()
+  auth.pendingTrainerEmailChange.mockResolvedValue(pending)
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await openEmail()
+  await screen.findByLabelText('Email verification code')
   expect(request).not.toHaveBeenCalled()
 })
 
@@ -154,4 +158,79 @@ it.each([false, true])('confirmed approval submission retires the email editor w
   expect(screen.queryByLabelText('Email verification code')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('New trainer login email')).not.toBeInTheDocument()
   expect(request).toHaveBeenCalledTimes(lost ? 2 : 1)
+})
+
+async function confirmAddress() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Send code' }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+}
+
+it('blocks double submission during a profile recheck and accepts one decision when access returns', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
+  let finish
+  const request = vi.fn(() => new Promise(resolve => { finish = resolve }))
+  const view = disabled => <Wrapper trainer={trainer} auth={auth} request={request} saveDisabled={disabled} />
+  const { rerender } = render(view(false))
+  await openEmail()
+  fireEvent.change(await screen.findByLabelText('New trainer login email'), { target: { value: pending.email } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  rerender(view(true))
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' })
+  expect(confirm).toBeDisabled()
+  fireEvent.click(confirm)
+  expect(request).not.toHaveBeenCalled()
+  rerender(view(false))
+  expect(confirm).toBeEnabled()
+  fireEvent.click(confirm)
+  fireEvent.click(confirm)
+  expect(request).toHaveBeenCalledExactlyOnceWith({ email: pending.email }, 1)
+  expect(confirm).toBeDisabled()
+  rerender(view(true))
+  finish(pending)
+  await screen.findByLabelText('Email verification code')
+  rerender(view(false))
+  expect(screen.getByText(pending.email)).toBeVisible()
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('recovers one superseded pending read without a second tap or a code send', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockRejectedValueOnce(Object.assign(new Error('Changed'), { code: 'READ_SUPERSEDED' })).mockResolvedValue(pending) }
+  const request = vi.fn()
+  render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
+  await screen.findByLabelText('Email verification code')
+  expect(auth.pendingTrainerEmailChange).toHaveBeenCalledTimes(2)
+  expect(auth.pendingTrainerEmailChange).toHaveBeenLastCalledWith({ id: trainer.id, fresh: true })
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('reads the other editor’s pending change after a race without sending another code', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(pending) }
+  const request = vi.fn().mockRejectedValue(Object.assign(new Error('Pending'), { status: 409, code: 'EMAIL_CHANGE_PENDING' }))
+  render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
+  fireEvent.change(await screen.findByLabelText('New trainer login email'), { target: { value: 'mine@example.test' } })
+  await confirmAddress()
+  expect(await screen.findByText(pending.email)).toBeVisible()
+  expect(screen.getByLabelText('Email verification code')).toBeVisible()
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('refreshes a rejected profile version and keeps the draft for a fresh decision', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
+  const request = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Review'), { status: 409, code: 'state_conflict' })).mockResolvedValue(pending)
+  const refresh = vi.fn()
+  const view = version => <Wrapper trainer={{ ...trainer, version }} auth={auth} request={request} onStaleProfile={refresh} />
+  const { rerender } = render(view(1))
+  await openEmail()
+  fireEvent.change(await screen.findByLabelText('New trainer login email'), { target: { value: pending.email } })
+  await confirmAddress()
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+  rerender(view(2))
+  expect(await screen.findByLabelText('New trainer login email')).toHaveValue(pending.email)
+  expect(request).toHaveBeenCalledTimes(1)
+  await confirmAddress()
+  const verification = await screen.findByRole('region', { name: 'Email verification' })
+  expect(within(verification).getByText(pending.email)).toBeVisible()
+  expect(request.mock.calls).toEqual([[{ email: pending.email }, 1], [{ email: pending.email }, 2]])
 })

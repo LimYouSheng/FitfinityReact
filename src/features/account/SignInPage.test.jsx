@@ -174,8 +174,8 @@ it('mounts the real account boundary, signs out after password change and never 
   await screen.findByLabelText('Current password')
   fill('Current password', 'old-password'); fill('New password', 'replacement-passphrase'); fill('Confirm new password', 'replacement-passphrase')
   fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))
-  await screen.findByRole('dialog')
-  fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
+  const dialog = await screen.findByRole('dialog', { name: 'Change password?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Change Password' }))
   await screen.findByRole('heading', { name: 'Sign in' })
   expect(screen.queryByText('owner@example.test')).not.toBeInTheDocument()
 })
@@ -201,8 +201,8 @@ it.each(['sign-out', 'change-password'])('preserves a replacement login and its 
     fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
     fill('Current password', 'old-password'); fill('New password', 'old-replacement-passphrase'); fill('Confirm new password', 'old-replacement-passphrase')
     fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))
-    await screen.findByRole('dialog')
-    fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
+    const dialog = await screen.findByRole('dialog', { name: 'Change password?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Change Password' }))
   }
   await entered
   const reads = directoryReads

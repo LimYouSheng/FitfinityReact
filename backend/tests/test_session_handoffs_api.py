@@ -83,6 +83,18 @@ def test_original_receipt_survives_later_session_edits_and_is_actor_private(
     own = mark(api, identity, review(api, identity), key)
     assert own.status_code == 200 and own.json()["whatsappOpenCount"] == 2
 
+    from tests.test_directory_api import covered_session
+
+    _, cover, permanent = covered_session(domain_db, graph)
+    viewed, cover_key = review(api, cover), uuid4()
+    recorded = mark(api, cover, viewed, cover_key)
+    assert recorded.status_code == 200, recorded.text
+    assert api.get(f"/api/session-handoffs/{cover_key}").json() == recorded.json()
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, cover).trainer_id = permanent
+    assert api.get(f"/api/session-handoffs/{cover_key}").status_code == 404
+    assert mark(api, cover, viewed, cover_key).status_code == 404
+
 
 @pytest.mark.parametrize(
     "patch", [{"delivered": True}, {"actorId": "forged"}, {"expected": "invalid"}]

@@ -14,13 +14,25 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
   const settledAttempt = useRef(null)
   const ready = !portal?.snapshot?.dailyMfa || portal.snapshot.dailyMfa.state === 'ready'
   const knownOffline = Boolean(portal?.noConnection)
+  // Keep the located page in this mounted list until a filter or page changes.
+  // Back navigation restores the numeric page without replaying a creation.
+  const [arrival, setArrival] = useState(null)
+  const created = filters.created
+  const initial = created?.page ? { id: created.id, page: created.page, resetKey } : null
+  const location = initial ?? (arrival?.resetKey === resetKey ? arrival : null)
   const [saved, setSaved] = usePageState(stateKey, () => ({ resetKey, page: 1 }))
-  const page = saved.resetKey === resetKey ? saved.page : 1
-  const setPage = useCallback(next => setSaved({ resetKey, page: typeof next === 'function' ? next(page) : next }), [page, resetKey, setSaved])
-  const key = JSON.stringify(queryFor({ ...filters, page }))
+  useEffect(() => {
+    if (created?.page && arrival?.id !== created.id) {
+      setArrival({ id: created.id, page: created.page, resetKey })
+      setSaved({ resetKey, page: created.page })
+    } else if (arrival && arrival.resetKey !== resetKey) setArrival(null)
+  }, [created, arrival, resetKey, setSaved])
+  const page = location?.page ?? (saved.resetKey === resetKey ? saved.page : 1)
+  const setPage = useCallback(next => { setArrival(null); setSaved({ resetKey, page: typeof next === 'function' ? next(page) : next }) }, [page, resetKey, setSaved])
+  const key = JSON.stringify(queryFor({ ...filters, page: location ? 1 : page, ...(location && { locate: location.id }) }))
   useReadRetention(readPage ? [keyFor(JSON.parse(key))] : [])
   const retained = ready && readPage ? portal?.services?.peekRead?.({ key: keyFor(JSON.parse(key)) }) : null
-  const cached = retained ? { key, scope, revision, value: { ...retained.value, validatedAt: retained.validatedAt }, attemptedAt: retained.validatedAt } : null
+  const cached = retained && !retained.value?.scope?.temporaryCover ? { key, scope, revision, value: { ...retained.value, validatedAt: retained.validatedAt }, attemptedAt: retained.validatedAt } : null
   const [state, setState] = useState(() => cached ?? (ready && initialValue ? { key, scope, revision, value: initialValue, attemptedAt: Date.now() } : null))
   const [retry, setRetry] = useState(0)
   const deferredInvalidation = useRef(null)
@@ -39,10 +51,10 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
       else if (active && event?.invalidated) {
         // A write refresh cannot tear down its own unresolved review. Authority
         // withholding and explicit revalidation still take effect immediately.
-        if (deferInvalidation && !event.withhold) deferredInvalidation.current = { key, scope }
+        if (deferInvalidation && !event.withhold && !event.recheckAuthority) deferredInvalidation.current = { key, scope }
         else { deferredInvalidation.current = null; if (event.withhold) setState(null); setRetry(value => value + 1) }
       }
-      else if (active && event?.retained && ready) {
+      else if (active && event?.retained && ready && !event.retained.value?.scope?.temporaryCover) {
         const family = readFamily(keyFor(JSON.parse(key)))
         const fresh = Date.now() - event.retained.validatedAt < (portalResourcePolicy[family]?.freshFor ?? 0)
         if (!fresh && (portal?.snapshot?.user?.role !== 'owner' || family === 'details')) return
@@ -94,5 +106,23 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     return () => clearInterval(timer)
   }, [readPage, liveInterval, current, ready, connected])
   if (!readPage) return null
-  return { ...current?.value, items: current?.value?.items ?? [], pending: !current?.value, authorityPending: Boolean(retainMounted && current?.value && current.revision !== revision), error: current?.error, requestedPage: page, setPage, retry: () => { manualAttempt.current = true; setRetry(value => value + 1) } }
+  const revalidatePage = async () => {
+    const query = JSON.parse(key)
+    let value
+    try { value = await readPage({ ...query, revalidate: true }) }
+    catch (error) {
+      if (error.resourceDenied || [401, 403, 404].includes(error.status)) {
+        setState(previous => previous?.key === key && previous.scope === scope ? { key, scope, revision, error } : previous)
+      }
+      throw error
+    }
+    const record = value.items[0]
+    setState(previous => previous?.key === key && previous.scope === scope &&
+      !(previous.value?.items?.[0]?.version > record?.version)
+      ? { key, scope, revision, value, attemptedAt: Date.now() } : previous)
+    if (value.scope?.authority !== current?.value?.scope?.authority) return null
+    return value
+  }
+  const revalidateProfile = async () => (await revalidatePage())?.items[0] ?? null
+  return { ...current?.value, revalidatePage, revalidateProfile, items: current?.value?.items ?? [], pending: !current?.value, authorityPending: Boolean(retainMounted && current?.value && current.revision !== revision), error: current?.error, requestedPage: page, setPage, retry: () => { manualAttempt.current = true; setRetry(value => value + 1) } }
 }
