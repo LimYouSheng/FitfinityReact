@@ -26,6 +26,8 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   const creationReturn = useCreationReturn()
   const beginPurchase = useReviewLifetime(false, selectedClient.id)
   const covering = selectedClient.temporaryCover === true
+  // Account-wide grants do not enable client commands on a temporary profile.
+  const apiWrites = apiMode && !covering
   const { activeEdit } = useEditGuard()
   const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit), revalidate)
   const previewRenewal = useCallback(draft => services.previewClientRenewalMatches({ id: selectedClient.id, draft }), [services, selectedClient.id])
@@ -33,42 +35,42 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   return (<>
     {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
     <ClientProfilePage
-      key={selectedClient.id}
+      key={JSON.stringify([selectedClient.id, covering])}
       loading={loading}
       authorityPending={authorityPending}
       readOnly={apiMode || covering}
-      weeklyScheduleWorkflow={!covering && apiMode && snapshot.capabilities?.clientWeeklyScheduleWrites ? {
+      weeklyScheduleWorkflow={apiWrites && snapshot.capabilities?.clientWeeklyScheduleWrites ? {
         review: () => runAction(() => reviewProfile(expectedVersion => services.reviewClientWeeklySchedule({ id: selectedClient.id, expectedVersion }))),
         preview: input => runAction(() => services.previewClientWeeklySchedule({ id: selectedClient.id, ...input })),
         save: input => runAction(() => clientService.saveFixedWeeklySchedule({ id: selectedClient.id, ...input }), result => scheduleNotification('Fixed weekly schedule', result)),
         saved: refreshConfirmed,
       } : undefined}
-      assignmentWorkflow={apiMode && snapshot.capabilities?.clientAssignmentWrites ? packageId => ({
+      assignmentWorkflow={apiWrites && snapshot.capabilities?.clientAssignmentWrites ? packageId => ({
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewClientAssignment({ id: selectedClient.id, expectedVersion, packageId }))),
         save: draft => runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package trainer reassigned.' }),
         saved: refreshConfirmed,
       }) : undefined}
-      packageActionWorkflow={apiMode && snapshot.capabilities?.packageActionWrites ? (packageId, operation) => ({
+      packageActionWorkflow={apiWrites && snapshot.capabilities?.packageActionWrites ? (packageId, operation) => ({
         review: () => services.reviewPackageAction({ id: selectedClient.id, packageId, operation }),
         save: input => clientService[operation === 'deactivate' ? 'deactivatePackage' : 'deletePackageSessions']({ id: selectedClient.id, options: { packageId, ...input } }),
         reconcile: () => services.reconcilePackageAction({}),
         saved: reload,
       }) : undefined}
-      packageReactivationWorkflow={apiMode && snapshot.capabilities?.packageReactivationWrites ? packageId => ({
+      packageReactivationWorkflow={apiWrites && snapshot.capabilities?.packageReactivationWrites ? packageId => ({
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewPackageReactivation({ id: selectedClient.id, packageId, expectedVersion }))),
         preview: input => runAction(() => services.previewPackageReactivationDates({ ...input, packageId })),
         save: input => runAction(() => clientService.reactivatePackage({ id: selectedClient.id, options: { packageId, reviewed: input.reviewed, dates: input.dates } }), { message: 'Package reactivated.' }),
         saved: reload,
       }) : undefined}
       renewalReadOnly={covering || (apiMode && !snapshot.capabilities?.clientRenewalWrites)}
-      renewalWorkflow={apiMode && snapshot.capabilities?.clientRenewalWrites ? { review: reviewRenewal, preview: previewRenewal } : undefined}
-      reactivationWorkflow={apiMode && snapshot.capabilities?.clientReactivationWrites ? {
+      renewalWorkflow={apiWrites && snapshot.capabilities?.clientRenewalWrites ? { review: reviewRenewal, preview: previewRenewal } : undefined}
+      reactivationWorkflow={apiWrites && snapshot.capabilities?.clientReactivationWrites ? {
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewClientReactivation({ id: selectedClient.id, expectedVersion }))),
         preview: input => runAction(() => services.previewClientReactivationDates(input)),
         save: input => runAction(() => clientService.reactivate(input), { message: 'Client reactivated.' }),
         saved: async () => { navigate('clients', { replace: true }); await reload() },
       } : undefined}
-      onReviewDeactivation={apiMode && snapshot.capabilities?.clientDeactivationWrites && services.previewClientDeactivation ? () => runAction(() => reviewProfile(expectedVersion => services.previewClientDeactivation({ id: selectedClient.id, expectedVersion }))) : undefined}
+      onReviewDeactivation={apiWrites && snapshot.capabilities?.clientDeactivationWrites && services.previewClientDeactivation ? () => runAction(() => reviewProfile(expectedVersion => services.previewClientDeactivation({ id: selectedClient.id, expectedVersion }))) : undefined}
       notesReadOnly={covering || (apiMode && !snapshot.capabilities?.clientNoteWrites)}
       onNotesSaved={reload}
       personalReadOnly={covering || (apiMode && !snapshot.capabilities?.clientPersonalWrites)}

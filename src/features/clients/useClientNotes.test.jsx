@@ -133,7 +133,7 @@ it('preserves the reviewed client during edits and reads the latest version afte
 })
 
 it.each([
-  { trainerId: 'another' }, { status: 'inactive' }, { people: [{ id: 'another' }] }, { id: 'another' },
+  { trainerId: 'another' }, { temporaryCover: true }, { status: 'inactive' }, { people: [{ id: 'another' }] }, { id: 'another' },
 ])('immediately retires an active editor when its authority changes: %j', async patch => {
   const client = { id: 'one', trainerId: 'trainer', status: 'active', people: [{ id: 'person' }] }
   const service = { getById: vi.fn().mockResolvedValueOnce(client).mockReturnValue(new Promise(() => {})) }

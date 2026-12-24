@@ -25,7 +25,7 @@ export default function useClientNotes(client, enabled, clientService, generatio
   }, [readKey, observeRead])
   const source = JSON.stringify(client)
   const clientId = client.id
-  const scope = JSON.stringify([clientId, generation, client.trainerId, client.status, client.people?.map(person => person.id)])
+  const scope = JSON.stringify([clientId, generation, client.trainerId, client.status, client.temporaryCover === true, client.people?.map(person => person.id)])
   const holding = editing && result?.scope === scope && Boolean(result.value) && !result.error
   useEffect(() => {
     if (!enabled || holding) return

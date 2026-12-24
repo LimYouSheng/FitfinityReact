@@ -1,4 +1,5 @@
-import { clientPackages, packageForRecord } from './purchaseLookup.js'
+import { packageForRecord } from './purchaseLookup.js'
+import { canReadClientCoachingNotes } from './permissions.js'
 
 export function isCoveredSession(client, session) {
   const main = packageForRecord(client, session)?.trainerId
@@ -15,12 +16,13 @@ export function canCoachBooking(user, client, session) {
 export function isTemporaryCover(user, client, sessions = []) {
   if (user?.role !== 'trainer' || !user.trainerId || !client || client.status === 'inactive') return false
   if (client.temporaryCover === true) return true
-  if (clientPackages(client).some(p => p.trainerId === user.trainerId && p.status !== 'inactive' && p.used < p.total)) return false
-  return sessions.some(row => {
+  const covering = sessions.some(row => {
     if (row.clientId !== client.id || row.trainerId !== user.trainerId || !['scheduled', 'not_planned', 'planned'].includes(row.status)) return false
     const purchase = packageForRecord(client, row)
     return purchase && purchase.status !== 'inactive' && purchase.trainerId !== user.trainerId
   })
+  // A future purchase gives no coaching access until its first day.
+  return covering && !canReadClientCoachingNotes(user, client)
 }
 
 export function canSeeBooking(user, session, clients = []) {

@@ -38,6 +38,23 @@ it.each(writes.flatMap(([operation, input]) => ['account disabled', 'session rea
   const before = mockDb.read(); wait.release()
   await expect(pending).rejects.toThrow(/active|unavailable/); unchanged(before)
 })
+it('denies client and package writes by a replacement Trainer with management grants', async () => {
+  mockDb.mutate(db => {
+    const client = db.clients.find(c => c.id === 'c1')
+    client.trainerId = client.package.trainerId = 't3'
+    Object.assign(db.trainers.find(t => t.id === 't1').approvalNeeded, { managePackages: true, healthFormExchange: true, addClient: true })
+  })
+  const before = mockDb.read()
+  expect(before.sessions.find(row => row.id === 's1')).toMatchObject({ clientId: 'c1', trainerId: 't1' })
+  const id = 'c1', packageId = before.clients.find(row => row.id === id).package.id
+  await expect(api.clientService.deactivate({ id })).rejects.toThrow(/owner or Admin/i)
+  for (const operation of ['deactivatePackage', 'deletePackageSessions', 'reactivatePackage']) {
+    await expect(api.clientService[operation]({ id, options: { packageId, deleteUpcomingSessions: true } })).rejects.toThrow(/Manage Client Packages/i)
+  }
+  await expect(api.clientService.update({ id, patch: { remarks: 'Not permitted' } })).rejects.toThrow(/unavailable/)
+  unchanged(before)
+})
+
 it('rechecks client assignment before committing coaching notes', async () => {
   const wait = deferred(), entered = deferred()
   database.delay.mockImplementationOnce(() => { entered.release(); return wait.promise })

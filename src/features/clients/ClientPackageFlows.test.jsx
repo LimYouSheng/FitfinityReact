@@ -14,6 +14,7 @@ import { PortalData } from '../../hooks/usePortalData.js'
 import { PageState } from '../../hooks/usePageState.js'
 import RenewPackageDialog from './RenewPackageDialog.jsx'
 import ClientProfilePage from './ClientProfilePage.jsx'
+import ClientProfileRoute from './ClientProfileRoute.jsx'
 import ClientProfileTabs from './ClientProfileTabs.jsx'
 import TrainerProfilePage from '../trainers/TrainerProfilePage.jsx'
 import { GENDERS } from '../../app/contact.js'
@@ -732,6 +733,47 @@ it('returns an expired package date to its field when the business date advances
   expect(screen.getByLabelText('Available from')).toHaveAttribute('min', '2026-12-01')
   expect(props.previewMatches).not.toHaveBeenCalled()
   expect(props.onCreate).not.toHaveBeenCalled()
+})
+
+it.each([true, false])('keeps the temporary cover profile view-only even with all Trainer grants (API %s)', async apiBackedWorkflows => {
+  const trainer = { ...seed.trainers[1], approvalNeeded: { managePackages: true, addClient: true, healthFormExchange: true, fixedWeeklySchedule: false } }
+  const user = { id: trainer.userId, role: 'trainer', trainerId: trainer.id, healthFormExchange: true, canManageSchedules: true }
+  const people = [{ id: 'person', version: 1, name: 'Test Client', birthday: '1990-01-01', assessments: {
+    balance: { status: 'draft', revisionId: 'saved', answers: { eyes_open_1: 12 }, date: '2026-09-09' },
+  } }]
+  const client = { ...seed.clients[0], people: people.map(person => ({ ...person, assessments: {} })), temporaryCover: true, notesAvailable: true, remarks: 'Read only', version: 1 }
+  const data = { ...seed, clients: [client], trainers: [seed.trainers[0], trainer] }
+  const capabilities = { apiBackedWorkflows, clientPersonalWrites: true, clientNoteWrites: true, clientWeeklyScheduleWrites: true,
+    clientAssignmentWrites: true, packageActionWrites: true, packageReactivationWrites: true, clientRenewalWrites: true,
+    clientReactivationWrites: true, clientDeactivationWrites: true, clientAssessmentWorkflows: true, sessionOutcomeWrites: true,
+    progressReportWrites: true, sessionReads: true }
+  const snapshot = { user, policy: seed.settings, sessionGeneration: 1, data, capabilities }
+  const services = { clientService: {}, exportAssessmentPdfs: vi.fn(), previewClientDeactivation: vi.fn(), readClientNotes: vi.fn().mockResolvedValue(client),
+    readClientProgress: vi.fn().mockResolvedValue({ exercises: [], completedByPackage: { [client.package.id]: 3 } }),
+    readClientAssessments: vi.fn().mockResolvedValue({ businessDate: '2026-09-09', people, pending: null }) }
+  render(<PortalData value={{ snapshot, services, today: '2026-09-09', refresh: vi.fn() }}>
+    <ClientProfileRoute selectedClient={client} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} />
+  </PortalData>, { wrapper: Wrapper })
+  const viewOnly = () => expect(screen.queryAllByRole('button', { name: /^(edit|save|add package|deactivate|reactivate|delete|reassign|share|import|export|complete |resume draft|send report)/i, hidden: true })).toHaveLength(0)
+  const tab = name => fireEvent.click(screen.getByRole('button', { name, exact: true }))
+  expect(await screen.findByText('Read only')).toBeVisible()
+  viewOnly()
+  tab('Package')
+  expect(screen.getByRole('progressbar', { name: 'Sessions completed' })).toBeVisible()
+  viewOnly()
+  tab('Health & Assessments')
+  const balance = await screen.findByRole('button', { name: 'Static Balance — Draft' })
+  expect(screen.getAllByRole('button', { name: /— Not filled$/ })[0]).toBeDisabled()
+  viewOnly()
+  fireEvent.click(balance)
+  const form = screen.getByRole('dialog', { name: 'Static Balance' })
+  expect(form.querySelector('input[type=file]')).toBeNull()
+  viewOnly()
+  fireEvent.click(within(form).getByRole('button', { name: 'Close dialog', exact: true }))
+  tab('Progress')
+  await waitFor(() => expect(document.querySelector('.package-purchase-toggle')).toBeEnabled())
+  viewOnly()
+  expect(services.previewClientDeactivation).not.toHaveBeenCalled()
 })
 
 it('keeps the remarks editor and entered draft when pending assessment controls mount', async () => {

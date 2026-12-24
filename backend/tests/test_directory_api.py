@@ -11,7 +11,12 @@ from app.auth.errors import AuthError
 from app.authorization import Principal, session_record
 from app.models.api import AssessmentAccess, ClientNoteAccess
 from app.models.people import Client, ClientPerson, Trainer
-from app.models.training import CreditDebit, PackageTemplateRevision, TrainingSession
+from app.models.training import (
+    CreditDebit,
+    PackagePurchase,
+    PackageTemplateRevision,
+    TrainingSession,
+)
 from app.persistence import acknowledge, add_client, add_purchase
 from tests.domain_fixtures import person, purchase_parts
 from tests.test_admin_api import create_admin, login_admin
@@ -361,8 +366,33 @@ def test_directory_pages_are_bounded_and_detail_does_not_depend_on_page_membersh
 def test_temporary_cover_has_read_only_profile_until_onward_transfer(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
+    from tests import test_client_deactivation_api as lifecycle
+    from tests import test_package_actions as packages
+
     covered_client, booking, original = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_manage_packages = True
+        trainer.can_add_client = True
+        trainer.can_exchange_health_forms = True
+        purchase = session.get(TrainingSession, booking).purchase_id
+    # Legitimate Owner previews cannot be replayed by the covering Trainer.
+    target = {**graph, "client_id": covered_client}
+    deactivate = lifecycle.command(lifecycle.review(api, target))
+    package = packages.review(api, target, purchase)
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    base = f"/api/clients/{covered_client}"
+    assert api.get(f"{base}/deactivation").status_code == 403
+    assert lifecycle.save(api, target, deactivate).status_code == 403
+    action = f"{base}/purchases/{purchase}/action-review"
+    for operation in ("deactivate", "delete_sessions"):
+        assert api.get(action, params={"operation": operation}).status_code == 404
+    for delete in (False, True):
+        assert packages.save(api, target, package, delete=delete).status_code == 404
+    with domain_db.transaction() as session:
+        assert session.get(Client, covered_client).status == "active"
+        assert session.get(PackagePurchase, purchase).status == "active"
+        assert session.get(TrainingSession, booking).purchase_id == purchase
     response = api.get("/api/portal/directory", params={"resource": "clients"})
     assert response.status_code == 200, response.text
     assert str(covered_client) not in [row["id"] for row in response.json()["value"]["clients"]]

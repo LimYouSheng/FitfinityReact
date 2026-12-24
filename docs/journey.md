@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 24 December 2026, 14:36 SGT*
+*Last updated · 24 December 2026, 16:07 SGT*
+
+## Read-only temporary Trainer profiles
+
+*24 December 2026*
+
+A future purchase could suppress the demo’s cover indicator before the replacement Trainer had independent coaching access. [Cover detection](../src/app/sessionCover.js) now uses the same started-purchase rule as coaching notes. Changing cover status retires the previous editor. The profile excludes management workflows while cover is temporary. The [Trainer walkthrough](uat/trainer.md) checks view access with every Trainer grant enabled.
+
+The [PostgreSQL test](../backend/tests/test_directory_api.py) verifies that even a valid Owner review cannot authorise a covering Trainer to deactivate the client, deactivate the package or delete upcoming sessions. The video test now dispatches the file selection during the original mount and waits for React to finish before assertions.
+
+All 2,196 frontend tests across 205 files passed. Of the 89 focused database checks, 88 passed while the frontend suite was running. One concurrent package command exceeded the one-second PostgreSQL lock limit. All 23 package checks then passed in isolation with the original deadline and assertions.
 
 ## Email recovery and assignment checks
 
