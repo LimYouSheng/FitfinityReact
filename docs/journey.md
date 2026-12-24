@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 24 December 2026, 13:14 SGT*
+*Last updated · 24 December 2026, 13:51 SGT*
+
+## Owner-managed Admin email verification
+
+*24 December 2026*
+
+The [connected browser checks](../tests-api/managed-admin-email.spec.js) now follow the Owner’s pencil through confirmation, sending a code and verification by either the Owner or the affected Admin. The pending address appears in the form before the server accepts the code. The Owner check waits for the form to close and the pencil to return before inspecting the saved profile. Both cases read the original address during verification, check the new address after it finishes and confirm that the Owner remains signed in.
+
+Both paths passed locally in desktop Chromium against the isolated API and PostgreSQL with a test identity provider. Discovering both paths on three browser profiles raises the API inventory from 498 to 504. WebKit and live provider checks remain outstanding.
 
 ## Creation and cover recheck
 
