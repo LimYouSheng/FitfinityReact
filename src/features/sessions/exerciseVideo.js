@@ -36,7 +36,7 @@ export function readVideoDuration(file, { signal } = {}) {
     const url = URL.createObjectURL(file)
     const video = document.createElement('video')
     let finished = false
-    const timer = window.setTimeout(() => finish(new Error('Video details could not be read in time. Use Prepare Video with the retained recording.')), 10_000)
+    const timer = window.setTimeout(() => finish(new Error('Video details could not be read in time.')), 10_000)
     const finish = value => {
       if (finished) return
       finished = true

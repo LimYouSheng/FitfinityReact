@@ -7,12 +7,6 @@ import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
 // Keep confirmation controls compact without losing their full accessible action names.
 const compactLabels = {
   'Request Verification': 'Send Request',
-  'Check Original Import': 'Check Import',
-  'Check Original Request': 'Check Request',
-  'Check original acknowledgement': 'Check Sign-off',
-  'Check original change': 'Check Change',
-  'Check original copy': 'Check Copy',
-  'Check Account Setup': 'Check Setup',
 }
 
 // Creation drafts have one exit control. Field pickers and step navigation

@@ -14,5 +14,9 @@ export default function usePackageChoices(selectedId, fallback) {
   if (!read) return { items: fallback }
   const selected = visible ?? detail?.items[0]
   const items = [...(page?.items ?? []), ...(selected && !visible ? [selected] : [])]
-  return { items, remote: { ...page, error: page?.error ?? detail?.error }, defaultId: !selectedId ? page?.items[0]?.id : null, pending: Boolean(page?.pending || (selectedId && !selected && detail?.pending)) }
+  // A failed exact lookup must leave the loaded alternatives available.
+  const checkingSelection = selectedId && !selected && detail?.pending && !detail.error
+  const failed = page?.error ? page : detail?.error ? detail : null
+  return { items, remote: { ...page, error: failed?.error, retry: failed?.retry ?? page?.retry },
+    defaultId: !selectedId ? page?.items[0]?.id : null, pending: Boolean(page?.pending || checkingSelection) }
 }

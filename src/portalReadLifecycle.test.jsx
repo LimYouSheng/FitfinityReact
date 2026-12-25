@@ -2,6 +2,10 @@ import { staleRecord } from './services/mockDb.js'
 import { StrictMode } from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import App from './App.jsx'
+import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
+import { EditGuardProvider } from './components/EditGuardProvider.jsx'
+import { NotificationProvider } from './components/NotificationProvider.jsx'
 import { PortalDataProvider } from './components/PortalDataProvider.jsx'
 import usePortalData from './hooks/usePortalData.js'
 import { createConfiguredPortalServices } from './services/defaultPortalServices.js'
@@ -15,6 +19,53 @@ function ConnectionStatus() {
   const { noConnection, snapshot } = usePortalData()
   return <output>{noConnection ? 'Offline' : snapshot?.user?.name ?? 'Loading'}</output>
 }
+
+it('refreshes the rolling Singapore week at midnight without showing an unloaded day as empty', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+  vi.setSystemTime(new Date('2026-09-22T05:00:00Z'))
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  window.history.replaceState({}, '', '/#/dashboard')
+  const week = (businessDate, serverAt, booked) => ({
+    user: sessionInfo().user, sessionGeneration: 1, policy: { timeZone: 'Asia/Singapore' },
+    capabilities: { readCaching: true, apiBackedWorkflows: true, sessionReads: true },
+    businessDate, serverAt, directoryReceivedAt: Date.now(),
+    data: { clients: [], trainers: [], packages: [], messages: [],
+      sessions: [{ id: 'booked', date: booked, from: '10:00', to: '11:00', scheduleState: 'booked' }] },
+  })
+  let release
+  const nextWeek = new Promise(resolve => { release = resolve })
+  const load = vi.fn().mockResolvedValueOnce(week('2026-09-22', '2026-09-22T15:59:59.750Z', '2026-09-22')).mockReturnValue(nextWeek)
+  try {
+    const view = render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider>
+      <App services={{ load }} />
+    </EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+    await act(async () => { await vi.advanceTimersByTimeAsync(249) })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Show sessions for 2026-09-22' })).toHaveAttribute('aria-current', 'date')
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(load.mock.calls[1][0]).toMatchObject({ passive: true, resources: ['calendar'] })
+    expect(screen.getByRole('button', { name: 'Show sessions for 2026-09-22' })).toBeVisible()
+    expect(view.container.querySelector('[data-date="2026-09-29"]')).toBeNull()
+    const fresh = week('2026-09-23', '2026-09-22T16:00:00Z', '2026-09-29')
+    await act(async () => {
+      load.mock.calls[1][0].onSnapshot({ ...fresh, data: { ...fresh.data, sessions: [] },
+        pendingResources: ['calendar'], resources: { calendar: { ready: false, loading: true } } })
+    })
+    expect(view.container.querySelector('[data-date="2026-09-29"]')).toHaveTextContent('Loading session count…')
+    await act(async () => { release(fresh) })
+    expect(screen.getByRole('button', { name: 'Show sessions for 2026-09-29' })).toBeVisible()
+    expect(screen.queryByText('Loading session count…')).not.toBeInTheDocument()
+    expect(view.container.querySelector('[data-date="2026-09-23"]')).toHaveAttribute('aria-current', 'date')
+    await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+    expect(load).toHaveBeenCalledTimes(2)
+  } finally {
+    cleanup()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  }
+})
 
 it.each(['succeeds', 'loses its connection'])('finishes warming for the replacement Provider when a retired week %s', async outcome => {
   window.history.replaceState({}, '', '/#/dashboard')

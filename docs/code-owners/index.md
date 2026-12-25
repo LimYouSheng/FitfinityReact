@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 22 December 2026, 07:37 SGT*
+*Documentation review · 25 December 2026, 16:09 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -89,14 +89,14 @@ flowchart TB
 Edit["Feature editor · draft and reviewed values"]
   Edit --> Review["useReviewLifetime.js + ActionConfirmationProvider<br/>Keep review bound to its caller"]
   Review --> Command["apiCommand.js / specialized api*.js<br/>Original body, key and login generation"]
-  Command --> Unknown["Feature Recovery components<br/>Present pending or uncertain outcome"]
-  Unknown --> Check["reconcile / receipt read<br/>Check without creating a new write"]
-  Unknown --> Retry["Explicit retry<br/>Reconcile before reusing original command"]
+  Command --> Unknown["Original action remains busy<br/>Check the original receipt"]
+  Unknown --> Check["Up to three reads in ten seconds<br/>Confirm or show a short banner"]
+  Unknown --> Retry["Same action pressed again<br/>Verify receipt and permission first"]
   Command --> Refresh["Feature route + PortalDataProvider<br/>Refresh after a known commit"]
   Refresh --> Failed["Keep committed status on read failure<br/>Do not turn refresh into a new save"]
 ```
 
-Source owners: [review lifetime](../../src/hooks/useReviewLifetime.js), [shared command](../../src/services/apiCommand.js), [profile recovery](../../src/services/apiProfileRecovery.js), [profile recovery UI](../../src/components/ProfileSaveRecovery.jsx), [plan recovery](../../src/features/sessions/SessionPlanRecovery.jsx), [media commands](../../src/services/apiSessionMedia.js), [snapshot owner](../../src/components/PortalDataProvider.jsx).
+Source owners: [review lifetime](../../src/hooks/useReviewLifetime.js), [shared command](../../src/services/apiCommand.js), [profile recovery](../../src/services/apiProfileRecovery.js), [background profile receipt checks](../../src/components/ProfileSaveRecovery.jsx), [plan recovery](../../src/features/sessions/ApiSessionDetailsRoute.jsx), [media commands](../../src/services/apiSessionMedia.js), [snapshot owner](../../src/components/PortalDataProvider.jsx).
 
 This is a responsibility map, not a universal state machine. The [architecture lifecycle table](../architecture/adr.md#adr-001) explains retained editor boundaries. Receipt read, retry, refresh and authority retirement are distinct operations.
 
@@ -472,7 +472,7 @@ The **BR IDs are defined in [Business rules](../business-rules.md#current-busine
 | [BR-062](../business-rules.md#br-062) | M0–M10 roadmap separate from the service operation matrix | 10 · milestone owner; not an application automation | [PROGRESS.md](../journey.md#full-milestone-roadmap) |
 | [BR-063](../business-rules.md#br-063) | Durable service, authentication and parity acceptance and meaningful real DB evidence | 10.1 · cross-cutting implementation and acceptance | [src/services/portalContracts.js](../../src/services/portalContracts.js), [tests-api](../../tests-api), [backend/tests](../../backend/tests), [PROGRESS.md](../../PROGRESS.md) |
 | [BR-064](../business-rules.md#br-064) | Final-head gates and distinct provider/device/public-site acceptance | 10.1 · CI plus separately authorized operator acceptance | [.github/workflows/verify.yml](../../.github/workflows/verify.yml), [backend/tests/test_mfa_recovery_drill.py](../../backend/tests/test_mfa_recovery_drill.py), [tests-api/authentication.spec.js](../../tests-api/authentication.spec.js), [PROGRESS.md](../../PROGRESS.md) |
-| [BR-065](../business-rules.md#br-065) | Transactional mail and recipient privacy | [Notification channels](notifications.md#channels-by-recipient) and [email setup](../deployment/email.md) |
+| [BR-065](../business-rules.md#br-065) | Transactional mail and recipient privacy | 9 · email delivery | [Notification channels](notifications.md#channels-by-recipient) and [email setup](../deployment/email.md) |
 | [BR-066](../business-rules.md#br-066) | Private account-scoped cache, bounded warming, freshness and mutation invalidation | 3 · [technical behavior](technical-behavior.md) | [read state](../../src/services/portalReadState.js), [adapter](../../src/services/apiPortalAdapter.js), [initial record preparation](../../src/services/portalInitialDetails.js), [session-page detail preparation](../../src/services/portalSessionPagePreparation.js), [mutation dependencies](../../src/services/portalMutationReads.js) |
 
 Dependency maintenance owner: [scripts/dependency-maintenance.mjs](../../scripts/dependency-maintenance.mjs) validates runtime and lock consistency and regenerates the source-owned tables in [Versions](../versions.md). Its negative/valid-upgrade regressions live in [verify-quality.test.mjs](../../scripts/verify-quality.test.mjs); [verify-quality.mjs](../../scripts/verify-quality.mjs) rejects removal of the mandatory CI gate. `.nvmrc` owns workflow Node selection and package.json engines owns its supported range.

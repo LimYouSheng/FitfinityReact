@@ -1,8 +1,9 @@
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { createConfiguredPortalServices } from './defaultPortalServices.js'
-import { failure, jsonResponse, sessionInfo } from '../test/api.js'
-import { directoryId as id } from '../test/directory.js'
+import { confirmReceipt } from './confirmReceipt.js'
+import { authPolicy, failure, jsonResponse, sessionInfo } from '../test/api.js'
+import { directoryId as id, portalContextData, onboardingPolicy } from '../test/directory.js'
 
 const review = () => ({ id: id(20), version: 8, name: 'Client One', trainerId: id(1), genderPreference: 'No gender preference', expected: 'a'.repeat(64), minimumStartDate: '2027-06-07',
   package: { id: id(21), version: 2, templateId: id(4), total: 12, validityDays: 90, sessionsPerWeek: 1, startDate: '2027-03-01', endDate: '2027-05-29' },
@@ -89,7 +90,10 @@ it('keeps an absent receipt uncertain until an explicit retry with the same requ
   })
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
-  expect(await adapter.invoke(request())).toEqual(saved)
+  const retry = request()
+  retry.input.retryOnly = true
+  expect(await adapter.invoke(retry)).toEqual(saved)
+  await expect(adapter.invoke(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   expect(fetch.mock.calls.filter(([, o]) => o.method === 'POST').map(([, o]) => o.headers['Idempotency-Key'])).toEqual([id(30), id(30)])
 })
 
@@ -99,7 +103,8 @@ it('blocks replacing an uncertain draft or opening another renewal preview', asy
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(adapter.invoke(request({ ...draft(), startDate: '2027-06-14' }))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   await expect(adapter.previewClientRenewalMatches({ id: id(20), draft: draft() })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  await expect(adapter.reviewClientRenewal({ id: id(20), expectedVersion: 8 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(await adapter.reviewClientRenewal({ id: id(20), expectedVersion: 8 })).toEqual({ pending: draft() })
+  await expect(adapter.reviewClientRenewal({ id: id(21), expectedVersion: 8 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(fetch.mock.calls.filter(([, o]) => o.method === 'POST')).toHaveLength(1)
 })
 
@@ -119,4 +124,67 @@ it('refuses trainer renewal reads and saves before any domain request', async ()
   await expect(adapter.reviewClientRenewal({ id: id(20), expectedVersion: 8 })).rejects.toMatchObject({ code: 'forbidden' })
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'forbidden' })
   expect(fetch.mock.calls.every(([url]) => url.endsWith('/me'))).toBe(true)
+})
+
+const purchase = id(31)
+const action = { id: id(20), packageId: purchase, name: 'Client', version: 8, expected: 'a'.repeat(64), purchaseIds: [purchase], rows: [], packageError: null }
+const deactivate = { service: 'clientService', operation: 'deactivatePackage', input: { id: id(20), options: { packageId: purchase, deleteUpcomingSessions: true,
+  reviewed: { clientId: id(20), purchaseId: purchase, operation: 'deactivate', status: 'active', name: 'Trial', expected: action.expected, eligible: [{ id: id(11), version: 1 }] } } } }
+
+function interruptedPurchase(command, receiptPath, receipt, role = 'trainer') {
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role, trainerId: role === 'trainer' ? id(1) : undefined } }
+  const context = { ...portalContextData(identity), canManagePackages: true, personalMessages: true, clientOnboardingPolicy: onboardingPolicy, clientRenewalWrites: true, packageReactivationWrites: true, packageActionWrites: true }
+  const writes = [], checks = []
+  const adapter = createApiPortalAdapter({ confirmReceipt, baseUrl: 'https://example.invalid', fetchImpl: async (url, options) => {
+    const path = new URL(url).pathname
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/api/portal/context') return jsonResponse(context)
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (options.method === 'POST') {
+      writes.push({ path, body: JSON.parse(options.body), key: new Headers(options.headers).get('Idempotency-Key') })
+      if (writes.length === 1) throw new Error('lost reply')
+      return jsonResponse(receipt)
+    }
+    if (path.startsWith('/api/' + receiptPath + '/')) {
+      checks.push(path.split('/').pop())
+      if (receipt && checks.length > 3) return jsonResponse(receipt)
+    }
+    return failure('not_found', 404)
+  } })
+  const load = () => adapter.load({ path: 'clients/' + id(20), resources: ['directory'], fresh: true, passive: true })
+  return { context, writes, checks, load, adapter, held: () => adapter.peekRecovery({ resource: 'update' }), send: () => adapter.invoke(command) }
+}
+
+it.each([
+  [request(), 'client-renewals', saved, 'trainer'],
+  [{ service: 'clientService', operation: 'reactivatePackage', input: { id: id(20), options: { packageId: purchase, reviewed: action, dates: {} } } }, 'package-reactivations', { id: id(20), version: 9, packageId: purchase, status: 'active' }, 'trainer'],
+  [deactivate, 'package-actions', { id: id(32), clientId: id(20), purchaseId: purchase, purchaseVersion: 2, status: 'inactive', deletedSessionIds: [id(11)], messageId: null, undoUntil: null }, 'owner'],
+])('recovers interrupted package operation %# on the next read even after the original action disappears', async (command, path, receipt, role) => {
+  const flow = interruptedPurchase(command, path, receipt, role)
+  await flow.load()
+  await expect(flow.send()).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(flow.held()).toBe(true)
+  await flow.load()
+  await flow.load()
+  expect(flow.writes).toHaveLength(1)
+  expect(flow.writes[0].key).toBeTruthy()
+  expect(flow.checks).toEqual(Array(4).fill(flow.writes[0].key))
+  expect(flow.held()).toBe(false)
+})
+
+it('distinguishes a missing package grant from confirmed loss after an interrupted action', async () => {
+  const flow = interruptedPurchase(deactivate, 'package-actions', null)
+  await flow.load()
+  await expect(flow.send()).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  delete flow.context.canManagePackages
+  expect((await flow.load()).packageActionPending).toBeFalsy()
+  expect(flow.held()).toBe(true)
+  flow.context.canManagePackages = true
+  expect((await flow.load()).packageActionPending).toMatchObject({ operation: 'deactivate', deleteUpcomingSessions: true })
+  flow.context.canManagePackages = false
+  expect((await flow.load()).packageActionPending).toBeFalsy()
+  expect(flow.held()).toBe(false)
+  await expect(flow.send()).rejects.toMatchObject({ code: 'forbidden' })
+  expect(flow.writes).toHaveLength(1)
 })

@@ -1,4 +1,4 @@
-import BusyLabel from '../../components/BusyLabel.jsx'
+import { assessmentForm } from '../../app/assessmentForms.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { clientReadKey } from '../../services/apiPortalClientReads.js'
@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import ClientAssessments from './ClientAssessments.jsx'
 import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
+import { coverOnly } from '../../app/permissions.js'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
 export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
@@ -16,13 +17,24 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
   const latestRead = useRef(null)
   const [refreshing, setRefreshing] = useState(false)
   const [savedRevision, setSavedRevision] = useState(0)
-  const [checking, setChecking] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [confirmedImport, setConfirmedImport] = useState(null)
+  const editChanged = useCallback(value => {
+    setEditing(value)
+    onEditChange?.(value)
+  }, [onEditChange])
+  const lastImport = useRef(null)
+  const importConfirmed = (personId, importId) => {
+    if (lastImport.current === importId) return
+    lastImport.current = importId
+    setConfirmedImport({ personId, generation })
+  }
   // Coaching-note enrichment must not replace an open assessment or its draft.
   const source = JSON.stringify({ id: client.id, version: client.version, status: client.status, trainerId: client.trainerId,
     people: (client.people ?? []).map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
   const active = ['active', 'pending'].includes(client.status)
-  const editable = !client.temporaryCover && active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
+  const editable = !coverOnly(viewer, client) && active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
   // A successful import stays committed even if reading its updated cards fails.
   // Superseded reads cannot update a different client or release a newer refresh.
   const readForms = useCallback(async (afterWrite = false) => {
@@ -44,11 +56,21 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
     if (!loading) void readForms()
     return () => { latestRead.current = null }
   }, [readForms, loading])
+  // A receipt can arrive after a different form was opened. Refresh the
+  // cards after that editor closes, without dismissing or rebasing its draft.
+  useEffect(() => {
+    if (!confirmedImport || editing || loading || refreshing) return
+    setConfirmedImport(null)
+    if (confirmedImport.generation !== generation || !reviewedClient.people.some(person => person.id === confirmedImport.personId)) return
+    void readForms(true)
+    void reload()
+  }, [confirmedImport, editing, loading, refreshing, generation, reviewedClient, readForms, reload])
   const retry = () => { setResult(null); void readForms() }
   const afterSave = formId => {
+    setConfirmedImport(null)
     returnTo.current = formId
     const updated = readForms(true)
-    if (client.intakePending || client.requiresIntake || !formId) void reload()
+    if (client.intakePending || client.requiresIntake || !formId || confirmedImport) void reload()
     return updated
   }
   const retained = !loading ? services.peekRead?.({ key: clientReadKey('assessments', client) }) : null
@@ -56,28 +78,24 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ClientAssessments people={client.people ?? []} activePerson={activePerson} setActivePerson={setActivePerson} loading /></>
   const data = ready.value
   const person = data.people[activePerson] ?? data.people[0]
+  const pending = data.pending?.id === client.id && data.pending.assessment?.personId === person.id ? data.pending : null
   const revision = Object.values(person.assessments ?? {}).map(record => record.revisionId).sort()
   const exchangeKey = JSON.stringify([generation, person.id, person.version, data.businessDate, revision, savedRevision])
   return <>
     {editable && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={exchangeKey} person={person} autoPrepare={savedRevision === 0}
-      services={services} disabled={disabled || refreshing || Boolean(data.pending)} verifying={saveDisabled} onSaved={afterSave} onEditChange={onEditChange} />}
+      services={services} disabled={disabled || refreshing || Boolean(pending)} verifying={saveDisabled} onSaved={afterSave} onRecovered={importConfirmed} onEditChange={editChanged} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
-    {editable && data.pending && <div><FailureFeedback error="Save not confirmed. Check the original assessment save before making another change." />
-      <button data-action-size="assessment" type="button" disabled={checking || refreshing} onClick={async () => {
-        setChecking(true)
-        try { await runAction(() => services.clientService.saveAssessment(data.pending), { message: 'Assessment save confirmed.' }); await afterSave() }
-        catch { /* The action banner preserves the error and the original pending command. */ }
-        finally { setChecking(false) }
-      }} aria-label={checking ? 'Checking Assessment' : 'Check Previous Assessment Save'} className="secondary-button">{checking ? <BusyLabel>Checking</BusyLabel> : "Check Save"}</button>
-    </div>}
+    {editable && pending && <FailureFeedback error={`Open ${assessmentForm(pending.assessment.formId).title} to check the unconfirmed save for ${person.name}.`} />}
     <ClientAssessments returnTo={refreshing ? undefined : returnTo} people={data.people} activePerson={activePerson} setActivePerson={setActivePerson}
-      disabled={disabled || refreshing || (editable && Boolean(data.pending))}
-      canOpenForm={(person, _definition, record) => Boolean(record) || (editable && Boolean(person.birthday))}
+      disabled={disabled || refreshing}
+      canOpenForm={(person, definition, record) => editable && pending ? definition.id === pending.assessment.formId : Boolean(record) || (editable && Boolean(person.birthday))}
       renderForm={context => <AssessmentRecordDialog {...context} key={[context.person.id, context.definition.id, editable].join("-")}
         businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} exchange={editable} saveDisabled={disabled || saveDisabled}
-        onEditChange={onEditChange} onSaved={() => afterSave(context.definition.id)} onSave={assessment => runAction(
-          () => services.clientService.saveAssessment({ id: client.id, assessment }),
+        pending={editable && pending?.assessment.formId === context.definition.id ? pending.assessment : null}
+        onUnconfirmedClose={() => readForms(true)}
+        onEditChange={editChanged} onRecovered={importConfirmed} onSaved={() => afterSave(context.definition.id)} onSave={(assessment, retryOnly) => runAction(
+          () => services.clientService.saveAssessment({ id: client.id, assessment, ...(retryOnly && { retryOnly: true }) }),
           { message: assessment.event === 'draft' ? 'Assessment draft saved.' : 'Assessment saved.' },
         )} />} />
   </>

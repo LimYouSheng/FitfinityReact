@@ -8,9 +8,10 @@ import { browserReportService, reportShareError } from '../../services/reportSer
 import useAssessmentArchive from './useAssessmentArchive.js'
 import { encodeFormFiles } from '../../utils/formPdfFiles.js'
 
-export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onEditChange, autoPrepare = true }) {
+export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onRecovered, onEditChange, autoPrepare = true }) {
   const input = useRef(null)
   const [state, setState] = useState(null)
+  const [retained, setRetained] = useState(null)
   const [action, setAction] = useState(null)
   const [waiting, setWaiting] = useState(null)
   const busy = action !== null
@@ -23,15 +24,23 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   const live = useRef(true)
   const [recovered, setRecovered] = useState(false)
   const archive = useAssessmentArchive({ person, services, enabled: !disabled, idle: autoPrepare && !definition && recovered && !locked && !verifying })
+  const confirmed = useEffectEvent(receipt => onRecovered?.(receipt.input.personId, receipt.result.importId))
   useEffect(() => {
     live.current = true
+    let current = true
     services.recoverAssessmentPdfImport().then(value => {
-      if (!live.current) return
-      if (value.pending?.personId === person.id) setState({ mode: 'import', input: value.pending, uncertain: true })
-      else if (!value.pending) setRecovered(true)
-    }).catch(failure => { if (live.current) setError(failure.message) })
-    return () => { live.current = false }
-  }, [person.id, services])
+      if (!current) return
+      if (value.recovered?.input.personId === person.id) {
+        confirmed(value.recovered)
+        return
+      }
+      if (value.pending?.personId === person.id && (!definition || value.pending.files.length === 1 && value.pending.files[0].filename === definition.source)) {
+        setRetained({ mode: 'import', input: value.pending, uncertain: true })
+        setError('Open Import to check your unconfirmed files.')
+      } else if (!value.pending) setRecovered(true)
+    }).catch(failure => { if (current) setError(failure.message) })
+    return () => { current = false; live.current = false }
+  }, [person.id, services, definition])
   if (disabled && state?.mode === 'export') setState(null)
   useEffect(() => { onEditChange?.(Boolean(state)); return () => onEditChange?.(false) }, [state, onEditChange])
   const perform = async (name, work) => {
@@ -93,6 +102,11 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   }, [waiting, verifying, disabled, state])
   const openPicker = () => {
     archive.discard()
+    if (retained) {
+      setState(retained)
+      setError('')
+      return
+    }
     recordReturnEvent('pdf-picker-open')
     try {
       // WebKit can silently ignore showPicker() on a hidden file input.
@@ -105,12 +119,20 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   }
   const save = () => perform('save', async () => {
     try {
-      await services.importAssessmentPdfs(state.input)
+      await services.importAssessmentPdfs(state.uncertain ? { ...state.input, retryOnly: true } : state.input)
     } catch (failure) {
-      if (live.current && !(failure.status >= 400 && failure.status < 500)) setState(value => ({ ...value, uncertain: true }))
+      if (live.current && state.uncertain && failure.assessmentImportPending === false) {
+        setRetained(null)
+        setState(null)
+      } else if (live.current && (failure.assessmentImportPending ?? !(failure.status >= 400 && failure.status < 500))) {
+        const pending = { ...state, uncertain: true }
+        setRetained(pending)
+        setState(pending)
+      }
       throw failure
     }
     if (!live.current) return
+    setRetained(null)
     await onSaved()
     if (live.current) setState(null)
   })
@@ -144,16 +166,15 @@ export default function AssessmentPdfExchange({ person, definition, services, di
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
     {state?.mode === 'import' && <ConfirmDialog explicitClose open title={`Import forms · ${person.name}`}
-      busyLabel={action === 'save' && 'Saving'} confirmLabel={state.uncertain ? 'Check Original Import' : 'Import'}
+      busyLabel={action === 'save' && 'Saving'} confirmLabel="Import"
       confirmDisabled={blocked || state.preview?.rows.some(row => row.status === 'blocked')}
       cancelDisabled={busy} onConfirm={save} onCancel={close}>
-      {state.uncertain ? <FailureFeedback error="Check the original import before trying again." /> : <>
-        <p>Each PDF replaces all answers, including blanks, and saves the form as a draft.</p>
-        {state.preview?.rows.map(row => <div key={row.formId} className="assessment-import-row">
+      <p>Each PDF replaces all answers, including blanks, and saves the form as a draft.</p>
+      {!state.preview && state.input.files.map(file => <p key={file.filename}>{file.filename}</p>)}
+      {state.preview?.rows.map(row => <div key={row.formId} className="assessment-import-row">
           <strong>{row.title}</strong>
           {row.status === 'blocked' && <FailureFeedback error={row.reason} />}
         </div>)}
-      </>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
   </div>

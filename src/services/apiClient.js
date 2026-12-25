@@ -1,11 +1,17 @@
+import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { DANGER_ZONE, validDangerZone } from '../app/adminApprovals.js'
 
 const principalKey = user => [user.id, user.role, ...DANGER_ZONE.map(([key]) => user.dangerZone?.[key] === true)].join('/')
-// The reset deadline covers the response body too. Never retry a timed-out write.
-// Other writes, including refresh-token consumption, retain their recovery rules.
+// Bound the response body as well as the headers. A timed-out keyed API
+// write hands control back to receipt recovery. Never replay it here.
 const entryReads = new Set(['/auth/policy', '/auth/session', '/me', '/api/portal/context', '/api/portal/initial', '/api/directory'])
 let pendingPosts = 0
 export const hasPendingPost = () => pendingPosts > 0
+const idleListeners = new Set()
+export function onSaveActivity(listener) {
+  idleListeners.add(listener)
+  return () => idleListeners.delete(listener)
+}
 
 // Cookie credentials and CSRF stay in memory. A failed mutation is never replayed.
 export class ApiError extends Error {
@@ -39,7 +45,22 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
   let refreshBlocked = false
   let refreshVersion = 0
   let refreshAttempt = 0
-  const clear = () => { csrfToken = null; principal = null; generation++; sessionCleared = true; refreshPending = null; refreshBlocked = false }
+  // A receipt may still be needed after a POST has stopped using the network.
+  // Keep only opaque markers for this login, never the request or its recovery key.
+  const unconfirmed = new Set()
+  const holdUpdate = retire => {
+    const marker = { retire }
+    unconfirmed.add(marker)
+    return () => {
+      if (unconfirmed.delete(marker) && !unconfirmed.size) idleListeners.forEach(listener => listener())
+    }
+  }
+  const clear = () => {
+    const obsolete = [...unconfirmed]
+    unconfirmed.clear()
+    csrfToken = null; principal = null; generation++; sessionCleared = true; refreshPending = null; refreshBlocked = false
+    for (const marker of obsolete) marker.retire?.()
+  }
   const remember = body => {
     if (!/^[0-9a-f]{64}$/.test(body?.csrfToken ?? '')) throw new ApiError('API_RESPONSE', 'The server returned an invalid session. Sign in again.')
     const nextPrincipal = body.user ? principalKey(body.user) : principal
@@ -77,9 +98,11 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const authorityAtDispatch = authorityEpoch
     let response, result
     const boundedRead = method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/'))
-    const reset = method === 'POST' && path === '/auth/authenticator/reset'
-    const deadline = !signal && (boundedRead || reset) ? new AbortController() : null
-    const timer = deadline && setTimeout(() => deadline.abort(), reset ? 30000 : 15000)
+    const boundedWrite = method === 'POST' && (path === '/auth/authenticator/reset' ||
+      path === '/auth/daily-mfa/verify' || path.startsWith('/auth/email-change/') ||
+      (path.startsWith('/api/') && Boolean(idempotencyKey)))
+    const deadline = !signal && (boundedRead || boundedWrite) ? new AbortController() : null
+    const timer = deadline && setTimeout(() => deadline.abort(), boundedWrite ? 30000 : 15000)
     if (method === 'POST') pendingPosts++
     try {
       response = await fetchImpl(`${base}${path}`, {
@@ -101,7 +124,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       throw Object.assign(new ApiError('NETWORK_ERROR', method === 'POST' ? 'The response was interrupted. Check the current state before trying again.' : 'Unable to reach the staff service. Check your connection and retry.'), { requestMethod: method })
     } finally {
       if (deadline) clearTimeout(timer)
-      if (method === 'POST') pendingPosts--
+      if (method === 'POST' && --pendingPosts === 0) idleListeners.forEach(listener => listener())
     }
     assertGeneration(at)
     if (method === 'GET' && authorityAtDispatch !== authorityEpoch) throw new ApiError('READ_SUPERSEDED', 'Authentication was verified again while this read was running.')
@@ -119,7 +142,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       const requestId = /^[A-Za-z0-9_-]{1,100}$/.test(detail?.requestId ?? '') ? detail.requestId : ''
       const message = typeof detail?.message === 'string' && detail.message.length <= 500 ? detail.message : 'The staff request could not be completed.'
       if (code === 'not_found' && response.status === 404 && path.split('?')[0].endsWith('-review')) {
-        throw new ApiError(code, 'This record is no longer available to you. Reopen the list to check your access.', response.status, requestId)
+        throw new ApiError(code, 'This record is no longer available to you.', response.status, requestId)
       }
       if (boundedRead && [500, 502, 503, 504].includes(response.status) && !detail?.code) {
         throw new ApiError('SERVICE_UNAVAILABLE', 'OneFitfinity is temporarily unavailable.', response.status, requestId)
@@ -140,14 +163,20 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       // Set before the consuming request. An ambiguous result cannot trigger another refresh.
       refreshBlocked = true
       refreshAttempt++
+      recordReturnEvent('session-refresh-start')
       try { await send('/auth/refresh', { method: 'POST', body: {}, csrf: true }) }
       catch (error) {
+        recordReturnEvent('session-refresh-failed')
         // The server rejected this attempt before consuming a refresh token.
         // Another tab owns the active lease; subsequent reads may observe its result.
         if (error.code === 'AUTH_BUSY' && error.status === 409 && at === generation) refreshBlocked = false
         throw error
       }
-      if (at === generation) { refreshBlocked = false; refreshVersion++ }
+      if (at === generation) {
+        refreshBlocked = false
+        refreshVersion++
+        recordReturnEvent('session-refresh-complete')
+      }
     })()
     refreshPending = operation
     try { await operation }
@@ -182,6 +211,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     return get('/me', { accept: result => acceptSession(result, { reconcileRefresh: !startedDuringRefresh && attempt === refreshAttempt }) })
   }
   return {
+    holdUpdate, hasUnconfirmedSave: () => unconfirmed.size > 0,
     advanceAuthority() { authorityEpoch++ }, clear, remember, get, session, acceptSession, generation: () => generation,
     post: (path, body, options = {}) => send(path, { ...options, method: 'POST', body }),
   }

@@ -42,7 +42,7 @@ export default function ExerciseLibraryMedia({ media, file, onLoad, onStale }) {
     return () => { cancelled = true; if (createdUrl) URL.revokeObjectURL(createdUrl) }
   }, [file, mediaId, revision])
   if (!media && !file) return null
-  if (error) return <FailureFeedback error={error} reading={!file} onRecover={() => { recovering.current = false; setRevision(value => value + 1) }} />
+  if (error) return <FailureFeedback error={error} reading={!file && !url} onRecover={() => { recovering.current = false; setRevision(value => value + 1) }} />
   if (!url) return <LoadingIndicator variant="spinner" label="Loading attachment…" />
   const type = file?.type || media.type
   const unavailable = () => setError('This browser cannot preview this video format.')

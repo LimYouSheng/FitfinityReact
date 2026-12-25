@@ -62,7 +62,7 @@ export default function ExercisePlanEditor({
   canEdit,
   canViewVideo = canEdit,
   mediaEditable = canEdit,
-  uncertain = false,
+  recovery,
   editing,
   onBeginEdit,
   onEndEdit,
@@ -72,11 +72,11 @@ export default function ExercisePlanEditor({
   onEndVideo,
   videoUncertain = false,
   onRecoverVideo,
-  onResumeVideo,
   onLoadVideo,
   onSaveVideo,
   onRemoveVideo,
 }) {
+  const uncertain = Boolean(recovery)
   const confirmAction = useActionConfirmation()
   const [draft, setDraft] = useState(() => editableItems(items, catalog))
   const [pendingId, setPendingId] = useState(null)
@@ -95,7 +95,7 @@ export default function ExercisePlanEditor({
     try {
       const result = await recording.read(signal => onBeginVideo(item.id, signal))
       if (result?.closed || (result && !result.media && !mediaEditable)) return closeVideo()
-      if (result) setVideoExercise({ ...(result.item ?? item), video: result.media, videoAttached: Boolean(result.media) })
+      if (result) setVideoExercise({ ...(result.item ?? item), video: result.media, videoAttached: Boolean(result.media), candidate: result.candidate, remove: result.remove })
     } catch (failure) { closeVideo(); setError(failure.message) }
   }
   const hasBlankName = draft.some(item => !item.name.trim())
@@ -106,8 +106,8 @@ export default function ExercisePlanEditor({
 
   const begin = start => {
     if (saving) return
-    const first = start && !items.length ? blankExercise() : null
-    const initial = first ? [first] : editableItems(items, catalog)
+    const first = !uncertain && start && !items.length ? blankExercise() : null
+    const initial = first ? [first] : editableItems(recovery ?? items, catalog)
     setDraft(initial)
     setPendingId(first?.id ?? null)
     setError('')
@@ -177,7 +177,7 @@ export default function ExercisePlanEditor({
     onEndEdit()
   }
 
-  const validation = validateExercisePlan(draft, items)
+  const validation = !uncertain && validateExercisePlan(draft, items)
   const save = async () => {
     if (validation) {
       setError(validation)
@@ -198,7 +198,7 @@ export default function ExercisePlanEditor({
     setSaving(true)
     setError('')
     try {
-      await onSave(draft)
+      await onSave(recovery ?? draft)
       setPendingId(null)
       onEndEdit()
     } catch (saveError) {
@@ -211,8 +211,8 @@ export default function ExercisePlanEditor({
   const headerActions = loading ? <button data-action-size="edit" type="button" className="text-action" disabled>Edit</button> : editing ? (
     <>
       <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise} title="Add Exercise"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg></button>
-      <button data-action-size="form" type="button" className="secondary-button" disabled={saving || uncertain} onClick={cancelEditing}>Cancel</button>
-      <button data-action-size="form" type="button" className="primary-button" disabled={saving || Boolean(validation)} onClick={save} aria-label={saving ? 'Saving' : uncertain ? 'Check original save' : 'Save'}>{saving ? <SavingLabel /> : uncertain ? "Check" : 'Save'}</button>
+      <button data-action-size="form" type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>
+      <button data-action-size="form" type="button" className="primary-button" disabled={saving || Boolean(validation)} onClick={save} aria-label={saving ? 'Saving' : 'Save'}>{saving ? <SavingLabel /> : 'Save'}</button>
     </>
   ) : canEdit && items.length ? (
     <button data-action-size="edit"
@@ -288,6 +288,7 @@ export default function ExercisePlanEditor({
 
       {editing && (
         <div className="exercise-editor">
+          {uncertain && !draft.length && <p>Remove all exercises from this session.</p>}
           <fieldset className="exercise-editor-fields" disabled={saving || uncertain}><div className="exercise-editor-list">
             {draft.map((item, index) => (
                 <article className={`exercise-editor-row ${pendingId === item.id ? 'pending' : ''}`} key={item.id}>
@@ -355,7 +356,6 @@ export default function ExercisePlanEditor({
         onCancel={closeVideo}
         uncertain={videoUncertain}
         onRecover={() => onRecoverVideo(videoExercise.id)}
-        onResume={() => onResumeVideo(videoExercise.id)}
         editable={mediaEditable}
         onLoad={() => onLoadVideo(videoExercise.id)}
         onSaved={(blob, metadata) => onSaveVideo(videoExercise.id, blob, metadata)}

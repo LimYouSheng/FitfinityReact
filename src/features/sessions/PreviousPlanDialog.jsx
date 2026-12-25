@@ -4,7 +4,7 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 
-/** Keep the preview and original intent visible until confirmation or reconciliation finishes. */
+/** Reopening reads the original intent from the service if the copy is still pending. */
 export default function PreviousPlanDialog({ available, onPreview, onCopy, onBegin, onEnd, onCopied }) {
   const opening = useOpeningReview()
   const [preview, setPreview] = useState(null)
@@ -20,7 +20,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
   }
   const close = () => {
     if (opening.pending) return opening.cancel()
-    if (locked.current || preview?.uncertain) return
+    if (locked.current) return
     setPreview(null); setError(''); onEnd?.()
   }
   const copy = async () => {
@@ -29,15 +29,16 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
     try { await onCopy(preview); onCopied?.(); setPreview(null); onEnd?.() }
     catch (failure) {
       setError(failure.message)
-      setPreview(current => ({ ...current, uncertain: !(failure.status >= 400 && failure.status < 500), rejected: failure.status >= 400 && failure.status < 500 }))
+      const rejected = !failure.commandPending && failure.status >= 400 && failure.status < 500
+      if (rejected) setPreview(current => ({ ...current, rejected: true }))
     } finally { locked.current = false; setBusy(false) }
   }
   return <>
     {available && <button data-action-size="plan" type="button" className="text-action" disabled={busy} aria-label="Previous Plan" onClick={open}>Previous</button>}
     {!preview && error && <FailureFeedback error={error} />}
     <ConfirmDialog open={opening.pending || Boolean(preview)} title="Previous exercise plan" onCancel={close} onConfirm={copy}
-      cancelDisabled={busy && !opening.pending || preview?.uncertain} hideConfirm={!opening.pending && !preview?.source} confirmDisabled={busy || preview?.rejected}
-      busyLabel={busy && !opening.pending && (preview?.uncertain ? 'Checking' : 'Saving')} confirmLabel={preview?.uncertain ? 'Check original copy' : 'Replace Plan'}>
+      hideConfirm={!opening.pending && !preview?.source} confirmDisabled={busy || preview?.rejected}
+      busyLabel={busy && !opening.pending && 'Saving'} confirmLabel="Replace Plan">
       {opening.pending ? <><p>From <LoadingIndicator label="Loading previous session…" /></p>
         <LoadingIndicator label="Loading previous exercises…" /></> : preview?.source ? <>
         {preview.source.date && <p>From {preview.source.date}</p>}
@@ -47,7 +48,6 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
           {(item.customDetails ?? []).map(detail => <p key={detail.id}>{detail.value}</p>)}
         </li>)}</ol>
       </> : <p>No previous exercise plan is available.</p>}
-      {preview?.uncertain && <p role="status">The copy outcome is unknown. Check the original copy before making another change.</p>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>
   </>

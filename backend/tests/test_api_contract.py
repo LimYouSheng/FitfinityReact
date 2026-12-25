@@ -21,8 +21,12 @@ def test_generated_openapi_matches_reviewed_snapshot_without_network(monkeypatch
     monkeypatch.setattr(socket, "create_connection", blocked)
     schema = generate_contract()
     check_contract(schema)
-    assert len(schema["paths"]) == 197
-    assert sum(len(methods) for methods in schema["paths"].values()) == 213
+    assert len(schema["paths"]) == 198
+    assert sum(len(methods) for methods in schema["paths"].values()) == 214
+    receipt = schema["paths"]["/api/staff/admin-creations/{request_key}"]
+    assert set(receipt) == {"get"}
+    assert receipt["get"]["operationId"] == "reconcileAdminCreation"
+    assert receipt["get"]["security"] == [{"StaffSession": []}]
     assert schema["paths"]["/auth/authenticator/reset"]["post"]["security"] == [
         {"StaffSession": [], "SessionCSRF": []}
     ]

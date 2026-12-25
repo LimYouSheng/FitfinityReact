@@ -2,10 +2,52 @@ import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
-import { apiRequest, expect, read, post } from './fixtures.js'
+import { apiRequest, expect, fetchRoute, read, post } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
+
+/** Lose only the successful POST reply. Hold the automatic GET while inspecting the original form. */
+export async function confirmLostSessionSave(page, { action, receipt, submit, frozen, message, beforeLoss }) {
+  const writePath = action === 'video' ? '**/api/session-media/intents/*/commit' : `**/api/sessions/*/${action}`
+  const receiptPath = `**/api/${receipt}/*`
+  const writes = []
+  await page.route(writePath, async route => {
+    expect(route.request().method()).toBe('POST')
+    writes.push(route.request().headers()['idempotency-key'])
+    const response = await fetchRoute(route)
+    expect(response.status()).toBe(200)
+    await beforeLoss?.()
+    await route.abort('failed')
+  })
+  const gate = Promise.withResolvers()
+  await page.route(receiptPath, async route => {
+    await gate.promise
+    await route.continue()
+  }, { times: 1 })
+  const requested = page.waitForRequest(receiptPath)
+  let request
+  try {
+    await submit()
+    request = await requested
+    expect(request.method()).toBe('GET')
+    expect(writes[0]).toBeTruthy()
+    expect(request.url()).toMatch(new RegExp('/api/' + receipt + '/' + writes[0] + '$'))
+    const dialog = page.getByRole('dialog')
+    const action = dialog.locator('button[aria-busy="true"]')
+    await expect(action).toBeDisabled()
+    await expect(action.locator('.saving-spinner')).toBeVisible()
+    await frozen()
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(action).toBeDisabled()
+    await expect(page.getByRole('button', { name: /check original|save original|resume upload|retry/i })).toHaveCount(0)
+  } finally { gate.resolve() }
+  expect((await request.response()).status()).toBe(200)
+  if (message) await expect(page.getByText(message, { exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(writes).toHaveLength(1)
+  return writes[0]
+}
 
 /** Exercise the actual signed dispatcher and collect only this synthetic recipient's envelopes. */
 async function dispatchMail(page, recipient) {

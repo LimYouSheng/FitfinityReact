@@ -55,7 +55,7 @@ export function clientCreationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     label: 'Client creation', roles: ['owner', 'admin', 'trainer'], path: () => '/api/clients', receiptPath: '/api/client-creations',
     validate(value) {
-      if (!uuid(value?.id) || !((value.purchaseId === null && value.version === 1) || (uuid(value.purchaseId) && value.version === 2)) || Object.keys(value).some(key => !['id', 'version', 'purchaseId'].includes(key))) throw new ApiError('API_RESPONSE', 'Client creation could not be verified. Check the same creation again.')
+      if (!uuid(value?.id) || !((value.purchaseId === null && value.version === 1) || (uuid(value.purchaseId) && value.version === 2)) || Object.keys(value).some(key => !['id', 'version', 'purchaseId'].includes(key))) throw new ApiError('API_RESPONSE', 'Client creation could not be verified.')
       return value
     },
   })

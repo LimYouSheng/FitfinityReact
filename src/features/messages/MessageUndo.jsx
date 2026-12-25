@@ -1,6 +1,6 @@
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { formatTimestamp } from '../../utils/date.js'
@@ -23,15 +23,30 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
     return () => { mounted.current = false; clearTimeout(timer); window.removeEventListener('focus', update) }
   }, [expiresAt])
   const portal = useContext(PortalData)
-  const check = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo' })?.pendingId === message.id
+  const receiptOnly = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo' })?.pendingId === message.id
   const undone = done || undo.status === 'undone'
   const expired = undo.status === 'expired' || !Number.isFinite(expiresAt) || now >= expiresAt
+  // A refreshed, settled message has no Undo action. Only its own unresolved
+  // private receipt may still need a read. receiptOnly forbids a write.
+  const reconcile = useEffectEvent(async () => {
+    if (!onUndo || locked.current) return
+    locked.current = true
+    try {
+      await onUndo(message.id, true)
+      if (mounted.current) setDone(true)
+    } catch (failure) {
+      if (mounted.current) setError(failure.message || 'We couldn’t confirm the Undo.')
+    } finally { locked.current = false }
+  })
+  useEffect(() => {
+    if (receiptOnly && (undone || expired)) void reconcile()
+  }, [receiptOnly, undone, expired, message.id])
   const perform = async event => {
     event.stopPropagation()
-    if (locked.current || submitted || (!check && (undone || expired))) return
-    locked.current = true; setBusy(check); setError('')
+    if (locked.current || submitted || undone || expired) return
+    locked.current = true; setBusy(receiptOnly); setError('')
     try {
-      if (check) {
+      if (receiptOnly) {
         await onUndo(message.id, true)
         if (mounted.current) setDone(true)
         return
@@ -54,10 +69,9 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
   }
   if (statusOnly) return undone ? <span role="status" className="status-badge neutral">Undone</span> : expired ? <span role="status" className="status-badge neutral">Undo expired</span> : null
   return <div className="message-undo-action">
-    {check ? <button data-action-size="message" type="button" className="primary-button small" disabled={busy || !onUndo} onClick={perform}>{busy ? <BusyLabel>Checking</BusyLabel> : 'Check Undo'}</button>
-      : undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
+    {undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
       <span>Until {formatTimestamp(undo.expiresAt, timeZone)}</span>
-      <button data-action-size="message" type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? <BusyLabel>Please wait</BusyLabel> : 'Undo'}</button>
+      <button data-action-size="message" type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || (!receiptOnly && undo.status === 'blocked') || !onUndo} onClick={perform}>{busy ? <BusyLabel>Undo</BusyLabel> : 'Undo'}</button>
       {undo.reason && <span>{undo.reason}</span>}
     </>}
     {error && <FailureFeedback error={error} />}

@@ -26,7 +26,7 @@ const browserCanProcessVideo = () => Boolean(
   globalThis.MediaRecorder && globalThis.HTMLCanvasElement?.prototype?.captureStream,
 )
 
-export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onResume, onLoad, onCancel, onSaved, onRemoved }) {
+export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onLoad, onCancel, onSaved, onRemoved }) {
   const originalSelection = useRef(null)
   const processing = useRef(null)
   const savedPreviewLoad = useRef(null)
@@ -35,6 +35,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   useLayoutEffect(() => {
     access.current = { editable, uncertain }
     if (!editable || uncertain) processing.current?.abort()
+    else if (processing.current?.signal.aborted) processing.current = null
   }, [editable, uncertain])
   const [mode, setMode] = useState('choose')
   const [includeAudio, setIncludeAudio] = useState(false)
@@ -45,7 +46,6 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   const [previewRevision, setPreviewRevision] = useState(0)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [resumable, setResumable] = useState(false)
   const [compressionProgress, setCompressionProgress] = useState(0)
   const loadVideo = useEffectEvent(() => onLoad())
 
@@ -55,18 +55,20 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     originalSelection.current = null
     setCandidate(null)
     setPreviewUrl('')
-    setResumable(false)
     if (loading || !open || !exercise) return undefined
     const request = new AbortController()
     savedPreviewLoad.current = request
-    setMode('choose')
+    setMode(exercise.remove ? 'remove' : 'choose')
     setIncludeAudio(false)
     setPreviewUnavailable(false)
     setError('')
     setSaving(false)
     setCompressionProgress(0)
 
-    if (exercise.videoAttached) {
+    if (exercise.candidate) {
+      setCandidate(exercise.candidate)
+      setPreviewUrl(URL.createObjectURL(exercise.candidate.blob))
+    } else if (exercise.videoAttached) {
       loadVideo().then(async blob => {
         if (request.signal.aborted) return
         if (blob) {
@@ -162,10 +164,10 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       return
     }
 
-    const keepOriginalForDeferredProcessing = (duration, preparationIssue) => {
+    const offerOriginal = duration => {
       if (exerciseVideoFileValidation(file)) {
         setMode('preparation-error')
-        setError('This browser could not compress the recording below the 10 MB upload limit. Choose a lower-resolution recording. Nothing has been saved.')
+        setError('The video exceeds 10 MB, so choose a smaller recording.')
         return
       }
 
@@ -175,7 +177,6 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
         source,
         name: file.name || `${exercise.name}.video`,
         processed: false,
-        preparationIssue,
       })
     }
 
@@ -183,11 +184,11 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     try {
       duration = await readVideoDuration(file, { signal: operation.signal })
       if (!Number.isFinite(duration)) throw new Error('The recording duration could not be read.')
-    } catch (failure) {
+    } catch {
       if (operation.signal.aborted) return
 
       setMode('preparation-error')
-      setError(`${failure.message} Nothing has been saved. Your recording is retained; use Prepare Video or choose another clip.`)
+      setError('Tap Save Video to retry reading this unsaved recording.')
       return
     }
     if (operation.signal.aborted) return
@@ -201,7 +202,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
 
     // Decoding metadata and encoding the captioned video are separate capabilities.
     if (!browserCanProcessVideo()) {
-      keepOriginalForDeferredProcessing(duration, 'This browser cannot convert the recording.')
+      offerOriginal(duration)
       return
     }
 
@@ -224,7 +225,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       })
     } catch {
       if (operation.signal.aborted) return
-      keepOriginalForDeferredProcessing(duration, 'Video conversion failed.')
+      offerOriginal(duration)
     }
   }
 
@@ -265,8 +266,9 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       onCancel()
     } catch (saveError) {
       const rejected = saveError.status >= 400 && saveError.status < 500 && saveError.status !== 408
-      const preserved = exercise.videoAttached && rejected ? 'Replacement not saved. Your previous video is still saved. ' : ''
-      setError(preserved + (saveError.message || 'The video could not be saved.'))
+      setError(exercise.videoAttached && rejected
+        ? 'The replacement failed, so your previous video is still saved.'
+        : saveError.message || 'The video could not be saved.')
     } finally {
       committing.current = false
       setSaving(false)
@@ -289,19 +291,18 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     }
   }
 
-  const recover = async resume => {
-    if (committing.current) return
+  const recover = async () => {
+    if (!editable || committing.current) return
     committing.current = true; setSaving(true); setError('')
     try {
-      const result = await (resume ? onResume() : onRecover())
-
+      const result = await onRecover()
       if (result) onCancel()
-      else { setResumable(true); setError('The original save has not completed. Resume its original upload to finish.') }
+      else setError('The recording change is still pending.')
     } catch (failure) { setError(failure.message) }
     finally { committing.current = false; setSaving(false) }
   }
   const recording = mode === 'camera' && editable && !uncertain
-  const removing = mode === 'remove'
+  const removing = mode === 'remove' || (uncertain && exercise.videoAttached && !candidate)
   const visibleState = uncertain || recording ? ''
     : saving ? (removing ? 'Removing video…' : 'Saving video… Keep this popup open.')
       : error ? ''
@@ -315,37 +316,36 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       className="review-clip" title={exercise.name}
       cancelLabel={candidate || removing || ['metadata', 'compressing'].includes(mode) ? 'Cancel' : null}
       cancelDisabled={saving}
-      busyLabel={saving ? (uncertain ? 'Checking' : removing ? 'Removing' : 'Saving') : null}
-      confirmLabel={mode === 'preparation-error' ? 'Prepare Video' : uncertain ? 'Check Original Request' : removing ? 'Remove Video' : 'Save Video'}
+      busyLabel={saving ? (removing ? 'Removing' : 'Saving') : null}
+      confirmLabel={removing ? 'Remove Video' : 'Save Video'}
       confirmDisabled={saving || (!uncertain && !removing && !candidate && mode !== 'preparation-error')}
       hideConfirm={!editable || (!uncertain && !candidate && !removing && mode !== 'preparation-error')}
       danger={removing}
-      onCancel={() => { if (committing.current) return; if (removing) { setMode('choose'); return }; processing.current?.abort(); onCancel() }}
-      onConfirm={uncertain ? () => recover(false) : removing ? removeVideo : saveVideo}
+      onCancel={() => { if (committing.current) return; if (removing && !uncertain) { setMode('choose'); return }; processing.current?.abort(); onCancel() }}
+      onConfirm={uncertain ? recover : removing ? removeVideo : saveVideo}
     >
       {visibleState && <p className="exercise-video-state visually-hidden" role="status" aria-live="polite">{visibleState}</p>}
-      {(error || uncertain) && <FailureFeedback error={error || 'Save not confirmed. Check the original request before making another change.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
-      {uncertain && resumable && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => recover(true)} aria-label="Resume Original Upload">Resume Upload</button>}
+      {!saving && (error || uncertain) && <FailureFeedback error={error || 'Save not confirmed for this recording.'} reading={readFailure && !uncertain} retained onRecover={() => setPreviewRevision(value => value + 1)} />}
       {recording ? <ExerciseCamera includeAudio={includeAudio} captionLines={captionLines} onComplete={acceptCandidate}
         onCancel={message => { setMode('choose'); setError(message || '') }} /> : removing ? (
         <p>Remove the saved video from <strong>{exercise.name}</strong>? The planned exercise details remain unchanged.</p>
       ) : (
         <div className="exercise-video-dialog">
           {mode === 'metadata' ? (
-            <p role="status">Reading video details… Your recording is retained.</p>
+            <p role="status">Reading video details…</p>
           ) : mode === 'compressing' ? (
             <div className="exercise-video-compressing" role="status">
               <strong>Preparing {includeAudio ? 'video with original audio' : 'silent video'}… {compressionProgress}%</strong>
               <span><i style={{ width: `${compressionProgress}%` }} /></span>
-              <p>Keep this popup open. Processing takes approximately the length of the clip.</p>
+              <p>Keep this popup open while the video is prepared.</p>
             </div>
           ) : previewUrl ? (
             <ExerciseVideoPreview key={previewUrl} url={previewUrl} saving={saving}
               onFailure={() => setError(candidate
-                ? 'This browser could not play the video preview. The recording has not been discarded.'
+                ? 'Your recording is still here, but this browser can’t play the preview.'
                 : savedType.current === 'video/webm'
-                  ? 'This device could not play the saved WebM video. Try a device with WebM playback.'
-                  : 'This device could not play the saved video. Try another device.')} />
+                  ? 'This device could not play the saved WebM video.'
+                  : 'This device could not play the saved video.')} />
           ) : exercise.videoAttached ? (
             <div className="exercise-video-preview exercise-video-placeholder"><LoadingIndicator variant="spinner" label={previewUnavailable ? 'Waiting for content…' : 'Loading saved video…'} /></div>
           ) : editable && !uncertain ? (
@@ -383,8 +383,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
             {formatDuration(candidate.duration)} {candidate.source === 'recorded' ? 'recorded' : 'attached'}
           </span>}
 
-          {candidate && !candidate.processed && <p role="status">{candidate.preparationIssue} This is the original file: captions and your audio option have not been applied. Save Video uploads this original unchanged; it will not be converted later. Use Prepare Video to apply captions and your audio option, or cancel to choose another clip.</p>}
-          {candidate && !candidate.processed && originalSelection.current && editable && !uncertain && <button data-action-size="video" type="button" className="secondary-button" disabled={saving} onClick={() => prepareSelection(originalSelection.current.file, originalSelection.current.source)}>Prepare Video</button>}
+          {candidate && !candidate.processed && <p role="status">Conversion failed, so Save Video will upload the original with any audio and no added captions.</p>}
 
           {!candidate && savedInfo}
         </div>

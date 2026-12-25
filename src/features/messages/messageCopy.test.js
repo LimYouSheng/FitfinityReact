@@ -11,6 +11,16 @@ function receipt(kind, title, body, user = admin, extra = {}) {
   return messageCopy(messageForUser(saved, user), user)
 }
 
+it('keeps the sign-off number in correction details without repeating the attendance change', () => {
+  const title = 'Attendance corrected · Amanda Lim'
+  const details = slot + '\nTrainer · Marcus Tan'
+  const correction = number => receipt('session_corrected', title, details + number + '\nLate / No-show changed to Completed.')
+  const numbered = correction('\nSession · 4')
+  expect(numbered.sentence).toBe('Chau changed Amanda Lim’s attendance from Late / No-show to Completed.')
+  expect(numbered.details).toBe(details + '\nSession · 4')
+  expect(correction('').details).toBe(details)
+})
+
 it.each([
   ['session_update', 'Session details saved: Amanda Lim', slot + ' → 28/12/2026 · 16:00–17:00',
     'Chau moved Amanda Lim’s session from 14:00 to 16:00 on 28/12/2026.'],

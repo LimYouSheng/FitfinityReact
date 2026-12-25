@@ -13,6 +13,7 @@ import PayCycleList, { cycleLabel } from './PayCycleList.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { formatMoney, payReady } from '../../app/remuneration.js'
+import { businessClock } from '../../app/clock.js'
 import { formatDate } from '../../utils/date.js'
 
 import PayGroups, { PayStatus } from './PayGroups.jsx'
@@ -45,11 +46,11 @@ function SessionGroups({ record, scope, money, onOpenSession }) {
     <PayGroups scope={scope} records={record.rows}>{items => <div className="compact-list remuneration-session-list" aria-label={scope ? "Current session breakdown" : "Cycle session breakdown"}>
       <BreakdownHead />
       {items.map(row => <RecordRow as="article" className="compact-list-row remuneration-session remuneration-session-grid" key={row.sessionId} data-session-id={row.sessionId} onOpen={() => onOpenSession(row.sessionId)}>
-        <strong className="remuneration-session-client">{row.clientName}</strong>
-        <time className="remuneration-session-date" dateTime={row.date}>{formatDate(row.date)}</time>
-        <StatusBadge tone={row.status === 'completed' ? 'green' : 'amber'}>{row.status === 'completed' ? 'Completed' : 'Not completed'}</StatusBadge>
+        <strong className="remuneration-session-client">{row.clientName}{row.status === 'completed' && row.issues?.length > 0 && <small className="pay-session-issue">{row.issues.join(' · ')}</small>}</strong>
+        <time className="remuneration-session-date" dateTime={row.date}>{formatDate(row.date)}{row.from && <span className="pay-start-time">{row.from}</span>}</time>
+        <StatusBadge tone={row.status === 'completed' && !row.issues?.length ? 'green' : 'amber'}>{row.status === 'completed' ? 'Completed' : 'Not completed'}</StatusBadge>
         <strong className="remuneration-session-rate">{row.amountCents === null ? '—' : money(row.amountCents)}</strong>
-        <RecordLink className="compact-view" aria-label={`View Session · ${row.clientName} · ${formatDate(row.date)}`} onClick={() => onOpenSession(row.sessionId)} />
+        <RecordLink className="compact-view" aria-label={`View Session · ${row.clientName} · ${formatDate(row.date)}${row.from ? ' · ' + row.from : ''}`} onClick={() => onOpenSession(row.sessionId)} />
       </RecordRow>)}
     </div>}</PayGroups>
     {!record.rows.length && <p className="empty">No sessions in this cycle.</p>}
@@ -92,7 +93,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     } catch (failure) {
       if (failure.code === 'state_conflict' && failure.status === 409) setConflictedRevision(record.revision)
       setError(failure.message || 'Could not approve. Try again.')
-      if (apiApprovalRecovery && (!failure.status || failure.status >= 500)) setUncertain(value => value ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision })
+      if (apiApprovalRecovery && (failure.commandPending || !failure.status || failure.status >= 500)) setUncertain(value => value ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision })
       else setUncertain(null)
     } finally { operationPending.current = false; setBusy(false) }
   }
@@ -102,7 +103,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     <Totals records={[record]} money={money} />
     {approvalConfirmed !== null && !approved && <p role="status">Approval confirmed. Waiting for the approved breakdown; the displayed review has changed.</p>}
     {record.changed && <p className="validation-copy" role="alert">Session records changed after approval. The approved total stays fixed. Review the current records below.</p>}
-    {record.approvedAt && <p className="muted">Approved {formatDate(record.approvedAt.slice(0, 10))}.</p>}
+    {record.approvedAt && <p className="muted">Approved {formatDate(businessClock(new Date(record.approvedAt)).date)}.</p>}
     {!approved && record.closed && record.reviewCount > 0 && <p className="validation-copy" role="alert">{record.reviewCount} session(s) need attention before approval. Check session completion, dates and the trainer’s preset rates.</p>}
     <SessionGroups record={record} money={money} onOpenSession={onOpenSession} />
     {record.changed && <section aria-label="Changes since approval">
@@ -112,7 +113,7 @@ function TrainerBreakdown({ record, owner, hidden, money, onApprove, onOpenSessi
     </section>}
     {error && <FailureFeedback error={error} />}
     {owner && (!approved || uncertain) && <div className="remuneration-actions">
-      <button data-action-size="remuneration" className="primary-button" type="button" disabled={busy || approvalConfirmed !== null || conflictedRevision === record.revision || (!uncertain && !payReady(record))} onClick={approve} aria-label={uncertain ? 'Check original remuneration approval' : 'Approve Remuneration'} aria-busy={busy}>{busy ? <BusyLabel>{uncertain ? 'Check' : 'Approve'}</BusyLabel> : uncertain ? 'Check' : 'Approve'}</button>
+      <button data-action-size="remuneration" className="primary-button" type="button" disabled={busy || approvalConfirmed !== null || conflictedRevision === record.revision || (!uncertain && !payReady(record))} onClick={approve} aria-label="Approve Remuneration" aria-busy={busy}>{busy ? <BusyLabel>Approve</BusyLabel> : 'Approve'}</button>
     </div>}
   </>
 }

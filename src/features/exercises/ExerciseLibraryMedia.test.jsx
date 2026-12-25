@@ -25,6 +25,18 @@ it('reports missing stored media and handles leaving before a pending load resol
   await waitFor(() => expect(URL.createObjectURL).not.toHaveBeenCalled())
 })
 
+it('reports an unsupported stored video instead of leaving the loading indicator running', async () => {
+  const media = { id: 'stored-video', type: 'video/mp4' }
+  const load = vi.fn().mockResolvedValue(new Blob(['preview'], { type: media.type }))
+  const view = render(<ExerciseLibraryMedia onLoad={load} media={media} />)
+  await waitFor(() => expect(view.container.querySelector('video')).not.toBeNull())
+  fireEvent.error(view.container.querySelector('video'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('This browser cannot preview this video format.')
+  expect(screen.queryByLabelText('Loading attachment…')).toBeNull()
+  expect(screen.queryByText('Waiting for content…')).toBeNull()
+  expect(load).toHaveBeenCalledOnce()
+})
+
 it('rejects unusable video metadata, preserves playable previews and recovers on replacement', async () => {
   const file = name => new File(['synthetic'], name, { type: 'video/webm' })
   const view = render(<ExerciseLibraryMedia file={file('initial.webm')} />)

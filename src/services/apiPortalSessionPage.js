@@ -41,6 +41,15 @@ export function normalizeSessionPage(http, value, query) {
   const data = sessionCalendar(value.value, identity.user)
   if ((value.client ?? null) !== (query.client ?? null) || (query.client && data.sessions.some(row => row.clientId !== query.client))) fail()
   if (data.sessions.length !== Math.min(LIST_PAGE_SIZE, value.total - (value.page - 1) * LIST_PAGE_SIZE)) fail()
+  if (value.lateNoShowIds !== undefined) {
+    const ids = value.lateNoShowIds
+    if (!Array.isArray(ids) || ids.length > data.sessions.length || new Set(ids).size !== ids.length) fail()
+    for (const id of ids) {
+      const row = data.sessions.find(item => item.id === id)
+      if (!query.client || query.period !== 'history' || row?.status !== 'completed') fail()
+      row.lateNoShow = true
+    }
+  }
   return { ...data, items: data.sessions, currentPage: value.page, pageCount: value.pageCount, total: value.total, businessDate: value.businessDate }
 }
 

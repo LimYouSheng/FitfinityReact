@@ -53,20 +53,27 @@ export function assessmentCommands(http, actionSession, readSession = actionSess
       if (record.formId !== input.formId || record.version !== input.formVersion || record.revision !== expectedRevision
         || (input.assessmentId && record.assessmentId !== input.assessmentId) || record.event !== input.body.event
         || Object.keys(record.answers).length !== Object.keys(input.body.answers).length
-        || Object.entries(input.body.answers).some(([key, answer]) => record.answers[key] !== answer)) throw new ApiError('API_RESPONSE', 'This assessment save could not be verified. Check the original save again.')
+        || Object.entries(input.body.answers).some(([key, answer]) => record.answers[key] !== answer)) throw new ApiError('API_RESPONSE', 'This assessment save could not be verified.')
       return record
     },
   })
   return {
     hasPending: (id, generation) => save.pendingInput(generation)?.clientId === id,
-    save: (input, generation) => save(commandInput(input), generation),
+    save: (input, generation) => save(commandInput(input), generation, { retryOnly: input.retryOnly }),
     async read(client, generation) {
       const current = await authorize(generation)
       if (!assessmentUuid(client?.id)) invalid()
-      if (save.pendingInput(current)?.clientId === client.id) await save.reconcile(current)
+      const belongs = command => command?.clientId === client.id &&
+        client.people.some(person => person.id === command.personId)
+      if (belongs(save.pendingInput(current))) {
+        // A refreshing directory may temporarily lack the write grant. Let the
+        // receipt endpoint check access without weakening the grant on writes.
+        await save.reconcile(current, { receiptSession: readSession, retireDeniedReceipt: true })
+      }
       const value = await http.get(`/api/clients/${client.id}/assessment-records`, { expectedGeneration: current })
       const data = clientAssessmentRecords(value, client)
-      return { ...data, pending: restoreInput(save.pendingInput(current)) }
+      const pending = save.pendingInput(current)
+      return { ...data, pending: belongs(pending) ? restoreInput(pending) : null }
     },
     async history({ personId, formId, assessmentId, offset = 0 }, generation) {
       const current = await authorize(generation)

@@ -48,15 +48,23 @@ it('no-source preview offers no replacement action', async () => {
   expect(screen.queryByRole('button', { name: 'Replace Plan' })).toBeNull()
   expect(onCopy).not.toHaveBeenCalled()
 })
-it('lost copy cannot close or start a replacement and checks the same preview', async () => {
+it('dismisses a lost copy and restores the same preview without submitting it on reopen', async () => {
   const save = vi.fn().mockRejectedValueOnce(new Error('Lost')).mockResolvedValueOnce({})
   const { onEnd } = show(save)
   fireEvent.click(screen.getByRole('button', { name: 'Previous Plan' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Replace Plan' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost')
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(onEnd).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Check original copy' }))
-  await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1))
+  for (const name of ['Cancel', 'Close dialog']) {
+    const close = screen.getByRole('button', { name })
+    expect(close).toBeEnabled()
+    fireEvent.click(close)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous Plan' }))
+    expect(await screen.findByText('Slow descent')).toBeVisible()
+    expect(save).toHaveBeenCalledOnce()
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Replace Plan' }))
+  await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(3))
   expect(save.mock.calls[1][0].source).toEqual(save.mock.calls[0][0].source)
 })

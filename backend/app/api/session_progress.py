@@ -82,7 +82,12 @@ def read_authorized(session, principal, client_ids, *, include_counts, profile=T
                 Acknowledgement.method == "signature",
             ),
         )
-        .order_by(TrainingSession.training_date, TrainingSession.id, ExerciseResult.id)
+        .order_by(
+            TrainingSession.training_date,
+            TrainingSession.starts_at,
+            TrainingSession.id,
+            ExerciseResult.id,
+        )
         .limit(2000 * len(client_ids) + 1)
     ).all()
     by_client = {key: [] for key in client_ids}

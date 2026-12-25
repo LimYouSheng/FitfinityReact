@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { reactivationReview } from '../../test/clientLifecycleApi.js'
@@ -35,9 +35,11 @@ it('retains an uncertain command and retries its exact reviewed values', async (
   fireEvent.click(screen.getByRole('button', { name: 'Reactivate Client' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reactivate Client' }))
-  fireEvent.click(await within(dialog).findByRole('button', { name: 'Check Reactivation' }))
+  await screen.findByText('offline')
+  expect(workflow.save).toHaveBeenCalledTimes(1)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Reactivate Client' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(workflow.save.mock.calls[1]).toEqual(workflow.save.mock.calls[0])
+  expect(workflow.save.mock.calls[1]).toEqual([{ ...workflow.save.mock.calls[0][0], retryOnly: true }])
 })
 it('does not turn a confirmed save into an uncertain retry when the following refresh fails', async () => {
   const workflow = workflowFor({ saved: vi.fn().mockRejectedValue(new Error('refresh failed')) })
@@ -48,6 +50,39 @@ it('does not turn a confirmed save into an uncertain retry when the following re
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Check Reactivation' })).toBeNull()
   expect(workflow.save).toHaveBeenCalledTimes(1)
+})
+
+it('withdraws a previous all-clear until a changed date has been checked successfully', async () => {
+  const rows = reviewed.rows.map(row => ({ ...row, error: 'Conflicting booking.' }))
+  let rejectCheck
+  const workflow = workflowFor({
+    review: async () => ({ reviewed: { ...reviewed, rows }, dates: {}, uncertain: false }),
+    preview: vi.fn()
+      .mockResolvedValueOnce({ ...reviewed, rows: reviewed.rows.map(row => ({ ...row, date: '2026-09-08' })) })
+      .mockImplementationOnce(() => new Promise((_, reject) => { rejectCheck = reject }))
+      .mockResolvedValueOnce({ ...reviewed, rows: reviewed.rows.map(row => ({ ...row, date: '2026-09-09' })) }),
+  })
+  show(workflow)
+  fireEvent.click(screen.getByRole('button', { name: 'Reactivate Client' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const change = value => fireEvent.change(dialog.getByRole('textbox'), { target: { value } })
+  const clear = 'All retained sessions are conflict-free.'
+  const checkPending = () => {
+    expect(dialog.queryByText(clear)).toBeNull()
+    expect(dialog.queryByText('No scheduling conflict.')).toBeNull()
+  }
+  await dialog.findByText('Conflicting booking.')
+  change('08/09/2026')
+  expect(await dialog.findByText(clear)).toBeVisible()
+  change('')
+  checkPending()
+  await act(async () => rejectCheck(new Error('Choose a date.')))
+  checkPending()
+  expect(dialog.getByRole('button', { name: 'Reactivate Client' })).toBeDisabled()
+  change('09/09/2026')
+  expect(await dialog.findByText(clear)).toBeVisible()
+  expect(dialog.getByRole('button', { name: 'Reactivate Client' })).toBeEnabled()
+  expect(workflow.save).not.toHaveBeenCalled()
 })
 
 it('shows an open session with an inactive trainer without inventing an editable date', async () => {

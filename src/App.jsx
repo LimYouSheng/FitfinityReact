@@ -16,20 +16,8 @@ import LoadingIndicator from './components/LoadingIndicator.jsx'
 import AdminManagementPage from './features/staff/AdminManagementPage.jsx'
 import SessionsRoute from './features/sessions/SessionsRoute.jsx'
 import ProfileSaveRecovery from './components/ProfileSaveRecovery.jsx'
-import ExerciseLibraryRecovery from './features/exercises/ExerciseLibraryRecovery.jsx'
-import { EXERCISE_EDIT_LABEL } from './app/exerciseCatalog.js'
 import ApiRemunerationRoute from './features/remuneration/ApiRemunerationRoute.jsx'
 import ApiTrainerProfileEntry from './features/trainers/ApiTrainerProfileEntry.jsx'
-import RemunerationRecovery from './features/remuneration/RemunerationRecovery.jsx'
-import ProgressReportRecovery from './features/clients/ProgressReportRecovery.jsx'
-import ClientWeeklyScheduleRecovery from './features/clients/ClientWeeklyScheduleRecovery.jsx'
-import TrainerDeactivationRecovery from './features/trainers/TrainerDeactivationRecovery.jsx'
-import ClientAssignmentRecovery from './features/clients/ClientAssignmentRecovery.jsx'
-import TrainerAvailabilityRecovery from './features/trainers/TrainerAvailabilityRecovery.jsx'
-import ClientReactivationRecovery from './features/clients/ClientReactivationRecovery.jsx'
-import ClientDeactivationRecovery from './features/clients/ClientDeactivationRecovery.jsx'
-import ClientRenewalRecovery from './features/clients/ClientRenewalRecovery.jsx'
-import MessageReadRecovery from './features/messages/MessageReadRecovery.jsx'
 import ApiContentWorkspace from './features/content/ApiContentWorkspace.jsx'
 import CreationRecovery from './components/CreationRecovery.jsx'
 import CreateAdminDialog, { AdminCreationRecovery } from './features/staff/CreateAdminDialog.jsx'
@@ -75,6 +63,7 @@ export default function App({ services }) {
 }
 
 function PortalRoot() {
+  const { activeEdit } = useEditGuard()
   const [viewRevision, setViewRevision] = useState(0)
   const expireView = useCallback(() => setViewRevision(current => current + 1), [])
   const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
@@ -89,7 +78,7 @@ function PortalRoot() {
         {snapshot?.data && <PortalWorkspace key={`${workspaceUserId}/${snapshot.user?.role}/${snapshot.sessionGeneration}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />}
       </div>
       {locked && <BeforeVerification key={`${workspaceUserId}/${snapshot.sessionGeneration}`} hasWorkspace={Boolean(snapshot.data)}>
-        <DailyMfaScreen name={snapshot.user?.name} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />
+        <DailyMfaScreen unsaved={Boolean(activeEdit || services.peekRecovery?.({ resource: 'update' }))} name={snapshot.user?.name} state={snapshot.dailyMfa.state} hasWorkspace={Boolean(snapshot.data)} services={services} onUnlocked={() => refresh({ waitForBackground: true })} />
       </BeforeVerification>}
     </>
   }
@@ -134,12 +123,10 @@ function PortalWorkspace({ userId, onViewExpired }) {
   const { clear } = useNotifications()
   const navigation = useAppNavigation(userId, clear, onViewExpired)
   const creatingAdmin = ['owner-profile/create-admin', 'admins/new'].includes(navigation.path)
-  const wasCreatingAdmin = useRef(false)
   useEffect(() => {
     const previous = adminCreation?.getSnapshot()
     // An automatic return remounts this workspace. Retain the original key if a write is unresolved.
-    if (!creatingAdmin && (wasCreatingAdmin.current || !previous?.submitted || previous.created)) adminCreation?.reset()
-    wasCreatingAdmin.current = creatingAdmin
+    if (!creatingAdmin && (!previous?.submitted || previous.created)) adminCreation?.reset()
   }, [creatingAdmin, adminCreation])
   useEffect(() => {
     if (navigation.path !== 'clients/new' && !clientCreation?.getSnapshot().form?.submitted) clientCreation?.reset()
@@ -235,6 +222,13 @@ function StaffPortal({ navigation }) {
     enabled: !locked && (!apiMode || Boolean(snapshot.capabilities?.personalMessages)),
     demo: apiMode ? null : messages.filter(message => messageVisibleTo(user, message)), navigate, refresh: refreshData, editing: Boolean(activeEdit),
   })
+  const runDecision = async (action, feedback) => {
+    try { return await runAction(action, feedback) }
+    catch (error) {
+      if (error.code === 'state_conflict' && !error.commandPending) await reload()
+      throw error
+    }
+  }
   const messageById = id => messages.find(message => message.id === id) ?? snapshot.homeSummary?.renewals.find(message => message.id === id)
 
   const parts = path.split('/').filter(Boolean)
@@ -297,7 +291,7 @@ function StaffPortal({ navigation }) {
     sessions,
     onResolveRequest: async (id, decision, expectedVersion, reviewed) => {
       const message = reviewed ?? messageById(id)
-      const result = await runAction(() => requestService.resolve({ id: apiMode ? message?.requestId : id, decision, ...(apiMode ? { expectedVersion: expectedVersion ?? message?.requestVersion } : {}) }), {
+      const result = await runDecision(() => requestService.resolve({ id: apiMode ? message?.requestId : id, decision, ...(apiMode ? { expectedVersion: expectedVersion ?? message?.requestVersion } : {}) }), {
         tone: decision === 'approved' ? 'success' : 'warning',
         message: decision === 'approved' ? 'Request approved.' : 'Request rejected.',
       })
@@ -305,7 +299,7 @@ function StaffPortal({ navigation }) {
       return result
     },
     onCancelRequest: async (id, reviewed) => {
-      const result = await runAction(() => requestService.cancel({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messages.find(message => message.requestId === id))?.requestVersion } : {}) }), { message: 'Request cancelled.' })
+      const result = await runDecision(() => requestService.cancel({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messages.find(message => message.requestId === id))?.requestVersion } : {}) }), { message: 'Request cancelled.' })
       await refreshConfirmed()
       return result
     },
@@ -345,14 +339,15 @@ function StaffPortal({ navigation }) {
       state={calendarState} onState={setCalendarState} user={user}
       sessions={visibleSessionsForUser(user, sessions, clients)} clients={sessionClients} trainers={sessionTrainers}
       selectedDay={calendarDay} onOpenDay={day => navigate(`dashboard/day/${day}`, { preserveView: true })} onCloseDay={() => goBack('dashboard')}
-      today={today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
-      onAddClient={openAddClient} onAddTrainer={openAddTrainer}
+      today={snapshot.capabilities?.readCaching ? snapshot.businessDate ?? today : today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
+      onAddClient={clientCreationEnabled ? openAddClient : undefined} onAddTrainer={trainerCreationEnabled ? openAddTrainer : undefined}
     />
   if (apiMode && (!enabledRoutes.includes(route) || (creatingClient && !clientCreationEnabled) || (creatingTrainer && !trainerCreationEnabled) || (route === 'packages' && detailId === 'new' && packageReadOnly) || (route === 'clients' && parts[2] && !(snapshot.capabilities?.sessionOutcomeWrites && parts[2] === 'progress' && parts.length <= 4)))) {
     page = <UnavailablePage message="This workflow is not available yet." />
   } else if (creatingClient && (apiMode ? clientCreationEnabled : canAddClient(user, trainers))) {
     page = (
       <AddClientPage onName={setCreationName}
+        saveDisabled={snapshot.checkingClientGrants === true}
         packageAllowed={apiMode && user.role === 'trainer' ? snapshot.canManagePackages === true : undefined}
         today={today}
         user={user}
@@ -368,20 +363,6 @@ function StaffPortal({ navigation }) {
         onCreated={(id, result) => creationReturn.reveal('clients', result ?? { id })}
       />
     )
-  } else if (route === 'clients' && apiMode && snapshot.progressReportPending) {
-    page = <ProgressReportRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.progressReportPending} services={services} />
-  } else if (route === 'clients' && apiMode && snapshot.clientRenewalPending) {
-    page = <ClientRenewalRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientRenewalPending} services={services} />
-  } else if (route === 'clients' && apiMode && snapshot.clientWeeklySchedulePending) {
-    page = <ClientWeeklyScheduleRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientWeeklySchedulePending} services={services} />
-  } else if (route === 'clients' && apiMode && snapshot.clientAssignmentPending) {
-    page = <ClientAssignmentRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientAssignmentPending} services={services} />
-  } else if (route === 'clients' && apiMode && snapshot.packageReactivationPending) {
-    page = <ClientReactivationRecovery packageMode key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.packageReactivationPending} services={services} />
-  } else if (route === 'clients' && apiMode && snapshot.clientReactivationPending) {
-    page = <ClientReactivationRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientReactivationPending} services={services} />
-  } else if (route === 'clients' && apiMode && snapshot.clientDeactivationPending) {
-    page = <ClientDeactivationRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.clientDeactivationPending} services={services} />
   } else if (route === 'clients' && detailId && apiMode && (snapshot.capabilities?.readCaching || (!selectedClient && user.role === 'trainer' && services.readDirectoryPage))) {
     page = <ApiClientProfileEntry subject={detailId} parts={parts} navigate={navigate} openSession={openSession} />
   } else if (route === 'clients' && selectedClient) {
@@ -416,8 +397,6 @@ function StaffPortal({ navigation }) {
         onCreated={(id, result) => creationReturn.reveal('trainers', result ?? { id })}
       />
     )
-  } else if (route === 'trainers' && apiMode && snapshot.trainerDeactivationPending) {
-    page = <TrainerDeactivationRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.trainerDeactivationPending} services={services} />
   } else if (route === 'trainers' && managesOperations(user) && detailId && snapshot.capabilities?.readCaching) {
     page = <ApiTrainerProfileEntry subject={detailId} ownerMode navigate={navigate} openClient={openClient} />
   } else if (
@@ -428,8 +407,6 @@ function StaffPortal({ navigation }) {
     page = <TrainerProfileRoute key={selectedTrainer.id} trainer={selectedTrainer} ownerMode navigate={navigate} goBack={goBack} openClient={openClient} />
   } else if (route === 'trainers' && managesOperations(user)) {
     page = <TrainersPage readPage={snapshot.capabilities?.readCaching ? services.readDirectoryPage : undefined} revision={snapshot.serverAt} trainers={trainers} onOpen={openTrainer} onAdd={trainerCreationEnabled ? openAddTrainer : undefined} />
-  } else if (route === 'my-profile' && apiMode && snapshot.trainerAvailabilityPending) {
-    page = <TrainerAvailabilityRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.trainerAvailabilityPending} services={services} />
   } else if (route === 'my-profile' && user.role === 'trainer' && snapshot.capabilities?.readCaching) {
     page = <ApiTrainerProfileEntry subject={user.trainerId} ownerMode={false} navigate={navigate} openClient={openClient} />
   } else if (
@@ -442,7 +419,7 @@ function StaffPortal({ navigation }) {
     page = <SessionsRoute detailId={detailId} clients={sessionClients} trainers={sessionTrainers}
       navigate={navigate} openClient={openClient} onChangeSaved={sessionSaved} />
   } else if (route === 'messages') {
-    page = apiMode && snapshot.requestResolutionPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}/resolution`} pending={snapshot.requestResolutionPending} services={services} resolution /> : apiMode && snapshot.requestCancellationPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}/cancellation`} pending={snapshot.requestCancellationPending} services={services} cancellation /> : apiMode && snapshot.renewalDismissalPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}/renewal`} pending={snapshot.renewalDismissalPending} services={services} renewal /> : apiMode && snapshot.messageReadPending ? <MessageReadRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.messageReadPending} services={services} /> : (
+    page = (
       <MessagesPage sharedUnread={Boolean(snapshot.capabilities?.readCaching)}
         key={`${user.id}/${snapshot.sessionGeneration}`}
         readPage={snapshot.capabilities?.readCaching ? services.readInboxPage : undefined} revision={snapshot.serverAt}
@@ -456,8 +433,6 @@ function StaffPortal({ navigation }) {
     )
   } else if (route === 'remuneration' && !canViewRemuneration(user)) {
     page = <UnavailablePage message="Remuneration is unavailable for this account." />
-  } else if (route === 'remuneration' && apiMode && snapshot.remunerationPending) {
-    page = <RemunerationRecovery pending={snapshot.remunerationPending} services={services} />
   } else if (route === 'remuneration' && apiMode) {
     page = <ApiRemunerationRoute cycleKey={detailId} trainerId={parts[2]} onNavigate={(next, options) => navigate(next, { ...options, preserveView: true })} onOpenSession={openSession} />
   } else if (route === 'remuneration') {
@@ -480,12 +455,8 @@ function StaffPortal({ navigation }) {
         await reload()
       }}
     />
-  } else if (route === 'exercises' && apiMode && snapshot.exerciseLibraryPending && activeEdit !== EXERCISE_EDIT_LABEL &&
-      services.peekRecovery?.({ resource: 'exercises' })?.pending !== false) {
-    // A focus snapshot can predate a confirmed upload. Only show recovery while it is unresolved.
-    page = <ExerciseLibraryRecovery key={`${user.id}/${snapshot.sessionGeneration}`} pending={snapshot.exerciseLibraryPending} services={services} onRecovered={saved => navigate(`exercises/${saved.id}`, { replace: true })} />
   } else if (route === 'exercises') {
-    page = <ExerciseLibraryPage readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
+    page = <ExerciseLibraryPage retained={apiMode && detailId ? services.peekRecovery?.({ resource: 'exerciseDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
       onSave={async options => {
         const saved = await runAction(() => exerciseLibraryService.save(options), options.id ? saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved) : null)
@@ -495,7 +466,7 @@ function StaffPortal({ navigation }) {
       }}
     />
   } else if (route === 'packages' && managesOperations(user)) {
-    page = <PackagesPage readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} readOnly={packageReadOnly} policy={policy} key={detailId ?? 'list'} packages={packageDefinitions(db)} selectedId={detailId} onNavigate={navigate} onBack={() => goBack('packages')} onSaved={reload}
+    page = <PackagesPage retained={apiMode && detailId && !packageReadOnly ? services.peekRecovery?.({ resource: 'packageDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} readOnly={packageReadOnly} policy={policy} key={detailId ?? 'list'} packages={packageDefinitions(db)} selectedId={detailId} onNavigate={navigate} onBack={() => goBack('packages')} onSaved={reload}
       onSave={async options => {
         const saved = await runAction(() => packageService.save(options), options.id ? { tone: options.draft.status === 'inactive' ? 'warning' : 'success',
           message: options.draft.status === 'inactive' ? 'Package deactivated.' : 'Package saved.' } : null)

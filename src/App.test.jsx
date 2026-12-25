@@ -6,6 +6,9 @@ import { formatDate } from './utils/date.js'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
+// Load the real demo adapter with the fixture. Transpiling its lazy imports
+// on the first navigation can consume the entire DOM assertion window.
+import './services/mockPortalAdapter.js'
 import { mockDb } from './services/mockDb.js'
 import { MOCK_SESSION_KEY } from './services/authService.js'
 import { mockAccountPassword } from './data/mockPolicy.js'
@@ -26,7 +29,12 @@ it('restores client history tab and page through a session, Back, Forward and a 
   vi.spyOn(await import('./services/mockDb.js'), 'delay').mockResolvedValue()
   mockDb.mutate(db => {
     const source = db.sessions.find(item => item.id === 's0')
-    db.sessions = Array.from({ length: 22 }, (_, index) => ({ ...source, id: `history-${index}`, clientId: 'c1', status: 'completed', date: '2026-08-01', sessionNumber: index + 1 }))
+    // Equal start times sort by ID in both the API and demo. Insert in reverse
+    // so page two starts at history-10 only if that tie-breaker is applied.
+    db.sessions = Array.from({ length: 22 }, (_, index) => ({
+      ...source, id: `history-${String(index).padStart(2, '0')}`, clientId: 'c1',
+      status: 'completed', date: '2026-08-01', sessionNumber: index + 1,
+    })).reverse()
   })
   await act(async () => { show('clients/c1') })
   const content = () => within(document.querySelector('main.content'))

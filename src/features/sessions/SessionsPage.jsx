@@ -116,12 +116,12 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
   return (
     <>
-      <RecordPanel icon="calendar" title="Sessions" count={pagination.total} unit="session" pending={pending}>
+      <RecordPanel filters={[query.trim() && 'Search', period !== 'upcoming' && (period === 'history' ? 'History' : 'All periods'), statusFilter && 'Status', fromDate && 'From', toDate && 'To'].filter(Boolean)} icon="calendar" title="Sessions" count={pagination.total} unit="session" pending={pending}>
         <div className="list-controls session-controls">
           <label className="filter-field session-search-field">
             <span className="filter-label">Search</span>
             <input autoComplete="off"
-              aria-label="Search sessions"
+              aria-label="Search sessions" maxLength={100}
               value={query}
               onChange={event => setQuery(event.target.value)}
               placeholder={showTrainer ? 'Search client or trainer' : 'Search clients'}

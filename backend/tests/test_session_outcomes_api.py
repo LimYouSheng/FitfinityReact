@@ -1,5 +1,6 @@
 """Outcome corrections and derived charts use actual routes and isolated PostgreSQL."""
 
+from datetime import time
 from uuid import UUID, uuid4
 
 import pytest
@@ -15,6 +16,7 @@ from app.models.training import (
     TrainingSession,
 )
 from app.persistence import acknowledge
+from app.session_numbering import renumber_purchase
 from tests.test_session_plans_api import item
 from tests.test_session_plans_api import review as plan_review
 from tests.test_session_plans_api import save as save_plan
@@ -139,6 +141,34 @@ def test_signed_corrections_update_progress_without_rewriting_signature_or_credi
         assert session.scalar(select(func.count()).select_from(Acknowledgement)) == 1
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
         assert session.get(TrainingSession, identity).status == "completed"
+
+
+def test_progress_orders_same_day_results_by_session_time_before_identity(api, domain_db, graph):
+    ids = sorted([graph["session_id"], graph["second_session_id"]], reverse=True)
+    with domain_db.transaction() as session:
+        workouts = [session.get(TrainingSession, identity) for identity in ids]
+        for workout, hour in zip(workouts, [8, 18], strict=True):
+            workout.training_date = graph["start_date"]
+            workout.starts_at, workout.ends_at = time(hour), time(hour + 1)
+        renumber_purchase(session, graph["purchase_id"])
+        for workout, load in zip(workouts, [10, 20], strict=True):
+            session.add(
+                ExerciseResult(session_id=workout.id, name="Squat", load_kg=load, reps=8, sets=3)
+            )
+            acknowledge(
+                session,
+                workout.id,
+                workout.version,
+                graph["owner_id"],
+                method="signature",
+                signer_name="Client One",
+                strokes=STROKES,
+            )
+    progress = api.get(f"/api/clients/{graph['client_id']}/progress")
+    assert progress.status_code == 200, progress.text
+    points = progress.json()["exercises"][0]["points"]
+    assert [point["sessionId"] for point in points] == [str(key) for key in ids]
+    assert [point["load"] for point in points] == [10, 20]
 
 
 def test_no_show_measurements_are_excluded_from_strength_progress(api, domain_db, graph):

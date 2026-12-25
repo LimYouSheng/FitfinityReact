@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest'
+import { assessmentCommands } from './apiAssessments.js'
+import { ApiError } from './apiClient.js'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { createPortalServices } from './portalService.js'
 import { assessmentRecord, clientAssessmentRecords } from './apiAssessmentRecords.js'
@@ -53,7 +55,7 @@ it('missing receipt retains the original pending form without automatically resu
   const { pending } = await services.readClientAssessments(client)
   expect(pending.assessment.record.answers).toEqual({ eyes_open_1: 0 })
   expect(writes).toBe(1)
-  await services.clientService.saveAssessment(pending)
+  await services.clientService.saveAssessment({ ...pending, retryOnly: true })
   const requests = fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([, options]) => options)
   expect(requests[1].headers['Idempotency-Key']).toBe(requests[0].headers['Idempotency-Key'])
   expect(requests[1].body).toBe(requests[0].body)
@@ -148,4 +150,44 @@ it.each([false, true])('does not let a cached pending assessment hide a subseque
   const count = fetch.mock.calls.length
   await services.readClientAssessments(client)
   expect(fetch).toHaveBeenCalledTimes(count)
+})
+
+it.each([false, true])('keeps uncertain assessments on their own client and permits reads after a receipt denial (cache %s)', async readCaching => {
+  const other = { ...client, id: directoryId(811), people: [{ ...client.people[0], id: directoryId(812) }] }
+  let writes = 0, receipts = 0
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), readCaching })
+    if (options.method === 'POST') { writes++; throw new Error('Interrupted') }
+    if (url.includes('/assessment-saves/')) { receipts++; return failure('forbidden', 403) }
+    return jsonResponse(assessmentSnapshot(url.includes(other.id) ? other : client))
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl }))
+  await expect(services.clientService.saveAssessment(input)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect((await services.readClientAssessments(other)).pending).toBeNull()
+  expect(receipts).toBe(0)
+  expect(services.peekRecovery({ resource: 'update' })).toBe(true)
+  const saved = await services.readClientAssessments(client)
+  expect(saved.people[0].id).toBe(client.people[0].id)
+  expect(saved.pending).toBeNull()
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
+  expect([receipts, writes]).toEqual([1, 1])
+})
+
+it('keeps an interrupted save through a directory refresh and temporary receipt outage', async () => {
+  const session = { user: { role: 'trainer' }, sessionGeneration: 1 }
+  const grant = vi.fn().mockResolvedValueOnce(session).mockRejectedValue(new ApiError('forbidden', 'Grant unavailable', 403))
+  const http = {
+    post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Lost response')),
+    get: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Receipt offline'))
+      .mockResolvedValueOnce(assessmentRevision()).mockResolvedValueOnce(assessmentSnapshot(client, [assessmentRevision()])),
+  }
+  const assessments = assessmentCommands(http, grant, async () => session)
+  await expect(assessments.save(input, 1)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await expect(assessments.read(client, 1)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect(assessments.hasPending(client.id, 1)).toBe(true)
+  expect((await assessments.read(client, 1)).pending).toBeNull()
+  expect(http.get.mock.calls[0][0]).toContain('/assessment-saves/')
+  expect(http.get.mock.calls[1][0]).toBe(http.get.mock.calls[0][0])
+  expect(http.post).toHaveBeenCalledTimes(1)
+  expect(grant).toHaveBeenCalledTimes(1)
 })

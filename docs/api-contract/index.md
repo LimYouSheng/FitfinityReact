@@ -5,7 +5,7 @@
 Choose a workflow to see its rules, permissions, tests and HTTP routes. Each request and response links to its schema.
 
 <!-- inventory -->
-62 named operations · 213 HTTP operations across 197 paths · 312 schemas
+62 named operations · 214 HTTP operations across 198 paths · 312 schemas
 <!-- /inventory -->
 
 ## HTTP endpoint index

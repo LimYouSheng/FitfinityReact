@@ -89,7 +89,7 @@ export default function ProfileEmailEditor({
       } else if (reason.code === 'APPROVAL_PENDING') {
         setSubmitted(true); setPending({ email: address, state: 'requested' }); setUncertain(false); setCorrecting(false)
       } else {
-        setError(reason.message); setUncertain(!reason.status || reason.status >= 500)
+        setError(reason.message); setUncertain(Boolean(reason.commandPending) || !reason.status || reason.status >= 500)
       }
     } finally { active.current = false; setBusy(false); setConfirming(false) }
   }
@@ -131,7 +131,7 @@ export default function ProfileEmailEditor({
     <form autoComplete="off" className="email-change-form" onSubmit={reviewAddress}>
       <div><span>Current email</span><strong>{trainer.email}</strong></div>
       <div><div className="mail-label"><span>New email</span>{cancelButton}</div><EmailChangeFields label={accountRole ? `New ${accountRole} login email` : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
-        <button className="secondary-button email-verify-arrow" aria-label={uncertain ? 'Check Original Request' : requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy && !confirming ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>
+        <button className="secondary-button email-verify-arrow" aria-label={requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy && !confirming ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>
       } /></div>
       {error && <FailureFeedback error={error} />}
     </form>

@@ -20,7 +20,7 @@ export function adminManagementCommands(http, actionSession, readSession = actio
     receiptPath: '/api/staff/admins/changes', bodyFor: input => input.body,
     validate(value, input) {
       const result = adminDetails(value)
-      if ((input.body.dangerZone && DANGER_ZONE.some(([key]) => result.dangerZone?.[key] !== input.body.dangerZone[key])) || result.id !== input.id || result.version !== input.body.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'Check the original Admin save before continuing.')
+      if ((input.body.dangerZone && DANGER_ZONE.some(([key]) => result.dangerZone?.[key] !== input.body.dangerZone[key])) || result.id !== input.id || result.version !== input.body.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'We couldn’t confirm the Admin save.')
       return result
     },
   })

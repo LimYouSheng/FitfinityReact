@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { DAYS } from '../../app/constants.js'
 import { formatDate, weekday } from '../../utils/date.js'
@@ -6,7 +7,7 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 
 export default function RequestReview({ message, trainers, sessions, onResolve, onCancel }) {
   const confirm = useActionConfirmation()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
   const [uncertain, setUncertain] = useState(null)
   const [settled, setSettled] = useState(false)
@@ -25,12 +26,13 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
   const decide = async decision => {
     if (locked.current || (uncertain && uncertain !== decision)) return
     locked.current = true
-    setBusy(true)
+    setBusy('confirming')
     setError('')
     try {
       const approved = decision === 'approved'
       const cancelled = decision === 'cancelled'
       const commit = async () => {
+        setBusy(decision)
         if (cancelled) { await onCancel(message.requestId ?? message.id); setUncertain(null); if (message.requestVersion) setSettled(true) }
         else {
           if (message.requestVersion) {
@@ -46,13 +48,19 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
         confirmLabel: cancelled ? 'Cancel Request' : approved ? 'Approve Request' : 'Reject Request',
         message: cancelled ? 'The owner will be notified.' : approved ? 'The change will apply and trainers will be notified.' : 'The requesting trainer will be notified.' }, commit)
     } catch (failure) {
-      const rejected = failure.status >= 400 && failure.status < 500
+      const rejected = !failure.commandPending && failure.status >= 400 && failure.status < 500
       if (rejected) attempt.current = null
       setError(failure.message)
       if (message.requestVersion) setUncertain(rejected ? null : decision)
     }
-    finally { locked.current = false; setBusy(false) }
+    finally { locked.current = false; setBusy(null) }
   }
+  const decisionButton = (decision, label, text) => (
+    <button data-action-size="message" type="button" className={`onboarding-button ${decision === 'approved' ? 'request-approve' : 'request-reject'}`}
+      disabled={Boolean(busy || (uncertain && uncertain !== decision))} onClick={() => decide(decision)} aria-label={label}>
+      {busy === decision ? <BusyLabel>{text}</BusyLabel> : text}
+    </button>
+  )
   const sameDay = comparesTime && request.previous?.date && request.previous.date === request.next?.date
   const timeLabel = value => sameDay ? `${value.from}–${value.to}` : stamp(value)
   const labels = ['Current at request', 'Requested']
@@ -87,10 +95,10 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
       {isWeekly && <p className="request-effect">Approval updates future sessions in the current package that still follow the previous weekly times. Completed, cancelled and individually rescheduled sessions remain unchanged.</p>}
       {error && <FailureFeedback error={error} />}
       {!settled && message.status === 'pending' && (onResolve || onCancel) && <div className="request-decision-actions">
-        {onCancel && <button data-action-size="message" type="button" className="onboarding-button request-reject" disabled={busy} onClick={() => decide('cancelled')} aria-label={uncertain ? 'Check Cancellation' : 'Cancel Request'}>{uncertain ? 'Check' : 'Cancel Request'}</button>}
+        {onCancel && decisionButton('cancelled', 'Cancel Request', 'Cancel Request')}
         {onResolve && <>
-          <button data-action-size="message" type="button" className="onboarding-button request-reject" disabled={busy || Boolean(uncertain && uncertain !== 'rejected')} onClick={() => decide('rejected')} aria-label={uncertain === 'rejected' ? 'Check Rejection' : 'Reject Request'}>{uncertain === 'rejected' ? 'Check' : 'Reject'}</button>
-          <button data-action-size="message" type="button" className="onboarding-button request-approve" disabled={busy || Boolean(uncertain && uncertain !== 'approved')} onClick={() => decide('approved')} aria-label={uncertain === 'approved' ? 'Check Approval' : 'Approve Request'}>{uncertain === 'approved' ? 'Check' : 'Approve'}</button>
+          {decisionButton('rejected', 'Reject Request', 'Reject')}
+          {decisionButton('approved', 'Approve Request', 'Approve')}
         </>}
       </div>}
     </section>

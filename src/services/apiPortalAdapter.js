@@ -1,4 +1,6 @@
-import { canResetAuthenticator, canViewRemuneration, canEditTrainerRates, canManageTrainerGrants } from '../app/permissions.js'
+import { interruptedWrite } from './confirmReceipt.js'
+import { reconciledCommand } from './apiCommand.js'
+import { adminAllows, managesOperations, canResetAuthenticator, canViewRemuneration, canEditTrainerRates, canManageTrainerGrants } from '../app/permissions.js'
 import { initialRead } from './portalInitialRead.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { createSessionPagePreparation } from './portalSessionPagePreparation.js'
@@ -80,7 +82,7 @@ export function createApiPortalAdapter(options = {}) {
   let authorityRevision = 0
   const scheduler = createPortalReadScheduler()
   let readActivity = { visible: !globalThis.document?.hidden, connected: globalThis.navigator?.onLine !== false, ready: true }
-  const http = { ...transport,
+  const http = { ...transport, confirmReceipt: options.confirmReceipt,
     get(path, options = {}) {
       if (path.startsWith('/api/') || path === '/auth/email-change') options = { ...options, sessionBound: true }
       if (options.readPriority === 'recovery' || (!path.startsWith('/api/') && path !== '/auth/email-change')) return transport.get(path, options)
@@ -215,6 +217,17 @@ export function createApiPortalAdapter(options = {}) {
     assertSession(expected)
     return session
   }
+  const createAdmin = reconciledCommand(http, actionSession, {
+    label: 'Admin creation', roles: ['owner'], resumeProvisioning: true,
+    definitiveRejection: error => error.status >= 400 && error.status < 500 && error.code !== 'INVITATION_BUSY',
+    path: () => '/api/staff/admins', receiptPath: '/api/staff/admin-creations',
+    keyFor: input => input.requestKey, bodyFor: input => input.body,
+    validate(result) {
+      if (result?.role !== 'admin' || !['pending', 'sending', 'sent', 'unknown'].includes(result.invitation) || !['id', 'name', 'email'].every(key => typeof result[key] === 'string' && result[key]) || Object.keys(result).some(key => !['id', 'name', 'email', 'role', 'invitation'].includes(key))) throw new ApiError('API_RESPONSE', 'Account setup could not be verified.')
+      return result
+    },
+    complete: result => ['sent', 'unknown'].includes(result.invitation),
+  })
   const readSession = async expected => {
     assertSession(expected)
     const session = await loadIdentity(true)
@@ -284,6 +297,21 @@ export function createApiPortalAdapter(options = {}) {
   const messageUndo = messageUndoCommands(http, actionSession)
   const packageActions = packageActionCommands(http, withGrant(actionSession, 'canManagePackages'))
   const packageReactivation = packageReactivationCommands(http, withGrant(actionSession, 'canManagePackages'))
+  // Writes invalidate the directory. A receipt belongs to the initiating login,
+  // so read it before reloading the directory and never infer denial from a cache miss.
+  const recoverPurchase = async (command, generation) => {
+    if (!command.recovery.hasPending(generation)) return null
+    return command.recovery.reconcile(generation, { receiptSession: readSession, retireDeniedReceipt: true })
+  }
+  const submitStaffUpdate = async (command, { retryOnly, ...input }, generation) => {
+    try { return await command(input, generation, { retryOnly }) }
+    catch (error) {
+      if (error.code === 'SAVE_UNCERTAIN' && !error.commandPending) {
+        throw new ApiError('SAVE_UNCERTAIN', 'Return to the original staff member and finish the unconfirmed save first.', 409)
+      }
+      throw error
+    }
+  }
   const profileRecovery = profileRecoveryCommands({
     admins: { label: 'Admin Account', command: adminManagement.update },
     notes: { label: 'Notes', command: saveClientNotes.recovery },
@@ -388,11 +416,51 @@ export function createApiPortalAdapter(options = {}) {
       if (retained) onChange(retainedEvent(retained))
       return unsubscribe
     },
-    peekRecovery({ resource }, { expectedGeneration = http.generation() } = {}) {
+    peekRecovery({ resource, id, sessionId }, { expectedGeneration = http.generation() } = {}) {
+      if (resource === 'update') return expectedGeneration === http.generation() && http.hasUnconfirmedSave()
+      if (resource === 'progressReportPending') return expectedGeneration === http.generation() && Boolean(progressReports.pendingInput(expectedGeneration))
       if (expectedGeneration !== http.generation() || !retainedIdentity()) return null
+      if (id && managesOperations(currentIdentity.user)) {
+        const user = currentIdentity.user
+        const retained = command => {
+          const input = command.pendingInput(expectedGeneration)
+          return input?.id === id ? input : null
+        }
+        if (resource === 'admins' && user.role === 'owner') return retained(adminManagement.update)
+        if (resource === 'trainerDetails' && adminAllows(user, 'trainerDetails')) return retained(saveTrainerDetails.recovery)
+        if (resource === 'trainerRates' && canEditTrainerRates(user)) return retained(saveTrainerRates.recovery)
+        if (resource === 'trainerApprovals' && canManageTrainerGrants(user)) return retained(saveTrainerApprovals.recovery)
+      }
+      if (id && (resource === 'clientNotes' || resource === 'clientDetails')) {
+        const command = resource === 'clientNotes' ? saveClientNotes : saveClientDetails
+        const pending = command.recovery.pendingInput(expectedGeneration)
+        return pending?.id === id ? pending : null
+      }
+      if (resource === 'weeklySchedule' && id) {
+        const pending = clientWeeklySchedule.pendingInput(expectedGeneration)
+        return pending?.id === id ? pending : null
+      }
+      if (resource === 'progressReport' && id) {
+        const pending = progressReports.pendingInput(expectedGeneration)
+        return pending?.id === id ? pending.action : null
+      }
+      if (resource === 'session' && sessionId) {
+        const retained = command => {
+          const input = command.pendingInput(expectedGeneration)
+          return input?.sessionId === sessionId ? input : null
+        }
+        return {
+          plan: retained(sessionPlans), outcome: retained(sessionOutcomes), summary: retained(sessionSummaries),
+          change: currentIdentity.user.role === 'trainer' ? retained(sessionChanges) : null,
+        }
+      }
       if (resource === 'messageUndo' && ['owner', 'admin', 'trainer'].includes(currentIdentity.user.role)) return { pendingId: messageUndo.pendingId(expectedGeneration) }
       if (!['owner', 'admin'].includes(currentIdentity.user.role)) return null
       if (resource === 'booking') return sessionBooking.pendingInput(expectedGeneration)
+      if (resource === 'exerciseDraft' || resource === 'packageDraft') {
+        const draft = (resource === 'exerciseDraft' ? exerciseLibrary : savePackage).pendingInput(expectedGeneration)
+        return draft && (draft.id ?? 'new') === id ? draft : null
+      }
       if (resource === 'exercises') return { pending: exerciseLibrary.hasPending(expectedGeneration) }
       if (resource === 'content') return { pending: content.pending(expectedGeneration) }
       if (resource === 'approvals') return { pending: adminRequests.pending(expectedGeneration) }
@@ -471,14 +539,25 @@ export function createApiPortalAdapter(options = {}) {
     },
     async verifyDailyMfa(input, { expectedGeneration = http.generation() } = {}) {
       await actionSession(expectedGeneration, false, true)
-      const result = await http.post('/auth/daily-mfa/verify', input, { csrf: true, expectedGeneration })
-      if (!Number.isFinite(Date.parse(result?.verifiedAt))) throw new ApiError('API_RESPONSE', 'Verification response could not be verified.')
+      let result
+      try {
+        result = await http.post('/auth/daily-mfa/verify', input, { csrf: true, expectedGeneration })
+        if (!Number.isFinite(Date.parse(result?.verifiedAt))) throw new ApiError('API_RESPONSE', 'Verification response could not be verified.')
+      } catch (error) {
+        if (!http.confirmReceipt || !interruptedWrite(error)) throw error
+        const receipt = await http.confirmReceipt(async signal => {
+          const session = await http.get('/me', { expectedGeneration, authenticated: false, signal,
+            accept: value => http.acceptSession(value, { adopt: false }) })
+          return { found: session.dailyMfa?.state === 'ready' }
+        }, () => expectedGeneration === http.generation())
+        if (!receipt) throw error
+        result = { sessionReady: true }
+      }
       authorityRevision++
       http.advanceAuthority()
       return result
     },
     async recoverProfileSaves({ kind } = {}, { expectedGeneration = http.generation() } = {}) { return profileRecovery.read(expectedGeneration, kind) },
-    async resumeProfileSave({ kind }, { expectedGeneration = http.generation() } = {}) { return profileRecovery.resume(kind, expectedGeneration) },
     async readContent(_input, { expectedGeneration = http.generation() } = {}) { return _input?.recoveryOnly ? content.recover(expectedGeneration, currentIdentity?.sessionGeneration === expectedGeneration ? currentIdentity : undefined) : content.read(expectedGeneration) },
     async readAdminAttachment(input, { expectedGeneration = http.generation() } = {}) { return adminRequests.attachment(input, expectedGeneration) },
     async reviewReportEmail(input, { expectedGeneration = http.generation() } = {}) { return reportEmail.review(input, expectedGeneration) },
@@ -495,7 +574,6 @@ export function createApiPortalAdapter(options = {}) {
       return { ...value, pending, selected }
     },
     async decideAdminRequest(input, { expectedGeneration = http.generation() } = {}) { return adminRequests.decide(input, expectedGeneration) },
-    async recoverAdminDecision(_input, { expectedGeneration = http.generation() } = {}) { return adminRequests.recover(expectedGeneration) },
     async readClientNotes(client, { expectedGeneration = http.generation() } = {}) {
       return clientReads.notes(client, expectedGeneration)
     },
@@ -661,8 +739,9 @@ export function createApiPortalAdapter(options = {}) {
           const clientWeeklySchedulePending = await guarded(() => clientWeeklySchedule.reconcile(sessionGeneration))
           const trainerDeactivationPending = await guarded(() => trainerDeactivation.reconcile(sessionGeneration))
           const clientAssignmentPending = await guarded(() => clientAssignment.reconcile(sessionGeneration))
-          const packageReactivationPending = await guarded(() => packageReactivation.recover(sessionGeneration))
-          const renewalRecovery = await guarded(() => clientRenewal.recover(sessionGeneration))
+          await guarded(() => recoverPurchase(packageReactivation, sessionGeneration))
+          await guarded(() => recoverPurchase(packageActions, sessionGeneration))
+          const clientRenewalRecovered = await guarded(() => recoverPurchase(clientRenewal, sessionGeneration))
           if (user.role === 'trainer' && verifiedSession.readCaching) {
             // Recovery screens precede detail routes. Check access before
             // exposing a saved draft or offering the original request again.
@@ -686,6 +765,7 @@ export function createApiPortalAdapter(options = {}) {
             if (['owner', 'trainer'].includes(user.role)) warm('ownEmail', ({ speculative }) => emailMethods.pendingEmailForSession(verifiedSession, speculative ? 'speculative' : 'foreground'))
           }
           const dataRevision = writeRevision
+          const checkingPurchase = [packageActions, packageReactivation, clientRenewal].some(command => command.recovery.hasPending(sessionGeneration))
           const sameBusinessDay = cachedDirectory && businessClock(new Date(Date.parse(cachedDirectory.serverAt) + Date.now() - directoryReceivedAt)).date === cachedDirectory.businessDate
           const boundedContext = verifiedSession.readCaching === true
           const directory = boundedContext
@@ -696,7 +776,7 @@ export function createApiPortalAdapter(options = {}) {
               const context = portalContext(value, identity.user)
               rememberReadIdentity(identity, true)
               return context
-            }, undefined, { maxAge: initialKeys.length || sameBusinessDay ? portalResourcePolicy.context.freshFor : 0 }))
+            }, undefined, { maxAge: !checkingPurchase && (initialKeys.length || sameBusinessDay) ? portalResourcePolicy.context.freshFor : 0 }))
             : directoryGeneration === sessionGeneration && sameBusinessDay && cachedDirectory && !resources.includes('directory')
               ? cachedDirectory
               : await guarded(() => reads.read('directory', sessionGeneration, 0, async () => directorySnapshot(await http.get('/api/directory', { expectedGeneration: sessionGeneration }), user)))
@@ -708,6 +788,24 @@ export function createApiPortalAdapter(options = {}) {
           if (directory.canExchangeHealthForms) user = { ...user, healthFormExchange: true }
           assertSession(sessionGeneration)
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
+          const packageAccess = user.role === 'owner' || (user.role === 'admin'
+            ? !user.approvalNeeded?.clientPackages : directory.canManagePackages)
+          const pendingPurchase = command => {
+            if (packageAccess === true) return command.recovery.pendingInput(sessionGeneration)
+            if (packageAccess === false && loading === load && dataRevision === writeRevision && load.authority === authorityRevision) {
+              command.recovery.retireForGrantLoss(sessionGeneration)
+            }
+            return null
+          }
+          const clientRenewalPending = pendingPurchase(clientRenewal)
+          const packageReactivationPending = pendingPurchase(packageReactivation)
+          const packageActionPending = pendingPurchase(packageActions)
+          // Only the current account-wide grant can retire a PDF import. A
+          // scoped Client response or a missing capability cannot establish loss.
+          if (user.role !== 'owner' && directory.canExchangeHealthForms === false &&
+              loading === load && dataRevision === writeRevision && load.authority === authorityRevision) {
+            assessmentPdfs.retireImport(sessionGeneration)
+          }
           // An accepted directory change is new membership evidence, unlike a focus event.
           if (cachedDirectory && directoryGeneration === sessionGeneration &&
               (directory.canExchangeHealthForms !== cachedDirectory.canExchangeHealthForms ||
@@ -728,9 +826,14 @@ export function createApiPortalAdapter(options = {}) {
           if (preparing) { preparedKeys.add(calendarKey); reads.retain(preparedViews, [...preparedKeys], sessionGeneration) }
           const verifyCalendar = Boolean(calendarQuery && fresh && !directory.readCaching)
           let calendarAuthorized = !verifyCalendar
+          const pendingResources = new Set()
           const resourceStates = () => {
             const states = reads.states(sessionGeneration)
-            return { ...states, calendar: verifyCalendar && !calendarAuthorized ? { ...states[calendarKey], ready: false, loading: true } : states[calendarKey], ...(directory.readCaching && !/^#?\/?messages(?:\/|$)/.test(path ?? '') ? { inbox: states.summary } : {}) }
+            // The first publication precedes registration of a never-read range.
+            // Do not present those dates as confirmed empty days.
+            const waitingForCalendar = (verifyCalendar && !calendarAuthorized) ||
+              (pendingResources.has('calendar') && !states[calendarKey])
+            return { ...states, calendar: waitingForCalendar ? { ...states[calendarKey], ready: false, loading: true } : states[calendarKey], ...(directory.readCaching && !/^#?\/?messages(?:\/|$)/.test(path ?? '') ? { inbox: states.summary } : {}) }
           }
           const compose = () => {
             const calendarValue = reads.value(calendarKey, sessionGeneration)
@@ -741,9 +844,8 @@ export function createApiPortalAdapter(options = {}) {
             const ownTrainer = user.role === 'trainer' && reads.retained(directoryPageKey({ resource: 'trainers', subject: user.trainerId }), sessionGeneration)
             const trainerProfile = ownTrainer && ownTrainer.value.scope?.authority === user.selfProfileAuthority && Date.now() - ownTrainer.validatedAt < portalResourcePolicy.ownProfile.freshFor ? { ...ownTrainer.value, validatedAt: ownTrainer.validatedAt } : undefined
             const data = { clients: [], trainers: [], packages: [], ...directory.data, ...calendar, ...(library ? { exerciseLibrary: library.items } : {}), ...(inbox ? { messages: inbox.messages } : {}) }
-            return { ...snapshot, ...directory, homeSummary: summary, accountReads: { profile: reads.value('ownProfile', sessionGeneration), emailChange: reads.value('ownEmail', sessionGeneration), ...(trainerProfile ? { trainerProfile } : {}) }, sessionExpiresAt: expiresAt, dailyMfa, exerciseLibraryPending: exerciseLibrary.pendingInput(sessionGeneration), remunerationPending: remuneration.pendingInput(sessionGeneration), progressReportPending: progressReports.pendingInput(sessionGeneration), sessionAcknowledgementPending: sessionAcknowledgements.pendingInput(sessionGeneration), sessionSignoffPending: sessionAcknowledgements.pendingSignoff(sessionGeneration), sessionSummaryPending: sessionSummaries.pendingInput(sessionGeneration), sessionOutcomePending: sessionOutcomes.pendingInput(sessionGeneration), sessionPlanPending: sessionPlans.pendingInput(sessionGeneration), sessionChangePending, data, clientWeeklySchedulePending, trainerDeactivationPending, clientAssignmentPending, packageReactivationPending, clientRenewalPending: renewalRecovery.pending, clientRenewalRecovered: renewalRecovery.recovered, clientDeactivationPending, clientReactivationPending, trainerAvailabilityPending: availabilityRecovery.pending, trainerAvailabilityRecovered: availabilityRecovery.recovered, ...(inbox ? { messageReadPending: inbox.pending, renewalDismissalPending: inbox.dismissalPending, requestCancellationPending: inbox.cancellationPending, requestResolutionPending: inbox.resolutionPending } : {}), user, sessionGeneration, policy: { ...snapshot.policy, ...(library ? { exerciseCategories: library.categories } : {}), ...directory.packagePolicy, ...directory.trainerProfilePolicy, ...directory.clientOnboardingPolicy, ...directory.trainerOnboardingPolicy }, capabilities: { ...snapshot.capabilities, readCaching: directory.readCaching, sessionUndoWrites: directory.sessionUndoWrites, sessionMediaWorkflows: directory.sessionMediaWorkflows, packageActionWrites: directory.packageActionWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), staffWorkflows: true, apiBackedWorkflows: true, exerciseLibraryWorkflows: directory.exerciseLibraryWorkflows, remunerationWorkflows: directory.remunerationWorkflows && canViewRemuneration(user), sessionPlanWrites: directory.sessionPlanWrites, sessionOutcomeWrites: directory.sessionOutcomeWrites, progressReportWrites: directory.progressReportWrites, sessionAcknowledgementWrites: directory.sessionAcknowledgementWrites, sessionSummaryWrites: directory.sessionSummaryWrites, sessionChangeWrites: directory.sessionChangeWrites && user.role === 'trainer', sessionPostponementWrites: directory.sessionPostponementWrites, sessionBookingWrites: directory.sessionBookingWrites && ['owner', 'admin'].includes(user.role), sessionReads: directory.sessionReads, clientWeeklyScheduleWrites: directory.clientWeeklyScheduleWrites, trainerDeactivationWrites: directory.trainerDeactivationWrites && ['owner', 'admin'].includes(user.role), clientAssignmentWrites: directory.clientAssignmentWrites && ['owner', 'admin'].includes(user.role), trainerCreation: directory.trainerCreation && ['owner', 'admin'].includes(user.role), packageReactivationWrites: directory.packageReactivationWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientRenewalWrites: directory.clientRenewalWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientReactivationWrites: directory.clientReactivationWrites && ['owner', 'admin'].includes(user.role), clientDeactivationWrites: directory.clientDeactivationWrites && ['owner', 'admin'].includes(user.role), personalMessages: directory.personalMessages, trainerAvailabilityWrites: directory.trainerAvailabilityWrites && user.role === 'trainer', requestResolutionWrites: directory.personalMessages && directory.requestResolutionWrites && ['owner', 'admin'].includes(user.role), requestCancellationWrites: directory.personalMessages && directory.requestCancellationWrites && user.role === 'trainer', renewalDismissalWrites: directory.personalMessages && directory.renewalDismissalWrites, contentWorkflows: directory.contentWorkflows && ['owner', 'admin'].includes(user.role), clientAssessmentWorkflows: directory.clientAssessmentWorkflows, clientCreation: directory.clientCreation && (directory.canAddClient ?? canAddClient(user, data.trainers)), trainerReactivationWrites: directory.trainerReactivationWrites && ['owner', 'admin'].includes(user.role), trainerPersonalWrites: directory.trainerPersonalWrites && ['owner', 'admin'].includes(user.role), trainerEmailWrites: directory.trainerEmailWrites, trainerEmailCorrections: directory.trainerEmailCorrections, trainerEmailVerification: directory.trainerEmailVerification, trainerEmailApproval: directory.trainerEmailApproval, trainerRateWrites: directory.trainerRateWrites && canEditTrainerRates(user), clientNoteWrites: directory.clientNoteWrites, clientPersonalWrites: directory.clientPersonalWrites, trainerApprovalWrites: directory.trainerApprovalWrites && canManageTrainerGrants(user), packageWrites: Boolean(directory.packagePolicy) && ['owner', 'admin'].includes(user.role) } }
+            return { ...snapshot, ...directory, directoryReceivedAt, homeSummary: summary, accountReads: { profile: reads.value('ownProfile', sessionGeneration), emailChange: reads.value('ownEmail', sessionGeneration), ...(trainerProfile ? { trainerProfile } : {}) }, sessionExpiresAt: expiresAt, dailyMfa, exerciseLibraryPending: exerciseLibrary.pendingInput(sessionGeneration), remunerationPending: remuneration.pendingInput(sessionGeneration), progressReportPending: progressReports.pendingInput(sessionGeneration), sessionAcknowledgementPending: sessionAcknowledgements.pendingInput(sessionGeneration), sessionSignoffPending: sessionAcknowledgements.pendingSignoff(sessionGeneration), sessionSummaryPending: sessionSummaries.pendingInput(sessionGeneration), sessionOutcomePending: sessionOutcomes.pendingInput(sessionGeneration), sessionPlanPending: sessionPlans.pendingInput(sessionGeneration), sessionChangePending, data, clientWeeklySchedulePending, trainerDeactivationPending, clientAssignmentPending, packageReactivationPending, packageActionPending, clientRenewalPending, clientRenewalRecovered, clientDeactivationPending, clientReactivationPending, trainerAvailabilityPending: availabilityRecovery.pending, trainerAvailabilityRecovered: availabilityRecovery.recovered, ...(inbox ? { messageReadPending: inbox.pending, renewalDismissalPending: inbox.dismissalPending, requestCancellationPending: inbox.cancellationPending, requestResolutionPending: inbox.resolutionPending } : {}), user, sessionGeneration, policy: { ...snapshot.policy, ...(library ? { exerciseCategories: library.categories } : {}), ...directory.packagePolicy, ...directory.trainerProfilePolicy, ...directory.clientOnboardingPolicy, ...directory.trainerOnboardingPolicy }, capabilities: { ...snapshot.capabilities, readCaching: directory.readCaching, sessionUndoWrites: directory.sessionUndoWrites, sessionMediaWorkflows: directory.sessionMediaWorkflows, packageActionWrites: directory.packageActionWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), staffWorkflows: true, apiBackedWorkflows: true, exerciseLibraryWorkflows: directory.exerciseLibraryWorkflows, remunerationWorkflows: directory.remunerationWorkflows && canViewRemuneration(user), sessionPlanWrites: directory.sessionPlanWrites, sessionOutcomeWrites: directory.sessionOutcomeWrites, progressReportWrites: directory.progressReportWrites, sessionAcknowledgementWrites: directory.sessionAcknowledgementWrites, sessionSummaryWrites: directory.sessionSummaryWrites, sessionChangeWrites: directory.sessionChangeWrites && user.role === 'trainer', sessionPostponementWrites: directory.sessionPostponementWrites, sessionBookingWrites: directory.sessionBookingWrites && ['owner', 'admin'].includes(user.role), sessionReads: directory.sessionReads, clientWeeklyScheduleWrites: directory.clientWeeklyScheduleWrites, trainerDeactivationWrites: directory.trainerDeactivationWrites && ['owner', 'admin'].includes(user.role), clientAssignmentWrites: directory.clientAssignmentWrites && ['owner', 'admin'].includes(user.role), trainerCreation: directory.trainerCreation && ['owner', 'admin'].includes(user.role), packageReactivationWrites: directory.packageReactivationWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientRenewalWrites: directory.clientRenewalWrites && (['owner', 'admin'].includes(user.role) || directory.canManagePackages === true), clientReactivationWrites: directory.clientReactivationWrites && ['owner', 'admin'].includes(user.role), clientDeactivationWrites: directory.clientDeactivationWrites && ['owner', 'admin'].includes(user.role), personalMessages: directory.personalMessages, trainerAvailabilityWrites: directory.trainerAvailabilityWrites && user.role === 'trainer', requestResolutionWrites: directory.personalMessages && directory.requestResolutionWrites && ['owner', 'admin'].includes(user.role), requestCancellationWrites: directory.personalMessages && directory.requestCancellationWrites && user.role === 'trainer', renewalDismissalWrites: directory.personalMessages && directory.renewalDismissalWrites, contentWorkflows: directory.contentWorkflows && ['owner', 'admin'].includes(user.role), clientAssessmentWorkflows: directory.clientAssessmentWorkflows, clientCreation: directory.clientCreation && (directory.canAddClient ?? canAddClient(user, data.trainers)), trainerReactivationWrites: directory.trainerReactivationWrites && ['owner', 'admin'].includes(user.role), trainerPersonalWrites: directory.trainerPersonalWrites && ['owner', 'admin'].includes(user.role), trainerEmailWrites: directory.trainerEmailWrites, trainerEmailCorrections: directory.trainerEmailCorrections, trainerEmailVerification: directory.trainerEmailVerification, trainerEmailApproval: directory.trainerEmailApproval, trainerRateWrites: directory.trainerRateWrites && canEditTrainerRates(user), clientNoteWrites: directory.clientNoteWrites, clientPersonalWrites: directory.clientPersonalWrites, trainerApprovalWrites: directory.trainerApprovalWrites && canManageTrainerGrants(user), packageWrites: Boolean(directory.packagePolicy) && ['owner', 'admin'].includes(user.role) } }
           }
-          const pendingResources = new Set()
           const publish = () => {
             if (preparing || !alive() || !publishing || dataRevision !== writeRevision || load.authority !== authorityRevision) return
             assertSession(sessionGeneration)
@@ -884,8 +986,10 @@ export function createApiPortalAdapter(options = {}) {
             reads.clear()
             cachedDirectory = undefined
           }
-          if (error.code === 'SESSION_EXPIRED') return snapshot
-          if (error.code === 'SESSION_RECHECK') return { ...snapshot, authNotice: error.message }
+          if (error.code === 'SESSION_EXPIRED' || error.code === 'SESSION_RECHECK') {
+            recordReturnEvent(error.code === 'SESSION_EXPIRED' ? 'session-expired' : 'session-recheck')
+            return error.code === 'SESSION_EXPIRED' ? snapshot : { ...snapshot, authNotice: error.message }
+          }
           // A failed directory read must not conceal a verified account/role change.
           // This metadata may retire recovery state, never authorize private UI.
           if (verifiedIdentity && error.code !== 'SESSION_CHANGED') error.verifiedIdentity = verifiedIdentity
@@ -927,7 +1031,7 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'sessionService' && ['requestTimeChange', 'requestTrainerChange'].includes(operation)) return sessionChanges.save({ sessionId: input.sessionId, reviewed: input.reviewed, kind: operation === 'requestTimeChange' ? 'time' : 'trainer', patch: operation === 'requestTimeChange' ? input.patch : { replacementTrainerId: input.replacementTrainerId } }, expectedGeneration)
       if (service === 'sessionService' && operation === 'updateDetails') return sessionBooking.save(input, expectedGeneration)
       if (service === 'clientService' && operation === 'saveFixedWeeklySchedule') return clientWeeklySchedule.save(input, expectedGeneration)
-      if (service === 'clientService' && operation === 'reassignTrainer') return clientAssignment.save({ id: input.id, reviewed: input.draft.reviewed, trainerId: input.draft.trainerId }, expectedGeneration)
+      if (service === 'clientService' && operation === 'reassignTrainer') return clientAssignment.save({ id: input.id, ...(input.draft.retryOnly && { retryOnly: true }), reviewed: input.draft.reviewed, trainerId: input.draft.trainerId }, expectedGeneration)
       if (service === 'clientService' && operation === 'saveAssessment') return clientAssessments.save(input, expectedGeneration)
       if (service === 'clientService' && operation === 'reactivate') return clientReactivation.save(input, expectedGeneration)
       if (service === 'clientService' && operation === 'deactivate') return clientDeactivation.save(input, expectedGeneration)
@@ -945,10 +1049,10 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'trainerService' && operation === 'reactivate') return trainerReactivation.save(input, expectedGeneration)
       if (service === 'trainerService' && operation === 'update') {
         if (input.patch && Object.hasOwn(input.patch, 'email') && Object.keys(input.patch).every(key => ['email', 'supersedes'].includes(key))) return requestEmailChange(input, expectedGeneration)
-        if (input.patch && Object.hasOwn(input.patch, 'rates')) return saveTrainerRates(input, expectedGeneration)
-        return saveTrainerDetails(input, expectedGeneration)
+        if (input.patch && Object.hasOwn(input.patch, 'rates')) return submitStaffUpdate(saveTrainerRates, input, expectedGeneration)
+        return submitStaffUpdate(saveTrainerDetails, input, expectedGeneration)
       }
-      if (service === 'trainerService' && operation === 'updateAutonomy') return saveTrainerApprovals(input, expectedGeneration)
+      if (service === 'trainerService' && operation === 'updateAutonomy') return submitStaffUpdate(saveTrainerApprovals, input, expectedGeneration)
       if (service === 'clientService' && operation === 'update') {
         if (input.patch && Object.keys(input.patch).length && Object.keys(input.patch).every(key => ['remarks', 'healthNotes'].includes(key))) return saveClientNotes(input, expectedGeneration)
         return saveClientDetails(input, expectedGeneration)
@@ -959,19 +1063,16 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'messageService' && operation === 'dismissRenewal') return personalMessages.dismiss(input, expectedGeneration)
       if (service === 'messageService' && ['markRead', 'markUnread'].includes(operation)) return personalMessages.save(input, operation === 'markRead', expectedGeneration)
       if (service === 'contentService') return content.save(input, expectedGeneration)
-      if (service === 'packageService') return savePackage(input, expectedGeneration)
+      if (service === 'packageService') {
+        const { retryOnly, ...original } = input
+        return savePackage(original, expectedGeneration, { retryOnly })
+      }
       if (service === 'ownerService' && operation === 'getProfile') return cachingEnabled(expectedGeneration) ? ownProfile(expectedGeneration, input?.fresh === true) : ownerProfile.read(expectedGeneration)
       if (service === 'ownerService' && operation === 'saveProfile') return ownerProfile.save(input, expectedGeneration)
       if (service === 'staffService' && operation === 'getAll') return adminManagement.read(null, expectedGeneration)
       if (service === 'staffService' && operation === 'getById') return cachedDetail(`details/admins/${JSON.stringify(input.id)}`, expectedGeneration, () => adminManagement.read(input.id, expectedGeneration), input.fresh)
-      if (service === 'staffService' && operation === 'update') return adminManagement.update(input, expectedGeneration)
-      if (service === 'staffService' && operation === 'createAdmin') {
-        const { user, sessionGeneration } = await actionSession(expectedGeneration)
-        if (user.role !== 'owner') throw new ApiError('forbidden', 'Only the owner can create an Admin.', 403)
-        const result = await http.post('/api/staff/admins', input.body, { csrf: true, idempotencyKey: input.requestKey, expectedGeneration: sessionGeneration })
-        if (result?.role !== 'admin' || !['pending', 'sending', 'sent', 'unknown'].includes(result.invitation) || !['id', 'name', 'email'].every(key => typeof result[key] === 'string' && result[key]) || Object.keys(result).some(key => !['id', 'name', 'email', 'role', 'invitation'].includes(key))) throw new ApiError('API_RESPONSE', 'Account setup could not be verified. Check the same request again.')
-        return result
-      }
+      if (service === 'staffService' && operation === 'update') return submitStaffUpdate(adminManagement.update, input, expectedGeneration)
+      if (service === 'staffService' && operation === 'createAdmin') return createAdmin(input, expectedGeneration)
       const { user, sessionGeneration } = await readSession(expectedGeneration)
       const { data, clientNoteWrites } = directorySnapshot(await http.get('/api/directory', { expectedGeneration: sessionGeneration }), user)
       const rows = data[service === 'clientService' ? 'clients' : 'trainers']

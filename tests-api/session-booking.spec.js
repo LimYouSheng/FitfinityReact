@@ -1,3 +1,4 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
@@ -19,8 +20,8 @@ async function edit(page, panel, start, end) {
   await page.getByLabel('Session start time', { exact: true }).fill(start)
   await page.getByLabel('Session end time', { exact: true }).fill(end)
 }
-async function save(page, panel, label = 'Save') {
-  await panel.getByRole('button', { name: label, exact: true }).click()
+async function save(page, panel) {
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog', { name: 'Save session details?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
@@ -64,27 +65,17 @@ test('Admin booking UI rejects stale review and Trainer cannot mutate foreign bo
 })
 
 test('lost booking response reconciles the committed original without a second write', async ({ page }, info) => {
-  await page.addInitScript(() => {
-    const original = window.fetch.bind(window)
-    window.bookingWriteCount = 0
-    window.fetch = async (url, options) => {
-      const response = await original(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/booking$/.test(String(url))) {
-        window.bookingWriteCount += 1
-        if (window.bookingWriteCount === 1 && response.ok) { await response.clone().text(); throw new TypeError('Simulated lost committed response') }
-      }
-      return response
-    }
-  })
   const { session, panel } = await open(page, info, 'bookingloss')
   await edit(page, panel, '14:00', '15:00')
-  await save(page, panel)
-  await expect(panel.getByRole('button', { name: 'Check original save', exact: true })).toBeVisible()
-  await expect(page.getByLabel('Session start time', { exact: true })).toBeDisabled()
-  expect((await read(page, `/api/sessions/${session.id}/booking-review`)).session.startsAt).toBe('14:00')
-  await save(page, panel, 'Check original save')
+  await confirmLostSessionSave(page, {
+    action: 'booking', receipt: 'session-booking-saves', message: 'Session updated.',
+    submit: () => save(page, panel),
+    frozen: async () => {
+      await expect(page.getByLabel('Session start time', { exact: true })).toBeDisabled()
+      expect((await read(page, `/api/sessions/${session.id}/booking-review`)).session.startsAt).toBe('14:00')
+    },
+  })
   await expect(panel).toContainText('14:00–15:00')
-  expect(await page.evaluate(() => window.bookingWriteCount)).toBe(1)
   await page.reload()
   await expect(panel).toContainText('14:00–15:00')
 })

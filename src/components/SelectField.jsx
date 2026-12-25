@@ -25,7 +25,9 @@ export default function SelectField({ children, onChange, menuControls, onOpen, 
     if (ref.current?.matches(':disabled')) return
     keyboardOpened.current = event.type !== 'pointerup'
     if (event.type !== 'keydown' && document.activeElement?.matches('input,textarea')) document.activeElement.blur()
-    if (keyboardOpened.current) ref.current?.focus({ preventScroll: true })
+    // WebKit may leave focus on the calendar's Close button after a touch.
+    // Tab must leave the open month/year selector and dismiss its options.
+    if (keyboardOpened.current || ref.current?.closest('.date-calendar')) ref.current?.focus({ preventScroll: true })
     const items = [...ref.current.options]
     const selected = ref.current.selectedIndex
     setActive(items[selected] && !items[selected].disabled && !items[selected].hidden

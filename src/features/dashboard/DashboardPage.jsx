@@ -129,10 +129,10 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
     <>
       <div className="page-head dashboard-page-head" role="group" aria-label={`${staffRoleLabel(user)} Dashboard`}>
         <h1>Welcome back{displayName && <>, <span className="welcome-name">{displayName}</span></>}</h1>
-        {managesOperations(user) && (
+        {managesOperations(user) && (onAddClient || onAddTrainer) && (
           <div className="dashboard-quick-actions">
-            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddClient} aria-label="Add Client"><span className="new-object">Client<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>
-            <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddTrainer} aria-label="Add Trainer"><span className="new-object">Trainer<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>
+            {onAddClient && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddClient} aria-label="Add Client"><span className="new-object">Client<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}
+            {onAddTrainer && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddTrainer} aria-label="Add Trainer"><span className="new-object">Trainer<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}
           </div>
         )}
       </div>

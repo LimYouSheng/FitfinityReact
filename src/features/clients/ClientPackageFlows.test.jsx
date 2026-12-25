@@ -81,8 +81,9 @@ it('onboarding excludes occupied trainers and rechecks the dropdown when booked 
   rerender(<ClientOnboardingForm {...props} sessions={[booked, { ...booked, id: 'new-booking', trainerId: 't2' }]} />)
   expect(select).toBeDisabled()
   expect(select).toHaveValue('')
-  fireEvent.click(screen.getByRole('button', { name: 'Continue to Review & Confirm' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('Choose a matched trainer')
+  expect(screen.getByRole('button', { name: 'Continue to Review & Confirm' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Back to Client Availability' })).toBeEnabled()
+  expect(screen.getByText(/No active trainer is free/)).toBeVisible()
   expect(props.onCreate).not.toHaveBeenCalled()
 })
 
@@ -308,9 +309,14 @@ it('filters and paginates client history and upcoming sessions independently wit
     date: `2026-${kind === 'history' ? '08' : '10'}-${String(index + 1).padStart(2, '0')}`, from: '18:00', to: '19:00',
     sessionNumber: index + 1, packageTotal: 24, status: kind === 'history' ? (index % 2 ? 'completed' : 'planned') : (index % 2 ? 'planned' : 'not_planned'),
   })))
+  // A cancelled booking and its replacement share a time. The API breaks ties by ascending ID.
+  sessions.push({ ...sessions[21], id: 'cancelled-original', sessionNumber: 23, status: 'cancelled' })
   render(<ClientProfilePage client={client} user={owner} trainer={seed.trainers[0]} trainers={seed.trainers}
     sessions={sessions} policy={seed.settings} today="2026-09-09" />, { wrapper: Wrapper })
   fireEvent.click(screen.getByRole('button', { name: 'Session History', exact: true }))
+  const latest = within(screen.getByLabelText('Session History')).getAllByRole('article')
+  expect(latest[0]).toHaveTextContent('Cancelled')
+  expect(latest[1]).toHaveTextContent('Completed')
   const filters = screen.getByRole('button', { name: 'List filters' })
   expect(filters).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getByLabelText('Session History from')).not.toBeVisible()
@@ -718,21 +724,131 @@ it('blocks past and current business dates before package trainer matching', asy
 })
 
 
-it('returns an expired package date to its field when the business date advances', async () => {
+async function packageDraftBeforeMidnight(stage, initialPortal = null) {
+  const trainer = { ...seed.trainers[0], version: 1 }
   const props = { packageDraft: { clientName: 'Date check', clientId: 'c1', packageId: seed.packages[0].id,
-    startDate: '2026-11-30', sessionsPerWeek: 1, clientPreferences: [], trainerId: '' },
-    packages: seed.packages, policy: seed.settings, trainers: seed.trainers,
-    previewMatches: vi.fn(), onCreate: vi.fn(), onCancel: vi.fn(), onCreated: vi.fn() }
-  const view = render(<ClientOnboardingForm {...props} today="2026-11-29" />, { wrapper: Wrapper })
+    startDate: '2026-11-30', sessionsPerWeek: 1, trainerId: '', genderPreference: 'No gender preference',
+    clientPreferences: [{ id: 'client-preference-1', days: ['Monday'], from: '18:00', to: '19:00' }] },
+    packages: seed.packages, policy: seed.settings, trainers: [trainer], user: owner,
+    previewMatches: vi.fn(async () => [{ trainerId: trainer.id, trainerVersion: 1, matches: 1, total: 1,
+      schedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] }]),
+    onCreate: vi.fn(), onCancel: vi.fn(), onCreated: vi.fn() }
+  const form = (today, portal) => <PortalData value={portal}><ClientOnboardingForm {...props} today={today} /></PortalData>
+  const view = render(form('2026-11-29', initialPortal), { wrapper: Wrapper })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Continue to Client Availability' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Client Availability' }))
   expect(screen.getByRole('heading', { name: 'Client Availability' })).toBeVisible()
-  view.rerender(<ClientOnboardingForm {...props} today="2026-11-30" />)
-  fireEvent.submit(screen.getByRole('form', { name: 'Add package' }))
+  if (stage !== 'availability') {
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Trainer Matching' }))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Matched trainer' })).toHaveValue(trainer.id))
+  }
+  if (stage === 'review' || stage === 'confirmation') {
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to Review & Confirm' }))
+    expect(await screen.findByRole('heading', { name: 'Review & Confirm' })).toBeVisible()
+  }
+  if (stage === 'confirmation') {
+    fireEvent.click(screen.getByRole('button', { name: 'Add Package' }))
+    await screen.findByRole('dialog', { name: 'Add package for Date check?' })
+  }
+  return { ...props, advance: (portal = initialPortal) => view.rerender(form('2026-11-30', portal)),
+    refresh: portal => view.rerender(form('2026-11-29', portal)) }
+}
+
+it.each(['active', 'inactive', 'failed'])('rechecks an off-page template before confirming an open review (%s)', async result => {
+  const selected = seed.packages[0]
+  const alternative = { ...selected, id: 'replacement', name: 'Alternate template' }
+  const page = row => ({ items: [row], pageCount: 1, currentPage: 1, total: 1 })
+  let visible = selected, release, reject
+  const detail = new Promise((resolve, fail) => { release = resolve; reject = fail })
+  const readCataloguePage = vi.fn(async query => query.subject ? detail : page(visible))
+  const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
+  const { refresh, onCreate } = await packageDraftBeforeMidnight('confirmation', portal('2026-11-29T14:00:00Z'))
+  visible = alternative
+  refresh(portal('2026-11-29T14:01:00Z'))
+  await screen.findByText('Checking selected package…')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Add Package' })).toBeDisabled()
+  await act(async () => {
+    if (result === 'failed') reject(new Error('Package lookup failed'))
+    else release(page({ ...selected, status: result }))
+  })
+  if (result === 'active') {
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add Package' })).toBeEnabled())
+  } else {
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose an active PT package.')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit package' }))
+    const field = screen.getByLabelText('PT Package')
+    expect(field).toHaveValue(result === 'inactive' ? selected.id : '')
+    fireEvent.change(field, { target: { value: alternative.id } })
+    expect(field).toHaveValue(alternative.id)
+  }
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it.each(['availability', 'matching', 'review', 'confirmation'])('returns an expired package date to its field from %s when the business date advances', async stage => {
+  const { advance, previewMatches, onCreate } = await packageDraftBeforeMidnight(stage)
+  advance()
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose 2026-12-01 or later.')
+  expect(screen.queryByText(/No active trainer is free/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit date' }))
   expect(await screen.findByRole('heading', { name: 'Package Details' })).toBeVisible()
   expect(screen.getByRole('alert')).toHaveTextContent('Choose 2026-12-01 or later.')
   expect(screen.getByLabelText('Available from')).toHaveAttribute('min', '2026-12-01')
-  expect(props.previewMatches).not.toHaveBeenCalled()
-  expect(props.onCreate).not.toHaveBeenCalled()
+  expect(previewMatches).toHaveBeenCalledTimes(stage === 'availability' ? 0 : 1)
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it('keeps a submitted package unchanged for a receipt check across midnight with an unavailable catalogue', async () => {
+  const { advance, onCreate, onCreated } = await packageDraftBeforeMidnight('confirmation')
+  onCreate.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValue({ id: 'c1' })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Add Package' }))
+  await screen.findByText('Response lost')
+  const readCataloguePage = vi.fn().mockRejectedValue(new Error('Catalogue temporarily unavailable'))
+  advance({ snapshot: { user: owner, capabilities: { readCaching: true } }, services: { readCataloguePage } })
+  await waitFor(() => expect(readCataloguePage).toHaveBeenCalled())
+  expect(onCreate).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('button', { name: 'Edit date' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Add Package' }))
+  await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1))
+  expect(onCreate).toHaveBeenCalledTimes(2)
+  expect(onCreate.mock.calls[1][0]).toEqual(onCreate.mock.calls[0][0])
+  expect(onCreate.mock.calls[1][0].startDate).toBe('2026-11-30')
+  expect(onCreate.mock.calls[1][1]).toBe(true)
+})
+
+it.each([true, false])('keeps independent rights for a future purchase while covering a different purchase (API %s)', async apiBackedWorkflows => {
+  const trainer = { ...seed.trainers[1], approvalNeeded: { managePackages: true, addClient: true, healthFormExchange: true, fixedWeeklySchedule: false } }
+  const user = { id: trainer.userId, role: 'trainer', trainerId: trainer.id, healthFormExchange: true, canManageSchedules: true }
+  const people = [{ id: 'person', version: 1, name: 'Test Client', birthday: '1990-01-01', assessments: {
+    balance: { status: 'draft', revisionId: 'saved', answers: { eyes_open_1: 12 }, date: '2026-09-09' },
+  } }]
+  const client = { ...seed.clients[0], people: people.map(person => ({ ...person, assessments: {} })), temporaryCover: true, notesAvailable: true, remarks: 'Read only', version: 1 }
+  client.package = { ...client.package, trainerName: 'Original Trainer' }
+  client.additionalPackages = [{ ...client.package, id: 'future', name: 'Independent purchase', trainerId: trainer.id,
+    startDate: '2099-01-01', endDate: '2099-06-01', used: 0, status: 'active' }]
+  const data = { ...seed, clients: [client], trainers: [trainer], sessions: [] }
+  const capabilities = { apiBackedWorkflows, clientPersonalWrites: true, clientNoteWrites: true, clientWeeklyScheduleWrites: true,
+    clientAssignmentWrites: true, packageActionWrites: true, packageReactivationWrites: true, clientRenewalWrites: true,
+    clientReactivationWrites: true, clientDeactivationWrites: true, clientAssessmentWorkflows: true, sessionOutcomeWrites: true,
+    progressReportWrites: true, sessionReads: true }
+  const snapshot = { user, policy: seed.settings, sessionGeneration: 1, data, capabilities }
+  const services = { clientService: {}, exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue({}),
+    readClientNotes: vi.fn().mockResolvedValue(client), readClientAssessments: vi.fn().mockResolvedValue({ businessDate: '2026-09-09', people, pending: null }) }
+  render(<PortalData value={{ snapshot, services, today: '2026-09-09', refresh: vi.fn() }}>
+    <ClientProfileRoute selectedClient={client} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} />
+  </PortalData>, { wrapper: Wrapper })
+  expect(await screen.findByText('Read only')).toBeVisible()
+  expect(screen.getAllByRole('button', { name: /^Edit/i })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /Deactivate Client/ })).toBeNull()
+  const tab = name => fireEvent.click(screen.getByRole('button', { name, exact: true }))
+  tab('Package')
+  expect(screen.getByRole('button', { name: 'Add Package' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /Deactivate Package/ })).toBeNull()
+  tab(/Independent purchase/)
+  expect(screen.getByRole('button', { name: /Deactivate Package/ })).toBeEnabled()
+  tab('Health & Assessments')
+  expect((await screen.findAllByRole('button', { name: /— Not filled$/ }))[0]).toBeEnabled()
 })
 
 it.each([true, false])('keeps the temporary cover profile view-only even with all Trainer grants (API %s)', async apiBackedWorkflows => {
@@ -742,7 +858,8 @@ it.each([true, false])('keeps the temporary cover profile view-only even with al
     balance: { status: 'draft', revisionId: 'saved', answers: { eyes_open_1: 12 }, date: '2026-09-09' },
   } }]
   const client = { ...seed.clients[0], people: people.map(person => ({ ...person, assessments: {} })), temporaryCover: true, notesAvailable: true, remarks: 'Read only', version: 1 }
-  const data = { ...seed, clients: [client], trainers: [seed.trainers[0], trainer] }
+  client.package = { ...client.package, trainerName: 'Original Trainer' }
+  const data = { ...seed, clients: [client], trainers: [trainer] }
   const capabilities = { apiBackedWorkflows, clientPersonalWrites: true, clientNoteWrites: true, clientWeeklyScheduleWrites: true,
     clientAssignmentWrites: true, packageActionWrites: true, packageReactivationWrites: true, clientRenewalWrites: true,
     clientReactivationWrites: true, clientDeactivationWrites: true, clientAssessmentWorkflows: true, sessionOutcomeWrites: true,
@@ -759,6 +876,7 @@ it.each([true, false])('keeps the temporary cover profile view-only even with al
   expect(await screen.findByText('Read only')).toBeVisible()
   viewOnly()
   tab('Package')
+  expect(screen.getByText('Original Trainer')).toBeVisible()
   expect(screen.getByRole('progressbar', { name: 'Sessions completed' })).toBeVisible()
   viewOnly()
   tab('Health & Assessments')
@@ -811,7 +929,7 @@ it('keeps the remarks editor and entered draft when pending assessment controls 
   fireEvent.click(screen.getByRole('button', { name: 'Complete 1 health form for Sam' }))
   expect(selector).toHaveDisplayValue('Sam')
   fireEvent.click(screen.getByRole('button', { name: 'Share All 11 Forms' }))
-  await waitFor(() => expect(services.exportAssessmentPdfs).toHaveBeenCalledWith({ personId: people[1].id, version: people[1].version }))
+  await waitFor(() => expect(services.exportAssessmentPdfs).toHaveBeenCalledWith({ personId: people[1].id, version: people[1].version, requestId: expect.stringMatching(/^[a-f0-9-]{36}$/) }))
   expect(services.readClientAssessments).toHaveBeenCalledTimes(1)
 })
 
@@ -867,4 +985,65 @@ it('retains the trainer header when a first saved slot clears the Pending area',
   expect(screen.queryByRole('list', { name: 'Pending trainer requirements' })).toBeNull()
   expect(screen.getByLabelText('Trainer status')).toHaveTextContent('Active')
   expect(heading).toBeVisible()
+})
+
+it('returns to contact-only creation when the package grant is withdrawn', () => {
+  const props = { user: { id: 'u', role: 'trainer', trainerId: 't1' }, policy: seed.settings, today: '2026-11-13',
+    packages: seed.packages, trainers: [], onCreate: vi.fn(), onCreated: vi.fn(), onCancel: vi.fn() }
+  const view = render(<ClientOnboardingForm {...props} packageAllowed />, { wrapper: Wrapper })
+  fireEvent.change(screen.getByLabelText('Client name'), { target: { value: 'Retained Contact' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Add package now' }))
+  view.rerender(<ClientOnboardingForm {...props} packageAllowed={false} saveDisabled />)
+  expect(screen.getByRole('button', { name: 'Continue to Package Details' })).toBeDisabled()
+  view.rerender(<ClientOnboardingForm {...props} packageAllowed={false} />)
+  expect(screen.queryByRole('checkbox', { name: 'Add package now' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Create Client' })).toBeEnabled()
+  expect(screen.getByLabelText('Client name')).toHaveValue('Retained Contact')
+  expect(props.onCreate).not.toHaveBeenCalled()
+})
+
+it('reopens the retained purchase with its original schedule and a single Add Package action', async () => {
+  const client = seed.clients[0]
+  const pending = { requestId: 'retained', clientId: client.id, clientName: client.name, packageId: seed.packages[0].id,
+    people: [], packageDefinition: seed.packages[0], packageName: 'Original package', trainerName: 'Original trainer',
+    startDate: '2026-11-30', sessionsPerWeek: 1, trainerId: 'retained-trainer', genderPreference: 'No gender preference',
+    clientPreferences: [{ id: 'client-preference-1', days: ['Monday'], from: '18:00', to: '19:00' }],
+    fixedWeeklySchedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] }
+  const renewalWorkflow = { review: vi.fn().mockResolvedValue({ pending }), preview: vi.fn() }
+  const deferred = Promise.withResolvers()
+  const onSave = vi.fn(() => deferred.promise)
+  const onClose = vi.fn()
+  render(<RenewPackageDialog client={client} renewalWorkflow={renewalWorkflow} packages={seed.packages} sessions={[]} trainers={seed.trainers}
+    today="2026-12-01" policy={seed.settings} onSave={onSave} onClose={onClose} />, { wrapper: Wrapper })
+  await screen.findByText('Original trainer')
+  expect(renewalWorkflow.preview).not.toHaveBeenCalled()
+  expect(onSave).not.toHaveBeenCalled()
+  const button = screen.getByRole('button', { name: 'Add Package' })
+  fireEvent.click(button)
+  expect(button).toBeDisabled()
+  expect(button.querySelector('.saving-spinner')).toBeVisible()
+  fireEvent.click(button)
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(pending, true)
+  await act(async () => deferred.resolve({ id: client.id, purchaseId: 'purchase' }))
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it('restores only the same client and person’s reviewed information while a save is unresolved', async () => {
+  const person = { id: 'one', name: 'Test Client', birthday: '1990-01-02', phone: { countryCode: '+65', number: '91234567' }, gender: 'Female', email: 'old@example.test',
+    emergencyContact: { name: 'Test Contact', countryCode: '+65', number: '91234568', relationship: 'Friend' } }
+  const client = { ...seed.clients[0], people: [{ ...person, version: 3 }], version: 7 }
+  const pending = { id: client.id, expectedVersion: 5, people: [{ ...person, expectedVersion: 2, email: 'retained@example.test' }], remarks: 'Retained' }
+  const update = vi.fn().mockResolvedValue({})
+  render(<ClientProfilePage client={client} user={owner} trainer={seed.trainers[0]} trainers={seed.trainers}
+    pendingClientSave={resource => resource === 'clientDetails' ? pending : null} onUpdateGeneral={update}
+    sessions={[]} policy={seed.settings} today="2026-09-09" />, { wrapper: Wrapper })
+  const general = within(screen.getByRole('heading', { name: 'General Information' }).closest('.panel'))
+  fireEvent.click(general.getByRole('button', { name: 'Edit' }))
+  expect(general.getByLabelText('Client email')).toHaveValue('retained@example.test')
+  expect(general.getByLabelText('Client email')).toBeDisabled()
+  expect(update).not.toHaveBeenCalled()
+  fireEvent.click(general.getByRole('button', { name: 'Save' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ people: pending.people, remarks: 'Retained' },
+    { expectedVersion: 5, people: [{ id: 'one', expectedVersion: 2 }], retryOnly: true }))
 })

@@ -50,7 +50,10 @@ test('API availability keeps an uncommitted intent until its explicit original r
   await openAvailability(page, staffApi)
   staffApi.state.availabilityAbsentUnknown = true
   await submit(page)
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
+  await expect(page.getByRole('alert').first()).toContainText('We couldn’t confirm the change.')
+  await expect(page.getByRole('heading', { name: 'Edit Availability', exact: true })).toBeVisible()
+  expect(staffApi.state.availabilityAttempts).toHaveLength(1)
+  await submit(page)
   await expect(page.getByRole('heading', { name: 'Approved Availability', exact: true })).toBeVisible()
   const attempts = staffApi.state.availabilityAttempts
   expect(attempts).toHaveLength(2)
@@ -58,7 +61,7 @@ test('API availability keeps an uncommitted intent until its explicit original r
   expect(staffApi.state.messageRecords).toHaveLength(0)
   expect(staffApi.state.directory.trainers[0].availability).toEqual([])
 })
-test('API committed interrupted availability reconciles on refresh without a duplicate proposal', async ({ page, staffApi }) => {
+test('API committed interrupted availability reconciles automatically without a duplicate proposal', async ({ page, staffApi }) => {
   await openAvailability(page, staffApi)
   staffApi.state.availabilityUnknown = true
   await submit(page)

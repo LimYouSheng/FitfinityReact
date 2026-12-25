@@ -1,5 +1,5 @@
 import { render } from '../../test/renderWithNotifications.jsx'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import StaffEmailVerification from './StaffEmailVerification.jsx'
 
@@ -20,11 +20,15 @@ it('checks a lost verification once without repeating the write', async () => {
   fireEvent.click(button('Verify Email'))
   expect(button('Verifying').querySelector('.saving-spinner')).toBeVisible()
   await screen.findByText('Connection interrupted')
-  expect(screen.queryByRole('button', { name: 'Verify Email' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Resend Code' })).toBeNull()
+  expect(button('Verify Email')).toBeEnabled()
+  expect(button('Resend Code')).toBeDisabled()
+  expect(screen.getByLabelText('Email verification code')).toHaveValue('123456')
+  expect(screen.getByLabelText('Email verification code')).toBeDisabled()
+  expect(screen.queryByRole('button', { name: /Check|Retry|Resume/ })).toBeNull()
   expect(auth.sendEmailCode).not.toHaveBeenCalled()
   expect(auth.reconcileEmailChange).not.toHaveBeenCalled()
-  fireEvent.click(button('Check Result'))
+  fireEvent.click(button('Verify Email'))
+  expect(auth.reconcileEmailChange).toHaveBeenCalledExactlyOnceWith({ id: pending.id })
   await waitFor(() => expect(completed).toHaveBeenCalledExactlyOnceWith({ ...pending, state: 'completed', signedOut: true }))
   expect(auth.verifyEmailChange).toHaveBeenCalledExactlyOnceWith({ id: pending.id, code: '123456' })
 })
@@ -45,11 +49,17 @@ it('does not let an expired code verify and clears it on resend', async () => {
   expect(auth.sendEmailCode).toHaveBeenCalledExactlyOnceWith({ id: pending.id })
 })
 
-it('never sends on mount or offers a correction during an uncertain send', () => {
-  const auth = { sendEmailCode: vi.fn() }
+it('uses Resend Code to reconcile an uncertain send without a second delivery or correction', async () => {
+  const auth = { sendEmailCode: vi.fn(), reconcileEmailChange: vi.fn().mockResolvedValue(pending) }
   render(<StaffEmailVerification initialChange={{ ...pending, state: 'sending' }} auth={auth} onCorrect={vi.fn()} />)
-  expect(button('Check Result')).toBeEnabled()
-  expect(screen.getAllByRole('button')).toHaveLength(1)
+  expect(button('Resend Code')).toBeEnabled()
+  const verification = within(screen.getByRole('region', { name: 'Email verification' }))
+  expect(verification.getAllByRole('button')).toEqual([button('Resend Code')])
+  expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t confirm the email change.')
+  expect(auth.reconcileEmailChange).not.toHaveBeenCalled()
+  fireEvent.click(button('Resend Code'))
+  expect(await screen.findByLabelText('Email verification code')).toBeEnabled()
+  expect(auth.reconcileEmailChange).toHaveBeenCalledExactlyOnceWith({ id: pending.id })
   expect(auth.sendEmailCode).not.toHaveBeenCalled()
 })
 

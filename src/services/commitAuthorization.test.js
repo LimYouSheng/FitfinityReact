@@ -114,6 +114,21 @@ it('keeps recording playback for the package Trainer and terminal cover but deni
   }
   unchanged(before)
 })
+it('lets a rates-only Admin save rates without granting profile edits', async () => {
+  mockDb.mutate(db => db.users.push({
+    id: 'rates-admin', role: 'admin', name: 'Admin', status: 'active',
+    approvalNeeded: { trainerCreation: true, trainerDetails: true }, dangerZone: { trainerRates: true },
+  }))
+  login('rates-admin')
+  const rates = { peak: 99, offPeak: 88 }
+  await api.trainerService.update({ id: 't1', patch: { rates } })
+  expect(mockDb.reload().trainers.find(row => row.id === 't1').rates).toEqual(rates)
+  const before = mockDb.read()
+  for (const patch of [{ name: 'Unrelated change' }, { rates, name: 'Unrelated change' }]) {
+    await expect(api.trainerService.update({ id: 't1', patch })).rejects.toThrow('disabled')
+    unchanged(before)
+  }
+})
 it('returns playable Blobs to Admin for both media services while keeping trainer pay fields hidden', async () => {
   attachVideo()
   const blob = new Blob(['video'], { type: 'video/webm' })

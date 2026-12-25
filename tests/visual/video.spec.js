@@ -15,7 +15,7 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
    const input = page.getByLabel('Attach video for Dumbbell Row', { exact: true })
    if (state === 'saving') await chooseVideo(page, file)
    else await input.setInputFiles(file)
-   const expected={'metadata':/Reading video details/,'preparing':/Preparing silent video/,'saving':/Saving video/,'complete':/Video saved/,'metadata-error':/Nothing has been saved/,'too-long':/Video must be 1 minute or shorter/,'original':/captions and your audio option/,'oversized':/10 MB/,'save-error':/Save not done/,'uncertain':/Save not confirmed/,'checking':/Save not confirmed/,'resumable':/Save not confirmed/,'resuming':/Save not confirmed/}[state]
+   const expected={'metadata':/Reading video details/,'preparing':/Preparing silent video/,'saving':/Saving video/,'complete':/Video saved/,'metadata-error':/retry reading this unsaved recording/,'too-long':/Video must be 1 minute or shorter/,'original':/with any audio and no added captions/,'oversized':/10 MB/,'save-error':/prepared recording couldn’t be saved/,'uncertain':/Save not confirmed/,'checking':/Saving video/,'resumable':/Save not confirmed/,'resuming':/Save not confirmed/}[state]
    await page.getByText(expected).first().waitFor()
   }
   if (state === 'cancelled') {
@@ -42,16 +42,23 @@ for (const state of states) test(`video ${state}`, async ({ page }) => {
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(record).toBeVisible()
   }
-  if(['checking','resumable','resuming'].includes(state)) {
-   await page.getByRole('button',{name:'Check Original Request',exact:true}).click()
-   await page.getByRole('button',{name:state==='checking'?'Checking':'Resume Original Upload',exact:true}).waitFor()
+  if (['resumable','resuming'].includes(state)) {
+    await dialog.getByRole('button', { name: 'Save Video', exact: true }).click()
+    if (state === 'resumable') await expect(page.getByRole('alert')).toContainText('recording change is still pending')
   }
-  if(state==='resuming') await page.getByRole('button',{name:'Resume Original Upload',exact:true}).click()
+  if (['metadata-error', 'original', 'oversized', 'uncertain', 'resumable'].includes(state)) {
+    await expect(dialog.getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
+    await expect(dialog.getByRole('button', { name: 'Prepare Video', exact: true })).toHaveCount(0)
+  }
+  await expect(dialog.getByRole('button', { name: /check original|resume|retry/i })).toHaveCount(0)
   if(['remove','removing','remove-error'].includes(state)) {
    await page.getByRole('button',{name:'Remove saved video',exact:true}).click()
    if(state!=='remove') await page.getByRole('button',{name:'Remove Video',exact:true}).click()
   }
   if (['saving', 'checking', 'resuming'].includes(state)) {
+    const action = dialog.getByRole('button', { name: 'Saving', exact: true })
+    await expect(action).toBeDisabled()
+    await expect(action.locator('.saving-spinner')).toBeVisible()
     const preview = dialog.locator('video')
     await expect(preview).toHaveJSProperty('controls', false)
     await expect(dialog.getByRole('button', { name: 'Play video' })).toHaveCount(0)

@@ -1,3 +1,4 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function previousPlanInHeader(page, entryAction) {
@@ -76,28 +77,15 @@ test('a changed source cannot replace the previewed target and foreign plans are
 })
 
 test('lost committed copy retains the source intent through focus refresh and performs one write', async ({ page, browser }, info) => {
-  await page.addInitScript(() => {
-    const fetch = window.fetch.bind(window)
-    window.copyWrites = 0
-    window.fetch = async (url, options) => {
-      const response = await fetch(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/copy-plan$/.test(String(url))) {
-        window.copyWrites++
-        window.copyKey = options.headers['Idempotency-Key']
-        if (window.copyWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed copy') }
-      }
-      return response
-    }
-  })
   const { source, target, dialog } = await prepare(page, info, 'plancopyloss')
-  await dialog.getByRole('button', { name: 'Replace Plan', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Check original copy', exact: true })).toBeEnabled()
-  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-  await expect(page.getByText('Original exercise plan confirmed.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.copyWrites)).toBe(1)
-  const key = await page.evaluate(() => window.copyKey)
+  const key = await confirmLostSessionSave(page, {
+    action: 'copy-plan', receipt: 'session-plans', message: 'Previous exercise plan copied.',
+    submit: () => dialog.getByRole('button', { name: 'Replace Plan', exact: true }).click(),
+    frozen: async () => {
+      await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
+      await expect(dialog.getByText(/Videos remain with their original session/)).toBeVisible()
+    },
+  })
   expect(await read(page, `/api/session-plans/${key}`)).toMatchObject({ sessionId: target.id, copiedFromSessionId: source.id })
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('plancopyloss'), '/#/sessions')

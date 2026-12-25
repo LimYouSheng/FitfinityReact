@@ -80,6 +80,7 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
                 p.stage,
                 p.start_date <= value.businessDate,
                 p.used < p.total_sessions,
+                p.has_unfinished_cover,
             )
             for p in record.purchases
         ),
@@ -116,7 +117,9 @@ class DirectoryPage(Contract):
     gender: str
     trainer: UUID | None
     assigned: bool = Field(default=False, exclude_if=lambda value: not value)
-    frequency: Literal[0, 1, 2] = Field(default=0, exclude_if=lambda value: value == 0)
+    frequency: Literal[0, 1, 2, 3, 4, 5, 6, 7] = Field(
+        default=0, exclude_if=lambda value: value == 0
+    )
     trainerChoices: list[DirectoryChoice]
     typeChoices: list[str]
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None = None

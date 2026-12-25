@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Query, Request
 from pydantic import Field
-from sqlalchemy import case, func, select
+from sqlalchemy import case, false, func, select
 
 from app.api.dependencies import authorized_transaction
 from app.api.portal_reads import ViewRead, detail_scope, project_view
@@ -18,7 +18,7 @@ from app.api.session_reads import calendar_rows, project_calendar, project_detai
 from app.auth.errors import AuthError
 from app.authorization import client_view_scope, package_session_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
-from app.models.training import PackagePurchase, TrainingSession
+from app.models.training import Acknowledgement, PackagePurchase, TrainingSession
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
 
@@ -39,6 +39,9 @@ class SessionPage(Contract):
     end: date | None
     businessDate: date
     value: SessionCalendar
+    lateNoShowIds: list[UUID] = Field(
+        default_factory=list, max_length=PAGE_SIZE, exclude_if=lambda ids: not ids
+    )
 
 
 class PreparedSessionPage(SessionPage):
@@ -115,6 +118,17 @@ def page_details(session, principal, identity, value, joined):
 def historical_session(today):
     return (TrainingSession.schedule_state != "open") & (
         (TrainingSession.status == "completed") | (TrainingSession.training_date < today)
+    )
+
+
+def latest_no_show(booking_id):
+    """Read only the last attendance decision, so a corrected absence disappears."""
+    return (
+        select(Acknowledgement.method == "late_no_show")
+        .where(Acknowledgement.session_id == booking_id)
+        .order_by(Acknowledgement.sequence.desc())
+        .limit(1)
+        .scalar_subquery()
     )
 
 
@@ -215,7 +229,11 @@ def scoped_read_page(
             *(column.asc() if period == "upcoming" else column.desc() for column in dates)
         )
     ordered = ordered.order_by(TrainingSession.id)
-    rows, count, current_page, page_count = page_rows(session, ordered, page, PAGE_SIZE)
+    missed = latest_no_show(TrainingSession.id) if client and period == "history" else false()
+    ordered = ordered.add_columns(missed.label("missed"))
+    rows, count, current_page, page_count = page_rows(
+        session, ordered, page, PAGE_SIZE, count_source=statement
+    )
     ids = [r[0] for r in rows]
     joined = (
         calendar_rows(session, principal, None, None, ids, PAGE_SIZE, prepare=prepare)
@@ -237,4 +255,5 @@ def scoped_read_page(
         end=end,
         businessDate=today,
         value=value,
+        lateNoShowIds=[row.id for row in rows if row.missed],
     )

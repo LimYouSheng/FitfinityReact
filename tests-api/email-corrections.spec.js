@@ -107,6 +107,27 @@ test('stale email correction and foreign receipts cannot replace the current req
   } finally { await context.close() }
 })
 
+async function confirmInterruptedEmail(page, originalKey) {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const path = '**/api/trainer-email-requests/*'
+  await page.route(path, async route => { await gate; await route.continue() })
+  try {
+    const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().endsWith(`/api/trainer-email-requests/${originalKey()}`))
+    const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })
+    await confirm.click()
+    await receipt
+    const sending = page.getByRole('dialog').getByRole('button', { name: 'Sending', exact: true })
+    await expect(sending).toBeDisabled()
+    await expect(sending.locator('.saving-spinner')).toBeVisible()
+    await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Check Original Request', exact: true })).toHaveCount(0)
+  } finally {
+    release()
+    await page.unroute(path)
+  }
+}
+
 test('lost correction response recovers one original request and survives fresh Manager login', async ({ page, browser }, info) => {
   const trainer = await openTrainer(page, info, 'emailloss')
   await requestAddress(page, trainer, `${info.project.name}-emailloss-wrong@example.test`)
@@ -123,12 +144,9 @@ test('lost correction response recovers one original request and survives fresh 
   await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
   await page.getByLabel('New trainer login email', { exact: true }).fill(address)
   await page.getByRole('button', { name: 'Send code', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
-  await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
-  await page.unroute(path)
-  await page.getByRole('button', { name: 'Check Original Request', exact: true }).click()
+  await confirmInterruptedEmail(page, () => key)
   await expect(page.getByRole('region', { name: 'Email verification' }).getByText(address, { exact: true })).toBeVisible()
+  await page.unroute(path)
   expect(writes).toBe(1)
   expect((await read(page, `/api/trainer-email-requests/${key}`)).email).toBe(address)
   const context = await freshContext(browser, page)
@@ -178,11 +196,9 @@ test('direct request recovers before Admin verification and Trainer self-service
     await manager.getByRole('button', { name: 'Change Login Email', exact: true }).click()
     await manager.getByLabel('New trainer login email', { exact: true }).fill(address)
     await manager.getByRole('button', { name: 'Send code', exact: true }).click()
-    await manager.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-    await expect(manager.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
-    await manager.unroute(path)
-    await manager.getByRole('button', { name: 'Check Original Request', exact: true }).click()
+    await confirmInterruptedEmail(manager, () => key)
     await expect(manager.getByRole('region', { name: 'Email verification' })).toBeVisible()
+    await manager.unroute(path)
     expect(writes).toBe(1)
     expect((await read(manager, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
     expect((await read(manager, '/api/admin-requests')).filter(item => item.operation === 'trainer.email')).toHaveLength(0)

@@ -85,7 +85,7 @@ test('changed rates reject stale UI approval and Trainer cannot read foreign pay
   const changed = await post(page, `/api/trainers/${trainer.id}/rates`, { expectedVersion: trainer.version, rates: { peak: 12345, offPeak: 6789 } })
   expect(changed.status()).toBe(200)
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert').first()).toContainText('Record changed')
+  await expect(page.getByRole('alert')).toHaveText('Remuneration approval wasn’t saved because the record changed or is read-only.')
   expect((await read(page, `/api/remuneration/${cycle}/${trainer.id}`)).status).toBe('Pending approval')
   await page.reload()
   await expect(page.getByRole('button', { name: 'Approve Remuneration', exact: true })).toBeEnabled()
@@ -107,24 +107,46 @@ test('changed rates reject stale UI approval and Trainer cannot read foreign pay
 for (const recovery of ['inline', 'refresh']) test(`lost committed approval uses ${recovery} recovery with one original write`, async ({ page, browser }, info) => {
   await page.addInitScript(() => {
     const fetch = window.fetch.bind(window)
-    window.payWrites = 0
+    // Hold delivery of the real receipt without intercepting or rerouting the request.
+    const gate = new Promise(resolve => { window.releasePayReceipt = resolve })
+    let lost = false
     window.fetch = async (url, options) => {
       const response = await fetch(url, options)
-      if (options?.method === 'POST' && /\/api\/remuneration\/[^/]+\/[^/]+\/approval$/.test(String(url))) {
-        window.payWrites++
-        if (window.payWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed approval') }
+      if (!lost && options?.method === 'POST' && /\/api\/remuneration\/[^/]+\/[^/]+\/approval$/.test(String(url)) && response.ok) {
+        lost = true
+        await response.clone().text()
+        throw new TypeError('Lost committed approval')
       }
+      if (lost && options?.method === 'GET' && String(url).includes('/api/remuneration-approvals/')) await gate
       return response
     }
   })
   const purpose = recovery === 'refresh' ? 'payrefresh' : 'payloss'
   const { trainer, cycle, review } = await open(page, info, purpose)
-  await confirm(page, 'Approve Remuneration')
-  await expect(page.getByRole('button', { name: 'Check original remuneration approval', exact: true })).toBeVisible()
-  if (recovery === 'refresh') await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.getByRole('button', { name: 'Check original remuneration approval', exact: true }).click()
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && /\/api\/remuneration\/.*\/approval$/.test(request.url())) writes.push(request)
+  })
+  try {
+    const receipt = page.waitForResponse(response => response.request().method() === 'GET' && response.url().includes('/api/remuneration-approvals/'))
+    await confirm(page, 'Approve Remuneration')
+    const response = await receipt
+    expect(writes).toHaveLength(1)
+    expect(new URL(writes[0].url()).pathname).toBe(`/api/remuneration/${cycle}/${trainer.id}/approval`)
+    const key = await writes[0].headerValue('Idempotency-Key')
+    expect(key).toBeTruthy()
+    expect(new URL(response.url()).pathname).toBe(`/api/remuneration-approvals/${key}`)
+    expect(response.status()).toBe(200)
+    const saving = page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })
+    await expect(saving).toBeDisabled()
+    await expect(saving.locator('.saving-spinner')).toBeVisible()
+    if (recovery === 'refresh') await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('button', { name: 'Check original remuneration approval', exact: true })).toHaveCount(0)
+  } finally {
+    await page.evaluate(() => window.releasePayReceipt())
+  }
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.payWrites)).toBe(1)
+  expect(writes).toHaveLength(1)
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'trainer', `${info.project.name}-${purpose}@example.test`)
   const saved = await read(staff, `/api/remuneration/${cycle}/${trainer.id}`)

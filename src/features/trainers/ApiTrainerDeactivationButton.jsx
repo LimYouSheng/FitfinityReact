@@ -39,7 +39,7 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
       onDeactivate={async (replacements, reviewed) => {
         try { await workflow.save({ reviewed, replacements }); setSaved(true) }
         catch (failure) {
-          setDraft(current => ({ ...current, reviewed, replacements, uncertain: !(failure.status >= 400 && failure.status < 500) }))
+          setDraft(current => ({ ...current, reviewed, replacements, uncertain: Boolean(failure.commandPending) || !(failure.status >= 400 && failure.status < 500) }))
           throw failure
         }
       }} />}

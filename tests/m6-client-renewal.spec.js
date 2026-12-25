@@ -87,7 +87,12 @@ test('API absent renewal receipt requires explicit retry with the exact original
   await openRenewal(page, staffApi)
   staffApi.state.packageRenewalAbsentUnknown = true
   await submit(page)
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(page.locator('.recovery-panel')).toHaveCount(0)
+  expect(staffApi.state.packageRenewalAttempts).toHaveLength(1)
+  const review = page.getByRole('dialog', { name: 'Add Package · API Client', exact: true })
+  await expect(review).toContainText('10:00–11:00')
+  await review.getByRole('button', { name: 'Add Package', exact: true }).click()
   await added(page)
   const attempts = staffApi.state.packageRenewalAttempts
   expect(attempts).toHaveLength(2)
@@ -109,8 +114,8 @@ test('API renewal trusts an empty server match result and a rejected save keeps 
   staffApi.state.packageRenewalNoMatches = true
   await openRenewal(page, staffApi)
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true }).getByRole('alert')).toContainText('Choose a matched trainer.')
+  await expect(page.getByText(/No active trainer is free for every session/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true })).toBeDisabled()
   expect(staffApi.state.packageRenewalAttempts ?? []).toHaveLength(0)
   staffApi.state.packageRenewalNoMatches = false
   await page.getByRole('button', { name: 'Back to Client Availability', exact: true }).click()

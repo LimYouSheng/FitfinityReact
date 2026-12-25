@@ -3,7 +3,8 @@ import PdfAction from '../../components/PdfAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import usePageState from '../../hooks/usePageState.js'
-import { useId, useRef, useState } from 'react'
+import { useContext, useId, useRef, useState } from 'react'
+import { PortalData } from '../../hooks/usePortalData.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
 import { reportShareError } from '../../services/reportService.js'
@@ -14,15 +15,25 @@ import useReportSharing from '../../hooks/useReportSharing.js'
 import StrengthProgressChart from './StrengthProgressChart.jsx'
 import { progressNumber, progressSummary, progressChange } from './progressChart.js'
 
+// A native share can outlive its route. Guard the interval before the audit
+// command has an ID in the session, including its first receipt lookup.
+const activeShares = new WeakSet()
+
 export default function StrengthProgress({ loading = false, client, completed, total, timeZone, onRecordAction, reportsAvailable = true }) {
   const exercises = client.strengthProgress ?? []
   const exerciseScope = `${client.id}.${client.reportPackageId ?? 'legacy'}`
-  const exercisePages = usePagination(exercises, exerciseScope, `client.${exerciseScope}.exercisePage`)
+  const exercisePages = usePagination(exercises, exerciseScope, `client.${exerciseScope}.exercisePage`, null, null, loading)
   const [selectedId, setSelectedId] = usePageState(`StrengthProgress.${client.reportPackageId ?? 'unassigned'}.selectedId`, '')
 
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
-  const [unsavedAction, setUnsavedAction] = useState(null)
+  const portal = useContext(PortalData)
+  const services = portal?.services
+  const pendingHere = () => {
+    const pending = services?.peekRecovery?.({ resource: 'progressReport', id: client.id })
+    return pending?.packageId === client.reportPackageId ? pending ?? null : null
+  }
+  const [unsavedAction, setUnsavedAction] = useState(pendingHere)
   const reportService = useReportService()
   const report = usePreparedReport(reportService.progressFile, { client, timeZone }, !loading && reportsAvailable && exercises.length > 0)
   const sharing = useReportSharing({ kind: 'progress', targetId: client.id, purchaseId: client.reportPackageId, includeSummary: true, videoIds: [] }, { client, timeZone }, reportService.progressFile)
@@ -42,17 +53,28 @@ export default function StrengthProgress({ loading = false, client, completed, t
   }
   const shareReport = async () => {
     if (acting.current) return
-    if (!unsavedAction) {
+    if (activeShares.has(services)) {
+      setActionError('A progress report is still being shared.')
+      return
+    }
+    const pending = pendingHere()
+    if (!pending && !unsavedAction && services?.peekRecovery?.({ resource: 'progressReportPending' }) === true) {
+      setActionError('Tap Share on the previous package to confirm its report history.')
+      return
+    }
+    const previous = pending ?? unsavedAction
+    if (!previous) {
       if (report.error) return report.retry()
       if (!file) return
       if (sharing.enabled && !sharing.file) return sharing.authorize(sharing.retry)
     }
     acting.current = true
+    if (services) activeShares.add(services)
     setBusy(true)
     setActionError('')
     try {
-      if (unsavedAction) {
-        await saveHistory(unsavedAction)
+      if (previous) {
+        await saveHistory(previous)
         return
       }
       setShareFallback(false)
@@ -76,6 +98,7 @@ export default function StrengthProgress({ loading = false, client, completed, t
         setActionError(reportShareError(error, 'progress'))
       }
     } finally {
+      activeShares.delete(services)
       acting.current = false
       setBusy(false)
     }
@@ -97,7 +120,7 @@ export default function StrengthProgress({ loading = false, client, completed, t
       <div className="progress-tools">
         <div><strong>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completed} / ${total}`}</strong> sessions completed</div>
         {reportsAvailable && !!exercises.length && <div className="strength-progress-actions">
-          <PdfAction label="Share Progress Report PDF" busy={sharing.busy} disabled={busy || (!file && !report.error)} onClick={shareReport} />
+          <PdfAction label="Share Progress Report PDF" busy={sharing.busy || busy} disabled={!unsavedAction && !file && !report.error} onClick={shareReport} />
         </div>}
       </div>
       {!loading && !exercises.length ? <div className="empty">No completed exercise loads yet.</div> : <>
@@ -125,7 +148,7 @@ function ExerciseProgressRow({ exercise, expanded, onToggle, loading = false }) 
       <strong className="strength-progress-name">{loading ? <LoadingIndicator label="Loading exercise…" /> : exercise.name}</strong>
       <span>{loading ? <LoadingIndicator label="Loading latest weight…" /> : <>{progressNumber(summary.latest)} <small>kg</small></>}</span>
       <em className={summary.change < 0 ? 'negative' : undefined}>{loading ? <LoadingIndicator label="Loading weight change…" /> : <>{progressChange(summary.change)} <small>kg</small></>}</em>
-      <span>{loading ? <LoadingIndicator label="Loading completed count…" /> : exercise.points.length}</span>
+      <span>{loading ? <LoadingIndicator label="Loading completed count…" /> : summary.sessions}</span>
       <ControlIcon name="next" className="strength-progress-chevron" />
     </button>
     <div className="strength-chart-panel" id={chartId} hidden={!expanded}>
@@ -134,7 +157,7 @@ function ExerciseProgressRow({ exercise, expanded, onToggle, loading = false }) 
           <div><span>{exercise.shortName ?? exercise.name}</span><strong>{progressNumber(summary.latest)} <small>kg</small></strong></div>
           <dl>
             <div><dt>Change</dt><dd>{progressChange(summary.change)} kg</dd></div>
-            <div><dt>Completed</dt><dd>{exercise.points.length}</dd></div>
+            <div><dt>Completed</dt><dd>{summary.sessions}</dd></div>
           </dl>
         </div>
         <StrengthProgressChart exercise={exercise} />

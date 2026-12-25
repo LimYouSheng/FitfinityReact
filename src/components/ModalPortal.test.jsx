@@ -1,5 +1,5 @@
 import { StrictMode, useState } from 'react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConfirmDialog from './ConfirmDialog.jsx'
@@ -12,6 +12,7 @@ function Harness() {
   const { notify } = useNotifications()
   return <><button onClick={() => setOpen(true)}>Open review</button><input aria-label="Background" />
     <ConfirmDialog open={open} title="Review" confirmLabel="Next" onCancel={() => setOpen(false)} onConfirm={() => setNested(true)}>
+      <fieldset disabled><input aria-label="Submitted name" /></fieldset>
       <button onClick={() => notify({ tone: 'error', message: 'Review remains open.' })}>Show banner</button>
     </ConfirmDialog>
     <ConfirmDialog open={nested} title="Confirm review" onCancel={() => setNested(false)} onConfirm={() => setNested(false)} />
@@ -42,6 +43,15 @@ it('focuses a modal, contains Tab and Shift-Tab, isolates the page and restores 
   const dialog = screen.getByRole('dialog', { name: 'Review', exact: true })
   expect(dialog).toContainElement(document.activeElement)
   expect(opener.closest('[inert]')).not.toBeNull()
+  const showBanner = within(dialog).getByRole('button', { name: 'Show banner' })
+  showBanner.scrollIntoView = vi.fn()
+  // The fieldset disables the input without setting input.disabled itself.
+  expect(within(dialog).getByRole('textbox', { name: 'Submitted name' })).toBeDisabled()
+  await user.tab()
+  expect(showBanner).toHaveFocus()
+  expect(showBanner.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest', inline: 'nearest' }))
+  await user.tab({ shift: true })
+  expect(within(dialog).getByRole('button', { name: 'Close dialog' })).toHaveFocus()
   await user.tab({ shift: true })
   expect(within(dialog).getByRole('button', { name: 'Next' })).toHaveFocus()
   await user.tab()

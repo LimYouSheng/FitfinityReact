@@ -22,7 +22,7 @@ it.each(['clients', 'trainers', 'sessions', 'assigned', 'upcoming', 'history'])(
   const content = kind === 'clients' ? <ClientsPage {...props} clients={[overlapping]} onOpen={onOpen} />
     : kind === 'trainers' ? <TrainersPage {...props} onOpen={onOpen} />
       : kind === 'sessions' ? <SessionsPage {...props} onOpen={onOpen} />
-        : kind === 'assigned' ? <TrainerAssignedClients {...props} trainer={trainer} onOpenClient={onOpen} />
+        : kind === 'assigned' ? <TrainerAssignedClients {...props} weeklyFrequencies={seed.settings.weeklyFrequencies} trainer={trainer} onOpenClient={onOpen} />
           : <ClientProfileTabs {...props} client={client} tab={kind} sessions={kind === 'history' ? [{ ...session, status: 'completed', date: '2026-11-30' }] : [session]} onOpenSession={onOpen} />
   const { container } = render(content)
   const row = container.querySelector('.selectable-record-row')
@@ -63,4 +63,22 @@ it('embedded controls and prevented clicks do not open the record', () => {
   for (const target of ['input', 'label', 'button span', 'a', 'select', ':scope > span']) fireEvent.click(row.querySelector(target))
   expect(onAction).toHaveBeenCalledOnce()
   expect(onOpen).not.toHaveBeenCalled()
+})
+
+it('lists an assigned client once without terms and filters only this Trainer’s packages', () => {
+  const purchase = { ...client.package, trainerId: trainer.id, sessionsPerWeek: 7, status: 'active' }
+  const shared = { ...client, package: { ...purchase, trainerId: 'other', sessionsPerWeek: 1 },
+    additionalPackages: [purchase, { ...purchase, id: 'second', sessionsPerWeek: 3 }] }
+  const { container } = render(<TrainerAssignedClients {...props} weeklyFrequencies={seed.settings.weeklyFrequencies}
+    trainer={trainer} clients={[shared]} onOpenClient={vi.fn()} />)
+  const rows = () => container.querySelectorAll('.selectable-record-row')
+  expect(rows()).toHaveLength(1)
+  expect(rows()[0]).toHaveTextContent(shared.type)
+  expect(rows()[0]).not.toHaveTextContent(/sessions|weekly|packages/i)
+  const filter = container.querySelector('[aria-label="Filter assigned clients by frequency"]')
+  expect([...filter.options].map(item => item.value)).toEqual(['', '1', '2', '3', '4', '5', '6', '7'])
+  for (const value of ['1', '3', '7', '']) {
+    fireEvent.change(filter, { target: { value } })
+    expect(rows()).toHaveLength(value === '1' ? 0 : 1)
+  }
 })

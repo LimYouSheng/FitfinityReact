@@ -125,6 +125,15 @@ export const test = base.extend({
             if (trainerApprovalApiFixture({ state, path, request, json, error })) return
             if (clientNoteApiFixture({ state, path, request, json, error })) return
             if (clientDetailApiFixture({ state, path, request, json, error })) return
+            if (path.startsWith('/api/staff/admin-creations/')) {
+              const key = path.split('/').at(-1)
+              state.adminReceiptReads ??= []
+              state.adminReceiptReads.push(key)
+              if (state.user.role !== 'owner') error('forbidden', 403)
+              else if (state.adminAccounts.has(key) && !state.adminReceiptUnavailable) json(state.adminAccounts.get(key))
+              else error('not_found', 404)
+              return
+            }
             if (path === '/api/staff/admins') {
               if (state.user.role !== 'owner') error('forbidden', 403)
               else json([...state.adminProfiles.values()])

@@ -2,7 +2,7 @@ import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-const invalid = () => { throw new ApiError('API_RESPONSE', 'The email request could not be verified. Check the original request.') }
+const invalid = () => { throw new ApiError('API_RESPONSE', 'The email request could not be verified.') }
 
 /** Preserve one original email intent; server content deduplication also survives a fresh login. */
 export function reportEmailCommands(http, actionSession) {
@@ -25,7 +25,7 @@ export function reportEmailCommands(http, actionSession) {
   return {
     async review(selection, generation) {
       const { sessionGeneration } = await actionSession(generation)
-      if (command.pendingInput(sessionGeneration)) throw new ApiError('SAVE_UNCERTAIN', 'Check the original email before preparing another.')
+      if (command.pendingInput(sessionGeneration)) throw new ApiError('SAVE_UNCERTAIN', 'The previous email is still unconfirmed.')
       const result = await http.post('/api/report-email/review', selection, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
       if (!result || Object.keys(result).length !== 2 || !/^[0-9a-f]{64}$/.test(result.expected) || !Array.isArray(result.recipients) || result.recipients.length < 1 || result.recipients.length > 2 || result.recipients.some(row => typeof row.name !== 'string' || !row.name || typeof row.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email))) invalid()
       return result

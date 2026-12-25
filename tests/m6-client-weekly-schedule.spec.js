@@ -39,18 +39,21 @@ for (const [role, supervised] of [['owner', true], ['admin', true], ['trainer', 
 test('API checks a committed interrupted schedule with frozen times and no duplicate write', async ({ page, staffApi }) => {
   await open(page, staffApi); staffApi.state.weeklyUnknown = true
   await edit(page); await confirm(page)
-  await expect(page.getByLabel('Monday from', { exact: true })).toBeDisabled()
-  await panel(page).getByRole('button', { name: 'Check Schedule', exact: true }).click()
   await expect(panel(page)).toContainText('12:00–13:00')
   expect(staffApi.state.weeklyAttempts).toHaveLength(1)
 })
 test('API retains absent weekly receipt across directory refresh and explicitly retries identical intent', async ({ page, staffApi }) => {
   await open(page, staffApi); staffApi.state.weeklyAbsent = true
   await edit(page); await confirm(page)
-  await expect(panel(page).getByRole('button', { name: 'Check Schedule', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  const receipt = page.waitForResponse(response => response.url().includes('/api/client-weekly-schedules/'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Weekly Schedule' })).toBeVisible()
-  await page.locator('.recovery-panel').getByRole('button', { name: 'Save original request', exact: true }).click()
+  expect((await receipt).status()).toBe(404)
+  await expect(page.locator('.recovery-panel')).toHaveCount(0)
+  expect(staffApi.state.weeklyAttempts).toHaveLength(1)
+  await expect(page.getByLabel('Monday from', { exact: true })).toHaveValue('12:00')
+  await expect(page.getByLabel('Monday to', { exact: true })).toBeDisabled()
+  await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
   await expect(panel(page)).toContainText('12:00–13:00')
   expect(staffApi.state.weeklyAttempts).toHaveLength(2)
   expect(staffApi.state.weeklyAttempts[0]).toEqual(staffApi.state.weeklyAttempts[1])

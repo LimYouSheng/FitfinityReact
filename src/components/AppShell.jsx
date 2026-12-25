@@ -77,6 +77,53 @@ export default function AppShell({
   const previousLocation = useRef({ userId, routePath })
   const profileRef = useRef(null)
   usePageScrollLock(drawerOpen)
+  useLayoutEffect(() => {
+    if ((!drawerOpen && !profileOpen) || accountBusy) return
+    const panel = drawerOpen ? document.getElementById('portal-sidebar') : profileRef.current?.querySelector('[role=menu]')
+    const opener = drawerOpen ? document.querySelector('.menu-toggle') : profileRef.current?.querySelector('button')
+    if (!panel) return
+    const controls = () => [...panel.querySelectorAll('button:enabled,a[href],select:enabled,input:enabled,[tabindex="0"]')]
+      .filter(el => !el.closest('[hidden],[inert]') && el.getClientRects().length)
+    const first = controls()[0]
+    first?.focus({ preventScroll: true })
+    const key = event => {
+      if (panel.closest('[inert]') || document.querySelector('[data-modal-layer]')) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setDrawerOpen(false)
+        setProfileOpen(false)
+        requestAnimationFrame(() => opener?.focus({ preventScroll: true }))
+      } else if (event.key === 'Tab') {
+        const items = controls()
+        const index = items.indexOf(document.activeElement)
+        event.preventDefault()
+        items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus()
+      }
+    }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [drawerOpen, profileOpen, accountBusy])
+  useLayoutEffect(() => {
+    if (!activeEdit) return
+    const main = document.querySelector('main.content.edit-active')
+    if (!main) return
+    const masked = new Set()
+    const apply = () => {
+      for (const el of main.querySelectorAll('button,a,input,select,textarea,summary,[tabindex]')) {
+        if (!el.closest('.editing-section,.modal-backdrop,[inert]') && !el.querySelector('.editing-section')) {
+          el.setAttribute('inert', '')
+          masked.add(el)
+        }
+      }
+    }
+    apply()
+    const observer = new MutationObserver(apply)
+    observer.observe(main, { childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      masked.forEach(el => el.removeAttribute('inert'))
+    }
+  }, [activeEdit])
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 781px)')
@@ -229,7 +276,7 @@ export default function AppShell({
         </div>
       </aside>
 
-      <div className="portal-main" inert={accountBusy}>
+      <div className="portal-main" inert={accountBusy || drawerOpen}>
         <header className="topbar">
           <div className="topbar-left">
             {canGoBack && (
@@ -249,7 +296,7 @@ export default function AppShell({
               aria-label="Open navigation"
               aria-expanded={drawerOpen}
               aria-controls="portal-sidebar"
-              onClick={() => setDrawerOpen(true)}
+              onClick={() => { setProfileOpen(false); setDrawerOpen(true) }}
             >
               ☰
             </button>
@@ -283,7 +330,7 @@ export default function AppShell({
             {(!enabledRoutes || enabledRoutes.includes('messages')) && <button
               type="button"
               className="message-button"
-              aria-label="Messages"
+              aria-label="Messages" aria-description={unread + ' unread'}
               onClick={() => onRoute('messages')}
             >
               <svg
@@ -307,7 +354,7 @@ export default function AppShell({
                   strokeLinejoin="round"
                 />
               </svg>
-              {unread > 0 && <span className="message-count">{unread}</span>}
+              {unread > 0 && <span className="message-count" data-wide={unread > 99 || undefined}>{unread}</span>}
             </button>}
 
             <div className="profile-menu-wrap" ref={profileRef}>

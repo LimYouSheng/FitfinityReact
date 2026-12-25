@@ -1,7 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
-import ClientRenewalRecovery from './ClientRenewalRecovery.jsx'
+import { act, cleanup } from '@testing-library/react'
 import ClientProfileRoute from './ClientProfileRoute.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -13,23 +12,6 @@ vi.mock('./useClientNotes.js', () => ({ default: client => ({ client }) }))
 vi.mock('./ClientProfilePage.jsx', () => ({ default: props => { actions.props = props; return null } }))
 afterEach(() => { cleanup(); vi.clearAllMocks(); actions.reload.mockReset(); actions.renewPackage.mockReset() })
 const pending = { id: 'client', draft: { requestId: 'original', clientName: 'Client One', packageName: 'PT package', startDate: '2027-06-07' } }
-it('coalesces checks and retries exactly the retained renewal command', async () => {
-  let finish
-  const renewPackage = vi.fn(() => new Promise(resolve => { finish = resolve }))
-  render(<ClientRenewalRecovery pending={pending} services={{ clientService: { renewPackage } }} />)
-  fireEvent.click(screen.getByRole('button', { name: 'Save original request' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Saving' }))
-  expect(renewPackage).toHaveBeenCalledExactlyOnceWith(pending)
-  await act(async () => finish({ id: pending.id }))
-  expect(actions.reload).toHaveBeenCalledTimes(1)
-})
-it.each([409, 503])('clears a definitive rejection but retains unknown status %i', async status => {
-  const renewPackage = vi.fn().mockRejectedValue({ status })
-  render(<ClientRenewalRecovery pending={pending} services={{ clientService: { renewPackage } }} />)
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save original request' })))
-  expect(actions.reload).toHaveBeenCalledTimes(status === 409 ? 1 : 0)
-  expect(screen.getByRole('button', { name: 'Save original request' })).toBeEnabled()
-})
 it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('accepts only the original reconciled save after %s', async code => {
   const result = { id: 'client', version: 3, purchaseId: 'purchase' }
   actions.renewPackage.mockRejectedValue({ code })
@@ -41,6 +23,15 @@ it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('accepts only the original reconcil
   expect(actions.renewPackage).toHaveBeenCalledExactlyOnceWith(pending)
   expect(actions.runAction).toHaveBeenCalledTimes(1)
   expect(actions.refreshConfirmed).toHaveBeenCalledTimes(code === 'SAVE_UNCERTAIN' ? 0 : 1)
+})
+it('does not start another receipt check after the original package checks stop on a denial', async () => {
+  const failure = Object.assign(new Error('Access changed'), { code: 'forbidden', status: 403, commandPending: true })
+  actions.renewPackage.mockRejectedValueOnce(failure)
+  render(<ActionConfirmationProvider><EditGuardProvider><ClientProfileRoute selectedClient={{ id: 'client' }} parts={['clients', 'client']} /></EditGuardProvider></ActionConfirmationProvider>)
+  await expect(actions.props.onRenewPackage(pending.draft)).rejects.toBe(failure)
+  expect(actions.renewPackage).toHaveBeenCalledExactlyOnceWith(pending)
+  expect(actions.reload).not.toHaveBeenCalled()
+  expect(actions.refreshConfirmed).not.toHaveBeenCalled()
 })
 it('keeps the purchase action pending until the confirmed refresh finishes', async () => {
   const refresh = Promise.withResolvers()

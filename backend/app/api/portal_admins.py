@@ -41,7 +41,7 @@ def read_admins(
     request: Request,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     locate: UUID | None = None,
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=200)] = "",
     status: Literal["all", "active", "inactive"] = "all",
     gender: Annotated[str, Query(max_length=40)] = "",
 ):

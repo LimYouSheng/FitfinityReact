@@ -29,14 +29,16 @@ export default function ApiFixedWeeklySchedule({ client, workflow, editable, edi
   return <FixedWeeklySchedule key={client.id} slots={client.fixedWeeklySchedule} editable={editable && !saved} recordLoading={loading} saveDisabled={saveDisabled}
     editing={editing} editDisabled={disabled} uncertain={draft?.uncertain}
     onBeginEdit={() => {
-      baseline.current = { slots: client.fixedWeeklySchedule, review: workflow.review }
-      setDraft(null)
+      const pending = workflow.pending?.()
+      baseline.current = { slots: client.fixedWeeklySchedule, review: workflow.review, reviewed: pending?.reviewed }
+      setDraft(pending ? { slots: pending.slots, uncertain: true } : null)
       onEditing(true)
+      return pending?.slots
     }} onEndEdit={() => onEditing(false)}
     onReviewSave={async (slots, isCurrent) => {
       const current = await baseline.current.review()
       if (!isCurrent()) return
-      if (current.uncertain) throw new Error('Check the original weekly schedule save before editing again.')
+      if (current.uncertain) throw new Error('Reopen Edit to check your unconfirmed schedule.')
       const original = baseline.current.slots
       if (current.slots.length !== original.length || original.some(slot => !current.slots.some(row =>
         row.id === slot.id && row.day === slot.day && row.from === slot.from && row.to === slot.to))) {
@@ -49,11 +51,11 @@ export default function ApiFixedWeeklySchedule({ client, workflow, editable, edi
       return preview.outcome === 'requested' ? `Send the new weekly schedule for owner approval to update ${affected}?` : `Apply the new weekly schedule to ${affected}?`
     }} onSave={async slots => {
       try {
-        const result = await workflow.save({ reviewed: baseline.current.reviewed, slots })
+        const result = await workflow.save({ reviewed: baseline.current.reviewed, slots, ...(draft?.uncertain && { retryOnly: true }) })
         setSaved(true)
         return result
       } catch (failure) {
-        setDraft(current => ({ ...current, slots, uncertain: !(failure.status >= 400 && failure.status < 500) }))
+        setDraft(current => ({ ...current, slots, uncertain: failure.commandPending ?? !(failure.status >= 400 && failure.status < 500) }))
         throw failure
       }
     }} />

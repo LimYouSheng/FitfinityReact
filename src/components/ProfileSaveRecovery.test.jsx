@@ -1,5 +1,5 @@
 import { render } from '../test/renderWithNotifications.jsx'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
 import { ProfileSaveRecoveryPanel } from './ProfileSaveRecovery.jsx'
@@ -7,20 +7,19 @@ import { ProfileSaveRecoveryPanel } from './ProfileSaveRecovery.jsx'
 afterEach(cleanup)
 const view = props => <ActionConfirmationProvider><ProfileSaveRecoveryPanel {...props} /></ActionConfirmationProvider>
 
-it('checks without writing and requires confirmation before resuming the original save', async () => {
+it('checks on navigation without writing or showing a second action', async () => {
   const services = { recoverProfileSaves: vi.fn().mockResolvedValue({ pending: [{ kind: 'notes', label: 'Notes' }], recovered: false }), resumeProfileSave: vi.fn().mockResolvedValue({}) }
   const onRecovered = vi.fn()
   render(view({ services, generation: 1, onRecovered }))
   window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } }))
   await waitFor(() => expect(services.recoverProfileSaves).toHaveBeenCalledTimes(2))
   expect(services.resumeProfileSave).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
-  expect(services.resumeProfileSave).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Save Notes' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Save', exact: true }))
-  await waitFor(() => expect(services.resumeProfileSave).toHaveBeenCalledExactlyOnceWith({ kind: 'notes' }))
+  expect(screen.queryByRole('button')).toBeNull()
+  services.recoverProfileSaves.mockResolvedValue({ pending: [], recovered: true })
+  window.dispatchEvent(new CustomEvent('fitfinity:navigation'))
   await waitFor(() => expect(onRecovered).toHaveBeenCalledTimes(1))
+  expect(services.resumeProfileSave).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
 it('ignores late recovery results from an old login', async () => {

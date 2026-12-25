@@ -49,7 +49,9 @@ it('retains the original unresolved review and key through snapshot recovery', a
   expect((await services.load()).clientDeactivationPending).toEqual(input)
   expect(await services.previewClientDeactivation({ id: reviewed.id, expectedVersion: 100 })).toEqual({ reviewed, uncertain: true })
   await expect(services.previewClientDeactivation({ id: directoryId(99), expectedVersion: 1 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect(await services.clientService.deactivate(input)).toEqual(result)
+  const retry = { ...input, retryOnly: true }
+  expect(await services.clientService.deactivate(retry)).toEqual(result)
+  await expect(services.clientService.deactivate(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   const attempts = fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([, options]) => options)
   expect(attempts[0].body).toBe(attempts[1].body)
   expect(attempts[0].headers['Idempotency-Key']).toBe(attempts[1].headers['Idempotency-Key'])

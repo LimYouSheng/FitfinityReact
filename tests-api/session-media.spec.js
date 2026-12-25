@@ -1,10 +1,11 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { waitForDialogLayout } from '../tests/dialog-layout.js'
 import { provideCamera } from './camera.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { activeMarkup, assertInert, proveActiveControl, settleMedia, appendWebmVoid } from './mediaSecurity.js'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
@@ -152,22 +153,16 @@ test('camera cancellation or unavailable notice, MP4 attachment, playback and re
 
 test('lost recording commit freezes the original action and recovers without another upload', async ({ page }, info) => {
   const original = await open(page, info, 'videoloss', 'owner')
-  let commits = 0, uploads = 0
+  let uploads = 0
   page.on('request', request => { if (request.method() === 'PUT') uploads++ })
-  await page.route('**/api/session-media/intents/*/commit', async route => {
-    commits++
-    const response = await fetchRoute(route)
-    expect(response.status()).toBe(200)
-    await route.abort('failed')
+  await confirmLostSessionSave(page, {
+    action: 'video', receipt: 'session-media/intents',
+    submit: async () => { await choose(page); await finishPreparation(page) },
+    frozen: async () => {
+      await expect(page.getByRole('dialog').locator('input[type=file]')).toHaveCount(0)
+    },
   })
-  await choose(page)
-  await finishPreparation(page)
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
-  await expect(dialog.locator('input[type=file]')).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Check Original Request', exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-  expect(commits).toBe(1); expect(uploads).toBe(1)
+  expect(uploads).toBe(1)
   await page.reload()
   expect((await read(page, `/api/sessions/${original.booking.id}/details`)).exercisePlan[0].videoAttached).toBe(true)
 
@@ -220,15 +215,27 @@ test('failed conversion retains the 10 MiB camera original byte-for-byte after a
   padding.writeUInt32BE(0x10000000 + total - clip.length - padding.length, 1)
   const bytes = Buffer.concat([clip, padding, Buffer.alloc(total - clip.length - padding.length)])
   const digest = createHash('sha256').update(bytes).digest('hex')
-  await page.getByLabel('Attach video for Recorded squat', { exact: true }).setInputFiles({ name: 'camera-original.webm', mimeType: 'video/webm', buffer: bytes })
+  const file = { name: 'camera-original.webm', mimeType: 'video/webm', buffer: bytes }
+  const intents = []
+  page.on('request', request => {
+    if (request.url().endsWith('/api/session-media/intents') && request.method() === 'POST') intents.push(request)
+  })
+  const attach = page.getByLabel('Attach video for Recorded squat', { exact: true })
+  await attach.setInputFiles(file)
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
   if (info.project.name === 'desktop-chromium') expect(await page.evaluate(() => window.__recordingConversionFailures)).toBe(1)
-  await expect(page.getByText(/it will not be converted later/)).toBeVisible()
-  await page.getByRole('button', { name: 'Prepare Video', exact: true }).click()
+  await expect(page.getByText(/Save Video will upload the original/)).toBeVisible()
+  await expect(page.getByText(/with any audio/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Prepare Video', exact: true })).toHaveCount(0)
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Manage video for Recorded squat', exact: true }).click()
+  await attach.setInputFiles(file)
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Save Video', exact: true })).toBeEnabled()
   if (info.project.name === 'desktop-chromium') expect(await page.evaluate(() => window.__recordingConversionFailures)).toBe(2)
+  expect(intents).toHaveLength(0)
   const intent = page.waitForRequest(request => request.url().endsWith('/api/session-media/intents') && request.method() === 'POST')
   await save(page)
+  expect(intents).toHaveLength(1)
   expect((await intent).postDataJSON()).toMatchObject({ source: 'attached', processingStatus: 'deferred', audioIncluded: null, upload: { size: total, sha256: digest } })
   const context = await freshContext(browser, page)
   try {
@@ -259,8 +266,10 @@ test('recording preview and failed preparation retain active bytes without HTML 
   page.on('request', trackUpload)
   await page.getByLabel('Attach video for Recorded squat', { exact: true }).setInputFiles({ name: 'active.webm', mimeType: 'video/webm', buffer: Buffer.from(activeMarkup) })
   // Chromium reports a decode error; WebKit exposes zero duration for these bytes.
-  await expect(page.getByRole('alert')).toHaveText(/^(The video could not be read\. Nothing has been saved\. Your recording is retained; use Prepare Video or choose another clip\.|Choose a video with a positive duration\.)$/)
-  await expect(page.getByRole('button', { name: 'Save Video', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveText(/^(Tap Save Video to retry reading this unsaved recording\.|Choose a video with a positive duration\.)$/)
+  const retained = (await page.getByRole('alert').textContent()).includes('retry reading this unsaved recording')
+  await expect(page.getByRole('button', { name: 'Save Video', exact: true })).toHaveCount(retained ? 1 : 0)
+  await expect(page.getByRole('button', { name: 'Prepare Video', exact: true })).toHaveCount(0)
   await expect(page.locator('video')).toHaveCount(0)
   await assertInert(page)
   expect(uploads).toHaveLength(0)

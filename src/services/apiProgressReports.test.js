@@ -52,3 +52,24 @@ it('caches repeated report history reads and refreshes after a confirmed report 
   expect(await services.clientService.progressReportHistory(query)).toEqual([{ ...result(), id: `report-${id(8)}` }])
   expect(fetch.mock.calls.filter(([url]) => url.includes('/report-history'))).toHaveLength(2)
 })
+
+it('keeps a session-only share guard until the original receipt settles, even without cached profile data', async () => {
+  let ready = false
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new TypeError('Lost response')
+    if (ready) return jsonResponse(result())
+    return jsonResponse({ error: { code: 'not_found', message: 'Pending' } }, 404)
+  })
+  const portal = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch })
+  const services = portal.forSession(0)
+  const pending = { resource: 'progressReportPending' }
+  await expect(services.clientService.recordProgressReportAction(input())).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(services.peekRecovery(pending)).toBe(true)
+  expect(portal.forSession(1).peekRecovery(pending)).toBe(false)
+  expect(services.peekRecovery({ resource: 'progressReport', id: id(3) })).toBeNull()
+  ready = true
+  await services.clientService.recordProgressReportAction(input())
+  expect(services.peekRecovery(pending)).toBe(false)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})

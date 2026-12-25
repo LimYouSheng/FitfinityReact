@@ -22,7 +22,7 @@ export function adminRequestCommands(http, actionSession, fetchImpl = globalThis
     validate(value, input) {
       const result = verifiedAdminRequest(value)
       if (result.id !== input.id || result.version !== input.expectedVersion + 1 || result.status !== input.decision) {
-        throw new ApiError('API_RESPONSE', 'Check the original approval decision before continuing.')
+        throw new ApiError('API_RESPONSE', 'We couldn’t confirm the approval decision.')
       }
       return result
     },

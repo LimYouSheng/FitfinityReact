@@ -61,6 +61,24 @@ it.each(['unmount', 'category'])('does not open a delayed message after a %s nav
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(history.state).toEqual({ fitfinityDepth: 2 })
 })
+it('closes read-only message details once on Escape and marks that message read', async () => {
+  const mark = vi.fn().mockResolvedValue(undefined)
+  show(mark)
+  fireEvent.click(screen.getByRole('button', { name: 'Open Availability request', exact: true }))
+  const dialog = await screen.findByRole('dialog')
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+  try {
+    fireEvent.keyDown(dialog, { key: 'Enter' })
+    expect(back).not.toHaveBeenCalled()
+    fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Close message' }), { key: 'Escape' })
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(back).toHaveBeenCalledTimes(1)
+    await act(async () => {})
+    expect(mark).toHaveBeenCalledTimes(1)
+    expect(mark.mock.calls[0][0]).toBe(message.id)
+  } finally { back.mockRestore() }
+})
+
 it('coalesces repeated popup Close clicks into one native Back', async () => {
   show(vi.fn().mockResolvedValue(undefined))
   fireEvent.click(screen.getByRole('button', { name: 'Open Availability request', exact: true }))
@@ -360,6 +378,32 @@ it('keeps pins across visits for the same account only, without opening the mess
   expect(first()).toHaveTextContent(message.title)
   fireEvent.click(screen.getByRole('button', { name: 'Unpin ' + message.title }))
   expect(first()).toHaveTextContent('Latest')
+})
+
+it('bounds legacy pins, explains the limit and allows another pin after one is removed', async () => {
+  const key = 'fitfinity.messageFlags.pin-limit'
+  const saved = Array.from({ length: 111 }, () => crypto.randomUUID())
+  const items = [{ ...message, id: saved[0] }, { ...message, id: saved[110], title: 'Another notice' }]
+  const readPage = vi.fn(async () => ({ items, currentPage: 1, pageCount: 1, total: items.length, unread: items.length, validatedAt: Date.now() }))
+  localStorage.setItem(key, JSON.stringify(saved))
+  try {
+    render(<MessagesPage messages={[]} readPage={readPage} user={{ id: 'pin-limit', role: 'owner' }} />)
+    const add = async () => fireEvent.click(await screen.findByRole('button', { name: 'Pin Another notice' }))
+    await screen.findByRole('button', { name: 'Unpin ' + message.title })
+    expect(readPage.mock.lastCall[0].pinned).toHaveLength(4069)
+    expect(readPage.mock.lastCall[0].pinned).toBe(saved.slice(0, 110).join(','))
+    await add()
+    expect(await screen.findByRole('alert')).toHaveTextContent('You can pin up to 110 messages.')
+    expect(readPage).toHaveBeenCalledOnce()
+    expect(JSON.parse(localStorage.getItem(key))).toEqual(saved)
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin ' + message.title }))
+    await add()
+    const updated = [saved[110], ...saved.slice(1, 110)]
+    expect(JSON.parse(localStorage.getItem(key))).toEqual(updated)
+    expect(await screen.findByRole('button', { name: 'Unpin Another notice' })).toHaveAttribute('aria-pressed', 'true')
+    expect(readPage.mock.lastCall[0].pinned).toBe(updated.join(','))
+    expect(readPage.mock.calls.every(([query]) => query.pinned.length <= 4096)).toBe(true)
+  } finally { localStorage.removeItem(key) }
 })
 
 it('delivers a Trainer verification notice on visible refresh and binds the popup to that request', async () => {

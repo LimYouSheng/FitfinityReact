@@ -43,13 +43,12 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
         await onSave({ ...initial, ...(reviewed ? { reviewed } : {}), trainerId })
         onClose()
       }
-      if (uncertain) await commit()
-      else await confirmAction({ busyLabel: 'Reassigning', title: `Reassign trainer for ${client.name}?`, confirmLabel: 'Reassign Trainer',
+      await confirmAction({ busyLabel: 'Reassigning', title: `Reassign trainer for ${client.name}?`, confirmLabel: 'Reassign Trainer',
         message: `Reassign the selected package and ${initial.expected.sessions.length} eligible upcoming session${initial.expected.sessions.length === 1 ? '' : 's'} from ${previous?.name ?? 'the current trainer'} to ${selected.name}, keeping completed and acknowledged sessions unchanged?` }, commit)
     } catch (failure) { setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }
-  return <ConfirmDialog explicitClose open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel={uncertain ? 'Check Reassignment' : 'Review Reassignment'}
+  return <ConfirmDialog explicitClose open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel="Review Reassignment"
     confirmDisabled={opening?.pending || saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (opening?.pending) opening.cancel(); else if (!saving) guardNavigation(onClose) }}>
     {opening?.pending ? <div className="stack-gap">
       {['Package', 'Current trainer', 'New trainer', 'Eligible upcoming sessions'].map(label =>

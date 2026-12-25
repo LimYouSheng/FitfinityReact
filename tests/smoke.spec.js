@@ -1033,7 +1033,7 @@ test('video attaches after planning and remains available for read-only playback
   await camera.click()
   await expect(videoDialog).toContainText('Maximum video length: 1 minute')
   await attachInput.setInputFiles('tests/fixtures/silent-one-second.webm')
-  const originalWarning = videoDialog.getByText(/captions and your audio option have not been applied/)
+  const originalWarning = videoDialog.getByText(/with any audio and no added captions/)
   await expect.poll(async () => !await videoDialog.count() || await originalWarning.isVisible(), { timeout: 15000 }).toBe(true)
   if (await originalWarning.isVisible()) await videoDialog.getByRole('button', { name: 'Save Video' }).click()
   await expect(videoDialog).toHaveCount(0)
@@ -1588,7 +1588,13 @@ test('trainer assigned clients provide search and package filters', async ({ pag
   const search = page.getByLabel('Search assigned clients')
   await expect(search).toBeVisible()
   await expect(page.getByLabel('Filter assigned clients by type')).toBeVisible()
-  await expect(page.getByLabel('Filter assigned clients by frequency')).toBeVisible()
+  const frequency = page.getByLabel('Filter assigned clients by frequency')
+  await expect(frequency).toBeVisible()
+  await expect(frequency.locator('option')).toHaveCount(8)
+  const assigned = page.getByLabel('Assigned client list')
+  await expect(assigned.getByText('Type', { exact: true })).toBeVisible()
+  await expect(assigned.getByText('Package', { exact: true })).toHaveCount(0)
+  await expect(assigned.getByText(/sessions|weekly/i)).toHaveCount(0)
   await expectSameHeight([
     search,
     page.getByLabel('Filter assigned clients by type'),

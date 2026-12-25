@@ -1,3 +1,4 @@
+import BusyLabel from '../../components/BusyLabel.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -26,7 +27,7 @@ export default function AdminApprovalInbox({ services, user, subject }) {
       if (!current) return
       const row = value.items.find(item => item.id === subject)
       if (!row) throw new Error('This request is unavailable.')
-      if (value.pending && value.pending.id !== subject) throw new Error('Check the previous decision before reviewing this request.')
+      if (value.pending && value.pending.id !== subject) throw new Error('A previous decision is still unconfirmed.')
       setReadFailed(false)
       setSelected(row)
       setAttempt(value.pending)
@@ -42,7 +43,7 @@ export default function AdminApprovalInbox({ services, user, subject }) {
     }
   }
   const decide = async decision => {
-    if (busy || !selected) return
+    if (busy || !selected || (attempt && attempt.decision !== decision)) return
     const input = attempt ?? { id: selected.id, expectedVersion: selected.version, decision }
     const label = { approved: 'Approve', rejected: 'Reject', cancelled: 'Cancel Request' }[input.decision]
     const commit = async () => {
@@ -50,22 +51,18 @@ export default function AdminApprovalInbox({ services, user, subject }) {
       try { accept(await services.decideAdminRequest(input)) }
       catch (failure) {
         setError(failure.message)
-        if (failure.status >= 400 && failure.status < 500) setAttempt(null)
+        if (!failure.commandPending && failure.status >= 400 && failure.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }
     if (attempt) await commit()
     else await confirm({ busyLabel: 'Saving', title: `${label}?`, message: input.decision === 'approved' ? 'Apply the exact reviewed change if the record and permissions are still current.' : 'The proposed change will not be applied.', confirmLabel: label }, commit)
   }
-  const check = async () => {
-    if (busy) return
-    setBusy(true); setError('')
-    try {
-      const result = await services.recoverAdminDecision()
-      if (result) accept(result.result)
-      else setError('The original decision is not confirmed yet. You can check again or retry the same decision.')
-    } catch (failure) { setError(failure.message) }
-    finally { setBusy(false) }
-  }
+  const decisionButton = (decision, label, disabled = false) => (
+    <button data-action-size="message" type="button" className={decision === 'approved' ? 'primary-button' : 'secondary-button'}
+      disabled={disabled || busy || Boolean(attempt && attempt.decision !== decision)} onClick={() => decide(decision)}>
+      {busy && attempt?.decision === decision ? <BusyLabel>{label}</BusyLabel> : label}
+    </button>
+  )
   const draft = selected?.body?.body?.draft
   const contentReview = selected?.operation === 'content.save' && draft &&
     ['title', 'key', 'body', 'status'].every(key => typeof draft[key] === 'string') && !Object.keys(contentErrors(draft)).length
@@ -83,13 +80,13 @@ export default function AdminApprovalInbox({ services, user, subject }) {
         : packageReview ? <article><h3>{draft.name}</h3><p>{draft.total} sessions{draft.validityDays !== undefined ? ` · ${draft.validityDays} days` : ''} · {draft.status}</p><p>Existing purchased terms remain unchanged.</p></article>
         : domainReview ? <AdminProposalReview proposal={selected} services={services} />
         : <p>This request cannot be fully reviewed in this version. Approval is unavailable.</p>}
-      {selected.status === 'pending' && (attempt ? <div className="section-actions">
-        <button data-action-size="recovery" type="button" disabled={busy} onClick={check} aria-label="Check Original Decision" className="secondary-button">Check Decision</button>
-        <button data-action-size="message" type="button" disabled={busy} onClick={() => decide(attempt.decision)} aria-label={attempt.decision === 'approved' ? 'Approve' : attempt.decision === 'rejected' ? 'Reject' : 'Cancel Request'} className="secondary-button">{attempt.decision === 'approved' ? 'Approve' : attempt.decision === 'rejected' ? 'Reject' : 'Cancel Request'}</button>
-      </div> : <div className="section-actions">
-        {user.role === 'owner' && <><button data-action-size="message" type="button" className="primary-button" disabled={busy || !reviewable} onClick={() => decide('approved')}>Approve</button><button data-action-size="message" type="button" className="secondary-button" disabled={busy} onClick={() => decide('rejected')}>Reject</button></>}
-        {user.role === 'admin' && selected.actorId === user.id && <button data-action-size="message" type="button" disabled={busy} onClick={() => decide('cancelled')} className="secondary-button">Cancel Request</button>}
-      </div>)}
+      {selected.status === 'pending' && <div className="section-actions">
+        {user.role === 'owner' && <>
+          {decisionButton('approved', 'Approve', !reviewable)}
+          {decisionButton('rejected', 'Reject')}
+        </>}
+        {user.role === 'admin' && selected.actorId === user.id && decisionButton('cancelled', 'Cancel Request')}
+      </div>}
     </div>}
   </>
 }

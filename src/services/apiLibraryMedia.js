@@ -19,7 +19,7 @@ export async function putLibraryMedia(fetchImpl, lease, file, expectedHash, asse
   assertCurrent()
   const result = await fetchImpl(signedUrl(lease.url), { method: 'PUT', body: file, headers, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store' })
   assertCurrent()
-  if (!result.ok && result.status !== 412) throw new ApiError('UPLOAD_UNCERTAIN', 'Check the original save before uploading again.')
+  if (!result.ok && result.status !== 412) throw new ApiError('UPLOAD_UNCERTAIN', 'We couldn’t confirm the upload.')
 }
 
 /** Bound streaming reads, verify exact bytes, then recheck current server scope before playback. */

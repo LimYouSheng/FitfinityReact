@@ -8,7 +8,7 @@ const integer = v => Number.isSafeInteger(v) && v >= 0
 export const validSignoff = v => keys(v, ['id', 'kind', 'signerName', 'signature', 'contentSha256', 'recordedAt', 'recordedBy']) && uuid(v.id) && ['client', 'trainer'].includes(v.kind) && typeof v.signerName === 'string' && v.signerName.trim().length > 0 && validSignature(v.signature) && /^[0-9a-f]{64}$/.test(v.contentSha256) && Number.isFinite(Date.parse(v.recordedAt)) && uuid(v.recordedBy)
 const validReview = v => keys(v, ['sessionId', 'version', 'expected', 'previousMethod', 'used', 'total', 'signoffs']) && uuid(v.sessionId) && integer(v.version) && v.version > 0 && /^[0-9a-f]{64}$/.test(v.expected) && [null, 'signature', 'late_no_show'].includes(v.previousMethod) && integer(v.used) && integer(v.total) && v.used <= v.total && Array.isArray(v.signoffs) && v.signoffs.length <= 2 && v.signoffs.every(validSignoff) && new Set(v.signoffs.map(s => s.kind)).size === v.signoffs.length
 const invalid = () => { throw new ApiError('INVALID_REQUEST', 'Review the session and its acknowledgement before completing it.') }
-const fail = () => { throw new ApiError('API_RESPONSE', 'Completion could not be verified. Check the original acknowledgement.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'Completion could not be verified.') }
 
 /** Retain the exact completion intent until its original actor-private receipt resolves. */
 export function sessionAcknowledgementCommands(http, actionSession) {
@@ -42,12 +42,12 @@ export function sessionAcknowledgementCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pendingSignature = signoff.pendingInput(sessionGeneration)
       if (pendingSignature) {
-        if (pendingSignature.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original session signature before signing another session.')
+        if (pendingSignature.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'A signature is still pending in another session.')
         return { reviewed: pendingSignature.reviewed, draft: { ...pendingSignature.signoff, method: 'signature' }, uncertain: true }
       }
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original acknowledgement before completing another session.')
+        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Another session completion is still pending.')
         return { reviewed: pending.reviewed, draft: pending.acknowledgement, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/acknowledgement-review${signing ? '?signing=true' : ''}`, { expectedGeneration: sessionGeneration })

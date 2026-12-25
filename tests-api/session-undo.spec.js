@@ -50,11 +50,15 @@ async function confirmUndo(page, notice) {
   await page.getByRole('dialog', { name: 'Undo session change?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
 }
 
-async function checkUndoReceipt(page, notice, key) {
-  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
-  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().endsWith(`/api/package-undos/${key}`))
-  await detail.getByRole('button', { name: 'Check Undo', exact: true }).click()
+async function confirmInterruptedUndo(page, notice, originalKey) {
+  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().endsWith(`/api/package-undos/${originalKey()}`))
+  await confirmUndo(page, notice)
   await receipt
+  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
+  await expect(detail.getByText('Undone', { exact: true })).toBeVisible()
+  await expect(detail.getByRole('button', { name: /^(Check|Retry|Resume|Undo)/ })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  return detail
 }
 
 function retained(after, before) {
@@ -118,13 +122,10 @@ test('lost committed Undo reconciles the private original receipt without a seco
     expect(response.status()).toBe(200)
     await route.abort('failed')
   })
-  await confirmUndo(page, notice)
-  await expect(page.getByRole('alert')).toBeVisible()
-  const detail = page.getByRole('dialog', { name: notice.title, exact: true })
-  await expect(detail.getByRole('button', { name: 'Check Undo' })).toBeEnabled()
+  const detail = await confirmInterruptedUndo(page, notice, () => key)
   await detail.getByRole('button', { name: 'Close message' }).click()
   await noticeCard(page, notice).getByRole('button', { name: `Open ${notice.title}`, exact: true }).click()
-  await checkUndoReceipt(page, notice, key)
+  await expect(detail.getByText('Undone', { exact: true })).toBeVisible()
   await expect(noticeCard(page, notice).getByText('Undone', { exact: true })).toBeVisible()
   expect(writes).toBe(1)
   retained(await read(page, `/api/sessions/${session.id}/details`), before)
@@ -281,9 +282,7 @@ test('Admin Undo recovers a lost direct save without reversing twice', async ({ 
       expect(response.status()).toBe(200)
       await route.abort('failed')
     })
-    await confirmUndo(admin, notice)
-    await expect(admin.getByRole('alert')).toBeVisible()
-    await checkUndoReceipt(admin, notice, key)
+    await confirmInterruptedUndo(admin, notice, () => key)
     await admin.unroute(path)
     expect(writes).toBe(1)
     expect((await read(admin, '/api/admin-requests')).filter(row => row.operation === 'undo.clientPackages')).toHaveLength(0)

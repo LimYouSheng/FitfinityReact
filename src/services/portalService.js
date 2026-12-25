@@ -9,7 +9,7 @@ export const portalMethods = Object.freeze([
   'readDirectoryPage', 'readPortalView', 'authenticatorStatus', 'resetAuthenticator',
   'verifyDailyMfa', 'endLocalSession', 'reviewSessionMedia', 'reconcileSessionMedia',
   'resumeSessionMedia', 'reviewSessionAcknowledgement', 'reviewSessionSummary', 'reviewSessionOutcome',
-  'readClientProgress', 'readClientNotes', 'recoverProfileSaves', 'resumeProfileSave',
+  'readClientProgress', 'readClientNotes', 'recoverProfileSaves',
   'reviewSessionPlan', 'reviewSessionChange', 'reviewSessionBooking', 'readSessionClient',
   'readSessionDetails', 'reviewClientWeeklySchedule', 'previewClientWeeklySchedule', 'reviewTrainerDeactivation',
   'previewTrainerDeactivation', 'previewClientAssignment', 'reviewPackageAction', 'reconcilePackageAction',
@@ -19,7 +19,7 @@ export const portalMethods = Object.freeze([
   'reviewAssessmentPdfs', 'importAssessmentPdfs', 'recoverAssessmentPdfImport', 'readContent',
   'prepareReportSharing', 'retryReportSharing', 'reviewReportEmail', 'sendReportEmail',
   'recoverReportEmail', 'retryReportEmail', 'readAdminRequests', 'readAdminAttachment',
-  'decideAdminRequest', 'recoverAdminDecision',
+  'decideAdminRequest',
 ])
 
 // Network operations resolve asynchronously. Adapters validate requests before

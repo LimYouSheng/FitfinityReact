@@ -27,7 +27,7 @@ async function openForms(page) {
   await expect(page.getByRole('heading', { name: 'Health & Assessments', exact: true })).toBeVisible()
 }
 
-test('assessment grid saves every form directly, reopens answers and persists the pending client’s forms without adding a package', async ({ page }) => {
+test('assessment grid saves every form directly, reopens answers and persists the pending client’s forms without adding a package', async ({ page, hasTouch }) => {
   await begin(page)
   await expect(page.getByRole('combobox', { name: 'Select client' })).toHaveCount(0)
   const before = await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))
@@ -69,6 +69,18 @@ test('assessment grid saves every form directly, reopens answers and persists th
     ])
     const [label, value] = paperAnswers[name]
     const answer = dialog.getByLabel(label, { exact: true })
+    const veryWell = dialog.getByRole('checkbox', { name: 'Current state of health — Very well', exact: true })
+    if (name === 'Lifestyle & Health History') {
+      await waitForDialogLayout(dialog)
+      await expect(veryWell).not.toBeChecked()
+      // Hit the printed words on the fixed paper at the current scale, outside the tiny box.
+      const box = await veryWell.boundingBox()
+      const x = box.x + 3.5 * box.width
+      const y = box.y + box.height / 2
+      if (hasTouch) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+      await expect(veryWell).toBeChecked()
+    }
     if (value === 'checkbox') await answer.check()
     else await answer.fill(value)
     await activate(dialog.getByRole('button', { name: 'Complete', exact: true }))
@@ -82,6 +94,7 @@ test('assessment grid saves every form directly, reopens answers and persists th
     else await page.keyboard.press('Enter')
     await expect(dialog.getByText('Completed', { exact: true })).toBeVisible()
     await expect(answer).toHaveText(value === 'checkbox' ? '✓' : value)
+    if (name === 'Lifestyle & Health History') await expect(veryWell).toBeChecked()
     await activate(dialog.getByRole('button', { name: 'Close dialog', exact: true }))
     await expect(dialog).toHaveCount(0)
   }
@@ -153,6 +166,15 @@ test('long health popup scrolls independently, keeps actions reachable and conta
   expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(page.viewportSize().width)
   await expect(dialog.locator('.assessment-paper-page')).toHaveCount(4)
   await expect(dialog.getByRole('link', { name: /Open original PDF/ })).toHaveCount(0)
+  await dialog.getByRole('region', { name: 'Paper page 1', exact: true }).focus()
+  const details = dialog.getByLabel('Health details', { exact: true })
+  await page.keyboard.press('Tab')
+  await expect(details).toBeFocused()
+  await expect(details).toBeInViewport()
+  await page.keyboard.press('Tab')
+  const firstChoice = dialog.getByRole('checkbox', { name: 'Current state of health — Very well', exact: true })
+  await expect(firstChoice).toBeFocused()
+  await expect(firstChoice).toBeInViewport()
   for (const section of await dialog.locator('.assessment-paper-pages > section').all()) {
     await section.scrollIntoViewIfNeeded()
     expect(await section.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)

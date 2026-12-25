@@ -1,5 +1,6 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
+import { interruptedWrite } from './confirmReceipt.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 function emailChangeState(value) {
@@ -8,7 +9,27 @@ function emailChangeState(value) {
 }
 
 export function emailCommands(http, actionSession, readSession = actionSession) {
-  const request = reconciledCommand(http, actionSession, {
+  // A request receipt includes completed and superseded states. Profiles opened
+  // later may only have a pending-status GET. An empty status is never proof.
+  const reservations = new Map()
+  let reservationGeneration
+  const remember = (change, generation, path, receipt = false) => {
+    if (!change || !http.confirmReceipt || generation !== http.generation()) return change
+    if (reservationGeneration !== generation) { reservations.clear(); reservationGeneration = generation }
+    const previous = reservations.get(change.id)
+    if (['completed', 'superseded'].includes(change.state)) reservations.delete(change.id)
+    else reservations.set(change.id, { state: change.state, ...(previous?.receipt && !receipt
+      ? { path: previous.path, receipt: true } : { path, receipt }) })
+    return change
+  }
+  const reserve = config => {
+    // Each command retains one key across deliberate retries.
+    let key
+    const accepted = (change, _input, generation) => remember(change, generation, config.receiptPath + '/' + key, true)
+    return reconciledCommand(http, actionSession, { ...config, keyFor: () => (key = crypto.randomUUID()),
+      committed: accepted, reconciled: accepted })
+  }
+  const request = reserve({
     label: 'Trainer email', roles: ['owner', 'admin', 'trainer'], path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
@@ -17,7 +38,7 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
       return state
     },
   })
-  const personalEmail = (role, label) => reconciledCommand(http, actionSession, {
+  const personalEmail = (role, label) => reserve({
     label, roles: [role], path: () => `/api/${role}-profile/email-change`, receiptPath: `/api/${role}-email-requests`,
     validate(value, input) {
       const state = emailChangeState(value)
@@ -29,41 +50,72 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     if (!uuid(id)) throw new ApiError('INVALID_REQUEST', 'Reload the email verification request.')
     return id
   }
-  const requestManagedAdminEmailChange = reconciledCommand(http, actionSession, {
+  const requestManagedAdminEmailChange = reserve({
     label: 'Admin login email', roles: ['owner'],
     path: input => `/api/staff/admins/${checkedId(input.id)}/email-change`,
     receiptPath: '/api/managed-admin-email-requests',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
       const state = emailChangeState(value)
-      if (state.email !== input.email.trim().toLowerCase() || state.signedOut) throw new ApiError('API_RESPONSE', 'Check the original Admin email request.')
+      if (state.email !== input.email.trim().toLowerCase() || state.signedOut) throw new ApiError('API_RESPONSE', 'We couldn’t confirm the Admin email request.')
       return state
     },
   })
   const pendingForSession = async (input, { sessionGeneration }, trainer = false, readPriority = 'foreground') => {
-    const response = await http.get(trainer ? `/api/trainers/${checkedId(input.id)}/email-change` : '/auth/email-change', { expectedGeneration: sessionGeneration, sessionBound: true, readPriority })
-    return pendingEmailState(response)
+    const path = trainer ? `/api/trainers/${checkedId(input.id)}/email-change` : '/auth/email-change'
+    const response = await http.get(path, { expectedGeneration: sessionGeneration, sessionBound: true, readPriority })
+    return remember(pendingEmailState(response), sessionGeneration, path)
   }
   const act = async (action, input, generation) => {
     const id = checkedId(input.id)
     if (action === 'verify' && !/^[0-9]{6}$/.test(input.code)) throw new ApiError('INVALID_CODE', 'Enter the six-digit verification code.')
     const { sessionGeneration } = await actionSession(generation)
-    return http.post(`/auth/email-change/${id}/${action}`, action === 'verify' ? { code: input.code } : {}, {
-      csrf: true, expectedGeneration: sessionGeneration,
-      accept(value) {
-        const state = emailChangeState(value)
-        if (state.id !== id || (action === 'cancel' && state.state !== 'superseded')) throw new ApiError('API_RESPONSE', 'The email verification request changed.')
-        if (state.signedOut) http.clear()
-        return state
-      },
-    })
+    const original = reservationGeneration === sessionGeneration && reservations.get(id)
+    let value
+    try {
+      value = await http.post(`/auth/email-change/${id}/${action}`, action === 'verify' ? { code: input.code } : {}, {
+        csrf: true, expectedGeneration: sessionGeneration,
+        accept(value) {
+          const state = emailChangeState(value)
+          if (state.id !== id || (action === 'cancel' && state.state !== 'superseded')) throw new ApiError('API_RESPONSE', 'The email verification request changed.')
+          if (state.signedOut) http.clear()
+          return state
+        },
+      })
+    } catch (error) {
+      if (!original || (!interruptedWrite(error) && error.code !== 'AUTH_BUSY')) throw error
+      // A resend can start and finish in 'pending'. Only a transition proves
+      // delivery. Never replay a code or call the provider's reconciliation POST.
+      let sending = original.state === 'requested' || original.state === 'sending'
+      const receipt = await http.confirmReceipt(async signal => {
+        let response
+        try {
+          response = await http.get(original.path, { expectedGeneration: sessionGeneration,
+            sessionBound: true, authenticated: false, readPriority: 'recovery', signal })
+        } catch (failure) {
+          if (failure.code === 'not_found') return { found: false }
+          throw failure
+        }
+        const current = original.receipt ? emailChangeState(response) : pendingEmailState(response)
+        if (current?.id !== id) return { found: false }
+        if (current.state === 'sending') sending = true
+        const found = action === 'cancel' ? current.state === 'superseded'
+          : current.state === 'completed' || (action === 'send' && sending && current.state === 'pending')
+        return { found, result: current }
+      }, () => sessionGeneration === http.generation())
+      if (!receipt) throw error
+      value = receipt.result
+    }
+    return original ? remember(value, sessionGeneration, original.path, original.receipt) : value
   }
   return {
     requestManagedAdminEmailChange,
     async pendingManagedAdminEmailChange({ id }, generation) {
       const { user, sessionGeneration } = await readSession(generation)
       if (user.role !== 'owner') throw new ApiError('forbidden', 'Only the Owner can change an Admin login email.', 403)
-      return pendingEmailState(await http.get(`/api/staff/admins/${checkedId(id)}/email-change`, { expectedGeneration: sessionGeneration, sessionBound: true }))
+      const path = `/api/staff/admins/${checkedId(id)}/email-change`
+      const response = await http.get(path, { expectedGeneration: sessionGeneration, sessionBound: true })
+      return remember(pendingEmailState(response), sessionGeneration, path)
     },
     requestOwnerEmailChange: personalEmail('owner', 'Owner email'),
     requestAdminEmailChange: personalEmail('admin', 'Admin email'),

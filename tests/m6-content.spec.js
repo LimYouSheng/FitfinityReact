@@ -35,8 +35,7 @@ test('API content reconciles an interrupted creation and retains later archive e
   await draft(page)
   staffApi.state.contentUnknown = true
   await save(page)
-  await expect(page.getByLabel('Content title', { exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Check Content Save', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Check Content Save/ })).toHaveCount(0)
   await page.locator('[data-created-row]').click()
   await expect(page).toHaveURL(new RegExp(`/content/${staffApi.state.contentRecords[0].id}$`))
   await expect(page.getByLabel('Content body', { exact: true })).toHaveValue('Saved staff content')

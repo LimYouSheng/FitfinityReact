@@ -85,13 +85,16 @@ it('freezes an uncertain draft and checks its original draft event and answers',
   const onSave = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Unknown outcome'), { status: 503 })).mockResolvedValue({})
   const actions = show({ onSave })
   fireEvent.click(screen.getByRole('button', { name: 'Save as Draft', exact: true }))
-  const check = await screen.findByRole('button', { name: 'Check Assessment Save' })
+  await screen.findByText('Unknown outcome')
+  const check = screen.getByRole('button', { name: 'Save as Draft' })
+  expect(check).toBeEnabled()
   expect(screen.queryByRole('spinbutton')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Save as Draft', exact: true }).disabled).toBe(true)
+  expect(screen.getByRole('button', { name: 'Complete' })).toBeDisabled()
   fireEvent.click(check)
   await waitFor(() => expect(actions.onSaved).toHaveBeenCalled())
   expect(onSave.mock.calls[1][0]).toEqual(onSave.mock.calls[0][0])
   expect(onSave.mock.calls[1][0].event).toBe('draft')
+  expect(onSave.mock.calls[1][1]).toBe(true)
 })
 
 it('shows completion and field progress without a revision browser or new assessment action', () => {

@@ -10,6 +10,7 @@ from sqlalchemy.orm import aliased
 
 from app.api import trainer_creation
 from app.api.admin_supervision import ApprovalPending
+from app.api.dependencies import authorized_transaction
 from app.api.notice_delivery import account_notice
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES
@@ -21,6 +22,7 @@ from app.api.staff_provisioning import (
 )
 from app.api.staff_schemas import AdminCreated, NewAdmin
 from app.auth.errors import AuthError
+from app.authorization import unavailable
 from app.models.admin_management import DEFAULT_APPROVAL_AREAS, AdminApprovalRequirement
 from app.models.people import StaffUser
 from app.models.staff import AdminProfile, StaffInvitation
@@ -55,6 +57,29 @@ def active_admin(user):
     if user is None or user.role != "admin" or user.status != "active":
         raise AuthError("STAFF_INACTIVE", "This account is unavailable for invitation.", 409)
     return user
+
+
+@router.get(
+    "/admin-creations/{request_key}",
+    response_model=AdminCreated,
+    operation_id="reconcileAdminCreation",
+)
+def reconcile_admin_creation(request_key: UUID, request: Request):
+    """Read this Owner's Admin invitation without provisioning or sending another email."""
+    with authorized_transaction(request) as (session, principal):
+        principal.owner()
+        receipt = session.execute(
+            select(StaffUser, StaffInvitation)
+            .join(StaffInvitation, StaffInvitation.user_id == StaffUser.id)
+            .where(
+                StaffInvitation.request_key == request_key,
+                StaffInvitation.actor_id == principal.user_id,
+                StaffUser.role == "admin",
+            )
+        ).one_or_none()
+        if receipt is None:
+            raise unavailable()
+        return result(*receipt)
 
 
 @router.post("/admins", response_model=AdminCreated, operation_id="createAdmin")

@@ -158,13 +158,15 @@ for (const interrupted of ['commit', 'upload']) test(`lost library ${interrupted
   await page.getByLabel('Exercise name', { exact: false }).fill(name)
   await page.getByLabel('Photo / video', { exact: true }).setInputFiles({ name: 'reference.png', mimeType: 'image/png', buffer: png })
   await confirm(page, 'Create Exercise')
-  await expect(page.getByRole('button', { name: 'Check original exercise save', exact: true })).toBeVisible()
-  // Focus refresh may already replace the frozen editor with the original-save recovery page.
-  await expect(page.getByRole('textbox', { name: /Exercise name/ }).and(page.locator(':enabled'))).toHaveCount(0)
-  await page.unroute(interruptedRoute)
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.getByRole('button', { name: 'Check original exercise save', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Check original exercise save', exact: true })).toHaveCount(0)
+  if (interrupted === 'upload') {
+    // A PUT alone cannot commit. Only the original action may finish the retained intent.
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: /Exercise name/ })).toBeDisabled()
+    await page.unroute(interruptedRoute)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.getByRole('button', { name: 'Create Exercise', exact: true }).click()
+  }
+  await expect(page.getByRole('button', { name: /Check original exercise save/ })).toHaveCount(0)
   await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   expect(commits).toBe(1); expect(uploads).toBe(1)
@@ -206,7 +208,7 @@ test('Admin library upload recovers a lost direct publication', async ({ page, b
       await route.abort('failed')
     }, { times: 1 })
     await confirm(staff, 'Create Exercise')
-    await staff.getByRole('button', { name: 'Check original exercise save', exact: true }).click()
+    await expect(staff.getByRole('button', { name: /Check original exercise save/ })).toHaveCount(0)
     await staff.locator('[data-created-row]').click()
     await expect(staff.getByRole('heading', { name, exact: true })).toBeVisible()
     expect(submissions).toBe(1)

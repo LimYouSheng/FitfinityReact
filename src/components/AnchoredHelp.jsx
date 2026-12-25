@@ -80,6 +80,6 @@ export default function AnchoredHelp({ label, icon, children, className = '' }) 
     </button>
     {mode && createPortal(<div ref={popup} role="tooltip" id={key} className="permission-details" onClick={event => event.stopPropagation()}>
       {children}
-    </div>, document.body)}
+    </div>, anchor.current?.closest('[data-modal-layer]') ?? document.body)}
   </span>
 }

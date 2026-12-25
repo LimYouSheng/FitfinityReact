@@ -42,7 +42,7 @@ export function reportSharingCommands(http, actionSession) {
         }
         const recovered = await command.reconcile(generation)
         if (recovered) return recovered.result
-        throw new ApiError('SAVE_UNCERTAIN', 'The original request is not confirmed. Check again or retry the original request.')
+        throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the report request.')
       }
       const value = await http.post('/api/report-sharing/review', selection, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: generation })
       verified(value, { ...selection, expected: value?.expected })

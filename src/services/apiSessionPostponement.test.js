@@ -19,23 +19,42 @@ it.each(['applied', 'requested'])('keeps the %s postponement outcome and origina
 })
 
 it('reopens an uncertain postponement with the same key and reconciles without another write', async () => {
-  let writes = 0
+  let writes = 0, checks = 0
   const fetch = vi.fn(async (url, options) => {
     if (url.endsWith('/me')) return jsonResponse(sessionInfo())
     if (options.method === 'POST') { writes += 1; throw new Error('lost response') }
-    return jsonResponse(saved('applied'))
+    if (!url.endsWith('/api/session-postponements/' + id(6))) throw new Error('Unexpected request')
+    checks++
+    return checks <= 3 ? failure('not_found', 404) : jsonResponse(saved('applied'))
   })
   const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
-  await expect(services.sessionService.postpone(input('applied'))).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  vi.useFakeTimers()
+  try {
+    const timeout = expect(services.sessionService.postpone(input('applied'))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: true })
+    await vi.advanceTimersByTimeAsync(10000)
+    await timeout
+  } finally { vi.useRealTimers() }
+  expect(checks).toBe(3)
+  expect(writes).toBe(1)
   const preview = await services.sessionService.previewPostponement({ sessionId: id(1) })
   expect(preview).toMatchObject({ requestKey: id(6), uncertain: true, reviewed: reviewed('applied') })
   expect(await services.sessionService.postpone(input('applied'))).toEqual(saved('applied'))
+  expect(checks).toBe(4)
   expect(writes).toBe(1)
 })
 
 it('does not claim a supervised proposal changed the booking', async () => {
-  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { ...saved('applied'), outcome: 'requested', requestId: id(4) }) }).forSession(0)
-  await expect(services.sessionService.postpone(input('requested'))).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  const fetchImpl = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { ...saved('applied'), outcome: 'requested', requestId: id(4) }))
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl }).forSession(0)
+  vi.useFakeTimers()
+  try {
+    const invalid = expect(services.sessionService.postpone(input('requested'))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: true })
+    await vi.advanceTimersByTimeAsync(10000)
+    await invalid
+  } finally { vi.useRealTimers() }
+  expect(fetchImpl.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  expect(fetchImpl.mock.calls.filter(([url]) => url.endsWith('/api/session-postponements/' + id(6)))).toHaveLength(3)
+  expect(await services.sessionService.previewPostponement({ sessionId: id(1) })).toMatchObject({ requestKey: id(6), uncertain: true, reviewed: reviewed('requested') })
 })
 
 it('keeps definitive stale-review errors while permitting a newly reviewed request', async () => {

@@ -25,17 +25,23 @@ export function pythonLock(text) {
 
 export function readDependencies(root = process.cwd()) {
   const read = name => fs.readFileSync(path.join(root, name), 'utf8')
-  const workflows = Object.fromEntries(fs.readdirSync(path.join(root, '.github/workflows')).filter(name => /\.ya?ml$/.test(name)).sort().map(name => [`.github/workflows/${name}`, read(`.github/workflows/${name}`)]))
-  const inputs = ['package.json', 'package-lock.json', '.nvmrc', '.github/dependabot.yml', 'backend/app/main.py', 'backend/pyproject.toml', 'backend/requirements.lock', 'backend/requirements-test.lock', 'backend/Dockerfile', 'backend/compose.yaml', 'backend/compose.browser.yaml', 'backend/infrastructure/test-foundation.json', 'scripts/prepare-browser-apt.py', ...Object.keys(workflows)]
+  const sources = (directory, pattern, recursive = false) => Object.fromEntries(
+    fs.readdirSync(path.join(root, directory), { recursive })
+      .map(name => `${directory}/${name.split(path.sep).join('/')}`)
+      .filter(file => pattern.test(file)).sort().map(file => [file, read(file)]),
+  )
+  const workflows = sources('.github/workflows', /\.ya?ml$/)
+  const actionManifests = sources('.github/actions', /\/action\.ya?ml$/, true)
+  const inputs = ['package.json', 'package-lock.json', '.nvmrc', '.github/dependabot.yml', 'backend/app/main.py', 'backend/pyproject.toml', 'backend/requirements.lock', 'backend/requirements-test.lock', 'backend/Dockerfile', 'backend/compose.yaml', 'backend/compose.browser.yaml', 'backend/infrastructure/test-foundation.json', 'scripts/prepare-browser-apt.py']
   return {
     manifest: JSON.parse(read('package.json')), lock: JSON.parse(read('package-lock.json')),
     python: toml(read('backend/pyproject.toml')).project,
     runtime: pythonLock(read('backend/requirements.lock')), test: pythonLock(read('backend/requirements-test.lock')),
-    workflows, node: read('.nvmrc').trim(), compose: yaml(read('backend/compose.yaml')),
+    workflows, actionManifests, node: read('.nvmrc').trim(), compose: yaml(read('backend/compose.yaml')),
     docker: read('backend/Dockerfile'), foundation: JSON.parse(read('backend/infrastructure/test-foundation.json')),
     browsers: JSON.parse(read('node_modules/playwright-core/browsers.json')),
     browserVersion: JSON.parse(read('node_modules/playwright-core/package.json')).version,
-    document: read('docs/versions.md'), inputs: Object.fromEntries(inputs.map(name => [name, read(name)])),
+    document: read('docs/versions.md'), inputs: { ...Object.fromEntries(inputs.map(name => [name, read(name)])), ...workflows, ...actionManifests },
   }
 }
 
@@ -53,9 +59,29 @@ function runtimeImage(docker) {
   return image[1]
 }
 
+// Validation and inventory must see the same references, including quoted YAML values.
+function* externalActions({ workflows, actionManifests }) {
+  for (const [file, contents] of Object.entries({ ...workflows, ...actionManifests })) {
+    const source = yaml(contents)
+    const composite = Object.hasOwn(actionManifests, file)
+    if (composite && source.runs?.using !== 'composite') continue
+    const steps = composite
+      ? source.runs.steps
+      : Object.values(source.jobs ?? {}).flatMap(job => job.uses ? [job] : job.steps ?? [])
+    const labels = new Map(Array.from(contents.matchAll(/^[ \t]*(?:-[ \t]+)?uses:[ \t]+['"]?([^\s'"]+)['"]?[ \t]+#(.+)$/gm),
+      ([, reference, label]) => [reference, label.trim()]))
+    for (const step of steps) {
+      if (!step.uses || step.uses.startsWith('./')) continue
+      const [name, pin, extra] = step.uses.split('@')
+      if (extra !== undefined || !/^[0-9a-f]{40}$/.test(pin ?? '')) fail(`Action must use a full SHA: ${file}: ${name}`)
+      yield { file, step, name, pin, composite, label: labels.get(step.uses) }
+    }
+  }
+}
+
 // Validate independent sources before rendering; refresh must never bless mismatches.
 export function validateDependencies(state, nodeVersion = process.versions.node) {
-  const { manifest, lock, python, runtime, test, workflows } = state
+  const { manifest, lock, python, runtime, test } = state
   runtimeImage(state.docker)
   if (!/ADD --checksum=sha256:[a-f0-9]{64} https:\/\/codeload\.github\.com\/aws\/aws-lambda-web-adapter\/tar\.gz\/[a-f0-9]{40} \/adapter\/source.tar.gz/.test(state.docker) || !state.docker.includes('cargo build --locked --release --bin lambda-adapter --target "$target"') || /public.ecr.aws/.test(state.docker)) fail('adapter source must be immutable, checksum verified and lockfile built without Public ECR')
   if (!semver.validRange(manifest.engines?.node) || !semver.satisfies(nodeVersion, manifest.engines.node)) fail(`Node ${nodeVersion} does not satisfy ${manifest.engines?.node}`)
@@ -76,17 +102,12 @@ export function validateDependencies(state, nodeVersion = process.versions.node)
   for (const [name, version] of Object.entries(runtime)) if (test[name] !== version) fail(`Python runtime/test mismatch: ${name}`)
   const actions = new Map()
   let nodeSteps = 0
-  for (const [file, contents] of Object.entries(workflows)) {
-    for (const job of Object.values(yaml(contents).jobs ?? {})) for (const step of job.steps ?? []) {
-      if (!step.uses || step.uses.startsWith('./')) continue
-      const [name, pin] = step.uses.split('@')
-      if (!/^[0-9a-f]{40}$/.test(pin ?? '')) fail(`Action must use a full SHA: ${file}: ${name}`)
-      if (actions.has(name) && actions.get(name) !== pin) fail(`conflicting Action pins: ${name}`)
-      actions.set(name, pin)
-      if (name === 'actions/setup-node') {
-        nodeSteps++
-        if (step.with?.['node-version-file'] !== '.nvmrc' || step.with?.['node-version'] != null) fail(`Node selection must use .nvmrc: ${file}`)
-      }
+  for (const { file, step, name, pin, composite } of externalActions(state)) {
+    if (actions.has(name) && actions.get(name) !== pin) fail(`conflicting Action pins: ${name} in ${file}`)
+    actions.set(name, pin)
+    if (name === 'actions/setup-node') {
+      if (!composite) nodeSteps++
+      if (step.with?.['node-version-file'] !== '.nvmrc' || step.with?.['node-version'] != null) fail(`Node selection must use .nvmrc: ${file}`)
     }
   }
   if (!nodeSteps) fail('missing Node workflow selection')
@@ -154,9 +175,9 @@ export function renderInventory(state) {
   document = replaceTable(document, '| Distribution | Runtime lock | Test lock | Declaration |', [...new Set([...Object.keys(state.runtime), ...Object.keys(state.test)])].sort().map(name => row([quoted(name), state.runtime[name] ?? '—', state.test[name] ?? '—', direct.has(name) ? 'direct' : 'transitive'])))
   document = document.replace(/\[Runtime lock\]\(\.\.\/backend\/requirements.lock\): \*\*\d+ packages\*\*/, `[Runtime lock](../backend/requirements.lock): **${Object.keys(state.runtime).length} packages**`).replace(/\[Test lock\]\(\.\.\/backend\/requirements-test.lock\): \*\*\d+ packages\*\*/, `[Test lock](../backend/requirements-test.lock): **${Object.keys(state.test).length} packages**`)
   const actions = new Map()
-  for (const [file, contents] of Object.entries(state.workflows)) for (const match of contents.matchAll(/uses:\s+([^\s@]+)@([a-f0-9]{40})(?:[^\S\n]+#([^\n]+))?/g)) {
-    const key = `${match[1]}@${match[2]}`
-    const entry = actions.get(key) ?? { name: match[1], pin: match[2], label: match[3]?.trim() ?? 'No tag label; use SHA', files: new Set() }
+  for (const { file, step, name, pin, label } of externalActions(state)) {
+    const key = step.uses
+    const entry = actions.get(key) ?? { name, pin, label: label ?? 'No tag label; use SHA', files: new Set() }
     entry.files.add(file); actions.set(key, entry)
   }
   document = replaceTable(document, '| Action | Pinned commit | Workflow label | Used in |', [...actions.values()].sort((a, b) => a.name.localeCompare(b.name)).map(entry => row([quoted(entry.name), quoted(entry.pin), entry.label, [...entry.files].map(file => `[${path.basename(file)}](../${file})`).join(', ')])))

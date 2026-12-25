@@ -5,7 +5,7 @@ import { CUSTOM_EXERCISE } from '../app/exerciseLibrary.js'
 import { normalizeExercisePlan } from '../app/sessionRules.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
-const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise plan could not be verified. Check the original save.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise plan could not be verified.') }
 const itemsValid = v => Array.isArray(v) && v.length <= 2000 && v.every(validPlanItem) && new Set(v.map(p => p.id)).size === v.length
 const validChoices = v => v.exerciseChoices === undefined || (v.exerciseChoices && typeof v.exerciseChoices === 'object' && !Array.isArray(v.exerciseChoices) && Object.keys(v.exerciseChoices).length === new Set(v.items.map(item => item.name)).size && v.items.every(item => Object.hasOwn(v.exerciseChoices, item.name) && ['active', 'inactive', 'custom'].includes(v.exerciseChoices[item.name])))
 const validReview = v => v && Object.keys(v).length === (v.exerciseChoices === undefined ? 4 : 5) && uuid(v.sessionId) && Number.isSafeInteger(v.version) && v.version > 0 && /^[0-9a-f]{64}$/.test(v.expected) && itemsValid(v.items) && validChoices(v)
@@ -35,7 +35,7 @@ export function sessionPlanCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.copySource || pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original plan before editing another.')
+        if (pending.copySource || pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Your previous exercise plan change is still pending.')
         return { reviewed: pending.reviewed, draft: pending.items, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/plan-review${includeCatalogue ? '?include_catalogue=true' : ''}`, { expectedGeneration: sessionGeneration })
@@ -48,7 +48,7 @@ export function sessionPlanCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (!pending.copySource || pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'Check the original plan before previewing another.')
+        if (!pending.copySource || pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'Your previous exercise plan change is still pending.')
         return { target: pending.reviewed, source: pending.copySource, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${sessionId}/previous-plan`, { expectedGeneration: sessionGeneration })

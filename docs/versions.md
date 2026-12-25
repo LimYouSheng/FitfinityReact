@@ -1,6 +1,6 @@
 # Fitfinity versions
 
-*Documentation review · 24 December 2026, 18:33 SGT*
+*Documentation review · 25 December 2026, 15:18 SGT*
 
 Run `npm run versions:refresh` to rebuild the tables from the repository inputs, then `npm run verify:dependencies` to check them. Record deployed images and provider versions separately in [Journey](journey.md).
 
@@ -114,7 +114,7 @@ The [manifest override](../package.json) selects the locked `minimatch` release 
 
 ## GitHub Actions
 
-Full commit SHA is the effective pin. Version labels below are comments from the workflows, not independently verified release tags. Inspect the action's own dependencies/runtime at that SHA when an advisory affects it; those dependencies are not in this repository's npm lock. Local reusable workflows are source in this repository, not third-party versioned dependencies.
+The full commit SHA is the effective pin. The inventory checks external references in workflows and in local composite actions under `.github/actions`. It records each source file once per pin and includes the action manifests in the input fingerprints. Version labels come from YAML comments and have no independent tag verification. Inspect the action's own dependencies and runtime at that SHA when an advisory affects it. Those dependencies are outside this repository's npm lock.
 
 | Action | Pinned commit | Workflow label | Used in |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ Full commit SHA is the effective pin. Version labels below are comments from the
 | `actions/setup-node` | `949feb2413d6458794dcd2491c4babbbce0c15c1` | v7 | [aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml), [aws-release.yml](../.github/workflows/aws-release.yml), [aws-test-hosting.yml](../.github/workflows/aws-test-hosting.yml), [infrastructure.yml](../.github/workflows/infrastructure.yml), [pages.yml](../.github/workflows/pages.yml), [ui-visual.yml](../.github/workflows/ui-visual.yml), [verify.yml](../.github/workflows/verify.yml) |
 | `actions/upload-artifact` | `ea165f8d65b6e75b540449e92b4886f43607fa02` | v4.6.2 | [aws-image-accept.yml](../.github/workflows/aws-image-accept.yml), [aws-image.yml](../.github/workflows/aws-image.yml), [aws-maintenance.yml](../.github/workflows/aws-maintenance.yml), [aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml), [aws-release-observe.yml](../.github/workflows/aws-release-observe.yml), [aws-release-prepare.yml](../.github/workflows/aws-release-prepare.yml), [aws-release.yml](../.github/workflows/aws-release.yml), [aws-rollout.yml](../.github/workflows/aws-rollout.yml), [aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml), [aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml), [aws-test-hosting.yml](../.github/workflows/aws-test-hosting.yml), [aws-verify.yml](../.github/workflows/aws-verify.yml), [codeql.yml](../.github/workflows/codeql.yml), [infrastructure.yml](../.github/workflows/infrastructure.yml), [pages.yml](../.github/workflows/pages.yml), [ui-visual.yml](../.github/workflows/ui-visual.yml), [verify.yml](../.github/workflows/verify.yml) |
 | `actions/upload-pages-artifact` | `fc324d3547104276b827a68afc52ff2a11cc49c9` | v5 | [pages.yml](../.github/workflows/pages.yml) |
-| `aws-actions/configure-aws-credentials` | `e3dd6a429d7300a6a4c196c26e071d42e0343502` | No tag label; use SHA | [aws-image-accept.yml](../.github/workflows/aws-image-accept.yml), [aws-image.yml](../.github/workflows/aws-image.yml), [aws-maintenance.yml](../.github/workflows/aws-maintenance.yml), [aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml), [aws-release-observe.yml](../.github/workflows/aws-release-observe.yml), [aws-rollout.yml](../.github/workflows/aws-rollout.yml), [aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml), [aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml), [aws-test-hosting.yml](../.github/workflows/aws-test-hosting.yml), [aws-verify.yml](../.github/workflows/aws-verify.yml) |
+| `aws-actions/configure-aws-credentials` | `e3dd6a429d7300a6a4c196c26e071d42e0343502` | No tag label; use SHA | [aws-image-accept.yml](../.github/workflows/aws-image-accept.yml), [aws-image.yml](../.github/workflows/aws-image.yml), [aws-maintenance.yml](../.github/workflows/aws-maintenance.yml), [aws-private-runtime.yml](../.github/workflows/aws-private-runtime.yml), [aws-release-observe.yml](../.github/workflows/aws-release-observe.yml), [aws-rollout.yml](../.github/workflows/aws-rollout.yml), [aws-schema-probe.yml](../.github/workflows/aws-schema-probe.yml), [aws-schema-upgrade.yml](../.github/workflows/aws-schema-upgrade.yml), [aws-test-hosting.yml](../.github/workflows/aws-test-hosting.yml), [aws-verify.yml](../.github/workflows/aws-verify.yml), [action.yml](../.github/actions/release-stage/action.yml) |
 | `github/codeql-action/analyze` | `33d7b85da1a04171e211befe2c739303b9a4c066` | v4 | [codeql.yml](../.github/workflows/codeql.yml) |
 | `github/codeql-action/init` | `33d7b85da1a04171e211befe2c739303b9a4c066` | v4 | [codeql.yml](../.github/workflows/codeql.yml) |
 
@@ -500,5 +500,6 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/pages.yml](../.github/workflows/pages.yml) | `e587ecdaad3a5079ab263a7cacadb7e37dc4b5470804a865fd0e126c2c7ddcb8` |
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `482a4f04c54aafd0d7c2052d70e2af5bc334c3309ef4d7ffdf7bc6dcf58c1250` |
 | [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `324b80a13b906e1d817597aa63a51de6149d2a21a74c11a70ed6daaa505ebf57` |
+| [.github/actions/release-stage/action.yml](../.github/actions/release-stage/action.yml) | `77e6c4a558d4e1f0e73871c73b490a54d409bd6d33a966664dd8fd62d6b7b299` |
 
 Run `npm run verify:dependencies` after updating workflow files, manifests, locks or image inputs. Review every changed fingerprint before publishing.

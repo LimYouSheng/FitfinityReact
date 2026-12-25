@@ -34,6 +34,7 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
   const authorize = async (generation, session) => (await authorizedSession(generation, session)).sessionGeneration
   const save = reconciledCommand(http, generation => authorizedSession(generation), {
     label: 'Form import', roles: ['owner', 'admin', 'trainer'], receiptPath: '/api/assessment-pdf-imports',
+    definitiveReceiptRejection: error => error.status === 403 && error.code === 'forbidden',
     path: input => `/api/people/${input.personId}/assessment-pdfs/import`,
     bodyFor: ({ files, expected }) => ({ files, expected }),
     validate(value, input) {
@@ -63,13 +64,13 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
       if (!validFile(value)) fail()
       return value
     },
-    async export({ personId, version }, generation) {
-      if (!assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
+    async export({ personId, version, requestId = crypto.randomUUID() }, generation) {
+      if (!assessmentUuid(requestId) || !assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
       // Reuse the generation-bound identity. The export POST checks live form access,
       // session CSRF, active person and version before recording the manifest.
       const current = await authorize(generation, readSession)
       const value = await http.post(`/api/people/${personId}/assessment-pdfs/export`, { expectedPersonVersion: version },
-        { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current })
+        { csrf: true, idempotencyKey: requestId, expectedGeneration: current })
       if (!value || Object.keys(value).length !== 2 || !assessmentUuid(value.exportId)
         || !filesValid(value.files) || value.files.length !== 11) fail()
       return value.files
@@ -86,10 +87,15 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
           || !changesValid(row))) fail()
       return value
     },
-    async import(input, generation) {
+    async import({ retryOnly, ...input }, generation) {
       if (!assessmentUuid(input.personId) || !filesValid(input.files) || !/^[0-9a-f]{64}$/.test(input.expected)) fail()
-      return save(input, generation)
+      return save(input, generation, { retryOnly }).catch(error => {
+        // A failed check can have the same status as a definitive write rejection.
+        if (error instanceof Error) error.assessmentImportPending = save.hasPending(generation)
+        throw error
+      })
     },
+    retireImport: save.retireForGrantLoss,
     async recover(generation) {
       // Client tabs mount this control on every visit. Only an interrupted import
       // needs a receipt check. Reconcile authorizes the current user before reading it.

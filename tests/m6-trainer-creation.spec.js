@@ -66,7 +66,6 @@ test('API creation reconciles a committed response without another invitation re
   await open(page, staffApi)
   staffApi.state.trainerCreationUnknown = true
   await review(page)
-  await page.getByRole('button', { name: 'Check Trainer Creation', exact: true }).click()
   await page.locator('[data-created-row]').click()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)
@@ -75,14 +74,18 @@ test('API pending invitation resumes the identical request after a directory out
   await open(page, staffApi)
   staffApi.state.trainerCreationPending = true
   await review(page)
-  await expect(page.getByRole('button', { name: 'Check Trainer Creation', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('We couldn’t confirm the change.')
+  await expect(page.getByRole('button', { name: 'Check Trainer Creation', exact: true })).toHaveCount(0)
+  expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expectBackgroundReadFailure(page)
-  await expect(page.getByRole('button', { name: 'Check Trainer Creation', exact: true })).toBeVisible()
+  const create = page.getByRole('form', { name: 'Trainer creation' }).getByRole('button', { name: 'Create Trainer', exact: true })
+  await expect(create).toBeVisible()
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
-  await page.getByRole('button', { name: 'Check Trainer Creation', exact: true }).click()
+  expect(staffApi.state.trainerCreationAttempts).toHaveLength(1)
+  await create.click()
   await page.locator('[data-created-row]').click()
   await saved(page)
   expect(staffApi.state.trainerCreationAttempts).toHaveLength(2)

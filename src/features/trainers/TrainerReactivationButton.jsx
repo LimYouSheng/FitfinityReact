@@ -35,10 +35,10 @@ export default function TrainerReactivationButton({ trainer, disabled, onReview,
       }, commit)
     } catch (error) {
       // The route reports the failure. Unknown outcomes retain the original review in the adapter.
-      setUncertain((uncertain || submitted) && !(error.status >= 400 && error.status < 500))
+      setUncertain(Boolean(error.commandPending) || (uncertain || submitted) && !(error.status >= 400 && error.status < 500))
     } finally {
       working.current = false
       setBusy(false)
     }
-  }}>{busy ? <BusyLabel>Checking Trainer</BusyLabel> : uncertain ? 'Check Reactivation' : 'Reactivate Trainer'}</button>
+  }}>{busy ? <BusyLabel>Checking Trainer</BusyLabel> : 'Reactivate Trainer'}</button>
 }

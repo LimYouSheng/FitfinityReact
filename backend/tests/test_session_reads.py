@@ -212,6 +212,21 @@ def test_plan_results_notes_and_truthful_handoff_are_read_from_storage(api, doma
 def test_acknowledgement_correction_retains_both_actors_signature_and_single_credit(
     api, domain_db, graph
 ):
+    def check_history(expected):
+        client = str(graph["client_id"])
+        history = api.get("/api/portal/sessions", params={"client": client, "period": "history"})
+        assert history.status_code == 200, history.text
+        assert history.json().get("lateNoShowIds", []) == expected
+        assert "Initial note" not in history.text and "signature" not in history.text
+        directory = api.get(
+            "/api/portal/directory", params={"resource": "clients", "prepare": True}
+        )
+        assert directory.status_code == 200, directory.text
+        records = directory.json()["prepared"]
+        pages = next(row["sessions"] for row in records if row["profile"]["subject"] == client)
+        assert next(page for page in pages if page["period"] == "history") == history.json()
+        assert "lateNoShowIds" not in next(page for page in pages if page["period"] == "upcoming")
+
     strokes = [[{"x": 10, "y": 10}, {"x": 30, "y": 30}, {"x": 60, "y": 10}]]
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["session_id"])
@@ -223,6 +238,9 @@ def test_acknowledgement_correction_retains_both_actors_signature_and_single_cre
             method="late_no_show",
             note="Initial note",
         )
+    check_history([str(graph["session_id"])])
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, graph["session_id"])
         acknowledge(
             session,
             booking.id,
@@ -233,6 +251,7 @@ def test_acknowledgement_correction_retains_both_actors_signature_and_single_cre
             strokes=strokes,
             note="Corrected",
         )
+    check_history([])
     data = read(api, graph)
     assert data["session"]["status"] == "completed"
     assert [r["method"] for r in data["acknowledgementHistory"]] == ["late_no_show", "signature"]

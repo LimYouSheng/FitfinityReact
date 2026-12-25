@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
+import FailureFeedback from '../../components/FailureFeedback.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 
@@ -16,18 +17,24 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const [active, setActive] = useState(null)
   const [interrupted, setInterrupted] = useState(change.state)
   const uncertain = ['sending', 'verifying'].includes(interrupted)
+  const verifying = interrupted === 'verifying'
   const running = useRef(false)
   const busy = Boolean(active || disabled)
   const act = async operation => {
-    if (running.current || disabled || (uncertain && operation !== 'reconcileEmailChange')) return
+    if (running.current || disabled || (uncertain && verifying !== (operation === 'verifyEmailChange'))) return
     running.current = true
     setActive(operation); setError(null)
     try {
-      const value = await auth[operation]({ id: change.id, ...(operation === 'verifyEmailChange' ? { code } : {}) })
-      setChange(value); setInterrupted(value.state); setCode('')
+      // The provider's reconciliation endpoint is a POST. Only an explicit action
+      // may invoke it and it never receives the code or repeats the original send.
+      const value = uncertain ? await auth.reconcileEmailChange({ id: change.id })
+        : await auth[operation]({ id: change.id, ...(operation === 'verifyEmailChange' ? { code } : {}) })
+      setChange(value); setInterrupted(value.state)
+      if (['sending', 'verifying'].includes(value.state)) return
+      setCode('')
       if (value.state === 'completed') await onCompleted(value)
       else if (value.state === 'superseded') onReplaced()
-      else if (operation === 'sendEmailCode') notify({ tone: 'success', message: !managed && change.state === 'requested' ? 'Verification code sent.' : 'New verification code sent.' })
+      else if (!uncertain && operation === 'sendEmailCode') notify({ tone: 'success', message: !managed && change.state === 'requested' ? 'Verification code sent.' : 'New verification code sent.' })
     } catch (reason) {
       if (reason.code === 'EMAIL_CHANGE_SUPERSEDED') {
         setCode(''); onReplaced()
@@ -40,7 +47,8 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   }
   const expired = error?.code === 'EMAIL_CODE_EXPIRED'
   const invalid = error?.code === 'INVALID_CODE'
-  const entry = !awaitingApproval && !uncertain && change.state !== 'requested'
+  const entry = !awaitingApproval && !['requested', 'sending'].includes(change.state)
+  const sendLabel = !managed && !entry ? 'Send Code' : 'Resend Code'
   return <section className="profile-verification" aria-label="Email verification">
     {onCancel && <button type="button" className="secondary-button profile-email-action" data-action-size="form" disabled={busy || interrupted === 'verifying'} onClick={onCancel}>
       {cancelling ? <BusyLabel>Cancelling</BusyLabel> : awaitingApproval ? 'Close' : 'Cancel'}
@@ -53,16 +61,14 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
     </div>
     {awaitingApproval ? <p className="email-approval" role="status">Awaiting Owner approval</p> : holderOnly ? <p role="status">The Trainer must verify this address in My Profile.</p> :
       <form className="email-verification-form" autoComplete="off" onSubmit={event => { event.preventDefault(); if (entry && !expired) act('verifyEmailChange') }}>
-        {entry && <label>Verification code<input autoComplete="off" aria-label="Email verification code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy} aria-invalid={invalid} onChange={event => { setCode(event.target.value); if (invalid) setError(null) }} /></label>}
+        {entry && <label>Verification code<input autoComplete="off" aria-label="Email verification code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy || uncertain} aria-invalid={invalid} onChange={event => { setCode(event.target.value); if (invalid) setError(null) }} /></label>}
         {managed && !entry && !uncertain && !error && <p role="alert">No code was sent. Check the address or resend the code.</p>}
-        {error && <div role="alert" className="onboarding-field-error">{expired ? 'Verification code expired. Request a new code.' : error.message}</div>}
-        {uncertain ? <>
-          <p role="status">The last response was interrupted. Check the result before trying again.</p>
-          <button data-action-size="recovery" type="button" className="secondary-button" disabled={busy} onClick={() => act('reconcileEmailChange')}>{active ? <BusyLabel>Checking</BusyLabel> : 'Check Result'}</button>
-        </> : <div className="email-code-actions">
-          <button data-action-size="email" className="secondary-button" type="button" disabled={busy} onClick={() => act('sendEmailCode')}>{active === 'sendEmailCode' ? <BusyLabel>Resending</BusyLabel> : !managed && !entry ? 'Send Code' : 'Resend Code'}</button>
-          {entry && <button data-action-size="email" type="submit" className="primary-button" disabled={busy || expired}>{active === 'verifyEmailChange' ? <BusyLabel>Verifying</BusyLabel> : 'Verify Email'}</button>}
-        </div>}
+        {uncertain ? <FailureFeedback error={error?.message || 'We couldn’t confirm the email change.'} />
+          : error && <div role="alert" className="onboarding-field-error">{expired ? 'Verification code expired. Request a new code.' : error.message}</div>}
+        <div className="email-code-actions">
+          <button data-action-size="email" className="secondary-button" type="button" disabled={busy || verifying} onClick={() => act('sendEmailCode')}>{active === 'sendEmailCode' ? <BusyLabel>{sendLabel}</BusyLabel> : sendLabel}</button>
+          {entry && <button data-action-size="email" type="submit" className="primary-button" disabled={busy || expired || interrupted === 'sending'}>{active === 'verifyEmailChange' ? <BusyLabel>Verifying</BusyLabel> : 'Verify Email'}</button>}
+        </div>
       </form>}
   </section>
 }

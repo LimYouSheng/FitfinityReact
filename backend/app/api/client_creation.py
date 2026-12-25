@@ -98,6 +98,8 @@ class CreateClient(PurchaseRequest):
     def people_and_cadence(self):
         if len(self.people) != (2 if self.type == "Couple" else 1):
             raise ValueError("Review every person's details")
+        if len(" & ".join(p.name for p in self.people)) > 400:
+            raise ValueError("Shorten the combined client name to 400 characters or fewer.")
         terms = (
             self.packageVersion,
             self.startDate,

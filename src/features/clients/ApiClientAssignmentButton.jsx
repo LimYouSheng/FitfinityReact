@@ -51,9 +51,9 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
       saveDisabled={saveDisabled}
       reviewed={draft?.reviewed} initialTrainerId={draft?.trainerId} uncertain={draft?.uncertain}
       onSave={async value => {
-        try { await workflow.save(value); setSaved(true) }
+        try { await workflow.save(draft.uncertain ? { ...value, retryOnly: true } : value); setSaved(true) }
         catch (failure) {
-          setDraft(current => ({ ...current, trainerId: value.trainerId, uncertain: !(failure.status >= 400 && failure.status < 500) }))
+          setDraft(current => ({ ...current, trainerId: value.trainerId, uncertain: failure.commandPending ?? !(failure.status >= 400 && failure.status < 500) }))
           throw failure
         }
       }} onClose={() => { setDraft(null); onEditing(false) }} />}

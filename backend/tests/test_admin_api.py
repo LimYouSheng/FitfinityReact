@@ -94,8 +94,13 @@ def login_admin(api, auth_service, auth_settings, fake_cognito, identity, email=
 def test_owner_creates_contact_identity_and_receipt_before_requesting_email(
     api, invitations, domain_db, graph
 ):
-    response = create_admin(api)
+    key = uuid4()
+    path = f"/api/staff/admin-creations/{key}"
+    assert api.get(path).status_code == 404
+    response = create_admin(api, key)
     assert response.status_code == 200, response.text
+    assert api.get(path).json() == response.json()
+    assert api.get(f"/api/staff/admin-creations/{uuid4()}").status_code == 404
     assert set(response.json()) == {"id", "name", "email", "role", "invitation"}
     assert response.json()["role"] == "admin" and response.json()["invitation"] == "sent"
     assert invitations.calls == ["config", "ensure", "send"]
@@ -241,6 +246,7 @@ def test_admin_signin_is_local_role_and_all_directory_responses_omit_rates(
     assert denied.status_code == 403
     assert denied.json()["error"]["code"] == "forbidden"
     prior = list(invitations.calls)
+    assert api.get(f"/api/staff/admin-creations/{uuid4()}").status_code == 403
     assert create_admin(api, patch={"email": "escalate@example.test"}).status_code == 403
     assert invitations.calls == prior
 

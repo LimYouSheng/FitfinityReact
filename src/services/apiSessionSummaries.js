@@ -6,7 +6,7 @@ const keys = (v, fields) => v && Object.keys(v).length === fields.length && fiel
 const base = v => uuid(v?.sessionId) && Number.isSafeInteger(v.version) && v.version > 0 && typeof v.summary === 'string' && v.summary.length <= 20000
 const validReview = v => keys(v, ['sessionId', 'version', 'expected', 'summary']) && base(v) && /^[0-9a-f]{64}$/.test(v.expected)
 const invalid = () => { throw new ApiError('INVALID_REQUEST', 'Review the session and enter a client-facing summary.') }
-const fail = () => { throw new ApiError('API_RESPONSE', 'The summary save could not be verified. Check the original save.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The summary save could not be verified.') }
 
 /** Keep reviewed summary intent frozen until its original command is resolved. */
 export function sessionSummaryCommands(http, actionSession) {
@@ -25,7 +25,7 @@ export function sessionSummaryCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original summary before editing another.')
+        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'A client summary is still pending in another session.')
         return { reviewed: pending.reviewed, draft: pending.summary, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/summary-review`, { expectedGeneration: sessionGeneration })

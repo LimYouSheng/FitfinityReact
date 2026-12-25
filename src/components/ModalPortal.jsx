@@ -1,3 +1,4 @@
+import { cycleDialogFocus, firstFocusable } from './dialogFocus.js'
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import useDialogReturn from '../hooks/useDialogReturn.js'
@@ -5,7 +6,6 @@ import usePageScrollLock from '../hooks/usePageScrollLock.js'
 
 const modalLayers = []
 const originalInert = new Map()
-const FOCUSABLE = 'button,input,select,textarea,a[href],[tabindex]'
 
 // A field can move or disappear between a touch and its compatibility mouse
 // events. Only a click that began on the same bare shade may dismiss a dialog.
@@ -26,23 +26,12 @@ export function useBackdropDismiss(onDismiss) {
   }
 }
 
-function focusable(root) {
-  return [...root.querySelectorAll(FOCUSABLE)].filter(element => {
-    if (element.disabled || element.tabIndex < 0 || element.closest('[inert],[hidden]')) return false
-    for (let parent = element; parent; parent = parent.parentElement) {
-      const style = getComputedStyle(parent)
-      if (style.display === 'none' || style.visibility === 'hidden') return false
-    }
-    return true
-  })
-}
-
 function isolateLayers() {
   const top = modalLayers.at(-1)
   const active = top?.element
   for (const child of document.body.children) {
     if (!originalInert.has(child)) originalInert.set(child, child.hasAttribute('inert'))
-    if (active && child !== active && (top.exclusive || !child.matches('.notification-region'))) child.setAttribute('inert', '')
+    if (active && child !== active && !child.matches('.notification-region')) child.setAttribute('inert', '')
     else if (!originalInert.get(child)) child.removeAttribute('inert')
   }
   if (!active) {
@@ -75,7 +64,7 @@ function fadeShade(element) {
 
 function focusDialog(element) {
   const dialog = element.querySelector('[role="dialog"]') ?? element
-  const target = dialog.querySelector('[data-modal-initial-focus]') ?? focusable(dialog)[0]
+  const target = dialog.querySelector('[data-modal-initial-focus]') ?? firstFocusable(dialog)
   if (target) target.focus({ preventScroll: true })
   else {
     dialog.setAttribute('tabindex', '-1')
@@ -83,14 +72,13 @@ function focusDialog(element) {
   }
 }
 
-export default function ModalPortal({ children, blocking = false, exclusive = false, committing = false }) {
+export default function ModalPortal({ children, blocking = false, committing = false }) {
   const elementRef = useRef(null)
   usePageScrollLock()
   useDialogReturn(elementRef, committing)
   useLayoutEffect(() => {
-    // An exclusive device prompt must keep focus even if authentication opens later.
-    const priority = exclusive ? 2 : blocking ? 1 : 0
-    const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1), priority, exclusive }
+    const priority = blocking ? 1 : 0
+    const layer = { element: elementRef.current, opener: document.activeElement, parent: modalLayers.at(-1), priority }
     const blocker = modalLayers.findIndex(item => item.priority > priority)
     if (blocker >= 0) modalLayers.splice(blocker, 0, layer)
     else modalLayers.push(layer)
@@ -98,20 +86,24 @@ export default function ModalPortal({ children, blocking = false, exclusive = fa
     if (modalLayers.at(-1) === layer) focusDialog(layer.element)
 
     const isActive = () => modalLayers.at(-1) === layer
-    const allowedRoots = () => exclusive ? [layer.element] : [layer.element, ...document.querySelectorAll('.notification-region')]
+    const allowedRoots = () => [layer.element, ...document.querySelectorAll('.notification-region')]
     const keepFocus = event => {
-      if (isActive() && !allowedRoots().some(root => root.contains(event.target))) focusDialog(layer.element)
+      if (!isActive()) return
+      if (!allowedRoots().some(root => root.contains(event.target))) focusDialog(layer.element)
+      else if (event.target.matches('input,textarea,select') && layer.element.contains(event.target) && !event.target.closest('.field-popover')) {
+        event.target.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+      }
     }
     const onKeyDown = event => {
-      if (!isActive() || event.key !== 'Tab') return
-      const targets = allowedRoots().flatMap(focusable)
-      const index = targets.indexOf(document.activeElement)
-      event.preventDefault()
-      const next = index < 0 ? (event.shiftKey ? targets.length - 1 : 0)
-        : (index + (event.shiftKey ? -1 : 1) + targets.length) % targets.length
-      if (targets[next]) targets[next].focus({ preventScroll: true })
-      else focusDialog(layer.element)
+      if (!isActive() || event.defaultPrevented || event.key !== 'Tab') return
+      const calendar = document.activeElement?.closest('.date-calendar')
+      if (!cycleDialogFocus(event, calendar ? [calendar] : allowedRoots())) focusDialog(layer.element)
     }
+    const footer = layer.element.querySelector('.onboarding-step-actions')
+    const pane = footer?.closest('.modal-body')
+    const measure = () => pane?.style.setProperty('--footer-space', footer.offsetHeight + 'px')
+    const resize = pane && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    resize?.observe(footer)
     const observer = new MutationObserver(() => {
       if (!isActive()) return
       isolateLayers()
@@ -121,11 +113,12 @@ export default function ModalPortal({ children, blocking = false, exclusive = fa
     document.addEventListener('focusin', keepFocus)
     document.addEventListener('keydown', onKeyDown, true)
     return () => {
+      resize?.disconnect()
       observer.disconnect()
       document.removeEventListener('focusin', keepFocus)
       document.removeEventListener('keydown', onKeyDown, true)
       const wasActive = isActive()
-      if (wasActive && !blocking && !exclusive) fadeShade(layer.element)
+      if (wasActive && !blocking) fadeShade(layer.element)
       // Preserve the stack relationship even if a touch click left focus on
       // the body. A removed parent must pass its return target to its child.
       for (const remaining of modalLayers) {
@@ -143,6 +136,6 @@ export default function ModalPortal({ children, blocking = false, exclusive = fa
         } else if (next) focusDialog(next.element)
       }
     }
-  }, [blocking, exclusive])
+  }, [blocking])
   return createPortal(<div ref={elementRef} data-modal-layer="">{children}</div>, document.body)
 }

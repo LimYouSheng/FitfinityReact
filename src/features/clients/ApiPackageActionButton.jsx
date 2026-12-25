@@ -3,27 +3,38 @@ import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useRef, useState } from 'react'
-import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
+import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import { formatDate } from '../../utils/date.js'
 
 // Freeze the original review on response loss; recovery reads its receipt without a new write.
-export default function ApiPackageActionButton({ workflow, operation, disabled, saveDisabled = false, recordId }) {
-  const { setActiveEdit, guardNavigation } = useEditGuard()
+export default function ApiPackageActionButton({ workflow, operation, disabled, saveDisabled = false, recordId, purchase }) {
+  const { runAction } = useNotifications()
   const opening = useOpeningReview(disabled, `${recordId}/${operation}`)
   const locked = useRef(false)
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const label = operation === 'deactivate' ? 'Deactivate Package' : 'Delete Upcoming Sessions'
-  const close = () => { setDraft(null); setActiveEdit(null) }
+  const { setActiveEdit } = useEditGuard()
+  const reviewing = Boolean(draft)
+  // An ordinary directory refresh can move the purchase to history before its
+  // receipt arrives. Keep this review mounted while still allowing access revocation.
+  useLayoutEffect(() => {
+    if (!reviewing) return
+    setActiveEdit(label)
+    return () => setActiveEdit(current => current === label ? null : current)
+  }, [reviewing, label, setActiveEdit])
+  const close = () => setDraft(null)
   const open = async () => {
     if (locked.current || disabled) return
     locked.current = true; setBusy(true); setError('')
     try {
       const reviewed = await opening.read(() => workflow.review())
       if (!reviewed) return
-      setDraft(reviewed); setActiveEdit(label)
+      setDraft(reviewed)
     } catch (failure) { setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
   }
@@ -31,19 +42,27 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     if (locked.current || saveDisabled) return
     locked.current = true; setBusy(true); setError('')
     try {
-      if (draft.uncertain) {
-        const recovered = await workflow.reconcile()
-        if (!recovered) { setError('The original request has no confirmed result yet. Check again.'); return }
-      } else {
-        const { reviewed, deleteUpcomingSessions } = draft
-        await workflow.save({ reviewed, deleteUpcomingSessions })
-      }
+      const { reviewed, deleteUpcomingSessions } = draft
+      // A conflicting write refreshes the directory and may immediately remove this action.
+      await runAction(async () => {
+        try { await workflow.save({ reviewed, deleteUpcomingSessions, ...(draft.uncertain && { retryOnly: true }) }) }
+        catch (failure) {
+          if (!failure.packageActionPending) throw failure
+          throw Object.assign(new Error('We couldn’t confirm this change.', { cause: failure }), { packageActionPending: true })
+        }
+      })
       close()
       try { await workflow.saved() }
-      catch { setError('Package updated. Reopen the client to see the latest details. Do not repeat the change.') }
+      catch { setError('The package was updated, but its latest details couldn’t load.') }
     } catch (failure) {
-      setError(failure.message)
-      setDraft(current => ({ ...current, uncertain: !(failure.status >= 400 && failure.status < 500) }))
+      if (failure.code === 'state_conflict' && !failure.packageActionPending) {
+        close()
+        return
+      }
+      setDraft(current => ({
+        ...current,
+        uncertain: failure.packageActionPending ?? (current.uncertain || !(failure.status >= 400 && failure.status < 500)),
+      }))
     } finally { locked.current = false; setBusy(false) }
   }
   return <>
@@ -52,12 +71,13 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
       ? <LifecycleAction label={label} disabled={disabled || busy} busy={busy && !draft} onClick={open} />
       : <button data-action-size="package" type="button" className="danger-button" aria-label={label} disabled={disabled || busy} onClick={open}>{busy && !draft ? <BusyLabel /> : 'Delete Sessions'}</button>}
     {!draft && error && <FailureFeedback error={error} />}
-    {(opening.pending || draft) && <ConfirmDialog open title={`${label}?`} danger busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={draft?.uncertain ? 'Check Original Request' : operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={!draft || busy || saveDisabled} onConfirm={save} onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) guardNavigation(close) }}>
-      {draft ? <p>{draft.reviewed.name}: {draft.reviewed.eligible.length} eligible upcoming sessions.</p>
-        : <div>Eligible upcoming sessions<LoadingIndicator label="Loading affected sessions…" /></div>}
-      <p>Completed sessions, credits and purchased terms are retained.</p>
-      {operation === 'deactivate' ? <label><input autoComplete="off" type="checkbox" checked={draft?.deleteUpcomingSessions ?? false} disabled={!draft || busy || draft.uncertain} onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} /> Delete upcoming sessions too (24-hour Undo restores both)</label>
-        : <p>The package stays inactive. Deletion can be undone in Messages within 24 hours while the original sessions remain eligible.</p>}
+    {(opening.pending || draft) && <ConfirmDialog open title={`${label}?`} danger busyLabel={busy && !opening.pending && (operation === 'deactivate' ? 'Deactivating' : 'Deleting')} confirmLabel={operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={!draft || busy || saveDisabled} onConfirm={save} onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) close() }}>
+      {!draft ? <div>Eligible upcoming sessions<LoadingIndicator label="Loading affected sessions…" /></div>
+        : operation === 'deactivate' ? <>
+          <p>{draft.reviewed.name}{purchase && <> · {formatDate(purchase.startDate)} – {formatDate(purchase.endDate)}</>}</p>
+          {draft.reviewed.eligible.length > 0 && <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain}
+            onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} />Delete upcoming sessions too (24-hour Undo restores both)</label>}
+        </> : <p>Delete {draft.reviewed.eligible.length} unacknowledged upcoming sessions from {draft.reviewed.name}? Undo is available in Messages for 24 hours.</p>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
   </>

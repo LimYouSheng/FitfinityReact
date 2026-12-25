@@ -77,7 +77,7 @@ def catalogue(
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     locate: UUID | None = None,
     subject: UUID | None = None,
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=180)] = "",
     status: Literal["", "active", "inactive"] = "",
     category: Annotated[str, Query(max_length=80)] = "",
     selection: bool = False,

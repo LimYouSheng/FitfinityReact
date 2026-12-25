@@ -59,7 +59,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
       } catch (reason) {
         setError(reason.message)
         if (reason.status === 409) setRevision(value => value + 1)
-        if (reason.status >= 400 && reason.status < 500) setAttempt(null)
+        if (!reason.commandPending && reason.status >= 400 && reason.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }
     if (attempt) await commit()
@@ -71,7 +71,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
       <div className="profile-card-statuses" aria-label="Account status"><StatusBadge tone={user.status === 'inactive' ? 'neutral' : 'green'}>{user.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
     </div>
     <Panel className={draft || activeEdit ? 'detail-surface editing-section' : 'detail-surface'}>
-      <div className="section-head"><h2>General Information</h2>{!draft && <button data-action-size="edit" type="button" className="text-action" disabled={!record || Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: phoneDraft(staffProfilePhone(record), record.phone_country_code) }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => { setError(''); setDraft(null) }}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : attempt ? 'Check Original Save' : 'Save'}>{busy ? <SavingLabel /> : attempt ? "Check" : 'Save'}</button></div>}</div>
+      <div className="section-head"><h2>General Information</h2>{!draft && <button data-action-size="edit" type="button" className="text-action" disabled={!record || Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: phoneDraft(staffProfilePhone(record), record.phone_country_code) }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => { setError(''); setDraft(null) }}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>}</div>
       {error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading={!record} retained />}
       {draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => { setErrors({}); setError(''); setDraft(value => ({ ...value, ...patch })) }} /></div></fieldset>
         </form> : <ProfileInformation role="Owner" record={record} loading={!record}

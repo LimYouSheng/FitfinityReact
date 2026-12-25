@@ -3,7 +3,7 @@ import { reconciledCommand } from './apiCommand.js'
 import { bookingDraft, validBookingPosition, validBookingReview } from './apiSessionBooking.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
-const fail = () => { throw new ApiError('API_RESPONSE', 'The session change could not be verified. Check the original request.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The session change could not be verified.') }
 const same = (a, b) => Object.keys(a).every(k => a[k] === b[k])
 const validReview = v => {
   if (!v || !['time', 'trainer'].includes(v.kind) || !['applied', 'requested'].includes(v.outcome)) return false
@@ -46,7 +46,7 @@ export function sessionChangeCommands(http, actionSession) {
       if (user.role !== 'trainer') throw new ApiError('forbidden', 'Only the assigned Trainer can request this change.', 403)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== id || pending.kind !== kind) throw new ApiError('SAVE_UNCERTAIN', 'Check the original session change before starting another.')
+        if (pending.sessionId !== id || pending.kind !== kind) throw new ApiError('SAVE_UNCERTAIN', 'Your previous session change is still pending.')
         return { reviewed: pending.reviewed, draft: pending.patch, uncertain: true }
       }
       const reviewed = await http.get(`/api/sessions/${id}/change-review?kind=${kind}`, { expectedGeneration: sessionGeneration })

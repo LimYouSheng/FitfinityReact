@@ -73,3 +73,53 @@ it('shows verified permissions immediately and starts the next edit from the sav
     if (version === 7) rerender(view('second'))
   }
 })
+
+it.each([
+  ['trainerDetails', 'General Information', 'Qualification 1'],
+  ['trainerRates', 'Training & Rates', 'Peak rate'],
+  ['trainerApprovals', 'Permissions', 'Manage Schedules'],
+])('restores the reviewed %s after Cancel and scopes the next Save to the existing attempt', async (resource, title, field) => {
+  const trainer = { ...seed.trainers[0], version: 7 }
+  const snapshot = { user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings,
+    data: { trainers: [], clients: [], sessions: [] }, capabilities: { readCaching: true, apiBackedWorkflows: true, trainerPersonalWrites: true, trainerRateWrites: true, trainerApprovalWrites: true } }
+  const profile = { items: [trainer], scope: { authority: 'a'.repeat(64), personalWrite: true, rates: true, ownAvailability: false } }
+  const readDirectoryPage = vi.fn().mockResolvedValue(profile)
+  const save = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Lost reply'), { commandPending: true })).mockResolvedValue({ id: trainer.id, version: 8 })
+  const peekRecovery = vi.fn(() => {
+    const original = save.mock.calls[0]?.[0]
+    if (!original) return null
+    if (resource === 'trainerRates') return { ...original, rates: { peak: 6654, offPeak: trainer.rates.offPeak * 100 } }
+    return original
+  })
+  const services = { readDirectoryPage, peekRecovery, trainerService: { update: save, updateAutonomy: save } }
+  render(<PortalData value={{ snapshot, services, refresh: vi.fn().mockResolvedValue({}) }}><ActionConfirmationProvider><EditGuardProvider>
+    <ApiTrainerProfileEntry subject={trainer.id} ownerMode navigate={vi.fn()} openClient={vi.fn()} />
+  </EditGuardProvider></ActionConfirmationProvider></PortalData>)
+  await screen.findByRole('heading', { name: trainer.name })
+  if (resource === 'trainerApprovals') fireEvent.click(screen.getByRole('button', { name: 'Permissions' }))
+  const section = within(screen.getByRole('heading', { name: title }).closest('section'))
+  const press = name => fireEvent.click(section.getByRole('button', { name, exact: true }))
+  const input = () => section.getByLabelText(field)
+  const submit = async () => {
+    press('Save')
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm', exact: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  press('Edit')
+  if (resource === 'trainerApprovals') fireEvent.click(input())
+  else fireEvent.change(input(), { target: { value: resource === 'trainerDetails' ? 'Retained qualification' : '66.54' } })
+  const value = () => resource === 'trainerApprovals' ? input().checked : input().value
+  const original = value()
+  await submit()
+  expect(input()).toBeDisabled()
+  press('Cancel')
+  trainer.version = 9
+  press('Edit')
+  expect(peekRecovery).toHaveBeenLastCalledWith({ resource, id: trainer.id })
+  expect(input()).toBeDisabled()
+  expect(value()).toBe(original)
+  expect(save).toHaveBeenCalledTimes(1)
+  await submit()
+  expect(save).toHaveBeenCalledTimes(2)
+  expect(save.mock.calls[1][0]).toEqual({ ...save.mock.calls[0][0], expectedVersion: 7, retryOnly: true })
+})

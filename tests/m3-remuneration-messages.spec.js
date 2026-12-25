@@ -136,7 +136,7 @@ test('M3 remuneration cycle list has compact ordered columns and a money toggle 
   const row = page.locator('.remuneration-session').first()
   await expect(row.locator('dl, select')).toHaveCount(0)
   await expect(row).not.toContainText('Acknowledgement')
-  await expect(row).not.toContainText('18:00')
+  await expect(row.locator('.remuneration-session-date .pay-start-time')).toHaveText('18:00')
   const dimensions = await row.evaluate(el => [...el.children].map(cell => {
     const rect = cell.getBoundingClientRect()
     return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }

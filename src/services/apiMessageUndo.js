@@ -3,7 +3,7 @@ import { reconciledCommand } from './apiCommand.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
-const failure = () => { throw new ApiError('API_RESPONSE', 'The Undo could not be verified. Check the original request.') }
+const failure = () => { throw new ApiError('API_RESPONSE', 'We couldn’t confirm the Undo.') }
 
 /** Route typed message actions and retain one original Undo across transport loss. */
 export function messageUndoCommands(http, actionSession) {
@@ -27,9 +27,9 @@ export function messageUndoCommands(http, actionSession) {
       if (!['owner', 'admin'].includes(current.user.role) || current.user.approvalNeeded?.clientPackages) throw new ApiError('forbidden', 'Package deletion Undo is unavailable.', 403)
       const pending = save.pendingInput(current.sessionGeneration)
       if (pending) {
-        if (pending.id !== input.id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original Undo first.')
+        if (pending.id !== input.id) throw new ApiError('SAVE_UNCERTAIN', 'A previous Undo is still unconfirmed.')
         const recovered = await save.reconcile(generation)
-        if (!recovered) throw new ApiError('SAVE_UNCERTAIN', 'The original Undo is not confirmed yet. Check again.')
+        if (!recovered) throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the Undo.')
         return recovered.result
       }
       if (input.receiptOnly) throw new ApiError('SAVE_UNCERTAIN', 'The original Undo is no longer available to check.')

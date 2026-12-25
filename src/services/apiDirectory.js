@@ -26,7 +26,7 @@ function purchase(row) {
   const total = number(row.total_sessions), used = number(row.used)
   if (!total || used > total || !number(row.validity_days) || !number(row.sessions_per_week)) fail()
   if (row.fully_used_at != null && !Number.isFinite(Date.parse(row.fully_used_at))) fail()
-  return { ...base(row), total, used, fullyUsedAt: row.fully_used_at ?? null, validityDays: row.validity_days, sessionsPerWeek: row.sessions_per_week, freeGym: flag(row.free_gym),
+  return { ...base(row), total, used, hasUnfinishedCover: row.has_unfinished_cover === undefined ? false : flag(row.has_unfinished_cover), fullyUsedAt: row.fully_used_at ?? null, validityDays: row.validity_days, sessionsPerWeek: row.sessions_per_week, freeGym: flag(row.free_gym),
     templateId: identity(row.template_id), templateVersion: number(row.template_revision), startDate: date(row.start_date), endDate: date(row.end_date),
     purchasedTrainerId: identity(row.purchased_trainer_id), trainerId: identity(row.trainer_id), trainerName: text(row.trainer_name),
     stage: choice(row.stage, ['queued', 'current', 'archived']), fixedWeeklySchedule: unique(list(row.schedule).map(slot)) }
@@ -79,6 +79,6 @@ export function directorySnapshot(value, user, coverSubject = null) {
     const ownTrainer = trainers.find(row => row.id === user.trainerId && row.status === 'active')
     return { ...directoryCapabilities(value, user),
       ...(user.role === 'trainer' && { canManagePackages: ownTrainer?.approvalNeeded.managePackages === true }),
-      canExchangeHealthForms: value.canExchangeHealthForms === true, data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
+      data: { clients, trainers, packages }, serverAt: value.serverAt, businessDate: date(value.businessDate) }
   } catch (error) { if (error instanceof ApiError) throw error; fail() }
 }

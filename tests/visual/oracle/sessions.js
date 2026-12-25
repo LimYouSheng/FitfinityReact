@@ -90,7 +90,7 @@ export async function video(ui) {
     const file = 'tests/fixtures/silent-one-second.webm'
     if (id === 74) await chooseVideo(page, file)
     else await field('Attach video for Dumbbell Row').setInputFiles(file)
-    await expect(page.getByText(id === 74 ? /Saving video/ : /Save not done/).first()).toBeVisible()
+    await expect(page.getByText(id === 74 ? /Saving video/ : /prepared recording couldn’t be saved/).first()).toBeVisible()
   }
   if (id === 75 || id === 76) await expect(button('Play video')).toBeVisible()
   if (id >= 72) await expect.poll(() => page.locator('video').first().evaluate(media => media.readyState)).toBeGreaterThanOrEqual(2)
@@ -196,7 +196,9 @@ export async function checkCoverHelp({ page, id }, help = page.getByRole('button
   if (touch) await help.tap()
   else await help.hover()
   const popup = page.getByRole('tooltip')
-  await expect(popup).toContainText(profile ? 'view this profile' : 'package Trainer')
+  await expect(popup).toContainText(profile
+    ? 'Cover lets you view this profile until your last cover session is completed, cancelled or reassigned.'
+    : 'The covering Trainer runs this session. The package Trainer can view it but can’t edit it.')
   await expect(page).toHaveURL(original)
   if (id === 337 || id === 341) {
     if (touch) {

@@ -49,6 +49,13 @@ test('package deactivation, deletion and Messages Undo persist after fresh login
 test('lost package deactivation response recovers the original write without resubmission', async ({ page }, info) => {
   const client = await openPackage(page, info, 'packageloss')
   let writes = 0
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  await page.route('**/api/package-actions/*', async route => {
+    await held
+    await route.continue()
+  })
+  const checking = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/api/package-actions/'))
   await page.route('**/api/clients/*/purchases/*/actions', async route => {
     writes++
     const response = await fetchRoute(route)
@@ -59,9 +66,12 @@ test('lost package deactivation response recovers the original write without res
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('checkbox').check()
   await dialog.getByRole('button', { name: 'Deactivate Package', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Check Original Request', exact: true })).toBeVisible()
-  await expect(dialog.getByRole('checkbox')).toBeDisabled()
-  await dialog.getByRole('button', { name: 'Check Original Request', exact: true }).click()
+  try {
+    await checking
+    await expect(dialog.getByRole('checkbox')).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Deactivating' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: /Check|Retry/ })).toHaveCount(0)
+  } finally { release() }
   await expect(dialog).toHaveCount(0)
   expect(writes).toBe(1)
   await page.reload()
@@ -127,8 +137,13 @@ test('stale package confirmation cannot delete bookings and Trainer cannot invok
   await dialog.getByRole('checkbox').check()
   const review = await read(page, `${path}/action-review?operation=deactivate`)
   expect((await post(page, `${path}/actions`, { operation: 'deactivate', expected: review.expected, deleteUpcomingSessions: false })).status()).toBe(200)
+  const conflict = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === `${path}/actions`)
   await dialog.getByRole('button', { name: 'Deactivate Package', exact: true }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  const rejected = await conflict
+  expect(rejected.status()).toBe(409)
+  expect(rejected.request().postDataJSON()).toEqual({ operation: 'deactivate', expected: review.expected, deleteUpcomingSessions: true })
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveText('Package action wasn’t saved because the record changed or is read-only.')
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)).toHaveLength(2)
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === foreign.id)).toEqual(before)
   expect((await apiRequest(page, 'GET', `/api/clients/${foreign.id}/purchases/${client.purchases[0].id}/action-review?operation=deactivate`)).status()).toBe(404)

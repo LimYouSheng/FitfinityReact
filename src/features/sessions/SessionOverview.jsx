@@ -78,17 +78,17 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
         {scheduleAllowed && <div className="session-detail-actions">
           {activeEditor === 'details' ? (
             <div className="inline-actions">
-              <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || uncertain || Boolean(requestKind)} onClick={() => {
+              <button data-action-size="form" type="button" className="text-action muted-action" disabled={saving || Boolean(requestKind)} onClick={() => {
                 schedule.cancelChoices()
-                setDetailsDraft({ date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId })
+                if (!uncertain) setDetailsDraft({ date: session.date ?? '', from: session.from ?? '', to: session.to ?? '', trainerId: session.trainerId })
                 setDetailsError('')
                 setActiveEditor(null)
               }}>Cancel</button>
               <button data-action-size="form" type="button" className="text-action"
                 disabled={saving || (!isOwner && !uncertain && !schedule.requestValid)}
                 onClick={isOwner ? saveDetails : schedule.submitRequest}
-                aria-label={saving ? 'Saving' : uncertain ? (isOwner ? 'Check original save' : 'Check original change') : 'Save'}>
-                {saving ? <SavingLabel /> : uncertain ? 'Check' : 'Save'}
+                aria-label={saving ? 'Saving' : 'Save'}>
+                {saving ? <SavingLabel /> : 'Save'}
               </button>
             </div>
           ) : (

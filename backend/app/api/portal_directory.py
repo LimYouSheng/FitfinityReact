@@ -37,13 +37,13 @@ def read_page(
     locate: UUID | None = None,
     subject: UUID | None = None,
     revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=400)] = "",
     status: Literal["all", "active", "inactive", "pending"] = "all",
     kind: Annotated[str, Query(max_length=100)] = "",
     gender: Annotated[str, Query(max_length=100)] = "",
     trainer: UUID | None = None,
     assigned: bool = False,
-    frequency: Literal[0, 1, 2] = 0,
+    frequency: Annotated[int, Query(ge=0, le=7)] = 0,
     prepare: bool = False,
 ):
     if locate and (subject or prepare or assigned):
@@ -301,7 +301,9 @@ def select_page(
                     exists(
                         select(PackagePurchase.id).where(
                             PackagePurchase.client_id == Client.id,
-                            PackagePurchase.stage == "current",
+                            PackagePurchase.trainer_id == trainer,
+                            PackagePurchase.stage.in_(("current", "queued")),
+                            PackagePurchase.status == "active",
                             PackagePurchase.sessions_per_week == frequency,
                         )
                     )

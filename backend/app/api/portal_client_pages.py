@@ -4,7 +4,7 @@ from math import ceil
 
 from sqlalchemy import case, func, select
 
-from app.api.portal_session_page import SessionPage, historical_session
+from app.api.portal_session_page import SessionPage, historical_session, latest_no_show
 from app.api.portal_snapshot import PAGE_SIZE
 from app.api.session_reads import calendar
 from app.authorization import client_view_scope, package_session_scope, session_scope, unavailable
@@ -43,10 +43,15 @@ def first_pages(session, principal, identity, client_ids, today):
     ranked = query.subquery()
     ids = {(key, period): [] for key in client_ids for period in ("history", "upcoming")}
     totals = {}
+    missed = set()
     for row in session.execute(
-        select(ranked).where(ranked.c.position <= PAGE_SIZE).order_by(ranked.c.position)
+        select(ranked, latest_no_show(ranked.c.id).label("missed"))
+        .where(ranked.c.position <= PAGE_SIZE)
+        .order_by(ranked.c.position)
     ):
         key = row.client_id, "history" if row.history else "upcoming"
+        if row.history and row.missed:
+            missed.add(row.id)
         ids[key].append(row.id)
         totals[key] = row.total
     selected = [item for group in ids.values() for item in group]
@@ -85,6 +90,7 @@ def first_pages(session, principal, identity, client_ids, today):
                 end=None,
                 businessDate=today,
                 value=all_rows.model_copy(update=value),
+                lateNoShowIds=[item for item in group if item in missed],
             )
         )
     return pages

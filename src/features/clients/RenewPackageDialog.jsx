@@ -11,6 +11,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   const creationReturn = useCreationReturn()
   const { guardNavigation } = useEditGuard()
   const [initial, setInitial] = useState(() => renewalWorkflow ? null : packageDraftForClient(client, sessions, packages, today))
+  const [submitted, setSubmitted] = useState(null)
   const [readReview] = useState(() => renewalWorkflow?.review)
   const [source] = useState(() => ({ client, sessions, packages }))
   const [error, setError] = useState('')
@@ -19,6 +20,12 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
     if (!readReview) return
     let current = true
     readReview().then(reviewed => {
+      if (!current) return
+      if (reviewed.pending) {
+        setSubmitted(reviewed.pending)
+        setInitial(reviewed.pending)
+        return
+      }
       const grouped = new Map()
       for (const block of reviewed.clientPreferences) {
         const key = `${block.from}/${block.to}`
@@ -28,7 +35,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
       const saved = { ...source.client, name: reviewed.name, trainerId: reviewed.trainerId,
         package: { ...source.client.package, ...reviewed.package }, fixedWeeklySchedule: reviewed.fixedWeeklySchedule, clientPreferences: [...grouped.values()] }
       const draft = packageDraftForClient(saved, source.sessions, source.packages, today, reviewed.minimumStartDate)
-      if (current) { setInitial({ ...draft, minimumStartDate: reviewed.minimumStartDate, renewalExpected: reviewed.expected, expectedVersion: reviewed.version }); setError('') }
+      if (current) { setInitial({ ...draft, packageId: reviewed.package?.templateId ?? draft.packageId, minimumStartDate: reviewed.minimumStartDate, renewalExpected: reviewed.expected, expectedVersion: reviewed.version }); setError('') }
     }).catch(error => { if (current) setError(error.message) })
     return () => { current = false }
   }, [readReview, attempt, source, today])
@@ -36,14 +43,14 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   const cancel = () => { if (!saving) guardNavigation(onClose) }
   return <CreationDialog open className="add-purchase" title={`Add Package · ${client.name}`} onCancel={cancel}>
     {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading retained />}
-    {<ClientOnboardingForm saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
+    {<ClientOnboardingForm submittedPackage={submitted} saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={(_id, result) => {
         onClose()
         if (!result.presented) creationReturn?.reveal('purchase', { id: result.purchaseId })
-      }} onCreate={async draft => {
+      }} onCreate={async (draft, retryOnly) => {
         setSaving(true)
         try {
-          const result = await onSave(draft)
+          const result = retryOnly ? await onSave(draft, true) : await onSave(draft)
           return result ?? { id: client.id }
         }
         finally { setSaving(false) }

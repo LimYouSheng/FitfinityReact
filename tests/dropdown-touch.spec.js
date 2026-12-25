@@ -70,11 +70,18 @@ async function dateValue(page, label, hasTouch) {
   await selectValue(page, calendar.getByRole('combobox', { name: 'Calendar picker year', exact: true }), hasTouch, '1991')
   await expect(calendar).toBeVisible()
   await selectValue(page, calendar.getByRole('combobox', { name: 'Calendar picker month', exact: true }), hasTouch, '3')
-  await activate(calendar.locator('.date-calendar-grid button').filter({ hasText: /^3$/ }), hasTouch)
+  const day = calendar.locator('.date-calendar-grid button').filter({ hasText: /^3$/ })
+  await expect(day).toBeEnabled()
+  await expect(day).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(day).toHaveCSS('border-top-width', '0px')
+  await activate(day, hasTouch)
   await expect(input).toHaveValue('03/03/1991')
   await expect(calendar).toHaveCount(0)
   await activate(input, hasTouch)
   await expect(calendar).toBeVisible()
+  const selected = calendar.locator('.date-calendar-grid button[aria-pressed="true"]')
+  await expect(selected).toHaveText('3')
+  await expect(selected).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await activate(calendar.getByRole('button', { name: 'Close', exact: true }), hasTouch)
   await expect(calendar).toHaveCount(0)
 }
@@ -145,7 +152,10 @@ test('dropdown touch: client type, personal and emergency contact menus', async 
 
 for (const [person, collection] of [['Client', 'clients'], ['Trainer', 'trainers']]) {
   test(`dropdown touch: ${person} birthday year and month menus preserve the draft`, async ({ page, hasTouch }) => {
+    const theme = person === 'Client' ? 'light' : 'dark'
+    await page.addInitScript(value => localStorage.setItem('fitfinity-theme', value), theme)
     await start(page, `${collection}/new`)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     const name = page.getByLabel(`${person} name`, { exact: true })
     const draft = `Local Dropdown ${person}`
     await name.fill(draft)

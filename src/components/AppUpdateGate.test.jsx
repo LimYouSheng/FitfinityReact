@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { useEffect, useState } from 'react'
 import AppUpdateGate, { BeforeVerification } from './AppUpdateGate.jsx'
 import { CHECK_APP_UPDATE } from '../app/appUpdates.js'
+import { reconciledCommand } from '../services/apiCommand.js'
 import { createApiClient } from '../services/apiClient.js'
 import ConnectionIndicator from './ConnectionIndicator.jsx'
 import { NotificationProvider } from './NotificationProvider.jsx'
@@ -15,15 +16,17 @@ function Session({ prepare, edit }) {
   useEffect(() => { prepare(); setActiveEdit(edit) }, [edit, prepare, setActiveEdit])
   useEffect(() => {
     const lock = () => setLocked(true)
+    const finish = () => setActiveEdit(null)
+    window.addEventListener('finish-edit', finish)
     window.addEventListener('lock-test', lock)
-    return () => window.removeEventListener('lock-test', lock)
-  }, [])
+    return () => { window.removeEventListener('lock-test', lock); window.removeEventListener('finish-edit', finish) }
+  }, [setActiveEdit])
   return <>
     <div className="portal-shell" hidden={locked} aria-busy="false"><ConnectionIndicator offline={false} /><h1>Dashboard</h1></div>
     {locked && <BeforeVerification hasWorkspace><p>Verify account</p></BeforeVerification>}
   </>
 }
-function setup({ edit, waiting = false, firstInstall = false, slow, update } = {}) {
+function setup({ edit, services, waiting = false, firstInstall = false, slow, update } = {}) {
   const worker = Object.assign(new EventTarget(), { postMessage: vi.fn() })
   const active = firstInstall ? null : {}
   const reg = Object.assign(new EventTarget(), { scope: location.origin + '/', active, waiting: waiting ? worker : null, update: vi.fn(update ?? (() => Promise.resolve())) })
@@ -31,7 +34,7 @@ function setup({ edit, waiting = false, firstInstall = false, slow, update } = {
   vi.stubGlobal('navigator', { serviceWorker: workers, onLine: true })
   const reload = vi.fn(), prepare = vi.fn()
   const root = render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider>
-    <AppUpdateGate enabled reload={reload}><Session prepare={prepare} edit={edit} /></AppUpdateGate>
+    <AppUpdateGate enabled services={services} reload={reload}><Session prepare={prepare} edit={edit} /></AppUpdateGate>
   </EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
   const message = (type, data, source = worker) => act(() => {
     workers.dispatchEvent(Object.assign(new Event('message'), { source, data: { type, ...data } }))
@@ -179,7 +182,7 @@ it.each(['Owner details', 'Session recording'])('preserves %s on an attempted re
   install()
   installed()
   fireEvent.click(reloadButton())
-  expect(screen.getByText('Finish your current task before reloading OneFitfinity.')).toBeVisible()
+  expect(screen.getByText('OneFitfinity will update automatically when you finish editing.')).toBeVisible()
   expect(worker.postMessage).not.toHaveBeenCalled()
   lockAccount()
   expect(await screen.findByText('Verify account')).toBeVisible()
@@ -199,7 +202,7 @@ it('rechecks a write that started between tapping Reload and receiving permissio
   expect(worker.postMessage).toHaveBeenCalledOnce()
   release(Response.json({}))
   await pending
-  fireEvent.click(reloadButton())
+  await waitFor(() => expect(worker.postMessage).toHaveBeenCalledTimes(2))
   message('FITFINITY_UPDATE_READY')
   expect(worker.postMessage).toHaveBeenLastCalledWith({ type: 'FITFINITY_ACTIVATE_UPDATE' })
 })
@@ -289,4 +292,96 @@ it('an activation timeout restores access and late worker events cannot restart 
   expect(prepare).toHaveBeenCalledOnce()
   control()
   expect(reload).not.toHaveBeenCalled()
+})
+
+it('remembers one tap across an edit, a dialog and navigation, then reloads once', async () => {
+  const { install, installed, worker, reload, message, control } = setup({ edit: 'Owner details' })
+  const page = await screen.findByText('Dashboard')
+  install()
+  installed()
+  fireEvent.click(reloadButton())
+  fireEvent.click(reloadButton())
+  const layer = document.createElement('div')
+  layer.dataset.modalLayer = ''
+  page.after(layer)
+  fireEvent(window, new Event('finish-edit'))
+  await act(async () => { location.hash = '#/clients' })
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  layer.remove()
+  await waitFor(() => expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'FITFINITY_UPDATE_PROBE' }))
+  message('FITFINITY_UPDATE_READY')
+  control()
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  expect(location.hash).toBe('#/clients')
+  history.replaceState(null, '', '/')
+})
+
+it('waits for the last request and a visible online app without requiring another tap', async () => {
+  const { installed, install, worker } = setup()
+  await screen.findByText('Dashboard')
+  install()
+  installed()
+  const releases = []
+  const api = createApiClient({ origin: 'https://example.test', fetchImpl: () => new Promise(resolve => releases.push(resolve)) })
+  const posts = [api.post('/api/first', {}), api.post('/api/second', {})]
+  fireEvent.click(reloadButton())
+  releases[0](Response.json({}))
+  await act(async () => posts[0])
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  releases[1](Response.json({}))
+  await act(async () => posts[1])
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  hidden.mockReturnValue(false)
+  resume()
+  await waitFor(() => expect(worker.postMessage).toHaveBeenCalledOnce())
+})
+
+it('does not transfer a queued update to a different account or a replacement worker', async () => {
+  const { installed, install, worker, reg } = setup()
+  const page = await screen.findByText('Dashboard')
+  install()
+  installed()
+  const shell = page.closest('.portal-shell')
+  shell.setAttribute('aria-busy', 'true')
+  fireEvent.click(reloadButton())
+  shell.dataset.userId = 'other'
+  shell.setAttribute('aria-busy', 'false')
+  await act(async () => { resume(); await new Promise(resolve => requestAnimationFrame(resolve)) })
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  shell.setAttribute('aria-busy', 'true')
+  fireEvent.click(reloadButton())
+  const replacement = { postMessage: vi.fn() }
+  reg.waiting = replacement
+  shell.setAttribute('aria-busy', 'false')
+  await act(async () => { resume(); await new Promise(resolve => requestAnimationFrame(resolve)) })
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  expect(replacement.postMessage).not.toHaveBeenCalled()
+})
+
+it('retains the receipt key after interrupted saves even when the editor closes during a queued update', async () => {
+  const fetchImpl = vi.fn().mockRejectedValueOnce(new Error('interrupted')).mockResolvedValueOnce(Response.json({ saved: true }))
+  const api = createApiClient({ origin: 'https://example.test', fetchImpl })
+  api.remember({ csrfToken: 'a'.repeat(64) })
+  const save = reconciledCommand(api, async () => ({ user: { role: 'owner' }, sessionGeneration: api.generation() }), {
+    path: () => '/api/notes', keyFor: () => 'original', receiptPath: '/api/receipts', validate: value => value, label: 'Notes',
+  })
+  const { installed, install, worker, message, control, reload } = setup({ edit: 'Notes',
+    services: { peekRecovery: ({ resource }) => resource === 'update' && api.hasUnconfirmedSave() } })
+  await screen.findByText('Dashboard')
+  install()
+  installed()
+  fireEvent.click(reloadButton())
+  await expect(save({ note: 'draft' })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  fireEvent(window, new Event('finish-edit'))
+  await screen.findByText('OneFitfinity will update once your save is confirmed.')
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  await act(async () => { await save.reconcile() })
+  expect(fetchImpl).toHaveBeenCalledTimes(2)
+  expect(fetchImpl.mock.calls[1][0]).toMatch(/receipts\/original$/)
+  expect(fetchImpl.mock.calls[1][1].method).toBe('GET')
+  await waitFor(() => expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'FITFINITY_UPDATE_PROBE' }))
+  message('FITFINITY_UPDATE_READY')
+  control()
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
 })

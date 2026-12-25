@@ -48,7 +48,9 @@ it('retains original dates and key across a missing receipt and refuses replacem
   expect(await services.previewClientReactivation({ id: input.id, expectedVersion: 99 })).toEqual({ reviewed, dates: {}, uncertain: true })
   await expect(services.previewClientReactivationDates(input)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   await expect(services.previewClientReactivation({ id: directoryId(99), expectedVersion: 1 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect(await services.clientService.reactivate(input)).toEqual(result)
+  const retry = { ...input, retryOnly: true }
+  expect(await services.clientService.reactivate(retry)).toEqual(result)
+  await expect(services.clientService.reactivate(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   const attempts = fetch.mock.calls.filter(([, o]) => o.method === 'POST').map(([, o]) => o)
   expect(attempts[0].body).toBe(attempts[1].body)
   expect(attempts[0].headers['Idempotency-Key']).toBe(attempts[1].headers['Idempotency-Key'])

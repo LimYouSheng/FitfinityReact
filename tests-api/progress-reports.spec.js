@@ -25,7 +25,7 @@ async function share(page) {
   const button = page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })
   await expect(page.getByRole('button', { name: /Download Progress|Email Report/ })).toHaveCount(0)
   await button.click()
-  await expect(page.getByRole('status').filter({ hasText: 'Report ready.' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Tap Share again to send or save your PDF.' })).toBeVisible()
   expect(await page.evaluate(() => window.reportFiles)).toEqual([])
   await button.click()
   await expect.poll(() => page.evaluate(() => window.reportFiles.length)).toBe(1)
@@ -80,29 +80,38 @@ test('report actions reject foreign clients, forged actors, mismatched packages 
 })
 
 for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${recovery} recovery without a second PDF share or audit write`, async ({ page, browser }, info) => {
-  await page.addInitScript(() => {
+  await page.addInitScript(recovery => {
     const fetch = window.fetch.bind(window)
     window.reportWrites = 0
+    window.receiptChecks = 0
     window.fetch = async (url, options) => {
       const response = await fetch(url, options)
       if (options?.method === 'POST' && /\/api\/clients\/[^/]+\/report-actions$/.test(String(url))) {
         window.reportWrites++
         if (window.reportWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed report audit') }
       }
+      if (/\/api\/report-actions\/[^/]+$/.test(String(url))) {
+        window.receiptChecks++
+        if (recovery === 'refresh' && window.receiptChecks <= 3) throw new TypeError('Receipt unavailable')
+      }
       return response
     }
-  })
+  }, recovery)
   let downloads = 0
   page.on('download', () => { downloads++ })
   const { client } = await open(page, info, recovery === 'refresh' ? 'reportrefresh' : 'reportloss')
   await share(page)
-  await expect(page.getByRole('alert')).toContainText('history could not be saved')
-  await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
+  const action = page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })
   if (recovery === 'refresh') {
+    await expect(page.getByRole('alert')).toContainText('history could not be saved')
+    expect(await page.evaluate(() => window.receiptChecks)).toBe(3)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-    await expect(page.getByText('Original report history confirmed.', { exact: true })).toBeVisible()
-  } else await page.getByRole('button', { name: 'Share Progress Report PDF', exact: true }).click()
+    await expect(page.locator('.recovery-panel')).toHaveCount(0)
+    await action.click()
+  }
+  await expect.poll(() => page.evaluate(() => window.receiptChecks)).toBe(recovery === 'refresh' ? 4 : 1)
+  await expect(action).toBeEnabled()
+  await expect(page.getByRole('alert').filter({ hasText: 'history could not be saved' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Retry History Save', exact: true })).toHaveCount(0)
   expect(downloads).toBe(0)
   expect(await page.evaluate(() => window.reportFiles)).toHaveLength(1)

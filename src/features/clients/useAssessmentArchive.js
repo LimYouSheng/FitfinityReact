@@ -6,14 +6,20 @@ export default function useAssessmentArchive({ person, services, enabled, idle }
   const toolbar = useRef(null)
   const pending = useRef(null)
   const attempted = useRef(false)
+  // A response can be lost after the manifest commits. Retry only that exact
+  // person and revision, within the same mounted exchange and login.
+  const exportAttempt = useRef(null)
   const discard = useCallback(() => {
     attempted.current = true
     pending.current = null
+    exportAttempt.current = null
   }, [])
   const prepare = useCallback(() => {
     if (pending.current) return pending.current
     attempted.current = true
-    const task = services.exportAssessmentPdfs({ personId: person.id, version: person.version })
+    const scope = JSON.stringify([person.id, person.version])
+    if (exportAttempt.current?.scope !== scope) exportAttempt.current = { scope, key: crypto.randomUUID() }
+    const task = services.exportAssessmentPdfs({ personId: person.id, version: person.version, requestId: exportAttempt.current.key })
       .then(async encoded => {
         if (pending.current !== task) return null
         const files = formFiles(encoded)
@@ -27,8 +33,8 @@ export default function useAssessmentArchive({ person, services, enabled, idle }
 
   useEffect(() => {
     if (!enabled) pending.current = null
-    return () => { pending.current = null }
-  }, [enabled])
+    return () => { pending.current = null; exportAttempt.current = null }
+  }, [enabled, person.id, person.version])
   useEffect(() => {
     if (!enabled || !idle || attempted.current || !globalThis.IntersectionObserver) return
     let visible = false

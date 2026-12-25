@@ -6,7 +6,7 @@ import { sessionTimeChangeError } from '../../app/scheduleChanges.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { createUuid } from '../../utils/uuid.js'
 
-export default function useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onLoadTrainers, bookingRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
+export default function useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onLoadTrainers, bookingRecovery, requestRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
   const confirmAction = useActionConfirmation()
   const [detailsDraft, setDetailsDraft] = useState({
     date: session.date ?? '',
@@ -123,9 +123,22 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
   }
 
   const beginRequest = () => {
-    if (requestLock.current || uncertainRequest.current) return
-    openEditor()
+    if (requestLock.current) return
+    if (uncertainRequest.current) {
+      setDetailsError('')
+      setActiveEditor('details')
+      return
+    }
+    const initial = openEditor()
     review.current = null
+    if (requestRecovery) {
+      const { kind, reviewed, patch } = requestRecovery
+      setDetailsDraft({ ...initial, ...(kind === 'time' ? patch : { trainerId: patch.replacementTrainerId }) })
+      setTrainerReview({ reviewed })
+      review.current = { kind, viewed: { reviewed } }
+      uncertainRequest.current = true
+      setRequestUncertain(true)
+    }
   }
 
   // The service issues distinct, version-bound reviews for time and trainer.
@@ -141,7 +154,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
         setSaving(true)
         const viewed = kind === 'trainer' && trainerReview ? trainerReview : await onBeginRequest(kind)
         if (!mounted.current) return
-        if (viewed.uncertain) throw new Error('Reopen Edit to check the original change.')
+        if (viewed.uncertain) throw new Error('Reopen this session to review your pending change.')
         if (kind === 'trainer' && !viewed.reviewed.trainers.some(item => item.id === trainerId)) throw new Error('The selected trainer is no longer available.')
         review.current = { kind, viewed }
         setSaving(false)
@@ -157,7 +170,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
           uncertainRequest.current = false
           if (mounted.current) { setRequestUncertain(false); setRequestKind(null); setActiveEditor(null) }
         } catch (failure) {
-          uncertainRequest.current = Boolean(onBeginRequest) && !(failure.status >= 400 && failure.status < 500)
+          uncertainRequest.current = Boolean(onBeginRequest) && (Boolean(failure.commandPending) || !(failure.status >= 400 && failure.status < 500))
           if (mounted.current) {
             setRequestUncertain(uncertainRequest.current)
             setDetailsError(failure.message || 'Could not complete this action. Try again.')

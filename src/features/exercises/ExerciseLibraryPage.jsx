@@ -26,20 +26,20 @@ import ExerciseLibraryMedia from './ExerciseLibraryMedia.jsx'
 const draftFor = (exercise, categories) => ({ name: exercise?.name ?? '', category: exercise?.category ?? categories[0] ?? '', description: exercise?.description ?? '', status: exercise?.status ?? 'active' })
 
 
-function ExerciseDetail({ onStale, readOnly, exercise, exercises, categories, creating, cataloguePending, onLoadMedia, onSave, onBack, apiRecovery }) {
+function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, categories, creating, cataloguePending, onLoadMedia, onSave, onBack, apiRecovery }) {
   const confirm = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
-  const [editing, setEditing] = useState(creating)
-  const [draft, setDraft] = useState(() => draftFor(exercise, categories))
-  const [file, setFile] = useState(null)
+  const [editing, setEditing] = useState(creating || Boolean(retained && retained.draft.status === exercise?.status))
+  const [draft, setDraft] = useState(() => retained?.draft ?? draftFor(exercise, categories))
+  const [file, setFile] = useState(retained?.mediaFile ?? null)
   const [mediaError, setMediaError] = useState('')
-  const [removeMedia, setRemoveMedia] = useState(false)
+  const [removeMedia, setRemoveMedia] = useState(retained?.removeMedia ?? false)
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [uncertain, setUncertain] = useState(false)
+  const [uncertain, setUncertain] = useState(Boolean(retained))
   const reviewed = useRef(exercise)
-  const original = useRef(null)
+  const original = useRef(retained ?? null)
   const [approvalSubmitted, setApprovalSubmitted] = useState(false)
   const creationReturn = useCreationReturn()
   const [created, setCreated] = useState(null)
@@ -76,7 +76,7 @@ function ExerciseDetail({ onStale, readOnly, exercise, exercises, categories, cr
         const options = uncertain ? original.current : { id: exercise?.id, expectedVersion: (statusOnly ? exercise : reviewed.current)?.version, draft: nextDraft,
           mediaFile: statusOnly ? null : file, removeMedia: statusOnly ? false : removeMedia }
         original.current = options
-        const saved = await onSave(options)
+        const saved = await onSave(uncertain ? { ...options, retryOnly: true } : options)
         setUncertain(false)
         setEditing(false); setFile(null); setMediaError(''); setRemoveMedia(false); setActiveEdit(null)
         if (creating) setCreated(saved)
@@ -89,8 +89,8 @@ function ExerciseDetail({ onStale, readOnly, exercise, exercises, categories, cr
         setApprovalSubmitted(true); setEditing(false); setUncertain(false); setFile(null); setActiveEdit(null)
         return
       }
-      setUncertain(Boolean(apiRecovery && (!failure.status || failure.status >= 500)))
-      setError(failure.message || 'Could not save the exercise. Try again.')
+      setUncertain(Boolean(apiRecovery && failure.code !== 'SAVE_SETTLED' && (failure.commandPending || !failure.status || failure.status >= 500)))
+      setError(failure.message || 'The exercise couldn’t be saved.')
     }
     finally { pending.current = false; setBusy(false) }
   }
@@ -99,16 +99,15 @@ function ExerciseDetail({ onStale, readOnly, exercise, exercises, categories, cr
   if (!editing && !creating) return <Panel>
     <div className="section-head exercise-summary-head">
       <ExerciseHeading name={exercise?.name ?? created?.name} inactive={exercise?.status === 'inactive'} />
-      {!readOnly && <button data-action-size="edit" type="button" className="text-action" aria-label="Edit Exercise" disabled={busy || uncertain} onClick={() => { reviewed.current = exercise; setEditing(true); setDraft(draftFor(exercise, categories)) }}>Edit</button>}
+      {!readOnly && <button data-action-size="edit" type="button" className="text-action" aria-label="Edit Exercise" disabled={busy || (uncertain && original.current.draft.status !== exercise?.status)} onClick={() => { reviewed.current = exercise; setEditing(true); setDraft(uncertain ? original.current.draft : draftFor(exercise, categories)) }}>Edit</button>}
     </div>
     <dl className="library-summary"><div><dt>Category</dt><dd>{exercise?.category}</dd></div><div><dt>Description</dt><dd>{exercise?.description || '—'}</dd></div><div><dt>Photo / video</dt><dd>{exercise?.media?.name || 'No attachment'}</dd></div></dl>
     <ExerciseLibraryMedia onStale={onStale} onLoad={onLoadMedia} media={exercise?.media} />
     {error && <FailureFeedback error={error} />}
-    {uncertain && <button data-action-size="creation" disabled={busy} onClick={() => persist(draft)} aria-label="Check original exercise save" className="secondary-button">Check Save</button>}
-    {!readOnly && exercise && <div className="library-lifecycle">
+    {!readOnly && exercise && (!uncertain || original.current.draft.status !== exercise.status) && <div className="library-lifecycle">
       {exercise.status === 'active'
-        ? <LifecycleAction label="Deactivate Exercise" disabled={busy || uncertain} onClick={() => persist({ ...draftFor(exercise, categories), status: 'inactive' }, true)} />
-        : <button data-action-size="creation" className="secondary-button" type="button" disabled={busy || uncertain} aria-label="Reactivate Exercise" onClick={() => persist({ ...draftFor(exercise, categories), status: 'active' }, true)}>Reactivate</button>}
+        ? <LifecycleAction label="Deactivate Exercise" busy={busy} onClick={() => persist({ ...draftFor(exercise, categories), status: 'inactive' }, true)} />
+        : <button data-action-size="creation" className="secondary-button" type="button" disabled={busy} aria-busy={busy} aria-label="Reactivate Exercise" onClick={() => persist({ ...draftFor(exercise, categories), status: 'active' }, true)}>{busy ? <SavingLabel /> : 'Reactivate'}</button>}
     </div>}
   </Panel>
 
@@ -129,18 +128,17 @@ function ExerciseDetail({ onStale, readOnly, exercise, exercises, categories, cr
           {(file || mediaError || (!removeMedia && exercise?.media)) && <div className="library-attachment"><span>{file?.name || (!removeMedia && exercise?.media?.name)}</span><button data-action-size="creation" type="button" className="secondary-button" onClick={() => { setFile(null); setMediaError(''); setRemoveMedia(Boolean(exercise?.media)); if (fileInput.current) fileInput.current.value = '' }} aria-label="Remove Attachment">Remove</button></div>}
         </div>
         <ExerciseLibraryMedia onStale={onStale} onLoad={onLoadMedia} file={file} media={removeMedia ? null : exercise?.media} />
-        <div className="library-form-actions"><button data-action-size="creation" className="secondary-button" type="button" onClick={() => {
-          if (creating) onBack()
-          else { setEditing(false); setFile(null); setMediaError(''); setRemoveMedia(false); setErrors({}); setError('') }
-        }}>Cancel</button><button data-action-size="creation" className="primary-button" type="submit" aria-label={creating ? "Create Exercise" : "Save Exercise"} aria-busy={busy} disabled={!creating && !dirty}>{creating ? <CreateLabel busy={busy} /> : busy ? <SavingLabel /> : 'Save Exercise'}</button></div>
       </fieldset>
-      {uncertain && <button data-action-size="creation" type="button" disabled={busy} onClick={() => persist(draft)} aria-label="Check original exercise save" className="secondary-button">Check Save</button>}
+      <div className="library-form-actions"><button data-action-size="creation" className="secondary-button" type="button" disabled={busy || Boolean(created)} onClick={() => {
+          if (creating) onBack()
+          else { setEditing(false); if (!uncertain) { setFile(null); setRemoveMedia(false) } setMediaError(''); setErrors({}); setError('') }
+        }}>Cancel</button><button data-action-size="creation" className="primary-button" type="submit" aria-label={creating ? "Create Exercise" : "Save Exercise"} aria-busy={busy} disabled={Boolean(created) || busy || cataloguePending || (creating ? !draft.category : !dirty && !uncertain)}>{creating ? <CreateLabel busy={busy} /> : busy ? <SavingLabel /> : 'Save Exercise'}</button></div>
       {error && <FailureFeedback error={error} />}
     </form>
   </Panel>
 }
 
-function OwnerExerciseLibrary({ readOnly, exercises, categories, detailId, readPage, revision, onNavigate, onBack, onLoadMedia, onSave, apiRecovery }) {
+function OwnerExerciseLibrary({ retained, readOnly, exercises, categories, detailId, readPage, revision, onNavigate, onBack, onLoadMedia, onSave, apiRecovery }) {
   const legacyPending = usePendingResource('library')
   const { activeEdit } = useEditGuard()
   const [query, setQuery] = usePageState('ExerciseLibraryPage.query', ''), [category, setCategory] = usePageState('ExerciseLibraryPage.category', ''), [status, setStatus] = usePageState('ExerciseLibraryPage.status', 'active')
@@ -155,10 +153,10 @@ function OwnerExerciseLibrary({ readOnly, exercises, categories, detailId, readP
   return <div className={`exercise-library-page${activeEdit === EXERCISE_EDIT_LABEL ? ' editing-section' : ''}`}>
     {detailId && <div className="page-head"><div><span className="eyebrow">Management</span><h1>{creating ? 'Add Exercise' : 'Exercise Library'}</h1></div></div>}
     {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    {detailId ? creating || selected ? <ExerciseDetail onStale={remote?.revalidateProfile} readOnly={readOnly} apiRecovery={apiRecovery} key={detailId} exercise={selected} exercises={exercises} categories={categories} creating={creating} cataloguePending={pending} onLoadMedia={onLoadMedia} onSave={onSave} onBack={onBack} /> : <Panel>{pending ? <><div className="section-head exercise-summary-head"><div className="heading-with-status"><h2><LoadingIndicator label="Loading exercise name…" /></h2><StatusBadge><LoadingIndicator label="Loading exercise status…" /></StatusBadge></div><button data-action-size="edit" className="text-action" disabled>Edit</button></div><dl className="library-summary">{['Category', 'Description', 'Photo / video'].map(label => <div key={label}><dt>{label}</dt><dd><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></dd></div>)}</dl></> : <p>Exercise not found.</p>}</Panel>
+    {detailId ? creating || selected ? <ExerciseDetail retained={readOnly ? null : retained} onStale={remote?.revalidateProfile} readOnly={readOnly} apiRecovery={apiRecovery} key={detailId} exercise={selected} exercises={exercises} categories={categories} creating={creating} cataloguePending={pending} onLoadMedia={onLoadMedia} onSave={onSave} onBack={onBack} /> : <Panel>{pending ? <><div className="section-head exercise-summary-head"><div className="heading-with-status"><h2><LoadingIndicator label="Loading exercise name…" /></h2><StatusBadge><LoadingIndicator label="Loading exercise status…" /></StatusBadge></div><button data-action-size="edit" className="text-action" disabled>Edit</button></div><dl className="library-summary">{['Category', 'Description', 'Photo / video'].map(label => <div key={label}><dt>{label}</dt><dd><LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /></dd></div>)}</dl></> : <p>Exercise not found.</p>}</Panel>
       : <RecordPanel filters={[query && 'Search', category, status !== 'active' && (status ? 'Inactive' : 'All statuses')].filter(Boolean)} icon="exercises"  title="Exercise Library" count={pagination.total} unit="exercise" pending={pending}
         action={!readOnly && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={() => onNavigate('exercises/new')} aria-label="Add Exercise"><span className="new-object">Exercise<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
-        <div className="library-filters"><input autoComplete="off" type="search" aria-label="Search exercises" placeholder="Search exercises" value={query} onChange={event => setQuery(event.target.value)} /><SelectField aria-label="Exercise category" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</SelectField><SelectField aria-label="Exercise status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All statuses</option></SelectField>
+        <div className="library-filters"><input autoComplete="off" type="search" aria-label="Search exercises" maxLength={180} placeholder="Search exercises" value={query} onChange={event => setQuery(event.target.value)} /><SelectField aria-label="Exercise category" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</SelectField><SelectField aria-label="Exercise status" value={status} onChange={event => setStatus(event.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="">All statuses</option></SelectField>
         </div>
         <ExerciseTable items={pagination.items} pending={pending} onNavigate={onNavigate} />
         {!pending && !remote?.error && !visible.length && <p className="empty">No exercises match your filters.</p>}
