@@ -46,7 +46,7 @@ def read_content(
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     locate: UUID | None = None,
     subject: UUID | None = None,
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=180)] = "",
     status: Literal["", "draft", "ready", "archived"] = "",
 ):
     if subject and (page != 1 or query or status or locate):

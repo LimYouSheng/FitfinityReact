@@ -57,7 +57,6 @@ test('API package restoration reconciles a committed interrupted response withou
   staffApi.state.packageReactivationUnknown = true
   await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
   await confirm(page)
-  await dialogFor(page).getByRole('button', { name: 'Check Reactivation', exact: true }).click()
   await restored(page)
   expect(staffApi.state.packageReactivationAttempts).toHaveLength(1)
 })
@@ -67,10 +66,12 @@ test('API package restoration retains an absent receipt through refresh for expl
   await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
   await confirm(page)
   await expect(page.getByRole('alert')).toBeVisible()
+  const receipt = page.waitForResponse(response => response.url().includes('/api/package-reactivations/'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Package Reactivation', exact: true })).toBeVisible()
-  await page.locator('.recovery-panel').getByRole('button', { name: 'Save original request', exact: true }).click()
-  await packageTab(page)
+  expect((await receipt).status()).toBe(404)
+  await expect(page.locator('.recovery-panel')).toHaveCount(0)
+  expect(staffApi.state.packageReactivationAttempts).toHaveLength(1)
+  await confirm(page)
   await restored(page)
   const attempts = staffApi.state.packageReactivationAttempts
   expect(attempts).toHaveLength(2)

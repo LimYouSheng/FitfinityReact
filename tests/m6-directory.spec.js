@@ -51,22 +51,38 @@ test('API client creation retries matching and recovers the original save throug
   staffApi.state.clientMatchFailure = true
   await beginApiClient(page, staffApi)
   await expect(page.locator('.onboarding-matching').getByText('Waiting for content…', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Matched trainer', { exact: true }).locator('option:checked')).toHaveText('Unavailable')
+  await expect(page.getByText(/No active trainer is free for every session/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Back to Client Availability', exact: true })).toBeEnabled()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
   await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(directoryId(1))
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–10:45')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   staffApi.state.clientCreateUnknown = true
+  let receiptReads = 0
+  await page.route('**/api/client-creations/*', route => {
+    receiptReads++
+    return receiptReads <= 3 ? route.abort('failed') : route.continue()
+  })
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Check Client Creation', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert').first()).toContainText('couldn’t confirm')
+  expect(receiptReads).toBe(3)
+  expect(staffApi.state.mutations.filter(m => m.path === '/api/clients')).toHaveLength(1)
+  await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Close dialog', exact: true }).focus()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeFocused()
   staffApi.state.unavailable = true
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expectBackgroundReadFailure(page)
-  await expect(page.getByRole('button', { name: 'Check Client Creation', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
-  await page.getByRole('button', { name: 'Check Client Creation', exact: true }).click()
+  await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   await page.locator('[data-created-row]').click()
+  expect(receiptReads).toBe(4)
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
   await page.reload()
@@ -99,8 +115,8 @@ test('API client onboarding keeps creation blocked when the server finds no free
   await beginApiClient(page, staffApi, { minutes: 61 })
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeDisabled()
   await expect(page.getByText(/No active trainer is free for every session/)).toBeVisible()
-  await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText('Choose a matched trainer.')
+  await expect(page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Back to Client Availability', exact: true })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toHaveCount(0)
   expect(staffApi.state.mutations.filter(m => m.path === '/api/clients')).toHaveLength(0)
 })
@@ -125,9 +141,10 @@ test('API trainer profile saves preserve verified email and cleared optional con
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.trainerDetailUnknown = true
+  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/api/trainer-detail-saves/'))
   await save()
-  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
-  await save()
+  await receipt
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Updated Trainer', exact: true })).toBeVisible()
   await expect(panel.locator('.info-row').filter({ hasText: 'Mobile Number' }).locator('strong')).toHaveText('—')
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/personal-details'))).toHaveLength(1)
@@ -200,10 +217,10 @@ test('API trainer email stays pending until account-holder verification and reco
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.emailRequestUnknown = true
+  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().endsWith(`/api/trainer-email-requests/${staffApi.state.emailRequestKey}`))
   await submit()
-  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
-  await expect(page.getByLabel('New trainer login email', { exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Check Original Request', exact: true }).click()
+  await receipt
+  await expect(page.getByRole('button', { name: 'Check Original Request', exact: true })).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(emailRow.getByText('The Trainer must verify this address in My Profile.')).toBeVisible()
   expect(staffApi.state.directory.trainers[0].email).toBe('trainer@fixture.test')
@@ -236,10 +253,13 @@ test('API trainer email stays pending until account-holder verification and reco
   await page.getByLabel('Email verification code', { exact: true }).fill('123456')
   staffApi.state.emailVerifyUnknown = true
   await page.getByRole('button', { name: 'Verify Email', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Check Result', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Verify Email', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
+  await expect(page.getByRole('button', { name: 'Check Result', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Email verification code', { exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Resend Code', exact: true })).toBeDisabled()
   expect(staffApi.state.user.email).toBe('trainer@fixture.test')
-  await page.getByRole('button', { name: 'Check Result', exact: true }).click()
+  expect(staffApi.state.mutations.filter(m => m.path.endsWith('/reconcile'))).toHaveLength(0)
+  await page.getByRole('button', { name: 'Verify Email', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   expect(staffApi.state.user.email).toBe('new@fixture.test')
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/verify'))).toHaveLength(1)
@@ -333,9 +353,10 @@ test('API package setup reconciles interruption and retains a committed save thr
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.packageUnknown = true
+  const receipt = page.waitForResponse(response => response.url().includes('/api/packages/saves/'))
   await confirm('Create Package')
-  await expect(page.getByRole('alert')).toBeVisible()
-  await confirm('Create Package')
+  expect((await receipt).status()).toBe(200)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'API Eighteen', exact: true })).toBeVisible()
   await expect(page.getByText('135 days', { exact: true })).toBeVisible()
@@ -378,9 +399,10 @@ test('API approval settings reconcile interrupted saves and survive refresh fail
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.approvalUnknown = true
+  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/api/trainer-approval-saves/'))
   await save()
-  await expect(page.getByText('Staff service unavailable. Please retry.', { exact: true })).toBeVisible()
-  await save()
+  await receipt
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await expect(panel.getByRole('checkbox', { name: 'Manage Schedules' })).toBeChecked()
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/approvals'))).toHaveLength(1)
@@ -422,7 +444,7 @@ test('API client optional contacts stay cleared after saving and reloading', asy
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/personal-details'))).toHaveLength(1)
 })
 
-test('API client contact edits preserve purchases and reconcile before retrying an interrupted save', async ({ page, staffApi }) => {
+test('API client contact edits preserve purchases and automatically reconcile an interrupted save', async ({ page, staffApi }) => {
   await openDirectory(page, staffApi)
   staffApi.state.directory.clientPersonalWrites = true
   const purchases = structuredClone(staffApi.state.directory.clients[0].purchases)
@@ -439,9 +461,10 @@ test('API client contact edits preserve purchases and reconcile before retrying 
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.clientDetailUnknown = true
+  const receipt = page.waitForResponse(response => response.url().includes('/api/client-detail-saves/'))
   await save()
-  await expect(page.getByRole('alert')).toHaveText('Staff service unavailable. Please retry.')
-  await save()
+  expect((await receipt).status()).toBe(200)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Updated API Client', exact: true })).toBeVisible()
   expect(staffApi.state.mutations.filter(m => m.path.endsWith('/personal-details'))).toHaveLength(1)
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -476,9 +499,10 @@ test('API general notes reconcile saves and survive reload without enabling asse
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.clientNoteUnknown = true
+  const receipt = page.waitForResponse(response => response.url().includes('/api/client-note-saves/'))
   await save()
-  await expect(page.getByText('Staff service unavailable. Please retry.', { exact: true })).toBeVisible()
-  await save()
+  expect((await receipt).status()).toBe(200)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await expect(panel.getByText('General knee guidance', { exact: true })).toBeVisible()
@@ -511,9 +535,10 @@ test('API Owner rates reconcile uncertain saves and persist exact cents after re
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   staffApi.state.rateUnknown = true
+  const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/api/trainer-rate-saves/'))
   await save()
-  await expect(page.getByText('Staff service unavailable. Please retry.', { exact: true })).toBeVisible()
-  await save()
+  await receipt
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -546,7 +571,8 @@ test('API trainer reactivation reconciles an interrupted response and persists a
   const dialog = page.getByRole('dialog', { name: 'Reactivate API Trainer?', exact: true })
   await expect(dialog).toContainText('A fresh sign-in is required')
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
-  await profileTab(page, 'Check Reactivation')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Check Reactivation' })).toHaveCount(0)
   await expect(page.getByLabel('Trainer status', { exact: true })).toContainText('Active')
   await page.reload()
   await expect(page.getByLabel('Trainer status', { exact: true })).toContainText('Active')

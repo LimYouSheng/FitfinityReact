@@ -9,7 +9,7 @@ const workflows = [
   { kind: 'package', label: 'Package Setup', heading: null, confirm: 'Save Package' },
 ]
 
-for (const workflow of workflows) for (const committed of [true, false]) test(`${workflow.kind} Cancel recovers a ${committed ? 'committed' : 'uncommitted'} original save across navigation`, async ({ page, browser }, info) => {
+for (const workflow of workflows) for (const committed of [true, false]) test(`${workflow.kind} ordinary Save recovers a ${committed ? 'committed' : 'uncommitted'} original save without a second action`, async ({ page, browser }, info) => {
   const { kind, label, heading } = workflow, scope = `recover-${kind}`
   await signIn(page, 'owner', account(scope))
   const directory = await read(page, '/api/directory')
@@ -72,15 +72,37 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
   }
   await panel.getByRole('button', { name: kind === 'package' ? 'Save Package' : 'Save', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
-  await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
-  expect(writes).toHaveLength(1)
-  if (kind === 'client') expect(JSON.parse(writes[0].body).people[0].email, 'The original command must contain the edited email').toBe(`recovered-${committed}@example.test`)
-  await page.getByRole('button', { name: `Save ${label}`, exact: true }).click()
-  await page.getByRole('dialog', { name: `Save ${label.toLowerCase()}?` }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('button', { name: `Save ${label}`, exact: true })).toHaveCount(0)
+  if (!committed) {
+    await expect(page.getByRole('alert').filter({ hasText: /couldn’t confirm/ })).toBeVisible()
+    expect(writes).toHaveLength(1)
+    if (kind === 'client' || kind === 'package') {
+      await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(page.getByRole('button', { name: `Save ${label}`, exact: true })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Home', exact: true }).click()
+      await page.goto(`/#/${kind === 'client' ? 'clients' : 'packages'}/${record.id}`)
+      const editor = kind === 'client' ? panel : page
+      await editor.getByRole('button', { name: kind === 'client' ? 'Edit' : 'Edit Package', exact: true }).click()
+      await expect(page.getByLabel(kind === 'client' ? 'Client email' : 'Package session count', { exact: true })).toHaveValue(kind === 'client' ? 'recovered-false@example.test' : '18')
+    } else {
+      await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await page.getByRole('button', { name: 'Home', exact: true }).click()
+      await page.goto(`/#/trainers/${record.id}`)
+      if (kind === 'approvals') await profileAction(page, 'Permissions')
+      else await expect(page.getByRole('button', { name: 'Change Login Email', exact: true })).toBeVisible()
+      await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+      const field = kind === 'approvals' ? panel.getByRole('checkbox', { name: 'Manage Schedules' })
+        : page.getByLabel(kind === 'trainer' ? 'Qualification 1' : 'Peak rate', { exact: true })
+      await expect(field).toBeDisabled()
+      if (kind === 'approvals') await expect(field).toBeChecked({ checked: record.approve_availability })
+      else await expect(field).toHaveValue(kind === 'trainer' ? 'Recovered qualification false' : '66.54')
+      expect(writes).toHaveLength(1)
+    }
+    await panel.getByRole('button', { name: kind === 'package' ? 'Save Package' : 'Save', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+  }
+  await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Check Original|Retry Original/ })).toHaveCount(0)
+  if (kind === 'client') expect(JSON.parse(writes[0].body).people[0].email).toBe(`recovered-${committed}@example.test`)
   await expect.poll(() => writes.length).toBe(committed ? 1 : 2)
   if (!committed) expect(writes[1]).toEqual(writes[0])
   const fresh = await freshContext(browser, page)
@@ -99,7 +121,7 @@ for (const workflow of workflows) for (const committed of [true, false]) test(`$
   } finally { await fresh.close() }
 })
 
-test('an active package creation editor retains its original receipt for Save again', async ({ page }, info) => {
+test('an active package creation editor verifies its own receipt without a second Save', async ({ page }, info) => {
   await signIn(page, 'owner', account('recover-package'))
   const name = `One original creation ${info.project.name} ${randomUUID()}`
   await page.goto('/#/packages/new')
@@ -116,10 +138,7 @@ test('an active package creation editor retains its original receipt for Save ag
   })
   await page.getByRole('button', { name: 'Create Package', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText("Connection interrupted. We couldn't confirm the package setup save. Check the original request before trying again.")
-  await expect(page.getByRole('button', { name: 'Create Package', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: 'Create Package', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Check Original|Retry Original/ })).toHaveCount(0)
   const saved = page.locator('[data-created-row]')
   await expect(saved).toContainText(name)
   await saved.click()

@@ -180,7 +180,12 @@ def test_completion_ends_temporary_client_access_but_keeps_both_trainers_history
 def test_original_trainer_can_read_cover_but_not_mutate_it_and_guessed_ids_are_hidden(
     api, domain_db, graph
 ):
-    _, session_id, original_id = covered_session(domain_db, graph)
+    covered_id, session_id, original_id = covered_session(domain_db, graph)
+    projected = api.get(
+        "/api/portal/directory", params={"resource": "clients", "subject": str(covered_id)}
+    )
+    assert projected.status_code == 200, projected.text
+    assert projected.json()["value"]["clients"][0]["purchases"][0]["has_unfinished_cover"]
     principal = Principal(graph["user_id"], "Original", "trainer", original_id)
     with domain_db.transaction() as session:
         assert session_record(session, principal, session_id)
@@ -339,6 +344,11 @@ def test_directory_pages_are_bounded_and_detail_does_not_depend_on_page_membersh
             )
             for index in range(11)
         }
+    for size, expected_status in ((400, 200), (401, 422)):
+        response = api.get(
+            "/api/portal/directory", params={"resource": "clients", "query": "A" * size}
+        )
+        assert response.status_code == expected_status
     params = {"resource": "clients", "query": "Paged Client"}
     first = api.get("/api/portal/directory", params=params)
     assert first.status_code == 200, first.text
@@ -361,6 +371,37 @@ def test_directory_pages_are_bounded_and_detail_does_not_depend_on_page_membersh
         ).status_code
         == 404
     )
+
+
+def test_prepared_and_direct_profiles_agree_during_cover_before_own_package_begins(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    client_id, _, _ = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_add_client = True
+        client = session.get(Client, client_id)
+        purchase, slots, preferences, bookings = purchase_parts(graph, client_id=client_id)
+        add_purchase(
+            session, purchase, slots, preferences, bookings, expected_client_version=client.version
+        )
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    route = "/api/portal/directory"
+    direct = api.get(route, params={"resource": "clients", "subject": str(client_id)})
+    assert direct.status_code == 200, direct.text
+    scope = direct.json()["scope"]
+    assert scope["temporaryCover"] and scope["coachingNotes"] and scope["personalWrite"]
+    for response in (
+        api.get(route, params={"resource": "clients", "prepare": True}),
+        api.get("/api/portal/initial"),
+    ):
+        assert response.status_code == 200, response.text
+        page = response.json().get("clients", response.json())
+        matched = [row for row in page["prepared"] if row["profile"]["subject"] == str(client_id)]
+        assert len(matched) == 1
+        assert matched[0]["profile"]["scope"] == scope
+        assert matched[0]["progress"] is not None
+        assert matched[0]["notes"] is not None
 
 
 def test_temporary_cover_has_read_only_profile_until_onward_transfer(

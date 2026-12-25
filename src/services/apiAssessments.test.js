@@ -55,7 +55,7 @@ it('missing receipt retains the original pending form without automatically resu
   const { pending } = await services.readClientAssessments(client)
   expect(pending.assessment.record.answers).toEqual({ eyes_open_1: 0 })
   expect(writes).toBe(1)
-  await services.clientService.saveAssessment(pending)
+  await services.clientService.saveAssessment({ ...pending, retryOnly: true })
   const requests = fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([, options]) => options)
   expect(requests[1].headers['Idempotency-Key']).toBe(requests[0].headers['Idempotency-Key'])
   expect(requests[1].body).toBe(requests[0].body)

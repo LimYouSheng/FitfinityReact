@@ -9,7 +9,7 @@ export function profileRecoveryCommands(entries) {
       let recovered = false
       for (const [kind, { label, command }] of Object.entries(entries)) {
         if (!command.pendingInput(generation)) continue
-        if (selectedKind !== kind) { pending.push({ kind, label }); continue }
+        if (selectedKind !== undefined && selectedKind !== kind) { pending.push({ kind, label }); continue }
         try {
           if (await command.reconcile(generation)) recovered = true
           if (command.pendingInput(generation)) pending.push({ kind, label })
@@ -19,12 +19,6 @@ export function profileRecoveryCommands(entries) {
         }
       }
       return { pending, recovered }
-    },
-    async resume(kind, generation) {
-      if (!Object.hasOwn(entries, kind)) throw new ApiError('INVALID_REQUEST', 'Choose an existing save to recover.')
-      const command = entries[kind].command
-      const original = command.pendingInput(generation)
-      return original ? command(original, generation) : null
     },
   }
 }

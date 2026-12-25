@@ -149,6 +149,15 @@ describe('progress report export', () => {
     expect(progressChange(-5)).toBe('-5')
   })
 
+  it.each([[12.4, 12.6, '+0.2'], [1.0001, 1, '-0.0001']])('prints exact load changes from %s to %s kg', (first, latest, change) => {
+    const source = client.strengthProgress[0]
+    const points = source.points.map((point, index) => ({ ...point, load: index ? latest : first }))
+    const [page] = progressReportPages({ ...client, strengthProgress: [{ ...source, points }] }, options)
+    const labels = [...parse(page.svg).querySelectorAll('text')].map(node => node.textContent)
+    expect(labels).toContain(change + ' kg')
+    expect(labels).toContain(latest + ' kg')
+  })
+
   it('paginates all records and safely renders long unicode names and text without truncating records', () => {
     const exercise = { ...client.strengthProgress[0], name: '练习 <script>alert(1)</script> '.repeat(4), points: Array.from({ length: 80 }, (_, index) => ({
       id: `p${index}`, date: '2026-07-10', load: index, reps: index + 1, sets: 3,

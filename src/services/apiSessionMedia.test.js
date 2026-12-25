@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto'
 import { Blob, File, Buffer } from 'node:buffer'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError, createApiClient } from './apiClient.js'
+import { confirmReceipt } from './confirmReceipt.js'
 import { sessionMediaCommands } from './apiSessionMedia.js'
 import { fileDigest, getLibraryMedia } from './apiLibraryMedia.js'
 import { directoryId as id } from '../test/directory.js'
@@ -38,9 +39,13 @@ it('recovers a lost recording commit without repeating the upload or write', asy
   await expect(service.save({ ...request, file: new File(['different'], 'changed.webm', { type: 'video/webm' }) }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(http.hasUnconfirmedSave()).toBe(true)
   expect(http.reconcileMutation).not.toHaveBeenCalled()
+  const pending = await service.review({ ...target(), expectedVersion: 3 }, 0)
+  expect(pending.uncertain).toBe(true)
+  expect(await pending.candidate.blob.text()).toBe('recording')
   const originalResult = result
   result = { ...result, exerciseId: id(99) }
   await expect(service.recover(target(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  expect(http.hasUnconfirmedSave()).toBe(true)
   expect(http.reconcileMutation).not.toHaveBeenCalled()
   result = originalResult
   expect(await service.recover(target(), 0)).toEqual(saved())
@@ -53,14 +58,47 @@ it('recovers a lost recording commit without repeating the upload or write', asy
 
 it('keeps an uncertain removal tied to its original recording and never uploads bytes', async () => {
   let key
-  const http = { generation: () => 0,
+  const http = { ...createApiClient({ origin: 'https://example.test' }),
     get: vi.fn(async () => ({ key, state: 'pending', result: null, uploadUntil: '2026-10-24T10:05:00Z' })),
     post: vi.fn(async (_path, _body, options) => { key = options.idempotencyKey; throw new ApiError('NETWORK_ERROR', 'Lost request') }) }
   const fetch = vi.fn(), service = sessionMediaCommands(http, actor, fetch)
   await expect(service.save({ ...target(), reviewed: reviewed() }, 0, true)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.review({ ...target(), exerciseId: id(9), expectedVersion: 3 }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await service.recover(target(), 0)).toBeNull()
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  http.get.mockResolvedValueOnce({ key, state: 'expired', result: null, uploadUntil: '2026-10-24T10:05:00Z' })
+  await expect(service.recover(target(), 0)).rejects.toMatchObject({ code: 'SAVE_EXPIRED' })
+  expect(http.hasUnconfirmedSave()).toBe(false)
+  expect(await service.recover(target(), 0)).toBeNull()
+  expect(http.get).toHaveBeenCalledTimes(2)
   expect(http.post).toHaveBeenCalledTimes(1); expect(fetch).not.toHaveBeenCalled()
+})
+
+it('clears the recording hold on sign-out and ignores a late storage acknowledgement', async () => {
+  const request = input()
+  const checksum = Buffer.from(await fileDigest(request.file), 'hex').toString('base64')
+  const response = Promise.withResolvers()
+  let tracker
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }),
+    trackSessionIntent: intent => { tracker = intent },
+    post: vi.fn().mockResolvedValueOnce({}).mockResolvedValueOnce({
+      url: signed, headers: { 'Content-Type': 'video/webm', 'If-None-Match': '*', 'x-amz-checksum-sha256': checksum },
+    }),
+  }
+  const upload = vi.fn().mockReturnValueOnce(response.promise)
+  const media = sessionMediaCommands(http, actor, upload)
+  const save = media.save(request, 0)
+  await vi.waitFor(() => expect(upload).toHaveBeenCalledOnce())
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  http.clear()
+  expect(http.generation()).toBe(1)
+  expect(http.hasUnconfirmedSave()).toBe(false)
+  response.resolve(new Response('', { status: 200 }))
+  await expect(save).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
+  expect(tracker.subject(0)).toBeNull()
+  expect(http.post).toHaveBeenCalledTimes(2)
+  expect(upload).toHaveBeenCalledOnce()
 })
 
 it('refuses oversized files before issuing an intent or uploading bytes', async () => {
@@ -140,7 +178,7 @@ it('stops a pending recording recovery before upload or commit if this same cove
   const receipt = Promise.withResolvers()
   let tracker
   const http = {
-    generation: () => 0,
+    ...createApiClient({ origin: 'https://example.test' }),
     trackSessionIntent: intent => { tracker = intent },
     post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost response')),
     get: vi.fn().mockReturnValueOnce(receipt.promise),
@@ -151,12 +189,50 @@ it('stops a pending recording recovery before upload or commit if this same cove
   tracker.retire(id(9), 0)
   tracker.retire(id(1), 1)
   expect(tracker.subject(0)).toBe(id(1))
+  expect(http.hasUnconfirmedSave()).toBe(true)
   const resume = media.resume(target(), 0)
   await vi.waitFor(() => expect(http.get).toHaveBeenCalledOnce())
   tracker.retire(id(1), 0)
+  expect(http.hasUnconfirmedSave()).toBe(false)
   receipt.reject(new ApiError('not_found', 'Unavailable', 404))
   await expect(resume).rejects.toMatchObject({ status: 404 })
   expect(upload).not.toHaveBeenCalled()
   expect(http.post).toHaveBeenCalledOnce()
   expect(await media.recover(target(), 0)).toBeNull()
+})
+
+it.each(['completed', 'pending'])('checks an interrupted recording removal automatically when the receipt is %s', async state => {
+  const removed = { ...saved(), media: null }
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }), confirmReceipt,
+    get: vi.fn(async path => ({ key: path.split('/').at(-1), state, result: state === 'completed' ? removed : null, uploadUntil: '2026-10-24T10:05:00Z' })),
+    post: vi.fn(async path => {
+      if (path.endsWith('/commit')) throw Object.assign(new ApiError('NETWORK_ERROR', 'Lost response'), { requestMethod: 'POST' })
+      return {}
+    }),
+  }
+  const upload = vi.fn(), media = sessionMediaCommands(http, actor, upload)
+  vi.useFakeTimers()
+  try {
+    const saving = media.save({ ...target(), reviewed: { ...reviewed(), media: saved().media } }, 0, true)
+    if (state === 'completed') await expect(saving).resolves.toEqual(removed)
+    else {
+      const timeout = expect(saving).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: true })
+      await vi.advanceTimersByTimeAsync(10000)
+      await timeout
+    }
+    const key = http.post.mock.calls[0][2].idempotencyKey
+    expect(http.get).toHaveBeenCalledTimes(state === 'completed' ? 1 : 3)
+    for (const [path] of http.get.mock.calls) expect(path).toBe('/api/session-media/intents/' + key)
+    expect(http.post.mock.calls.map(([path]) => path)).toEqual(['/api/session-media/intents', '/api/session-media/intents/' + key + '/commit'])
+    expect(upload).not.toHaveBeenCalled()
+    expect(http.hasUnconfirmedSave()).toBe(state === 'pending')
+    if (state === 'pending') {
+      http.get.mockResolvedValueOnce({ key, state: 'completed', result: removed, uploadUntil: '2026-10-24T10:05:00Z' })
+      await expect(media.resume(target(), 0)).resolves.toEqual(removed)
+      expect(http.hasUnconfirmedSave()).toBe(false)
+      expect(http.post).toHaveBeenCalledTimes(2)
+      expect(upload).not.toHaveBeenCalled()
+    }
+  } finally { vi.useRealTimers() }
 })

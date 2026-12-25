@@ -9,6 +9,7 @@ import useResourcePage from '../../hooks/useResourcePage.js'
 import { inboxQuery, inboxPageKey } from '../../services/apiPortalInbox.js'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import { PortalData } from '../../hooks/usePortalData.js'
+import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { messageVisibleTo } from '../../app/messageInbox.js'
@@ -146,16 +147,22 @@ export function MessageInbox({
   const filterSummary = filters.length > 1 ? filters.length + ' filters' : filters[0]
   const direct = useResourcePage({ subject: selectedId }, `message/${selectedId ?? ''}`, selectedId ? readPage : undefined, revision, inboxQuery, inboxPageKey)
   const [readTab, showRead] = usePageState('messages.readTab', null)
+  const maximumPins = 110 // 110 UUIDs and separators fit the 4,096-character inbox query limit.
   const pinKey = 'fitfinity.messageFlags.' + user.id
   const [flags, setFlags] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(pinKey))
-      if (Array.isArray(saved) && saved.every(id => typeof id === 'string')) return { pinKey, ids: saved }
+      if (Array.isArray(saved) && saved.every(id => typeof id === 'string')) return { pinKey, ids: [...new Set(saved)].slice(0, maximumPins) }
     } catch { /* Private browsing can disable storage. */ }
     return { pinKey, ids: [] }
   })
   const pins = flags.pinKey === pinKey ? flags.ids : []
   const togglePin = id => {
+    if (!pins.includes(id) && pins.length >= maximumPins) {
+      setMessageError('Unpin a message before pinning another. You can pin up to 110 messages.')
+      return
+    }
+    setMessageError('')
     const ids = pins.includes(id) ? pins.filter(value => value !== id) : [id, ...pins]
     setFlags({ pinKey, ids })
     try { localStorage.setItem(pinKey, JSON.stringify(ids)) }
@@ -173,8 +180,8 @@ export function MessageInbox({
     [messages, user, renewalStates],
   )
   const visible = useMemo(
-    () => filterMessages(userMessages, { query, from: fromDate, to: toDate, category, timeZone }),
-    [category, fromDate, query, toDate, userMessages, timeZone],
+    () => filterMessages(userMessages, { query, from: fromDate, to: toDate, category, timeZone, user }),
+    [category, fromDate, query, toDate, userMessages, timeZone, user],
   )
 
   const selectedDetail = useMemo(() => direct ? { value: direct.items[0], error: direct.error } : null, [direct])
@@ -318,11 +325,12 @@ export function MessageInbox({
   const selectedCopy = selected && !selected.loading ? messageCopy(selected, user) : null
   const reviewing = selected && requestTypes.includes(selected.request?.type) &&
     (managesOperations(user) || selected.request.trainerId === user.trainerId)
+  const readLabel = selected?.read ? 'Mark as Unread' : 'Mark as Read'
   const readAction = selected && (
     <button data-action-size="message" type="button" className="secondary-button"
       disabled={unreadBusy || reading.includes(selected.id) || selected.loading || selected.unavailable}
       onClick={selected.read ? markSelectedUnread : closeMessage}>
-      {selected.read ? 'Mark as Unread' : 'Mark as Read'}
+      {unreadBusy || reading.includes(selected.id) ? <BusyLabel>{readLabel}</BusyLabel> : readLabel}
     </button>
   )
 
@@ -344,7 +352,7 @@ export function MessageInbox({
           <label>
             <span className="filter-label">Search</span>
             <input autoComplete="off"
-              aria-label="Search messages"
+              aria-label="Search messages" maxLength={100}
               value={query}
               onChange={event => setQuery(event.target.value)}
               placeholder="Search messages"
@@ -382,6 +390,7 @@ export function MessageInbox({
             <article
               key={message.id}
               className={`message-title-row message-title-grid ${embedded ? 'message-title-preview ' : ''}${message.read ? 'read' : 'unread'}`}
+              aria-description={message.read ? 'Read' : 'Unread'}
               onClick={() => openMessage(message)}
             >
               {!embedded && <button type="button" className="flag-action" aria-pressed={pins.includes(message.id)} title={pins.includes(message.id)?'Unpin message':'Pin message'} aria-label={(pins.includes(message.id)?'Unpin ':'Pin ')+message.title} onClick={event=>{event.stopPropagation();togglePin(message.id)}}><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" fill={pins.includes(message.id)?'currentColor':'none'}><path d="M5 21V4m0 0c5-4 9 4 15 0v10c-6 4-10-4-15 0z"/></svg></button>}
@@ -428,6 +437,13 @@ export function MessageInbox({
               onClick={event => event.stopPropagation()}
               aria-modal="true"
               aria-label={selected.loading ? 'Message' : selected.title}
+              onKeyDown={event => {
+                if (event.key !== 'Escape' || event.defaultPrevented || reviewing || markingUnread.current ||
+                  event.target.closest('[role="dialog"]') !== event.currentTarget) return
+                event.preventDefault()
+                event.stopPropagation()
+                closeMessage()
+              }}
             >
               <div className="modal-head">
                 <h2>{selected.loading ? <LoadingIndicator label="Loading message title…" /> : selectedCopy.heading}</h2>

@@ -8,7 +8,7 @@ import ClientAssessments, { AssessmentDialog } from './ClientAssessments.jsx'
 import { businessClock } from '../../app/clock.js'
 import { saveAssessment } from '../../app/assessmentForms.js'
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks() })
 function Harness({ readOnly = false, initial }) {
   const [people, setPeople] = useState(initial ?? [
     { name: 'Alpha', birthday: '1990-01-02', assessments: {} }, { name: 'Beta', birthday: '1992-03-04', assessments: {} },
@@ -78,15 +78,38 @@ it('blocks completion on a missing paper page and retains the answer through ret
   fill()
   const complete = actions().getByRole('button', { name: 'Complete', exact: true })
   const page = document.querySelector('.assessment-paper-art')
+  vi.useFakeTimers()
   fireEvent.error(page)
   expect(complete).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  act(() => vi.advanceTimersByTime(0))
   const retry = document.querySelector('.assessment-paper-art')
   expect(retry.src).toBe(page.src + '?retry=1')
   expect(complete).toBeDisabled()
   fireEvent.load(retry)
   expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveValue(0)
   expect(complete).toBeEnabled()
+})
+
+it('bounds automatic page checks and reports a stalled page once without losing answers', () => {
+  render(<Harness />)
+  open()
+  fill()
+  vi.useFakeTimers()
+  const image = () => document.querySelector('.assessment-paper-art')
+  for (const delay of [0, 500, 1500]) {
+    fireEvent.error(image())
+    act(() => vi.advanceTimersByTime(delay))
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+  expect(image().src).toMatch(/retry=3$/)
+  act(() => vi.advanceTimersByTime(8000))
+  expect(screen.getByRole('alert')).toHaveTextContent('Page 1 couldn’t load')
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  expect(actions().getByRole('button', { name: 'Complete', exact: true })).toBeDisabled()
+  fireEvent.load(image())
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveValue(0)
 })
 
 it('locks prefilled headers, blocks blank balance Save and allows an explicitly saved unchecked hurdle checklist', () => {

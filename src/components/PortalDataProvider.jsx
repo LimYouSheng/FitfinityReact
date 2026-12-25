@@ -401,7 +401,35 @@ export function PortalDataProvider({ services = portalServices, children }) {
       remove: key => { if (current()) drafts.current.delete(key) },
     }
   }, [renderedScope])
-  const today = state.snapshot?.businessDate ?? businessClock(clock, state.snapshot?.policy.timeZone).date
+  const { serverAt, businessDate, directoryReceivedAt, policy } = state.snapshot ?? {}
+  const elapsed = Math.max(0, clock.getTime() - directoryReceivedAt)
+  const serverMs = Date.parse(serverAt) + elapsed
+  const current = businessClock(Number.isFinite(serverMs) ? new Date(serverMs) : clock, policy?.timeZone)
+  const today = Number.isFinite(serverMs) ? current.date : businessDate ?? current.date
+  // The visible clock normally ticks every 30 seconds. Wake an open review
+  // exactly at the business-day boundary without another network request.
+  useEffect(() => {
+    if (current.time !== '23:59') return
+    const now = Number.isFinite(serverMs) ? serverMs : clock.getTime()
+    const remaining = 60000 - now % 60000 - Math.max(0, Date.now() - Math.max(clock.getTime(), directoryReceivedAt ?? 0))
+    const timer = setTimeout(() => setClock(new Date()), Math.max(0, remaining))
+    return () => clearTimeout(timer)
+  }, [clock, current.time, directoryReceivedAt, serverMs])
+  const refreshedDay = useRef(null)
+  useEffect(() => {
+    // Keep the loaded week visible until the new range arrives. Reuse the
+    // normal passive refresh and its visibility, account and in-flight guards.
+    if (!Number.isFinite(serverMs) || !businessDate || businessDate === today ||
+        businessClock(new Date(serverAt), policy?.timeZone).date !== businessDate ||
+        !/^#?\/?dashboard\/?$/.test(location.hash || 'dashboard') || document.hidden ||
+        !cachingEnabled.current || !verifiedScope.current || publicAuthentication.current ||
+        connectionLost.current || navigator.onLine === false || requiredRead.current) return
+    const key = verifiedScope.current + '/' + today
+    if (refreshedDay.current === key) return
+    refreshedDay.current = key
+    lastPassiveAttempt.current = Date.now()
+    void refresh({ passive: true, waitForBackground: false, coalesce: true }).catch(() => {})
+  }, [today, serverMs, businessDate, policy?.timeZone, refresh, serverAt])
   const hasNewerInboxCount = state.inboxCount?.scope === renderedScope && (state.inboxCount.observedAt ?? state.inboxCount.validatedAt) >= (state.snapshot?.homeSummary?.observedAt ?? state.snapshot?.resources?.summary?.validatedAt ?? 0)
   const snapshot = state.snapshot ? { ...state.snapshot, unreadCount: hasNewerInboxCount ? state.inboxCount.unread : state.snapshot.homeSummary?.unread } : state.snapshot
   return <PortalData.Provider value={{ ...state, snapshot, noConnection: state.errorCode === 'NETWORK_ERROR', services: guardedServices, refresh, resumeSessionChecks, today, draftRecovery }}>{children}</PortalData.Provider>

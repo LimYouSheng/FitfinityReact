@@ -1,6 +1,6 @@
 # Architecture decision records
 
-*Documentation review · 18 December 2026, 11:29 SGT*
+*Documentation review · 25 December 2026, 15:03 SGT*
 
 [Database schema](database-schema.md) maps PostgreSQL tables, keys and domain relationships.
 
@@ -46,7 +46,7 @@ UI drafts, submitted commands and post-save reads have separate lifetimes. The f
 | Editing → authority/identity retired | Session selection/detail scope checks retire stale private state. A transient read failure can retain authorized detail; an access denial cannot. Scope rules remain feature-specific. |
 | Editing → confirmation → continue/cancel | `ActionConfirmationProvider` binds each decision to its caller; replacement, unmount, session end or the caller’s abort retires that decision. `EditGuardProvider` owns navigation confirmation and unsaved-draft discard. |
 | Confirmed → submitting → rejected/unknown/committed | Domain service adapters own the command. `reconciledCommand` is the shared owner for matching simple commands, retaining the original body, key and login generation; other domain adapters keep their specialized semantics. Closing UI does not undo a sent command. |
-| Unknown → explicit Check / confirmed retry | Recovery reads the original receipt. Check never posts; an explicit retry may reuse the original immutable command only after reconciliation and current authority checks. Background snapshots expose pending work without consuming it. |
+| Unknown → automatic receipt lookup → confirmed or unresolved | The existing action stays busy during up to three read-only checks within ten seconds. If still unresolved, retain the intent and show a banner. A deliberate repeat of the same action checks the original receipt and current authority before a permitted retry. |
 | Committed → refreshing → displayed / refresh failure | The feature retains successful-save status. A failed follow-up read offers refresh recovery, not another save. `ApiSessionDetailsRoute` owns this boundary for session details. |
 | Session ended → UI retired | Login generation and authority guards remove old private UI/commands from the current session. This neither rolls back server commits nor claims recovery across browser restarts. |
 

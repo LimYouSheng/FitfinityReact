@@ -1,3 +1,4 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
@@ -66,34 +67,17 @@ test('stale summary cannot replace a competing Owner save and foreign sessions s
 })
 
 test('lost committed summary freezes text and recovers the original private receipt once', async ({ page, browser }, info) => {
-  await page.addInitScript(() => {
-    const fetch = window.fetch.bind(window)
-    window.summaryWrites = 0
-    window.fetch = async (url, options) => {
-      const response = await fetch(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/summary$/.test(String(url))) {
-        window.summaryWrites++
-        window.summaryKey = options.headers['Idempotency-Key']
-        if (window.summaryWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed summary') }
-      }
-      return response
-    }
-  })
   const { session, before, panel } = await open(page, info, 'summaryloss')
-  await submit(page, panel)
-  await expect(panel.getByLabel('Client-facing summary', { exact: true })).toBeDisabled()
-  await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
-  // Save-in-flight and uncertain editors both disable the text. Only the latter has the original key ready for recovery.
-  await expect(panel.getByRole('button', { name: 'Check original summary', exact: true })).toBeEnabled()
-  const key = await page.evaluate(() => window.summaryKey)
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  const recovery = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Client-facing summary', exact: true, level: 2 }) })
-  await expect(recovery.getByText('Client summary reviewed after training.', { exact: true })).toBeVisible()
-  const receipt = page.waitForResponse(response => response.request().method() === 'GET' && response.url().endsWith(`/api/session-summaries/${key}`))
-  await recovery.getByRole('button', { name: 'Save original request', exact: true }).click()
-  expect((await receipt).status()).toBe(200)
-  await expect(page.getByText('Original client summary confirmed.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.summaryWrites)).toBe(1)
+  const key = await confirmLostSessionSave(page, {
+    action: 'summary', receipt: 'session-summaries', message: 'Client-facing summary saved.',
+    submit: () => submit(page, panel),
+    frozen: async () => {
+      const field = panel.getByLabel('Client-facing summary', { exact: true })
+      await expect(field).toBeDisabled()
+      await expect(field).toHaveValue('Client summary reviewed after training.')
+      await expect(panel.locator('button').filter({ hasText: /^Cancel$/ })).toBeDisabled()
+    },
+  })
   expect((await read(page, `/api/session-summaries/${key}`)).summary).toBe('Client summary reviewed after training.')
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('summaryloss'), '/#/sessions')

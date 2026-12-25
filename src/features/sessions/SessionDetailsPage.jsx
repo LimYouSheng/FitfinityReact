@@ -33,10 +33,11 @@ export default function SessionDetailsPage({
   planEditable = false,
   summaryEditable = false,
   summaryExportEnabled = false,
-  summaryUncertain = false,
+  summaryRecovery,
   outcomeEditable = false,
-  outcomeUncertain = false,
-  planUncertain = false,
+  outcomeRecovery,
+  planRecovery,
+  requestRecovery,
   onPreviewPreviousPlan,
   onCopyPreviousPlan,
   bookingEditable = false,
@@ -62,7 +63,6 @@ export default function SessionDetailsPage({
   videoUncertain = false,
   onBeginVideo,
   onRecoverVideo,
-  onResumeVideo,
   onLoadVideo,
   onSaveVideo,
   onRemoveVideo,
@@ -107,7 +107,7 @@ export default function SessionDetailsPage({
 
 
   const schedule = useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving,
-    onBeginRequest, onLoadTrainers, bookingRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone })
+    onBeginRequest, onLoadTrainers, bookingRecovery, requestRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone })
   const { requestKind, setRequestKind } = schedule
 
   const editLabel = activeEditor === 'details'
@@ -252,7 +252,7 @@ export default function SessionDetailsPage({
       <Panel className={`top-gap session-section exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
         <ExercisePlanEditor
           previousPlan={onPreviewPreviousPlan && (
-            <PreviousPlanDialog available={canEditPlan && activeEditor === 'exercise'}
+            <PreviousPlanDialog available={canEditPlan && !planRecovery && activeEditor === 'exercise'}
               onPreview={onPreviewPreviousPlan} onCopy={onCopyPreviousPlan}
               onCopied={() => setActiveEditor(null)} />
           )}
@@ -265,8 +265,7 @@ export default function SessionDetailsPage({
           onBeginVideo={onBeginVideo} onOpenVideo={() => setActiveEditor('video')}
           onEndVideo={() => setActiveEditor(null)}
           onRecoverVideo={onRecoverVideo}
-          onResumeVideo={onResumeVideo}
-          uncertain={planUncertain}
+          recovery={planRecovery}
           canViewVideo={(!readOnly || videoWorkflows) && (managesOperations(user) || assignedTrainer || (readOnly && session.readableByTrainerId === user.trainerId)) && (!activeEditor || activeEditor === 'video')}
           timeZone={policy.timeZone}
           editing={activeEditor === 'exercise'}
@@ -282,8 +281,8 @@ export default function SessionDetailsPage({
       <SessionNotes outcome={outcome} displayedSummary={displayedSummary}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving} setSaving={setSaving}
         setDetailsError={setDetailsError} canEditNotes={canEditNotes}
-        canEditSummary={canEditNotes || (readOnly && summaryEditable && !recordInactive && (isOwner || assignedTrainer))} summaryUncertain={summaryUncertain}
-        canEditOutcome={canEditNotes || (readOnly && outcomeEditable && !recordInactive && (isOwner || assignedTrainer))} outcomeUncertain={outcomeUncertain}
+        canEditSummary={canEditNotes || (readOnly && summaryEditable && !recordInactive && (isOwner || assignedTrainer))} summaryRecovery={summaryRecovery}
+        canEditOutcome={canEditNotes || (readOnly && outcomeEditable && !recordInactive && (isOwner || assignedTrainer))} outcomeRecovery={outcomeRecovery}
         onSaveOutcome={onSaveOutcome} onSaveClientSummary={onSaveClientSummary} />
 
       <SessionAcknowledgement session={session} client={client} trainer={trainer} timeZone={policy?.timeZone}
@@ -293,10 +292,12 @@ export default function SessionDetailsPage({
       <ConfirmDialog explicitClose
         open={signing.pending || Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
-        busyLabel={saving && 'Saving'} confirmLabel={acknowledgementUncertain ? 'Check original acknowledgement' : completionReview ? 'Complete Session' : 'Save Signature'}
+        busyLabel={saving && 'Saving'} confirmLabel={completionReview ? 'Complete Session' : 'Save Signature'}
         confirmDisabled={signing.pending || saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
-        cancelDisabled={saving || acknowledgementUncertain}
-        onCancel={() => { if (signing.pending) return signing.cancel(); if (!saving && !acknowledgementUncertain) setAcknowledgementMethod(null) }}
+        onCancel={() => {
+          if (signing.pending) return signing.cancel()
+          if (!saving) { setDetailsError(''); setAcknowledgementMethod(null) }
+        }}
         onConfirm={confirmAcknowledgement}
       >
         {signing.pending && <LoadingIndicator variant="spinner" label="Loading signature details…" />}

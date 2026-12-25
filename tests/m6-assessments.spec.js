@@ -45,7 +45,6 @@ test('API assessment drafts resume after reload and an interrupted completion is
   await balance(page).getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }).fill('0')
   staffApi.state.assessmentUnknown = true
   await balance(page).getByRole('button', { name: 'Complete', exact: true }).click()
-  await balance(page).getByRole('button', { name: 'Check Assessment Save', exact: true }).click()
   await expect(balance(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Static Balance — Filled', exact: true })).toBeVisible()
   await page.reload()

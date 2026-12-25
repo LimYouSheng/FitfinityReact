@@ -178,6 +178,10 @@ def test_couple_keeps_each_identity_and_assessment_actor(api, domain_db, graph):
     second["email"] = ""
     second["assessments"] = []
     payload["people"].append(second)
+    too_long = deepcopy(payload)
+    too_long["people"][0]["name"] = "A" * 200
+    too_long["people"][1]["name"] = "B" * 198
+    assert post(api, graph, too_long).status_code == 422
     response = post(api, graph, payload)
     assert response.status_code == 200, response.text
     client = api.get(f"/api/clients/{response.json()['id']}").json()

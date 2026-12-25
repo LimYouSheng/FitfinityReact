@@ -39,8 +39,8 @@ pytestmark = pytest.mark.database
 def notice(session, graph, recipients=None, **fields):
     row = Message(
         kind=fields.pop("kind", "saved_edit"),
-        title="Saved notice",
-        body="Stored message body",
+        title=fields.pop("title", "Saved notice"),
+        body=fields.pop("body", "Stored message body"),
         actor_id=graph["owner_id"],
         actor_name="Owner",
         **fields,
@@ -98,6 +98,23 @@ def test_portal_inbox_pages_filter_receipts_before_limit_and_allow_direct_item(
     assert direct.json()["items"] == read["items"]
     assert api.get("/api/portal/inbox", params={"subject": str(foreign)}).status_code == 404
     assert api.get("/api/portal/inbox", params={"query": "%"}).json()["items"] == []
+    with domain_db.transaction() as session:
+        change = {
+            "kind": "session_update",
+            "title": "Session details saved: Amanda",
+            "body": "28/12/2026 · 14:00–15:00 → 28/12/2026 · 16:00–17:00\nUpdated by Owner",
+        }
+        moved = notice(session, graph, **change)
+        notice(session, graph, [graph["user_id"]], **change)
+        scheduled = notice(session, graph, **{**change, "body": "Open → 28/12/2026 · 14:00–15:00"})
+    for term, expected in (
+        ("Session updated", moved),
+        ("You moved Amanda", moved),
+        ("Session scheduled", scheduled),
+    ):
+        filtered = api.get("/api/portal/inbox", params={"query": term}).json()
+        assert filtered["total"] == 1
+        assert filtered["items"][0]["id"] == str(expected)
     assert api.get("/api/portal/inbox", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
 
 

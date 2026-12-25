@@ -453,7 +453,11 @@ it.each([undefined, { mode: 'week', date: '2026-10-20' }])('warms four complete 
     throw new Error(`Unexpected request ${raw}`)
   })
   const adapter = make(fetch)
-  await adapter.load({ path: 'dashboard', calendar, resources: ['calendar'] })
+  const snapshots = []
+  await adapter.load({ path: 'dashboard', calendar, resources: ['calendar'], onSnapshot: value => snapshots.push(value) })
+  expect(snapshots[0].pendingResources).toContain('calendar')
+  expect(snapshots[0].resources.calendar).toMatchObject({ ready: false, loading: true })
+  expect(snapshots.at(-1).resources.calendar.ready).toBe(true)
   await vi.waitFor(() => expect(windows).toHaveLength(2))
   expect(releases).toHaveLength(1)
   releases[0]()
@@ -653,4 +657,30 @@ it('permits delegated Trainer reset only with the explicit grant and a current A
   await expect(adapter.resetAuthenticator({ ...input, role: 'admin' })).rejects.toMatchObject({ code: 'RESET_FORBIDDEN' })
   await adapter.resetAuthenticator(input)
   expect(calls).toEqual([input])
+})
+
+it.each([true, false])('checks the same daily verification session without replaying the code (ready: %s)', async ready => {
+  const locked = { ...sessionInfo(), dailyMfa: { state: 'locked', nextCheckAt: null, serverTime: new Date().toISOString() } }
+  const unlocked = { ...locked, dailyMfa: { ...locked.dailyMfa, state: 'ready', nextCheckAt: new Date(Date.now() + 86400000).toISOString() } }
+  let checks = 0
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'POST') throw new Error('Lost response')
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) {
+      if (options.signal && fetch.mock.calls.some(([, request]) => request.method === 'POST')) checks++
+      return jsonResponse(ready && checks === 2 ? unlocked : locked)
+    }
+    throw new Error('Unexpected read')
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
+  const snapshot = await services.load()
+  vi.useFakeTimers()
+  try {
+    const verification = services.forSession(snapshot.sessionGeneration).verifyDailyMfa({ code: '123456', requestId: crypto.randomUUID() })
+    const result = ready ? expect(verification).resolves.toEqual({ sessionReady: true }) : expect(verification).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+    await vi.advanceTimersByTimeAsync(2100)
+    await result
+    expect(checks).toBe(ready ? 2 : 3)
+    expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  } finally { vi.useRealTimers() }
 })

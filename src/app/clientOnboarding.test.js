@@ -146,6 +146,14 @@ describe('M3 sequential client validation', () => {
   it('requires complete information for both couple members without requiring health notes', () => {
     const value = { ...draft(), type: 'Couple' }
     expect(clientStepErrors(value, 'general')).toEqual({ 'people.1.name': 'Client 2 name is required.' })
+    value.people[0].name = 'A'.repeat(200)
+    value.people[1].name = 'B'.repeat(197)
+    expect(clientStepErrors(value, 'general')).toEqual({})
+    value.people[1].name += 'B'
+    expect(clientStepErrors(value, 'general')).toEqual({ 'people.1.name': 'Shorten the combined client name to 400 characters or fewer.' })
+    value.people[0].name += 'A'
+    expect(clientStepErrors(value, 'general')).toEqual({ 'people.0.name': 'Enter a name of 200 characters or fewer.' })
+    value.people[0].name = 'First Client'
     value.people[1].name = 'Second Client'
     expect(clientStepErrors(value, 'general')).toEqual({})
     value.people[1].phone.number = ''

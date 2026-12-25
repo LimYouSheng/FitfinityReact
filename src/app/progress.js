@@ -33,9 +33,11 @@ export function exerciseResultsFor(session) {
 
 export function clientProgressExercises(client, sessions) {
   const exercises = []
+  const starts = new Map()
   for (const session of sessions.filter(item => item.clientId === client.id && item.status === 'completed')) {
     const purchased = packageForRecord(client, session)
     if (session.acknowledgement?.method === 'late_no_show' || !purchased) continue
+    starts.set(session.id, session.from ?? '')
     const results = session.exerciseResults ?? (session.acknowledgement?.method === 'signature' ? validateExerciseResults(exerciseResultsFor(session)) : [])
     for (const result of results) {
       let exercise = exercises.find(item => item.name.toLowerCase() === result.name.toLowerCase())
@@ -43,7 +45,8 @@ export function clientProgressExercises(client, sessions) {
       exercise.points.push({ id: `result-${session.id}-${result.id}`, sessionId: session.id, packageId: purchased.id, date: session.date, load: result.loadKg, reps: result.reps, sets: result.sets })
     }
   }
-  for (const exercise of exercises) exercise.points.sort((a, b) => `${a.date}|${a.id}`.localeCompare(`${b.date}|${b.id}`))
+  for (const exercise of exercises) exercise.points.sort((a, b) =>
+    a.date.localeCompare(b.date) || starts.get(a.sessionId).localeCompare(starts.get(b.sessionId)) || a.id.localeCompare(b.id))
   return exercises.filter(exercise => exercise.points.length)
 }
 

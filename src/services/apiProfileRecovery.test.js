@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { failure, jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryId } from '../test/directory.js'
+import { ADMIN_APPROVAL_FIELDS } from '../app/adminApprovals.js'
 
 const id = directoryId(7), personId = directoryId(3)
 const approvals = { healthFormExchange: true, addClient: false, managePackages: false, availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true }
@@ -26,16 +27,24 @@ for (const committed of [true, false]) it.each(rows)('%s recovery retains exact 
   })
   const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch })
   await expect(adapter.invoke({ service, operation, input })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
-  expect(await adapter.recoverProfileSaves({})).toEqual({ pending: [{ kind, label }], recovered: false })
-  expect(fetch.mock.calls.filter(([url]) => url.includes('saves/'))).toHaveLength(0)
-  const recovered = await adapter.recoverProfileSaves({ kind })
+  const recovered = await adapter.recoverProfileSaves({})
   expect(recovered).toEqual({ recovered: committed, pending: committed ? [] : [{ kind, label }] })
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  if (kind === 'packages' && committed) {
+    await expect(adapter.invoke({ service, operation, input: { ...input, retryOnly: true } })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+    expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  }
   if (!committed) {
-    expect(await adapter.resumeProfileSave({ kind })).toMatchObject({ id, version: 2 })
+    expect(await adapter.invoke({ service, operation, input })).toMatchObject({ id, version: 2 })
     const writes = fetch.mock.calls.filter(([, options]) => options.method === 'POST')
     expect(writes).toHaveLength(2)
-    expect(writes[1]).toEqual(writes[0])
+    const [[url, firstOptions], [retryUrl, retryOptions]] = writes
+    expect(retryUrl).toBe(url)
+    expect(firstOptions.signal).toBeInstanceOf(AbortSignal)
+    expect(retryOptions.signal).toBeInstanceOf(AbortSignal)
+    expect(retryOptions.signal).not.toBe(firstOptions.signal)
+    expect(retryOptions.signal.aborted).toBe(false)
+    expect(retryOptions).toEqual({ ...firstOptions, signal: retryOptions.signal })
   }
   expect(await adapter.recoverProfileSaves({})).toEqual({ pending: [], recovered: false })
 })
@@ -43,7 +52,7 @@ for (const committed of [true, false]) it.each(rows)('%s recovery retains exact 
 it('rejects unknown recovery kinds without any request', async () => {
   const fetch = vi.fn()
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
-  await expect(adapter.resumeProfileSave({ kind: '__proto__' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await expect(adapter.recoverProfileSaves({ kind: '__proto__' })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   expect(fetch).not.toHaveBeenCalled()
 })
 
@@ -57,6 +66,39 @@ it('does not expose or resume an old-login intent through a new generation', asy
   await expect(adapter.invoke({ service, operation, input })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   const before = fetch.mock.calls.length
   expect(await adapter.recoverProfileSaves({}, { expectedGeneration: 999 })).toEqual({ pending: [], recovered: false })
-  expect(await adapter.resumeProfileSave({ kind: 'notes' }, { expectedGeneration: 999 })).toBeNull()
+  expect(await adapter.recoverProfileSaves({ kind: 'notes' }, { expectedGeneration: 999 })).toEqual({ pending: [], recovered: false })
   expect(fetch).toHaveBeenCalledTimes(before)
+})
+
+const staffRows = [
+  ...rows.filter(([, , service]) => service === 'trainerService'),
+  ['admins', 'Admin Account', 'staffService', 'update', { id, body: { operation: 'deactivate', expectedVersion: 1 } },
+    { id, role: 'admin', version: 2, status: 'inactive',
+      details: { name: 'Jamie', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
+      approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([area]) => [area, false])) }],
+]
+
+it.each(staffRows)('scopes %s drafts to one staff member and retires retryOnly after confirmation', async (resource, _label, service, operation, input, saved) => {
+  const identity = { ...sessionInfo(), readCaching: true }
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'POST') throw new Error('Lost response')
+    if (url.endsWith('/api/staff/admins')) return jsonResponse([])
+    if (url.includes('saves/') || url.includes('changes/')) return jsonResponse(saved)
+    return jsonResponse(identity)
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  await adapter.invoke({ service: 'staffService', operation: 'getAll', input: {} })
+  const submit = payload => adapter.invoke({ service, operation, input: payload })
+  await expect(submit(input)).rejects.toMatchObject({ commandPending: true })
+  const original = adapter.peekRecovery({ resource, id })
+  expect(original).toMatchObject({ id })
+  expect(adapter.peekRecovery({ resource, id: personId })).toBeNull()
+  expect(adapter.peekRecovery({ resource, id }, { expectedGeneration: 999 })).toBeNull()
+  await expect(submit({ ...input, id: personId })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', message: expect.stringContaining('original staff member') })
+  expect(adapter.peekRecovery({ resource, id })).toEqual(original)
+  const retry = { ...input, retryOnly: true }
+  await expect(submit(retry)).resolves.toEqual(saved)
+  expect(adapter.peekRecovery({ resource, id })).toBeNull()
+  await expect(submit(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })

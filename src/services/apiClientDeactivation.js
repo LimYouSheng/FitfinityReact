@@ -15,7 +15,7 @@ export function clientDeactivationCommands(http, actionSession) {
     label: 'Client deactivation', path: input => `/api/clients/${input.id}/deactivation`, receiptPath: '/api/client-deactivations',
     bodyFor: ({ reviewed }) => ({ expectedVersion: reviewed.version, expectedTrainerId: reviewed.trainerId, purchases: reviewed.purchases.map(({ id, version, status }) => ({ id, version, status })) }),
     validate(value, input) {
-      if (!keys(value, ['id', 'version', 'status']) || value.id !== input.id || value.version !== input.reviewed.version + 1 || value.status !== 'inactive') throw new ApiError('API_RESPONSE', 'The deactivation could not be verified. Check the original request again.')
+      if (!keys(value, ['id', 'version', 'status']) || value.id !== input.id || value.version !== input.reviewed.version + 1 || value.status !== 'inactive') throw new ApiError('API_RESPONSE', 'The deactivation could not be verified.')
       return value
     },
   })
@@ -26,7 +26,7 @@ export function clientDeactivationCommands(http, actionSession) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the client before deactivating.')
       const pending = save.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous client deactivation before starting another.')
+        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'The previous client deactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, uncertain: true }
       }
       const reviewed = await http.get(`/api/clients/${id}/deactivation`, { expectedGeneration: sessionGeneration })
@@ -34,9 +34,9 @@ export function clientDeactivationCommands(http, actionSession) {
       if (reviewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This client changed. Reload and review before deactivating.', 409)
       return { reviewed, uncertain: false }
     },
-    save(input, generation) {
+    save({ retryOnly, ...input }, generation) {
       if (!validDeactivationReview(input.reviewed) || input.reviewed.id !== input.id) throw new ApiError('INVALID_REQUEST', 'Review the client and packages before deactivating.')
-      return save(input, generation)
+      return save(input, generation, { retryOnly })
     },
     async recover(generation) {
       if (save.pendingInput(generation)) await save.reconcile(generation)

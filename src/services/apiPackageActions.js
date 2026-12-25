@@ -4,7 +4,7 @@ import { reconciledCommand } from './apiCommand.js'
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const digest = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 const version = value => Number.isSafeInteger(value) && value > 0
-const failure = () => { throw new ApiError('API_RESPONSE', 'The package action could not be verified. Check the original request.') }
+const failure = () => { throw new ApiError('API_RESPONSE', 'The package action could not be verified.') }
 const path = input => `/api/clients/${input.id}/purchases/${input.packageId}`
 
 // Keep the reviewed target, checkbox and original command together through uncertain responses.
@@ -30,7 +30,7 @@ export function packageActionCommands(http, actionSession) {
       if (!uuid(input.id) || !uuid(input.packageId) || !['deactivate', 'delete_sessions'].includes(input.operation)) throw new ApiError('INVALID_REQUEST', 'Choose a package action.')
       const pending = save.pendingInput(generation)
       if (pending) {
-        if (pending.id !== input.id || pending.packageId !== input.packageId || pending.operation !== input.operation) throw new ApiError('SAVE_UNCERTAIN', 'Check the original package action first.')
+        if (pending.id !== input.id || pending.packageId !== input.packageId || pending.operation !== input.operation) throw new ApiError('SAVE_UNCERTAIN', 'The previous package change is still unconfirmed.')
         return { ...pending, uncertain: true }
       }
       const reviewed = await http.get(`${path(input)}/action-review?operation=${input.operation}`, { expectedGeneration: generation })
@@ -40,12 +40,17 @@ export function packageActionCommands(http, actionSession) {
         || new Set(reviewed.eligible.map(row => row.id)).size !== reviewed.eligible.length) failure()
       return { ...input, reviewed, deleteUpcomingSessions: false, uncertain: false }
     },
-    save(input, generation) {
+    save({ retryOnly, ...input }, generation) {
       if (!input.reviewed || !digest(input.reviewed.expected) || input.reviewed.clientId !== input.id || input.reviewed.purchaseId !== input.packageId
         || input.reviewed.operation !== input.operation || typeof input.deleteUpcomingSessions !== 'boolean') throw new ApiError('INVALID_REQUEST', 'Review the package action first.')
-      return save(input, generation)
+      return save(input, generation, { retryOnly }).catch(error => {
+        // A failed receipt lookup can return the same HTTP status as a rejected write.
+        if (error instanceof Error) error.packageActionPending = save.hasPending(generation)
+        throw error
+      })
     },
     reconcile: generation => save.reconcile(generation),
+    recovery: save,
     pendingInput: generation => save.pendingInput(generation),
   }
 }

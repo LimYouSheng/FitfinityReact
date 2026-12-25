@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 24 December 2026, 14:23 SGT*
+*Last updated · 25 December 2026, 13:52 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -28,7 +28,7 @@ This matrix governs the API and demo. It separates the person making a change fr
 | Change the session Trainer | Message | Message | Push to incoming Trainer, package Trainer and departing cover according to their roles |
 | Create, change, copy or clear the exercise plan | — | — | Message to session Trainer only |
 | Personal Notes, measurements, client-facing summary, recording, session handoff or individual signature | — | — | — |
-| Completion, Late / No-show or attendance correction | Push | Push | Message to session Trainer and push to a distinct package Trainer |
+| Completion, Late / No-show or attendance correction | Push | Push | Message to session Trainer. Message and push to a distinct active package Trainer |
 
 Use the session Trainer for plans and time-only edits. For covered bookings, the package Trainer also receives the reassignment and attendance updates. Suppress self-push and duplicate copies. Show the previous and new slot, including “Date/time not set” for a postponement. For plans, identify added, removed or changed exercises and the affected session. Use “Exercise plan cleared” when the last item is removed. A Trainer editing their own plan gets **Saved**. No management copy. Keep [outgoing assignment details private](#direct-booking-transfer). A completed attendance change retains the separate client receipt and eligible package renewal follow-up.
 
@@ -539,6 +539,8 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 
 The [recipient check](../../backend/app/api/messages.py) governs personal inbox rows, unread totals, deep links, [live signals](../../backend/app/message_socket.py) and [push](../../backend/app/push_delivery.py). Admins may read ordinary Owner receipts, including earlier history. They have separate read state. Recheck each grouped permission even if a direct receipt exists. A disabled action in a group blocks that group. Rate, pay and Trainer permission grants are independent. Never inherit another Admin’s private account, recovery or email failure notice.
 
+**Pinned Messages** appear first among the rows the reader can already see. [Messages](../../src/features/messages/MessagesPage.jsx) keeps up to 110 distinct pins per account in this browser. Unpin a Message before adding another at the limit. Restoring an older, longer list uses the newest 110 pins so the decoded [pinned parameter](../../backend/app/api/portal_inbox.py) stays within 4,096 characters. Pinning leaves read status unchanged.
+
 Use the [event matrix](#approved-message-policy) for current actions. Historical Admin requests and decisions remain private to the originating Admin and Owners. Historical Trainer schedule proposals stay visible to the requester and operations. A proposed replacement gains no assignment before approval.
 
 **Client assignments** follow each current purchased package, with the intake Trainer as fallback only before a first purchase. Temporary covers receive changes to their own bookings. A retained session plan Message requires the current session assignment. Removal notices do not grant access to former records. The [link resolver](../../backend/app/api/portal_message_context.py) rechecks current scope.
@@ -628,7 +630,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/session-media/intents` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/commit` | Commit or remove video | No message or Undo | None | No push or playback link | [session_media](../../backend/app/api/session_media.py) |
 | `/api/session-media/intents/{key}/upload` | Reserve or upload video | Preparation only | None | No push | [session_media](../../backend/app/api/session_media.py) |
-| `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | One attendance Message for operations and the session Trainer | Client completion, Late / No-show or correction receipt | Separate renewal for the package Trainer and operations at the threshold | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
+| `/api/sessions/{session_id}/acknowledgement` | Complete or acknowledge session | One attendance Message for operations, the session Trainer and the active package Trainer | Client completion, Late / No-show or correction receipt | Push to eligible operations staff and a distinct package Trainer. Separate renewal for the package Trainer and operations at the threshold | [session_acknowledgements](../../backend/app/api/session_acknowledgements.py) |
 | `/api/sessions/{session_id}/booking` | Edit date, time or assigned Trainer | Operations, actor and resulting Trainer. On transfer include the package Trainer and send private removal to the departing cover. | None | Separate receipts in the same transaction | [session_booking_save](../../backend/app/api/session_booking_save.py) |
 | `/api/sessions/{session_id}/copy-plan` | Copy plan | Session Trainer only | None | No push | [session_plans](../../backend/app/api/session_plans.py) |
 | `/api/sessions/{session_id}/handoff` | Record explicit legacy handoff | No message or Undo | None | No push or delivery claim | [session_handoffs](../../backend/app/api/session_handoffs.py) |
@@ -676,45 +678,45 @@ Use **OneFitfinity** whenever a lock-screen alert or email names the company. Th
 
 Flags default to off. Check the deployed policy separately. The [event registry](../../backend/app/alerts.py) defines supported events and recipients. Leave unlisted roles off. Each listed role still requires access to the event. Suppress alerts to the person who just performed the action, except private dispatch problems that require their attention. A package Undo that changes assigned work may trigger a schedule alert. A routine local save alone does not warrant a device alert.
 
-| Event key | Allowed roles | Lock-screen title |
-| --- | --- | --- |
-| `approved` | Admin, Trainer | Request approved |
-| `assigned` | Trainer | New session assigned |
-| `availability_changed` | Owner, Admin | Availability updated |
-| `availability_initial` | Owner, Admin | Availability submitted |
-| `client` | Trainer | New client assigned |
-| `client_created` | Owner, Admin | New client |
-| `deactivated` | Trainer | Client deactivated |
-| `email_failed` | Owner, Admin, Trainer | Email couldn’t be sent |
-| `email_unknown` | Owner, Admin, Trainer | Delivery couldn’t be confirmed |
-| `package` | Trainer | New package added |
-| `package_added` | Owner, Admin | Package added |
-| `package_closed` | Trainer | Package deactivated |
-| `pay` | Trainer | Remuneration approved |
-| `permissions` | Admin, Trainer | Permissions updated |
-| `rates` | Trainer | Session rates updated |
-| `rejected` | Admin, Trainer | Request rejected |
-| `removed` | Trainer | Session reassigned |
-| `renewal` | Owner, Admin, Trainer | Renewal follow-up |
-| `replacement` | Trainer | Schedule updated |
-| `restored` | Trainer | Client restored |
-| `review_admin` | Owner | Approval required |
-| `review_trainer` | Owner, Admin | Approval required |
-| `schedule` | Trainer | Schedule updated |
-| `session_completed` | Owner, Admin, distinct package Trainer | Session completed |
-| `session_corrected` | Owner, Admin, distinct package Trainer | Attendance corrected |
-| `session_no_show` | Owner, Admin, distinct package Trainer | Late / No-show |
-| `superseded` | Trainer | Request could not be applied |
-| `trainer_created` | Owner, Admin | New Trainer |
-| `trainer_deactivated` | Owner, Admin | Trainer deactivated |
-| `trainer_permissions` | Owner, Admin | Permissions updated |
-| `trainer_profile` | Trainer | Profile updated |
-| `trainer_rates` | Owner, Admin | Rates updated |
-| `trainer_reactivated` | Owner, Admin | Trainer reactivated |
-| `trainer_reset` | Owner | Authenticator reset |
-| `unassigned` | Trainer | Client reassigned |
+| Event key | Allowed roles | Lock-screen title | Provider TTL |
+| --- | --- | --- | --- |
+| `approved` | Admin, Trainer | Request approved | 5 min |
+| `assigned` | Trainer | New session assigned | 5 min |
+| `availability_changed` | Owner, Admin | Availability updated | 5 min |
+| `availability_initial` | Owner, Admin | Availability submitted | 5 min |
+| `client` | Trainer | New client assigned | 0 s |
+| `client_created` | Owner, Admin | New client | 5 min |
+| `deactivated` | Trainer | Client deactivated | 0 s |
+| `email_failed` | Owner, Admin, Trainer | Email couldn’t be sent | 5 min |
+| `email_unknown` | Owner, Admin, Trainer | Delivery couldn’t be confirmed | 5 min |
+| `package` | Trainer | New package added | 0 s |
+| `package_added` | Owner, Admin | Package added | 5 min |
+| `package_closed` | Trainer | Package deactivated | 0 s |
+| `pay` | Trainer | Remuneration approved | 0 s |
+| `permissions` | Admin, Trainer | Permissions updated | 5 min |
+| `rates` | Trainer | Session rates updated | 0 s |
+| `rejected` | Admin, Trainer | Request rejected | 5 min |
+| `removed` | Trainer | Session reassigned | 5 min |
+| `renewal` | Owner, Admin, Trainer | Renewal follow-up | 0 s |
+| `replacement` | Trainer | Schedule updated | 5 min |
+| `restored` | Trainer | Client restored | 0 s |
+| `review_admin` | Owner | Approval required | 5 min |
+| `review_trainer` | Owner, Admin | Approval required | 5 min |
+| `schedule` | Trainer | Schedule updated | 5 min |
+| `session_completed` | Owner, Admin, distinct package Trainer | Session completed | 5 min |
+| `session_corrected` | Owner, Admin, distinct package Trainer | Attendance corrected | 5 min |
+| `session_no_show` | Owner, Admin, distinct package Trainer | Late / No-show | 5 min |
+| `superseded` | Trainer | Request could not be applied | 0 s |
+| `trainer_created` | Owner, Admin | New Trainer | 5 min |
+| `trainer_deactivated` | Owner, Admin | Trainer deactivated | 5 min |
+| `trainer_permissions` | Owner, Admin | Permissions updated | 5 min |
+| `trainer_profile` | Trainer | Profile updated | 5 min |
+| `trainer_rates` | Owner, Admin | Rates updated | 5 min |
+| `trainer_reactivated` | Owner, Admin | Trainer reactivated | 5 min |
+| `trainer_reset` | Owner | Authenticator reset | 5 min |
+| `unassigned` | Trainer | Client reassigned | 0 s |
 
-An accepted attendance change creates one Message with the event title, client, scheduled slot and session Trainer. Corrections state that Late / No-show changed to Completed. Owners and the assigned session Trainer receive inbox receipts. Admins see the Owner copy with their own read status. The actor gets no push. Keep client and Trainer names out of the device alert. An idempotent retry creates no additional Message, push or credit debit. The renewal notice is separate and follows the package Trainer. Attendance has no Undo. [Enable the three delivery flags after rollout](../deployment/workflows/index.md#attendance-alerts).
+An accepted attendance change creates one Message with the event title, client, scheduled slot and session Trainer. Corrections state that Late / No-show changed to Completed. Owners, the session Trainer and the active package Trainer receive inbox receipts. A Trainer filling both roles gets one copy. Admins see the Owner copy with their own read status. For a covered session, the current package Trainer can also receive a device alert. The session Trainer and the actor get no attendance push. Keep client and Trainer names out of the device alert. An idempotent retry creates no additional Message, push or credit debit. The renewal notice is separate and follows the package Trainer. Attendance has no Undo. [Enable the three delivery flags after rollout](../deployment/workflows/index.md#attendance-alerts).
 
 A transfer needs a minimal removal alert for the departing cover with no client name or link to revoked records. Notify the replacement only after the assignment commits. Combine a new package and its bookings into one alert per affected recipient. The current package Trainer handles renewal follow-up for that package. A renewal suppresses the old reminder. Keep full details inside the authorized app.
 
@@ -726,7 +728,7 @@ A permission change only alerts a still-active account. Disable delivery to a de
 - Calculate the authorized recipients of the actual change first. A flag can narrow delivery only. Never send a private Trainer message to all Trainers or a financial message to an Admin without the corresponding grant. Separate the actor, the person affected and eligible reviewers. Decide the push flags for each after role review.
 - Let a user opt in through the platform's permission prompt following an explicit gesture. Native browser and device settings govern revocation. Do not prompt on every visit or provide an in-app preference matrix. A denied device still has its regular Messages.
 - Capture active opted-in bindings at commit and recheck login, authorization and policy before sending. A revoked session cannot receive a new push. The browser verifies the binding and expiry. A signed-in user can receive both a device notification and an in-app banner while using the app.
-- Use a five-minute provider delivery window for permission, review, approval, rejection, session assignment or removal, schedule and final email problem alerts. Other events use zero retention. The application has no replay queue. Providers control actual delivery and may discard a notification or deliver an accepted one after a later access change.
+- The [dispatcher](../../backend/app/push_delivery.py) requests the provider time to live (TTL) listed for each event. Five minutes allows short delivery delays. Zero seconds requests immediate delivery with no provider retention. The application has no replay queue. Providers can discard a notification or deliver an accepted one after a later access change.
 - Use **Enable notifications** in the profile menu. On Android Chrome check site permissions if OneFitfinity Staff has no separate system entry. Opening a notification goes to Messages through the normal sign-in and MFA checks. No notice includes private fields or authorizes an operation.
 
 ## Checks before activation

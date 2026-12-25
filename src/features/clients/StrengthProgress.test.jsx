@@ -275,3 +275,62 @@ it('requires an explicit tap after approval and never offers the unapproved PDF 
   expect(screen.queryByText(/Tap Share again/)).toBeNull()
   expect(services.sendReportEmail).not.toHaveBeenCalled()
 })
+
+it('resumes a pending history entry after remount with one busy action and no second native share', async () => {
+  const share = nativeShare()
+  const pending = { id: 'report-original', kind: 'pdf_share_opened', packageId: 'first' }
+  const peekRecovery = vi.fn().mockReturnValue(pending)
+  const deferred = Promise.withResolvers()
+  const save = vi.fn(() => deferred.promise)
+  render(<PortalData value={{ services: { peekRecovery }, snapshot: { user: owner } }}>
+    <StrengthProgress client={{ ...client, reportPackageId: 'first' }} user={owner} onRecordAction={save} />
+  </PortalData>)
+  const button = await prepareShare()
+  expect(peekRecovery).toHaveBeenCalledWith({ resource: 'progressReport', id: client.id })
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(button)
+  expect(button).toBeDisabled()
+  expect(button.querySelector('.saving-spinner')).toBeVisible()
+  fireEvent.click(button)
+  expect(save).toHaveBeenCalledExactlyOnceWith(pending)
+  await act(async () => deferred.resolve({}))
+  expect(share).not.toHaveBeenCalled()
+})
+
+it('guards a second package while a native share is open and while the first history entry is unconfirmed', async () => {
+  const opening = Promise.withResolvers()
+  const share = nativeShare(vi.fn().mockReturnValueOnce(opening.promise).mockResolvedValue(undefined))
+  let pending
+  const services = { peekRecovery: ({ resource }) => resource === 'progressReportPending' ? Boolean(pending) : pending }
+  const save = vi.fn().mockImplementationOnce(async action => {
+    pending = action
+    throw new Error('Connection lost')
+  }).mockImplementation(async () => { pending = null })
+  const view = id => <PortalData value={{ services, snapshot: { user: owner } }}>
+    <StrengthProgress key={id} client={{ ...client, reportPackageId: id }} user={owner} onRecordAction={save} />
+  </PortalData>
+  const { rerender } = render(view('first'))
+  fireEvent.click(await prepareShare())
+  expect(share).toHaveBeenCalledOnce()
+  rerender(view('second'))
+  fireEvent.click(await prepareShare())
+  await screen.findByText(/still being shared/)
+  expect(share).toHaveBeenCalledOnce()
+  await act(async () => opening.resolve())
+  expect(save).toHaveBeenCalledOnce()
+  const original = pending
+  fireEvent.click(await prepareShare())
+  await screen.findByText(/Tap Share on the previous package to confirm its report history/)
+  expect(share).toHaveBeenCalledOnce()
+  expect(save).toHaveBeenCalledOnce()
+  rerender(view('first'))
+  fireEvent.click(await prepareShare())
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+  expect(save.mock.calls[1][0]).toEqual(original)
+  expect(share).toHaveBeenCalledOnce()
+  rerender(view('second'))
+  fireEvent.click(await prepareShare())
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(3))
+  expect(share).toHaveBeenCalledTimes(2)
+  expect(save.mock.calls[2][0].packageId).toBe('second')
+})

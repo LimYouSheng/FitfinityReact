@@ -80,6 +80,7 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
                 p.stage,
                 p.start_date <= value.businessDate,
                 p.used < p.total_sessions,
+                p.has_unfinished_cover,
             )
             for p in record.purchases
         ),

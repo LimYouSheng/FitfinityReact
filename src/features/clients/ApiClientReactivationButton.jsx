@@ -53,18 +53,19 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
     if (locked.current || saveDisabled) return
     locked.current = true; setBusy(true); setError('')
     try {
-      await workflow.save({ id: review.id, reviewed: review, dates })
+      await workflow.save({ id: review.id, reviewed: review, dates, ...(uncertain && { retryOnly: true }) })
       setUncertain(false); close(); setSaved(true)
-    } catch (failure) { setUncertain(!(failure.status >= 400 && failure.status < 500)); setError(failure.message) }
+    } catch (failure) { setUncertain(failure.commandPending ?? !(failure.status >= 400 && failure.status < 500)); setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
   }
   const rows = review?.rows.filter(r => r.error || initialConflicts.includes(r.id) || Object.hasOwn(dates, r.id)) ?? []
   const openCount = review?.rows.filter(r => r.scheduleState === 'open').length ?? 0
+  const checked = review && !busy && !error
   if (saved) return null
   return <>
 
-    <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{busy ? <BusyLabel>Checking {target}</BusyLabel> : uncertain ? 'Check Reactivation' : actionLabel}</button>
-    {(opening.pending || review) && <ConfirmDialog explicitClose open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={uncertain ? 'Check Reactivation' : actionLabel}
+    <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{opening.pending ? <BusyLabel>Checking {target}</BusyLabel> : actionLabel}</button>
+    {(opening.pending || review) && <ConfirmDialog explicitClose open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={actionLabel}
       confirmDisabled={!review || busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
       onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) guardNavigation(close) }}>
       <div className="stack-gap">
@@ -80,10 +81,12 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
           return <div key={row.id} className="stack-gap">
             {row.scheduleState === 'open' ? <p>Open session · No date or time assigned.</p> : <Field label={label} required><DateField aria-label={label} value={dates[row.id] ?? row.date} disabled={busy || uncertain || row.locked} onChange={event => preview(row.id, event.target.value)} /></Field>}
             <p className="helper">Trainer: {row.trainerName}</p>
-            <p className={row.error ? 'onboarding-error' : 'helper'}>{row.error || 'No scheduling conflict.'}{row.locked && ' This acknowledged session is locked.'}</p>
+            {(row.error || checked || row.locked) && <p className={row.error ? 'onboarding-error' : 'helper'}>
+              {row.error || (checked && 'No scheduling conflict.')}{row.locked && ' This acknowledged session is locked.'}
+            </p>}
           </div>
         })}
-        {!review.packageError && !review.rows.some(r => r.error) && <p role="status">All retained sessions are conflict-free.</p>}
+        {checked && !review.packageError && !review.rows.some(r => r.error) && <p role="status">All retained sessions are conflict-free.</p>}
         {review.packageError && <p role="alert" className="onboarding-error">{review.packageError}</p>}
         </>}
         {error && <FailureFeedback error={error} />}

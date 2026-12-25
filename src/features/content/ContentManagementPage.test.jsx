@@ -29,10 +29,11 @@ it('freezes an uncertain edit and checks the original values without another con
   await submit()
   expect(await screen.findByText('Interrupted')).toBeInTheDocument()
   expect(screen.getByLabelText('Content title')).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Check Content Save' }))
+  expect(screen.queryByRole('button', { name: /Check|Retry/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Save Content' }))
   await screen.findByRole('heading', { name: 'Changed' })
   expect(onSave).toHaveBeenCalledTimes(2)
-  expect(onSave.mock.calls[1][0]).toEqual(onSave.mock.calls[0][0])
+  expect(onSave.mock.calls[1][0]).toEqual({ ...onSave.mock.calls[0][0], retryOnly: true })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 

@@ -16,7 +16,7 @@ export function ownerProfileCommands(http, actionSession, committed) {
     bodyFor: ({ expectedVersion, details }) => ({ expectedVersion, details }),
     validate(value, input) {
       const result = profile(value, input.id)
-      if (result.version !== input.expectedVersion + 1 || Object.entries(input.details).some(([key, expected]) => result[key] !== expected)) throw new ApiError('API_RESPONSE', 'Check the original Owner profile save before continuing.')
+      if (result.version !== input.expectedVersion + 1 || Object.entries(input.details).some(([key, expected]) => result[key] !== expected)) throw new ApiError('API_RESPONSE', 'We couldn’t confirm the Owner profile save.')
       return result
     },
   })

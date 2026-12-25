@@ -3,6 +3,7 @@ import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import AuthenticatorSecurity from './AuthenticatorSecurity.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
+import BusyLabel from '../../components/BusyLabel.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -46,7 +47,8 @@ export default function AdminManagementPage({ viewerRole, emailAuth, canCorrectE
     {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading retained />}
     {selectedId ? <AdminProfile demo={demo} emailAuth={viewerRole === 'owner' ? emailAuth : undefined} canCorrectEmail={canCorrectEmail}
       onEmailUpdated={() => setRevision(n => n + 1)} readStatus={services.authenticatorStatus} onReset={viewerRole === 'owner' ? services.resetAuthenticator : undefined} key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
-      onSave={body => services.staffService.update({ id: selectedId, body })} onSaved={value => setLoaded({ selection, value })} />
+      pendingAdminSave={() => viewerRole === 'owner' ? services.peekRecovery?.({ resource: 'admins', id: selectedId })?.body : null}
+      onSave={(body, retryOnly) => services.staffService.update({ id: selectedId, body, ...(retryOnly && { retryOnly: true }) })} onSaved={value => setLoaded({ selection, value })} />
       : <AdminDirectory loading={!records} records={records ?? []} readPage={readPage} revision={readRevision} onNavigate={onNavigate} onCreate={onCreate} />}
   </>
 }
@@ -66,7 +68,7 @@ function PermissionCategory({ title, danger = false, children }) {
   </section>
 }
 
-function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readStatus, onReset, loading = false, record, today, onSave, onSaved }) {
+function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readStatus, onReset, loading = false, record, today, pendingAdminSave, onSave, onSaved }) {
   const { notify } = useNotifications()
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
@@ -84,30 +86,39 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
     return () => setActiveEdit(null)
   }, [editor, attempt, setActiveEdit])
   const begin = kind => {
-    setErrors({}); setDraft(personalDraft(record)); setRequirements(record.approvalNeeded); setGrants(record.dangerZone ?? emptyDangerZone()); setEditor(kind)
+    const pending = pendingAdminSave()
+    const original = pending?.operation === kind ? pending : null
+    setAttempt(original)
+    setErrors({})
+    setDraft(personalDraft(original?.details ? original : record))
+    setRequirements(original?.approvalNeeded ?? record.approvalNeeded)
+    setGrants(original?.dangerZone ?? record.dangerZone ?? emptyDangerZone())
+    setEditor(kind)
   }
   const save = async operation => {
-    if (busy) return
-    if (!attempt && operation === 'details') {
+    if (busy || (attempt && operation !== attempt.operation)) return
+    const pending = !editor && pendingAdminSave()
+    const original = attempt ?? (pending?.operation === operation ? pending : null)
+    if (!original && operation === 'details') {
       const invalid = adminErrors(draft, today)
       if (Object.keys(invalid).length) { setErrors(invalid); return }
     }
-    const body = attempt ?? { expectedVersion: record.version, operation,
+    const body = original ?? { expectedVersion: record.version, operation,
       ...(operation === 'details' ? { details: adminPayload(draft) } : {}),
       ...(operation === 'approvals' ? { approvalNeeded: requirements, ...(grantsChanged && { dangerZone: grants }) } : {}),
     }
     const commit = async () => {
       setBusy(true); setErrors({}); setAttempt(body)
       try {
-        const saved = await onSave(body)
+        const saved = await onSave(body, Boolean(original))
         onSaved(saved); setAttempt(null); setEditor(null)
         notify({ tone: 'success', message: { details: 'Admin details saved.', approvals: 'Permissions updated.', deactivate: 'Account deactivated.', reactivate: 'Account reactivated.' }[operation] })
       } catch (failure) {
         setErrors({ save: failure.message })
-        if (failure.status >= 400 && failure.status < 500) setAttempt(null)
+        if (!failure.commandPending && failure.status >= 400 && failure.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }
-    if (attempt) await commit()
+    if (original) await commit()
     else if (operation === 'approvals' && grantsChanged) await confirm({ title: 'Update permissions?', message: `This will sign ${record.details.name} out on all devices.`, confirmLabel: 'Save' }, commit)
     else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
       message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
@@ -124,7 +135,7 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
     })}
   </div>
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
-    {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy || Boolean(attempt)} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
+    {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
       <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>
       : (loading || record.status === 'active') && <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(editor) || busy || Boolean(attempt)} onClick={() => begin(kind)}>Edit</button>}
   </div>
@@ -135,10 +146,10 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
       <ProfileNavigation items={[['general', 'Overview'], ['approvals', 'Permissions'], ...(onReset ? [['security', 'Security']] : [])]} activeKey={tab}
         onSelect={key => { if (!busy && !attempt) guardNavigation(() => { setEditor(null); setErrors({}); setTab(key) }) }}>
         {!loading && (record.status === 'active'
-          ? <DeactivateMenuItem label={attempt?.operation === 'deactivate' ? 'Check Deactivation' : 'Deactivate Admin'}
+          ? <DeactivateMenuItem label="Deactivate Admin"
               checking="Checking Admin" busy={busy && attempt?.operation === 'deactivate'} disabled={busy || Boolean(editor)} onClick={() => save('deactivate')} />
           : <button type="button" className="profile-menu-reactivate" disabled={busy || Boolean(editor)} onClick={() => save('reactivate')}>
-              {attempt?.operation === 'reactivate' ? 'Check Reactivation' : 'Reactivate Admin'}
+              {busy && attempt?.operation === 'reactivate' ? <BusyLabel>Reactivate Admin</BusyLabel> : 'Reactivate Admin'}
             </button>)}
       </ProfileNavigation>
       <div className="stack-gap">

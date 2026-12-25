@@ -37,7 +37,8 @@ it('retries an absent receipt only with the original input and key', async () =>
   const changed = weeklyInput(); changed.slots[0].from = '12:15'
   await expect(adapter.invoke(request(changed))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   await expect(adapter.reviewClientWeeklySchedule({ id: directoryId(90), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect(await adapter.invoke(request())).toEqual(weeklyResult())
+  expect(await adapter.invoke(request({ ...weeklyInput(), retryOnly: true }))).toEqual(weeklyResult())
+  await expect(adapter.invoke(request({ ...weeklyInput(), retryOnly: true }))).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   const posts = fetch.mock.calls.filter(([, o]) => o.method === 'POST')
   expect(posts[0][1].body).toBe(posts[1][1].body)
   expect(posts[0][1].headers['Idempotency-Key']).toBe(posts[1][1].headers['Idempotency-Key'])

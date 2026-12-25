@@ -54,6 +54,7 @@ it('recovers a lost commit without sending another file or accepting changed int
   const originalResult = result
   result = { ...result, name: 'Wrong receipt' }
   await expect(service.recover(0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  expect(http.hasUnconfirmedSave()).toBe(true)
   expect(http.reconcileMutation).not.toHaveBeenCalled()
   result = originalResult
   expect(await service.recover(0)).toEqual(saved())
@@ -64,6 +65,24 @@ it('recovers a lost commit without sending another file or accepting changed int
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
   expect(Object.keys(fetch.mock.calls[0][1].headers).sort()).toEqual(['Content-Type', 'If-None-Match', 'x-amz-checksum-sha256'])
   expect(http.post.mock.calls.filter(([path]) => path.endsWith('/commit'))).toHaveLength(1)
+})
+
+it('drops an unresolved library file and its update hold immediately on account replacement', async () => {
+  const fetchImpl = vi.fn().mockRejectedValue(new Error('Lost reservation'))
+  const http = createApiClient({ origin: 'https://example.test', fetchImpl })
+  http.remember(sessionInfo())
+  const upload = vi.fn()
+  const service = exerciseLibraryCommands(http, actor, upload)
+  await expect(service.save(input(), 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect(service.pendingInput(0).mediaFile.size).toBe(8)
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  const replacement = sessionInfo()
+  http.remember({ ...replacement, user: { ...replacement.user, id: id(22) } })
+  expect(http.generation()).toBe(1)
+  expect(service.pendingInput(0)).toBeNull()
+  expect(http.hasUnconfirmedSave()).toBe(false)
+  expect(upload).not.toHaveBeenCalled()
+  expect(fetchImpl).toHaveBeenCalledOnce()
 })
 
 it('stops before sending bytes if the login changes after the upload lease', async () => {
@@ -110,7 +129,7 @@ it('rechecks current authority after exact bytes arrive and denies revoked playb
 
 it.each(['APPROVAL_PENDING', 'approval_closed'])('retires an uncertain upload after its original receipt confirms %s', async code => {
   const original = input(), hash = await fileDigest(original.mediaFile)
-  const http = { generation: () => 0,
+  const http = { ...createApiClient({ origin: 'https://example.test' }),
     get: vi.fn(async () => { throw new ApiError(code, 'Original review outcome', 409) }),
     post: vi.fn(async path => {
       if (path.endsWith('/upload')) return { url: signed, headers: { 'Content-Type': 'image/png', 'If-None-Match': '*', 'x-amz-checksum-sha256': Buffer.from(hash, 'hex').toString('base64') } }
@@ -121,9 +140,11 @@ it.each(['APPROVAL_PENDING', 'approval_closed'])('retires an uncertain upload af
   const service = exerciseLibraryCommands(http, async () => ({ user: { role: 'admin' }, sessionGeneration: 0 }), fetch)
   await expect(service.save(original, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   expect(service.pendingInput(0)).not.toBeNull()
+  expect(http.hasUnconfirmedSave()).toBe(true)
   const writes = http.post.mock.calls.length
   await expect(service.recover(0)).rejects.toMatchObject({ code })
   expect(service.pendingInput(0)).toBeNull()
+  expect(http.hasUnconfirmedSave()).toBe(false)
   expect(await service.recover(0)).toBeNull()
   expect(http.post).toHaveBeenCalledTimes(writes)
   expect(fetch).toHaveBeenCalledTimes(1)

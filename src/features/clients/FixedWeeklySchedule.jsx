@@ -36,8 +36,7 @@ export default function FixedWeeklySchedule({
 
   const begin = () => {
     setError('')
-    setDraft(cloneSlots(slots))
-    onBeginEdit()
+    setDraft(cloneSlots(onBeginEdit() ?? slots))
   }
 
   const cancel = () => {
@@ -110,9 +109,9 @@ export default function FixedWeeklySchedule({
               className="text-action"
               disabled={saving || recordLoading || saveDisabled}
               onClick={save}
-              aria-label={uncertain ? 'Check Schedule' : saving ? 'Saving' : 'Save'}
+              aria-busy={saving} aria-label={saving ? 'Saving' : 'Save'}
             >
-              {saving ? <SavingLabel /> : uncertain ? 'Check' : 'Save'}
+              {saving ? <SavingLabel /> : 'Save'}
             </button>
           </div>
         ))}

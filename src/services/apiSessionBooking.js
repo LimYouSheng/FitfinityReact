@@ -6,7 +6,7 @@ const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9
 const version = v => Number.isSafeInteger(v) && v > 0
 const keys = (v, fields) => v && Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k))
 const time = v => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
-const fail = () => { throw new ApiError('API_RESPONSE', 'The session booking could not be verified. Check the original save again.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The session booking could not be verified.') }
 export const validBookingPosition = v => keys(v, ['id', 'version', 'sessionNumber', 'scheduleState', 'date', 'startsAt', 'endsAt', 'trainerId', 'slotId']) && uuid(v.id) && version(v.version) && uuid(v.trainerId) && (v.slotId === null || uuid(v.slotId))
   && (v.scheduleState === 'open' ? v.sessionNumber === null && v.date === null && v.startsAt === null && v.endsAt === null && v.slotId === null : v.scheduleState === 'booked' && version(v.sessionNumber) && validSessionDate(v.date) && time(v.startsAt) && time(v.endsAt) && v.startsAt < v.endsAt)
 export const bookingDraft = reviewed => ({ date: reviewed.session.date ?? '', from: reviewed.session.startsAt ?? '', to: reviewed.session.endsAt ?? '', trainerId: reviewed.session.trainerId })
@@ -38,7 +38,7 @@ export function sessionBookingCommands(http, actionSession) {
       if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Session booking is unavailable for this account.', 403)
       const pending = save.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous session booking first.')
+        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'A booking change is still pending in another session.')
         return { reviewed: pending.reviewed, draft: pending.patch, uncertain: true }
       }
       const reviewed = await http.get(`/api/sessions/${id}/booking-review`, { expectedGeneration: sessionGeneration })

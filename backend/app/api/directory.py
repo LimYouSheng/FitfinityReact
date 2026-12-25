@@ -191,7 +191,8 @@ def snapshot(
             session.scalars(
                 select(Client.id).where(
                     Client.id.in_(client_ids),
-                    coaching_scope(principal) | (active_cover(principal) if direct else False),
+                    coaching_scope(principal)
+                    | (active_cover(principal) if direct or coaching is not None else False),
                 )
             )
         )
@@ -228,8 +229,25 @@ def snapshot(
             .group_by(CreditDebit.purchase_id)
             .subquery()
         )
+        # A calendar page cannot establish that the rest of the purchase has
+        # no outstanding cover. Match the full package-action review predicate.
+        covered = (
+            select(TrainingSession.id)
+            .where(
+                TrainingSession.purchase_id == PackagePurchase.id,
+                TrainingSession.status.not_in(("completed", "cancelled")),
+                TrainingSession.trainer_id != PackagePurchase.trainer_id,
+            )
+            .exists()
+        )
         purchases = session.execute(
-            select(PackagePurchase, Trainer.name, func.coalesce(usage.c.used, 0), usage.c.latest)
+            select(
+                PackagePurchase,
+                Trainer.name,
+                func.coalesce(usage.c.used, 0),
+                usage.c.latest,
+                covered,
+            )
             .join_from(PackagePurchase, Trainer, Trainer.id == PackagePurchase.trainer_id)
             .outerjoin(usage, usage.c.purchase_id == PackagePurchase.id)
             .where(PackagePurchase.client_id.in_(client_ids))
@@ -253,11 +271,12 @@ def snapshot(
             MAX_RECORDS * 7,
         ):
             slots[slot.purchase_id].append(fields(slot))
-        for purchase, trainer_name, used, latest in purchases:
+        for purchase, trainer_name, used, latest, has_cover in purchases:
             by_client[purchase.client_id].append(
                 {
                     **fields(purchase),
                     "used": used,
+                    "has_unfinished_cover": has_cover,
                     "fully_used_at": latest if used >= purchase.total_sessions else None,
                     "trainer_name": trainer_name,
                     "schedule": slots[purchase.id],

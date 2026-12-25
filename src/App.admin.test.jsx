@@ -184,7 +184,7 @@ it('renders the live Admin directory without expecting hidden rate fields or ena
 
 
 function recoveryApp(route = 'owner-profile/create-admin', onRender) {
-  const state = { unavailable: false, token: sessionInfo().csrfToken, user: sessionInfo().user, posts: [], post: async () => { throw new Error('Interrupted response') } }
+  const state = { unavailable: false, token: sessionInfo().csrfToken, user: sessionInfo().user, posts: [], receipts: [], post: async () => { throw new Error('Interrupted response') } }
   const fetchImpl = vi.fn(async (url, request) => {
     if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
     if (url.endsWith('/me') || url.endsWith('/auth/session')) return state.session ? state.session() : state.user ? jsonResponse({ ...sessionInfo(), user: state.user, csrfToken: state.token }) : failure('SESSION_EXPIRED')
@@ -194,6 +194,10 @@ function recoveryApp(route = 'owner-profile/create-admin', onRender) {
       const raw = directoryData(); raw.viewerId = state.user.id
       if (state.user.role === 'admin') for (const trainer of raw.trainers) { delete trainer.peak_rate_cents; delete trainer.off_peak_rate_cents }
       return state.unavailable ? failure('service_unavailable', 503) : jsonResponse(raw)
+    }
+    if (url.includes('/api/staff/admin-creations/') && request.method === 'GET') {
+      state.receipts.push(url.split('/').at(-1))
+      return state.receipt ? state.receipt() : failure('not_found', 404)
     }
     if (url.endsWith('/api/staff/admins')) {
       if (request.method === 'GET') return jsonResponse(state.admin ? [state.admin] : [])
@@ -285,16 +289,67 @@ it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a 
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
   expect(state.posts).toHaveLength(0)
 })
+async function unresolvedAdmin(state) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    await submitAdmin()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+  } finally { vi.useRealTimers() }
+  expect(state.posts).toHaveLength(1)
+  expect(state.receipts).toEqual(Array(3).fill(state.posts[0].headers['Idempotency-Key']))
+  expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t confirm the change.')
+  const form = within(screen.getByRole('form', { name: 'Admin creation' }))
+  expect(form.queryByRole('button', { name: /Check|Retry|Resume/ })).toBeNull()
+  expect(form.getByRole('button', { name: 'Create Admin' })).toBeEnabled()
+}
+it('keeps a single busy confirmation while automatically confirming an interrupted Admin creation', async () => {
+  const state = recoveryApp()
+  let finish
+  state.receipt = () => new Promise(resolve => { finish = resolve })
+  await screen.findByRole('dialog', { name: /^Add Admin/ })
+  fillRecoveryAdmin()
+  await submitAdmin()
+  await waitFor(() => expect(state.receipts).toHaveLength(1))
+  const confirm = screen.getByRole('button', { name: 'Confirm', description: 'Create Admin' })
+  expect(confirm).toBeDisabled()
+  expect(confirm.querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  fireEvent.click(confirm)
+  state.admin = { id: directoryId(88), version: 1, status: 'active', role: 'admin', details: JSON.parse(state.posts[0].body), approvalNeeded: defaultAdminApprovals() }
+  await act(async () => finish(createdAdminResponse()))
+  await screen.findByRole('button', { name: 'View Recovery Staff' })
+  expect(state.posts).toHaveLength(1)
+  expect(state.receipts).toEqual([state.posts[0].headers['Idempotency-Key']])
+})
+it('keeps the original Admin creation after dismissing an unresolved invitation', async () => {
+  const state = recoveryApp('dashboard')
+  await openRecoveryAdmin()
+  fillRecoveryAdmin()
+  await unresolvedAdmin(state)
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog', exact: true }))
+  const leave = await screen.findByRole('dialog', { name: 'Leave without saving?' })
+  await act(async () => fireEvent.click(within(leave).getByRole('button', { name: 'Leave' })))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(screen.getByRole('button', { name: 'Create Admin', exact: true }))
+  expect(await screen.findByLabelText('Staff email')).toHaveValue('recovery@example.test')
+  expect(screen.getByLabelText('Staff email')).toBeDisabled()
+  expect(state.posts).toHaveLength(1)
+  state.post = async () => createdAdminResponse()
+  await submitAdmin()
+  await screen.findByRole('button', { name: 'View Recovery Staff' })
+  expect(state.posts).toHaveLength(2)
+  expect(state.posts[1].headers['Idempotency-Key']).toBe(state.posts[0].headers['Idempotency-Key'])
+  expect(state.posts[1].body).toBe(state.posts[0].body)
+})
 it('reconciles an ambiguous Admin POST with its original frozen payload and key after a directory outage', async () => {
   const state = recoveryApp()
   await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
-  await submitAdmin()
-  await screen.findByText('The response was interrupted. Check the current state before trying again.')
+  await unresolvedAdmin(state)
   await outage(state); await recover(state)
   expect(screen.getByLabelText('Staff email')).toBeDisabled()
   expect(screen.getByLabelText('Staff email')).toHaveValue('recovery@example.test')
   state.post = async () => createdAdminResponse()
-  fireEvent.click(screen.getByRole('button', { name: 'Check Account Setup' }))
+  await submitAdmin()
   await screen.findByRole('button', { name: 'View Recovery Staff' })
   expect(state.posts).toHaveLength(2)
   expect(state.posts[1].body).toBe(state.posts[0].body)
@@ -307,8 +362,7 @@ it('retains the original unresolved invitation key after a long installed PWA ab
   const state = recoveryApp()
   await screen.findByRole('dialog', { name: /^Add Admin/ })
   fillRecoveryAdmin()
-  await submitAdmin()
-  await screen.findByText('The response was interrupted. Check the current state before trying again.')
+  await unresolvedAdmin(state)
   await act(async () => window.dispatchEvent(new Event('pagehide')))
   now += 1800001
   await act(async () => window.dispatchEvent(new Event('pageshow')))
@@ -317,7 +371,7 @@ it('retains the original unresolved invitation key after a long installed PWA ab
   expect(screen.getByLabelText('Staff email')).toBeDisabled()
   expect(state.posts).toHaveLength(1)
   state.post = async () => createdAdminResponse()
-  fireEvent.click(screen.getByRole('button', { name: 'Check Account Setup' }))
+  await submitAdmin()
   await screen.findByRole('button', { name: 'View Recovery Staff' })
   expect(state.posts).toHaveLength(2)
   expect(state.posts[1].body).toBe(state.posts[0].body)
@@ -439,8 +493,7 @@ async function openRecoveryAdmin() {
 it.each(['draft', 'uncertain POST'])('guards native Back during an outage and preserves the %s after Cancel and Retry', async stage => {
   const state = recoveryApp('dashboard'); await openRecoveryAdmin(); fillRecoveryAdmin()
   if (stage === 'uncertain POST') {
-    await submitAdmin()
-    await screen.findByText('The response was interrupted. Check the current state before trying again.')
+    await unresolvedAdmin(state)
   }
   await outage(state)
   await expectDraftRestored(() => history.back())
@@ -452,7 +505,7 @@ it.each(['draft', 'uncertain POST'])('guards native Back during an outage and pr
   expect(screen.getByLabelText('Staff name')).toHaveValue('Recovery Staff')
   if (stage === 'uncertain POST') {
     state.post = async () => createdAdminResponse()
-    fireEvent.click(screen.getByRole('button', { name: 'Check Account Setup' }))
+    await submitAdmin()
     await screen.findByRole('button', { name: 'View Recovery Staff' })
     expect(state.posts).toHaveLength(2)
     expect(state.posts[1].body).toBe(state.posts[0].body)
@@ -571,7 +624,7 @@ it.each(['before submit', 'during preflight', 'directory pending', 'directory fa
 async function submitAdmin() {
   const next = screen.queryByRole('button', { name: 'Continue' })
   if (next) fireEvent.click(next)
-  const invite = within(screen.getByRole('form', { name: 'Admin creation' })).queryByRole('button', { name: /Create Admin|Check Account Setup/ })
+  const invite = within(screen.getByRole('form', { name: 'Admin creation' })).queryByRole('button', { name: 'Create Admin', exact: true })
   if (invite) {
     fireEvent.click(invite)
     const dialog = screen.queryByRole('dialog', { name: /^Create .+\?$/ })

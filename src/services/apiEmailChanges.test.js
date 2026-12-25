@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
+import { confirmReceipt } from './confirmReceipt.js'
 import { createPortalServices } from './portalService.js'
 import { authPolicy, failure, jsonResponse, sessionInfo, csrfToken } from '../test/api.js'
 import { directoryData, directoryId } from '../test/directory.js'
@@ -125,4 +126,58 @@ it.each([null, change])('reuses trainer email status, including an empty result,
   expect(await status()).toBeNull()
   expect(await status(true)).toEqual(change)
   expect(await status()).toEqual(change)
+})
+
+it.each([
+  ['verifyEmailChange', 'verify', 'completed'],
+  ['cancelEmailChange', 'cancel', 'superseded'],
+])('uses only the matching reservation receipt after interrupted %s', async (operation, suffix, state) => {
+  let key
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/email-change')) {
+      key = options.headers['Idempotency-Key']
+      return jsonResponse(change)
+    }
+    if (url.endsWith('/' + suffix)) {
+      if (suffix === 'cancel') return failure('AUTH_BUSY', 409)
+      throw new Error('Response interrupted')
+    }
+    if (url.endsWith('/api/trainer-email-requests/' + key)) return jsonResponse({ ...change, state })
+    throw new Error('Unexpected request')
+  })
+  const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch, confirmReceipt })
+  await adapter.invoke(update)
+  const input = { id: change.id, ...(suffix === 'verify' && { code: '123456' }) }
+  await expect(adapter.session({ operation, input })).resolves.toEqual({ ...change, state })
+  const posts = fetch.mock.calls.filter(([, options]) => options.method === 'POST')
+  expect(posts).toHaveLength(2)
+  expect(posts[1][0]).toBe('https://api.example/auth/email-change/' + change.id + '/' + suffix)
+  const [, read] = fetch.mock.calls.at(-1)
+  expect(read.method).toBe('GET')
+  expect(read.body).toBeUndefined()
+})
+
+it('does not infer a successful resend from unchanged or unrelated pending email states', async () => {
+  let reads = 0
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('Response interrupted')
+    if (url.endsWith('/auth/email-change')) {
+      reads++
+      return jsonResponse({ change: reads === 3 ? { ...change, id: directoryId(99), state: 'sending' } : change })
+    }
+    throw new Error('Unexpected request')
+  })
+  const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch, confirmReceipt })
+  await adapter.session({ operation: 'pendingEmailChange', input: {} })
+  vi.useFakeTimers()
+  try {
+    const send = adapter.session({ operation: 'sendEmailCode', input: { id: change.id } })
+    const result = expect(send).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+    await vi.advanceTimersByTimeAsync(2100)
+    await result
+    expect(reads).toBe(4)
+    expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  } finally { vi.useRealTimers() }
 })

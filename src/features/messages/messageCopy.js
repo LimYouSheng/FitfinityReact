@@ -121,7 +121,8 @@ function shortCopy(message, user) {
     const session = number ? 'session ' + number + ' for ' + name : name + '’s session'
     const text = kind === 'session_corrected' ? `changed ${name}’s attendance from Late / No-show to Completed`
       : kind === 'session_no_show' ? `marked ${session} as Late / No-show` : `completed ${session}`
-    return copy(`${actor} ${text}.`, facts.filter(line => !line.startsWith('Session · ') && line !== 'Late / No-show changed to Completed.'))
+    return copy(`${actor} ${text}.`, facts.filter(line => line !== 'Late / No-show changed to Completed.' &&
+      (kind === 'session_corrected' || !line.startsWith('Session · '))))
   }
   if (kind === 'session_plan') return copy(planChange(actor, name, heading, lines), facts)
   if (kind === 'session_time_update' || kind === 'session_update' || heading === 'Session details saved') {

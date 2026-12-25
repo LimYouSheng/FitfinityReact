@@ -65,7 +65,7 @@ export function canManageClientPackage(user, client, trainers = [], purchase, se
   if (coverOnly(user, client) || !hasPackagePermission(user, trainers)) return false
   if (managesOperations(user)) return true
   return client?.status === 'active' &&
-    (purchase ? purchase.trainerId === user.trainerId && !sessions.some(row =>
+    (purchase ? purchase.trainerId === user.trainerId && !purchase.hasUnfinishedCover && !sessions.some(row =>
       row.clientId === client.id && !['completed', 'cancelled'].includes(row.status) &&
       row.trainerId !== user.trainerId && packageForRecord(client, row)?.id === purchase.id)
       : assignedPurchase(user, client))

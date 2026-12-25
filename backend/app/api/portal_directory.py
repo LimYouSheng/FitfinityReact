@@ -37,7 +37,7 @@ def read_page(
     locate: UUID | None = None,
     subject: UUID | None = None,
     revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=400)] = "",
     status: Literal["all", "active", "inactive", "pending"] = "all",
     kind: Annotated[str, Query(max_length=100)] = "",
     gender: Annotated[str, Query(max_length=100)] = "",

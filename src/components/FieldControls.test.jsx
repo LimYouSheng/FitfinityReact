@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import SelectField from './SelectField.jsx'
 import Field from './OnboardingField.jsx'
 import DateField from './DateField.jsx'
+import DateFilterField from './DateFilterField.jsx'
 import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics } from '../app/returnDiagnostics.js'
 import DeviceOrientationLock from './DeviceOrientationLock.jsx'
 import SuggestionField from './SuggestionField.jsx'
@@ -119,6 +120,15 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   }
   renderFields(<Form />)
   const user = userEvent.setup()
+  const checkCalendarWrap = async popup => {
+    const close = within(popup).getByRole('button', { name: 'Close' })
+    expect(close).toHaveFocus()
+    expect(within(popup).getByRole('button', { name: 'Previous month' })).toBeDisabled()
+    await user.tab()
+    expect(within(popup).getByLabelText('Calendar picker month')).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(close).toHaveFocus()
+  }
   const control = screen.getByLabelText('Start date')
   expect(control).toHaveAttribute('type', 'text')
   expect(fireEvent.pointerDown(control)).toBe(false)
@@ -126,6 +136,21 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   await user.click(control)
   const calendar = screen.getByRole('dialog', { name: 'Start date calendar' })
   expect(within(calendar).getByRole('button', { name: '09/09/2026' })).toBeDisabled()
+  await checkCalendarWrap(calendar)
+  const month = within(calendar).getByLabelText('Calendar picker month')
+  await user.pointer({ keys: '[TouchA]', target: month })
+  expect(month).toHaveFocus()
+  expect(screen.getByRole('listbox', { name: 'Calendar picker month' })).toBeVisible()
+  await user.tab()
+  expect(screen.queryByRole('listbox', { name: 'Calendar picker month' })).toBeNull()
+  expect(within(calendar).getByLabelText('Calendar picker year')).toHaveFocus()
+  await user.tab()
+  const nextMonth = within(calendar).getByRole('button', { name: 'Next month' })
+  expect(nextMonth).toHaveFocus()
+  await user.tab()
+  expect(within(calendar).getByRole('button', { name: '10/09/2026' })).toHaveFocus()
+  await user.tab({ shift: true })
+  expect(nextMonth).toHaveFocus()
   await user.click(within(calendar).getByRole('button', { name: '12/09/2026' }))
   expect(control).toHaveValue('12/09/2026')
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -163,10 +188,58 @@ it('uses a compact calendar with ISO values, date limits, clearing and no native
   await user.click(screen.getByRole('option', { name: 'Senior coach' }))
   expect(within(modal).getByLabelText('Trainer type')).toHaveValue('Senior coach')
   expect(screen.queryByRole('listbox')).toBeNull()
-  await user.click(within(modal).getByLabelText('Start date'))
+  const modalDate = within(modal).getByLabelText('Start date')
+  await user.click(modalDate)
+  const popup = screen.getByRole('dialog', { name: 'Start date calendar' })
+  await checkCalendarWrap(popup)
+  await user.keyboard('14092026')
+  expect(modalDate).toHaveFocus()
+  expect(modalDate).toHaveValue('14/09/2026')
+  expect(screen.queryByRole('dialog', { name: 'Start date calendar' })).toBeNull()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('button', { name: '14/09/2026' })).toHaveFocus()
+  await user.tab()
+  expect(screen.getByRole('button', { name: '15/09/2026' })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(modalDate).toHaveFocus()
+  expect(modalDate).toHaveValue('14/09/2026')
+  await user.click(modalDate)
   await user.click(screen.getByRole('button', { name: '12/09/2026' }))
-  expect(within(modal).getByLabelText('Start date')).toHaveValue('12/09/2026')
+  expect(modalDate).toHaveValue('12/09/2026')
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
+})
+
+it('applies a pending date when the opposite filter restores a valid range', () => {
+  function Range() {
+    const [from, setFrom] = useState('2026-09-01')
+    const [to, setTo] = useState('2026-09-02')
+    return <>
+      <DateFilterField label="From" ariaLabel="From date" value={from} max={to} onChange={setFrom} />
+      <DateFilterField label="To" ariaLabel="To date" value={to} min={from} onChange={setTo} />
+    </>
+  }
+  render(<Range />)
+  const from = screen.getByLabelText('From date')
+  const to = screen.getByLabelText('To date')
+  fireEvent.change(from, { target: { value: '03092026' } })
+  expect(from).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByRole('alert')).toBeVisible()
+  expect(to).toHaveAttribute('min', '2026-09-01')
+  fireEvent.change(to, { target: { value: '04092026' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(from).toHaveValue('03/09/2026')
+  expect(from).toHaveAttribute('aria-invalid', 'false')
+  expect(to).toHaveAttribute('min', '2026-09-03')
+  fireEvent.change(to, { target: { value: '02092026' } })
+  expect(to).toHaveAttribute('aria-invalid', 'true')
+  expect(from).toHaveAttribute('max', '2026-09-04')
+  fireEvent.change(from, { target: { value: '01092026' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(from).toHaveAttribute('max', '2026-09-02')
+  fireEvent.change(to, { target: { value: '31092026' } })
+  fireEvent.change(from, { target: { value: '01082026' } })
+  expect(to).toHaveAttribute('aria-invalid', 'true')
+  expect(from).toHaveAttribute('max', '2026-09-02')
 })
 
 it('keeps page dropdowns below the sticky header while preserving modal menu bounds', () => {
@@ -304,14 +377,19 @@ it.each(['select', 'date', 'suggestion'])('opens a popup %s after a completed ta
 
 it.each(['client', 'trainer'])('reopens %s search suggestions on click or typing, without opening on press focus', async kind => {
   const owner = seed.users.find(user => user.role === 'owner')
-  render(kind === 'client' ? <ClientsPage user={owner} clients={seed.clients} trainers={seed.trainers} />
-    : <TrainersPage trainers={seed.trainers} />)
+  const prefix = kind === 'client' ? 'Amanda' : 'Marcus'
+  const fullName = prefix + ' ' + 'Alexandra '.repeat(kind === 'client' ? 30 : 12) + 'Tan'
+  const withLongName = records => [{ ...records[0], name: fullName }, ...records.slice(1)]
+  render(kind === 'client' ? <ClientsPage user={owner} clients={withLongName(seed.clients)} trainers={seed.trainers} />
+    : <TrainersPage trainers={withLongName(seed.trainers)} />)
   const user = userEvent.setup()
   fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
   const search = screen.getByLabelText(`Search ${kind}`)
-  await user.type(search, kind === 'client' ? 'Amanda' : 'Marcus')
+  expect(search).toHaveAttribute('maxlength', kind === 'client' ? '400' : '200')
+  await user.type(search, prefix)
   const menu = screen.getByRole('listbox')
   await user.click(within(menu).getAllByRole('option')[0])
+  expect(search).toHaveValue(fullName)
   expect(screen.queryByRole('listbox')).toBeNull()
   fireEvent.pointerDown(search, { pointerType: 'touch' })
   fireEvent.focus(search)
@@ -319,6 +397,28 @@ it.each(['client', 'trainer'])('reopens %s search suggestions on click or typing
   fireEvent.pointerCancel(search, { pointerType: 'touch' })
   await user.click(search)
   expect(screen.getByRole('listbox')).toBeVisible()
+  await user.clear(search)
+  await user.keyboard('a{Escape}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  // Opening with ArrowUp must reveal the final result after the menu mounts.
+  const scroll = vi.fn()
+  const original = HTMLElement.prototype.scrollIntoView
+  try {
+    HTMLElement.prototype.scrollIntoView = scroll
+    await user.keyboard('{ArrowUp}')
+    const last = within(screen.getByRole('listbox')).getAllByRole('option').at(-1)
+    expect(search).toHaveFocus()
+    expect(search).toHaveAttribute('aria-activedescendant', last.id)
+    expect(last).toHaveAttribute('aria-selected', 'true')
+    expect(scroll.mock.contexts).toContain(last)
+    const name = last.querySelector('strong').textContent
+    await user.keyboard('{Enter}')
+    expect(search).toHaveValue(name)
+    expect(screen.queryByRole('listbox')).toBeNull()
+  } finally {
+    if (original) HTMLElement.prototype.scrollIntoView = original
+    else delete HTMLElement.prototype.scrollIntoView
+  }
 })
 
 it('requests portrait on installed phones and keeps rejected locks and browser tabs usable', async () => {
@@ -356,7 +456,7 @@ it('requests portrait on installed phones and keeps rejected locks and browser t
   expect(orientation.lock).not.toHaveBeenCalled()
 })
 
-it('protects installed iPad drafts even with a precision pointer and a rejected landscape lock', async () => {
+it('keeps the installed iPad draft editable in portrait after a rejected landscape lock', async () => {
   const orientation = Object.assign(new EventTarget(), { type: 'landscape-primary', lock: vi.fn().mockRejectedValue(new Error('Unsupported')) })
   vi.stubGlobal('screen', { orientation })
   vi.stubGlobal('navigator', { userAgent: 'Macintosh', platform: 'MacIntel', maxTouchPoints: 5, standalone: true })
@@ -368,41 +468,49 @@ it('protects installed iPad drafts even with a precision pointer and a rejected 
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
   expect(orientation.lock).toHaveBeenCalledTimes(2)
-  expect(screen.getByRole('dialog', { name: 'Rotate your iPad' })).toHaveFocus()
-  expect(draft.closest('[inert]')).not.toBeNull()
+  await act(async () => {})
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(draft.closest('[inert]')).toBeNull()
+  expect(draft).toHaveFocus()
+  await userEvent.setup().type(draft, ' in portrait')
   act(() => { orientation.type = 'landscape-secondary'; window.dispatchEvent(new Event('pageshow')) })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(draft).toHaveFocus()
-  expect(draft).toHaveValue('Unsaved')
+  expect(draft).toHaveValue('Unsaved in portrait')
 })
 
-it('checks physical iPad orientation on launch and return without the Screen Orientation API', () => {
+it('keeps portrait usable on iPad launch and return without the Screen Orientation API', () => {
   const installed = Object.assign(new EventTarget(), { matches: true })
   vi.stubGlobal('matchMedia', query => query.includes('display-mode') ? installed : { matches: true })
   vi.stubGlobal('navigator', { userAgent: 'iPad', maxTouchPoints: 5 })
   vi.stubGlobal('screen', { width: 820, height: 1180 })
   vi.stubGlobal('orientation', 0)
-  render(<DeviceOrientationLock />)
-  expect(screen.getByRole('dialog', { name: 'Rotate your iPad' })).toBeVisible()
+  render(<><DeviceOrientationLock /><input aria-label="Draft" /></>)
+  const draft = screen.getByLabelText('Draft')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.change(draft, { target: { value: 'Portrait launch' } })
   act(() => { window.orientation = 90; window.dispatchEvent(new Event('orientationchange')) })
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => { window.orientation = 0; document.dispatchEvent(new Event('visibilitychange')) })
-  expect(screen.getByRole('dialog')).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(draft.closest('[inert]')).toBeNull()
+  expect(draft).toHaveValue('Portrait launch')
   act(() => { installed.matches = false; installed.dispatchEvent(new Event('change')) })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-it('keeps the iPad prompt above a late unlock screen and returns focus to authentication', () => {
+it('keeps the daily unlock screen active over a private draft in either iPad orientation', () => {
   vi.stubGlobal('navigator', { userAgent: 'iPad', maxTouchPoints: 5, standalone: true })
   vi.stubGlobal('screen', { width: 820, height: 1180 })
   const view = locked => <><DeviceOrientationLock /><input aria-label="Private draft" />
     {locked && <ModalPortal blocking><section role="dialog" aria-label="Unlock"><input aria-label="Code" /></section></ModalPortal>}
   </>
   const mounted = render(view(false))
-  const prompt = screen.getByRole('dialog', { name: 'Rotate your iPad' })
+  expect(screen.queryByRole('dialog')).toBeNull()
   mounted.rerender(view(true))
-  expect(prompt).toHaveFocus()
-  expect(screen.getByLabelText('Code').closest('[inert]')).not.toBeNull()
+  expect(screen.getByLabelText('Code')).toHaveFocus()
+  expect(screen.getByLabelText('Code').closest('[inert]')).toBeNull()
+  expect(screen.getByLabelText('Private draft').closest('[inert]')).not.toBeNull()
   act(() => { vi.stubGlobal('orientation', 90); window.dispatchEvent(new Event('orientationchange')) })
   expect(screen.getByLabelText('Code')).toHaveFocus()
   expect(screen.getByLabelText('Private draft').closest('[inert]')).not.toBeNull()
@@ -474,7 +582,7 @@ it('captures unsupported iPad rotation on opt-in, without logging the account, U
     act(() => { orientation.type = 'portrait-primary'; orientation.dispatchEvent(new Event('change')) })
     expect(rotations().map(row => row.actual)).toEqual(['landscape', 'portrait'])
     expect(JSON.stringify(readReturnDiagnostics())).not.toMatch(/private|owner|webmanifest/)
-    expect(screen.getByRole('dialog', { name: 'Rotate your iPad' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).toBeNull()
     clearReturnDiagnostics()
     act(() => window.dispatchEvent(new Event('focus')))
     expect(rotations()).toEqual([])

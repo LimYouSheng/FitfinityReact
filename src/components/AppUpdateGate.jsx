@@ -30,7 +30,7 @@ const notices = {
   edit: 'OneFitfinity will update automatically when you finish editing.',
   dialog: 'OneFitfinity will update automatically when you close the popup.',
   busy: 'OneFitfinity will update automatically when the current task finishes.',
-  recovery: 'Check your unconfirmed save before OneFitfinity updates automatically.',
+  recovery: 'OneFitfinity will update once your save is confirmed.',
   field: 'OneFitfinity will update automatically when you leave the field.',
   offline: 'OneFitfinity will update automatically when you’re back online.',
 }

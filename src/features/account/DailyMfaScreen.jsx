@@ -10,7 +10,7 @@ import ModalPortal from '../../components/ModalPortal.jsx'
 import Panel from '../../components/Panel.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 
-export default function DailyMfaScreen({ name, services, onUnlocked, hasWorkspace = false }) {
+export default function DailyMfaScreen({ name, services, onUnlocked, hasWorkspace = false, unsaved = false }) {
   const [confirmExit, setConfirmExit] = useState(false)
   const [code, setCode] = useState('')
   const [operation, setOperation] = useState(null)
@@ -28,9 +28,14 @@ export default function DailyMfaScreen({ name, services, onUnlocked, hasWorkspac
     pending.current = true; setOperation('Verifying'); setError('')
     try {
       if (!confirmed) {
+        if (uncertain) {
+          // A deliberate Verify can reuse the original attempt only while still locked.
+          const current = await onUnlocked()
+          if (!active.current || current?.dailyMfa?.state !== 'locked') return
+        }
         request.current ??= { code, requestId: crypto.randomUUID() }
         const result = await services.verifyDailyMfa(request.current)
-        if (!Number.isFinite(Date.parse(result.verifiedAt))) throw new Error('Verification response was unreadable. Check the original attempt.')
+        if (result?.sessionReady !== true && !Number.isFinite(Date.parse(result?.verifiedAt))) throw new Error('We couldn’t confirm verification.')
         if (active.current) { setConfirmed(true); setUncertain(false); setCode('') }
       }
       const snapshot = await onUnlocked()
@@ -69,13 +74,13 @@ export default function DailyMfaScreen({ name, services, onUnlocked, hasWorkspac
       <form autoComplete="off" className="account-form" onSubmit={submit}>
         {!confirmed && <VerificationCode code={code} onChange={setCode} disabled={busy || uncertain} initialFocus />}
         {error && <FailureFeedback error={error} />}
-        <button data-action-size="auth" className="primary-button" disabled={busy} type="submit">{operation === 'Verifying' ? <BusyLabel>Verifying</BusyLabel> : confirmed ? 'Resume' : uncertain ? 'Check Attempt' : 'Verify'}</button>
+        <button data-action-size="auth" className="primary-button" disabled={busy} type="submit">{operation === 'Verifying' ? <BusyLabel>Verifying</BusyLabel> : 'Verify'}</button>
       </form>
       {!confirmed && <VerificationHelp />}
     </Panel>}
     <ConfirmDialog blocking open={confirmExit} className="unlock-exit security-confirmation" danger title="Sign out?" confirmLabel="Sign Out"
       onCancel={() => setConfirmExit(false)} onConfirm={signOut}>
-      <p>You’ll need to sign in again on this device.</p>
+      <p>{unsaved ? 'Signing out will discard your unsaved changes.' : 'You’ll need to sign in again on this device.'}</p>
     </ConfirmDialog>
   </main></ModalPortal>
 }

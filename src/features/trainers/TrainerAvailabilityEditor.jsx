@@ -15,6 +15,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, onSave
   const [from, setFrom] = useState(policy.availability.from)
   const [to, setTo] = useState(policy.availability.to)
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   const reset = () => { setBlocks([]); setDays([]); setFrom(policy.availability.from); setTo(policy.availability.to); setError('') }
@@ -33,7 +34,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, onSave
         setBusy(true)
         await onSave(blocks)
       })
-    } catch (failure) { setError(failure.message) }
+    } catch (failure) { setPending(Boolean(failure.commandPending)); setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
   }
   return <>
@@ -44,7 +45,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, onSave
         <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
       </div>
     </div>
-    <fieldset className="availability-editor-fields" disabled={busy}>
+    <fieldset className="availability-editor-fields" disabled={busy || pending}>
       <AvailabilityEditor blocks={blocks} selectedDays={days} from={from} to={to} error={error} listLabel="Proposed availability"
         onToggleDay={day => setDays(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day])}
         onFrom={setFrom} onTo={setTo} onReset={reset}

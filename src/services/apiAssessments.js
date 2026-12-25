@@ -53,13 +53,13 @@ export function assessmentCommands(http, actionSession, readSession = actionSess
       if (record.formId !== input.formId || record.version !== input.formVersion || record.revision !== expectedRevision
         || (input.assessmentId && record.assessmentId !== input.assessmentId) || record.event !== input.body.event
         || Object.keys(record.answers).length !== Object.keys(input.body.answers).length
-        || Object.entries(input.body.answers).some(([key, answer]) => record.answers[key] !== answer)) throw new ApiError('API_RESPONSE', 'This assessment save could not be verified. Check the original save again.')
+        || Object.entries(input.body.answers).some(([key, answer]) => record.answers[key] !== answer)) throw new ApiError('API_RESPONSE', 'This assessment save could not be verified.')
       return record
     },
   })
   return {
     hasPending: (id, generation) => save.pendingInput(generation)?.clientId === id,
-    save: (input, generation) => save(commandInput(input), generation),
+    save: (input, generation) => save(commandInput(input), generation, { retryOnly: input.retryOnly }),
     async read(client, generation) {
       const current = await authorize(generation)
       if (!assessmentUuid(client?.id)) invalid()

@@ -9,6 +9,12 @@ const messages = [
 
 describe('filterMessages', () => {
   it('searches title and body and applies an inclusive date range', () => {
+    const booking = { title: 'Session details saved: Amanda', kind: 'session_update', actorId: 'owner', actorName: 'Chau',
+      body: '28/12/2026 · 14:00–15:00 → 28/12/2026 · 16:00–17:00', createdAt: messages[0].createdAt }
+    for (const query of ['session updated', 'You moved Amanda', 'moved']) {
+      expect(filterMessages([booking], { query, user: { id: 'owner', role: 'owner' } })).toEqual([booking])
+    }
+    expect(filterMessages([booking], { query: 'You moved', user: { id: 'other', role: 'admin' } })).toEqual([])
     expect(filterMessages(messages, { query: 'amanda' }).map(message => message.id)).toEqual(['m2'])
     expect(filterMessages(messages, { query: 'SCHEDULE' }).map(message => message.id)).toEqual(['m1'])
     expect(filterMessages(messages, { from: '2026-09-02', to: '2026-09-03' }).map(message => message.id)).toEqual(['m2', 'm3'])

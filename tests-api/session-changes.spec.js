@@ -1,3 +1,4 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose) {
@@ -121,31 +122,15 @@ test('stale Trainer review cannot overwrite an Owner booking change', async ({ p
 })
 
 test('lost committed reassignment response keeps original receipt recoverable without another write', async ({ page, browser }, info) => {
-  await page.addInitScript(() => {
-    const original = window.fetch.bind(window)
-    window.sessionChangeWrites = 0
-    window.fetch = async (url, options) => {
-      const response = await original(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/trainer-change$/.test(String(url))) {
-        window.sessionChangeWrites++
-        window.originalSessionChangeKey = options.headers['Idempotency-Key']
-        if (window.sessionChangeWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed reassignment response') }
-      }
-      return response
-    }
-  })
   const before = await open(page, info, 'changeloss')
-  await submit(page, await edit(page, 'trainer', `${info.project.name} changeloss Replacement`), 'trainer')
-  const panel = page.locator('.session-overview-panel')
-  await expect(page.getByRole('alert')).toBeVisible()
-  await expect(panel.getByLabel('Requested replacement trainer')).toBeDisabled()
-  // A normal focus refresh can observe the new assignment before the lost response is reconciled.
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Session change', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-  await expect(page.getByText('Original session change confirmed.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.sessionChangeWrites)).toBe(1)
-  const key = await page.evaluate(() => window.originalSessionChangeKey)
+  const panel = await edit(page, 'trainer', `${info.project.name} changeloss Replacement`)
+  const key = await confirmLostSessionSave(page, {
+    action: 'trainer-change', receipt: 'session-changes', message: 'Session updated.',
+    submit: () => submit(page, panel, 'trainer'),
+    frozen: async () => {
+      await expect(panel.getByLabel('Requested replacement trainer')).toBeDisabled()
+    },
+  })
   expect((await read(page, `/api/session-changes/${key}`)).session.id).toBe(before.sessions[0].id)
   const fresh = await freshTrainer(browser, page, info, 'changeloss', true)
   expect((await read(fresh.page, '/api/session-calendar')).sessions.map(s => s.id)).toEqual([before.sessions[0].id])

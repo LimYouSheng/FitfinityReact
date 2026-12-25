@@ -75,6 +75,11 @@ def test_admin_pages_are_bounded_filtered_and_hydrated_without_per_row_queries(a
         event.remove(domain_db.engine, "before_cursor_execute", capture)
     assert first.status_code == 200, first.text
     assert first.json()["total"] == 12
+    for size, expected_status in ((200, 200), (201, 422)):
+        assert (
+            api.get("/api/portal/admins", params={"query": "A" * size}).status_code
+            == expected_status
+        )
     assert len(first.json()["items"]) == 10
     assert [row["details"]["name"] for row in first.json()["items"]] == [
         f"Roster {index:02}" for index in range(10)

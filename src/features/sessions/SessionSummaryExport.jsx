@@ -121,8 +121,8 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
       className="session-export" cancelDisabled={packing}
       busyLabel={saving ? 'Sharing' : sharing.busy ? 'Checking report' : null}
       preparingLabel={preparing ? 'Preparing' : null}
-      confirmIcon={!error && !sharing.pending && <ControlIcon name="share" />}
-      confirmLabel={error ? 'Retry' : sharing.pending ? 'Check Approval' : withVideos ? 'Share files' : 'Share PDF'}
+      confirmIcon={<ControlIcon name="share" />}
+      confirmLabel={withVideos ? 'Share files' : 'Share PDF'}
       confirmDisabled={demoBlocked || busy || preparing || Boolean(dateError) || !hasExportSelection || (!file && !error)}
       cancelLabel={null}
       secondaryAction={<button type="button" className="secondary-button" disabled={busy || preparing || Boolean(error) || !file || !hasExportSelection || Boolean(dateError)} onClick={download}>{packing ? <span className="saving-spinner"/> : <ControlIcon name="import" />} {includeFiles ? "Download ZIP" : "Download PDF"}</button>}

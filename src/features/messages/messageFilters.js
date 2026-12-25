@@ -1,3 +1,4 @@
+import { messageCopy } from './messageCopy.js'
 import { businessClock } from '../../app/clock.js'
 
 // Stable UI categories classify adapter records, never message title text.
@@ -29,13 +30,14 @@ function dateKey(value, timeZone) {
   return Number.isFinite(timestamp.getTime()) ? businessClock(timestamp, timeZone).date : ''
 }
 
-export function filterMessages(messages, { query = '', from = '', to = '', category = 'all', timeZone } = {}) {
+export function filterMessages(messages, { query = '', from = '', to = '', category = 'all', timeZone, user } = {}) {
   const term = query.trim().toLowerCase()
 
   return messages.filter(message => {
     if (category === 'renewals' && ['renewed', 'removed'].includes(message.renewalStatus)) return false
     if (category !== 'all' && messageCategory(message) !== category) return false
-    const content = `${message.title ?? ''} ${message.body ?? ''}`.toLowerCase()
+    const shown = term && user && message.title ? messageCopy(message, user) : null
+    const content = [message.title, message.body, shown?.heading, shown?.sentence].join(' ').toLowerCase()
     const createdDate = dateKey(message.createdAt, timeZone)
 
     if (term && !content.includes(term)) return false

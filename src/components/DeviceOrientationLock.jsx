@@ -1,7 +1,6 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect } from 'react'
 import { isIPad } from '../app/installPrompt.js'
 import { observeRotation } from '../app/returnDiagnostics.js'
-import ModalPortal from './ModalPortal.jsx'
 
 // A keyboard or a narrow Split View changes the viewport without rotating the iPad.
 function isPortrait(orientation) {
@@ -11,7 +10,6 @@ function isPortrait(orientation) {
 }
 
 export default function DeviceOrientationLock() {
-  const [rotate, setRotate] = useState(false)
   useLayoutEffect(() => {
     const touchDevice = window.matchMedia('(pointer: coarse)').matches ||
       (navigator.maxTouchPoints > 0 && (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel'))
@@ -29,7 +27,6 @@ export default function DeviceOrientationLock() {
     const update = (requestLock = true) => {
       const installed = isInstalled()
       report.changed()
-      setRotate(installed && tablet && isPortrait(orientation))
       if (!installed || !requestLock || typeof orientation?.lock !== 'function' || document.hidden) return
       const finish = report.request()
       try {
@@ -64,17 +61,6 @@ export default function DeviceOrientationLock() {
     }
   }, [])
 
-  if (!rotate) return null
-  return (
-    <ModalPortal exclusive>
-      <section className="ipad-rotation" role="dialog" aria-modal="true" aria-labelledby="rotate-title" aria-describedby="rotate-help">
-        <svg aria-hidden="true" width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="4" y="16" width="40" height="26" rx="4" />
-          <path d="M39 27v4M9 11a18 18 0 0 1 30 0m0-7v7h-7" />
-        </svg>
-        <h1 id="rotate-title">Rotate your iPad</h1>
-        <p id="rotate-help">Turn to landscape to continue.</p>
-      </section>
-    </ModalPortal>
-  )
+  // Landscape is a preference. Keep the active iPad screen usable if the OS rotates.
+  return null
 }

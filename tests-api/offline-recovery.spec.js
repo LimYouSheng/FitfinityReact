@@ -189,7 +189,7 @@ test('an active notes draft survives a concurrent directory version and still re
   } finally { await another.close() }
 })
 
-for (const committed of [true, false]) test(`cancelled notes recover their original ${committed ? 'committed' : 'uncommitted'} command without replacing its intent`, async ({ page, browser }, info) => {
+for (const committed of [true, false]) test(`interrupted notes recover their original ${committed ? 'committed' : 'uncommitted'} command without replacing its intent`, async ({ page, browser }, info) => {
   const purpose = committed ? 'notes-committed' : 'notes-uncommitted'
   const { client, panel } = await notesPage(page, info, purpose)
   const original = `Original uncertain ${committed} ${info.project.name}`
@@ -205,18 +205,25 @@ for (const committed of [true, false]) test(`cancelled notes recover their origi
   })
   await panel.getByRole('button', { name: 'Save', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText("Connection interrupted. We couldn't confirm the client notes save. Check the original request before trying again.")
-  await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
-  await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
-  expect(writes).toHaveLength(1)
-  expect(JSON.parse(writes[0].body)).toEqual({ expectedVersion: client.version, patch: { remarks: original } })
   if (!committed) {
-    await page.getByRole('button', { name: 'Save Notes', exact: true }).click()
-    await page.getByRole('dialog', { name: 'Save notes?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('couldn’t confirm')
+    const field = page.getByRole('textbox', { name: 'Remarks', exact: true })
+    await expect(field).toHaveValue(original)
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+    const receipt = page.waitForResponse(response => response.url().includes('/api/client-note-saves/'))
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))
+    expect((await receipt).status()).toBe(404)
+    await expect(page.locator('.recovery-panel')).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(field).toHaveValue(original)
+    await expect(field).toBeDisabled()
+    expect(writes).toHaveLength(1)
+    await panel.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
   }
   await expect(panel.getByText(original, { exact: true })).toBeVisible()
-  await expect(page.getByText("Connection interrupted. We couldn't confirm the client notes save. Check the original request before trying again.", { exact: true })).toHaveCount(0)
+  expect(JSON.parse(writes[0].body)).toEqual({ expectedVersion: client.version, patch: { remarks: original } })
+  await expect(page.getByRole('alert').filter({ hasText: 'couldn’t confirm' })).toHaveCount(0)
   expect(writes).toHaveLength(committed ? 1 : 2)
   if (!committed) expect(writes[1]).toEqual(writes[0])
   const fresh = await freshContext(browser, page)

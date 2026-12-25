@@ -42,6 +42,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       authorityPending={authorityPending}
       readOnly={apiMode || onlyCover}
       weeklyScheduleWorkflow={apiWrites && snapshot.capabilities?.clientWeeklyScheduleWrites ? {
+        pending: () => services.peekRecovery?.({ resource: 'weeklySchedule', id: selectedClient.id }),
         review: () => runAction(() => reviewProfile(expectedVersion => services.reviewClientWeeklySchedule({ id: selectedClient.id, expectedVersion }))),
         preview: input => runAction(() => services.previewClientWeeklySchedule({ id: selectedClient.id, ...input })),
         save: input => runAction(() => clientService.saveFixedWeeklySchedule({ id: selectedClient.id, ...input }), result => scheduleNotification('Fixed weekly schedule', result)),
@@ -55,13 +56,14 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       packageActionWorkflow={purchaseWrites && snapshot.capabilities?.packageActionWrites ? (packageId, operation) => ({
         review: () => services.reviewPackageAction({ id: selectedClient.id, packageId, operation }),
         save: input => clientService[operation === 'deactivate' ? 'deactivatePackage' : 'deletePackageSessions']({ id: selectedClient.id, options: { packageId, ...input } }),
-        reconcile: () => services.reconcilePackageAction({}),
-        saved: reload,
+        saved: () => runAction(refreshConfirmed, {
+          tone: 'warning', message: operation === 'deactivate' ? 'Package deactivated.' : 'Upcoming sessions deleted.',
+        }),
       }) : undefined}
       packageReactivationWorkflow={purchaseWrites && snapshot.capabilities?.packageReactivationWrites ? packageId => ({
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewPackageReactivation({ id: selectedClient.id, packageId, expectedVersion }))),
         preview: input => runAction(() => services.previewPackageReactivationDates({ ...input, packageId })),
-        save: input => runAction(() => clientService.reactivatePackage({ id: selectedClient.id, options: { packageId, reviewed: input.reviewed, dates: input.dates } }), { message: 'Package reactivated.' }),
+        save: input => runAction(() => clientService.reactivatePackage({ id: selectedClient.id, options: { packageId, reviewed: input.reviewed, dates: input.dates, ...(input.retryOnly && { retryOnly: true }) } }), { message: 'Package reactivated.' }),
         saved: reload,
       }) : undefined}
       renewalReadOnly={onlyCover || (apiMode && !snapshot.capabilities?.clientRenewalWrites)}
@@ -73,6 +75,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         saved: async () => { navigate('clients', { replace: true }); await reload() },
       } : undefined}
       onReviewDeactivation={apiWrites && snapshot.capabilities?.clientDeactivationWrites && services.previewClientDeactivation ? () => runAction(() => reviewProfile(expectedVersion => services.previewClientDeactivation({ id: selectedClient.id, expectedVersion }))) : undefined}
+      pendingClientSave={resource => services.peekRecovery?.({ resource, id: selectedClient.id })}
       notesReadOnly={covering || (apiMode && !snapshot.capabilities?.clientNoteWrites)}
       onNotesSaved={reload}
       personalReadOnly={onlyCover || (apiMode && !snapshot.capabilities?.clientPersonalWrites)}
@@ -112,15 +115,17 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         await reload()
         return updated
       }}
-      onRenewPackage={async draft => {
+      onRenewPackage={async (draft, retryOnly) => {
         const current = beginPurchase()
         let renewed
         try {
-          renewed = await runAction(() => clientService.renewPackage({ id: selectedClient.id, draft }), null)
+          renewed = await runAction(() => clientService.renewPackage({ id: selectedClient.id, draft, ...(retryOnly && { retryOnly: true }) }), null)
         } catch (error) {
-          if (!apiMode) throw error
+          // A receipt endpoint failure can retain its own status code. The
+          // original command has already checked it within its time budget.
+          if (!apiMode || error.commandPending || error.code === 'SAVE_UNCERTAIN') throw error
           const recovered = (await reload())?.clientRenewalRecovered
-          if (error.code === 'SAVE_UNCERTAIN' || recovered?.input.id !== selectedClient.id || recovered.input.draft.requestId !== draft.requestId) throw error
+          if (recovered?.input.id !== selectedClient.id || recovered.input.draft.requestId !== draft.requestId) throw error
           renewed = recovered.result
         }
         if (!revalidate) {
@@ -162,8 +167,8 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         await reload()
         return result
       }}
-      onDeactivate={async reviewed => {
-        await runAction(() => clientService.deactivate({ id: selectedClient.id, ...(apiMode ? { reviewed } : {}) }), { tone: 'warning', message: 'Client deactivated.' })
+      onDeactivate={async (reviewed, retryOnly) => {
+        await runAction(() => clientService.deactivate({ id: selectedClient.id, ...(apiMode ? { reviewed } : {}), ...(retryOnly && { retryOnly: true }) }), { tone: 'warning', message: 'Client deactivated.' })
         navigate('clients', { replace: true })
         await reload()
       }}

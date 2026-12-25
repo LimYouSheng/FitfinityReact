@@ -8,7 +8,7 @@ const keys = (value, allowed) => value && Object.keys(value).every(key => allowe
 const named = value => keys(value, ['id', 'name']) && uuid(value.id) && typeof value.name === 'string' && value.name.trim()
 const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
 const unique = rows => Array.isArray(rows) && rows.length <= 2000 && new Set(rows.map(r => r?.id)).size === rows.length
-const fail = () => { throw new ApiError('API_RESPONSE', 'The Trainer assignment could not be verified. Check the original request again.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The Trainer assignment could not be verified.') }
 function validAssignmentReview(value) {
   return keys(value, ['id', 'version', 'name', 'expected', 'current', 'purchases', 'sessions', 'choices', 'history']) && uuid(value.id) && version(value.version)
     && typeof value.name === 'string' && value.name.trim() && /^[0-9a-f]{64}$/.test(value.expected) && named(value.current)
@@ -37,7 +37,7 @@ export function clientAssignmentCommands(http, actionSession) {
       if (!uuid(id) || !version(expectedVersion) || (packageId !== undefined && !uuid(packageId))) throw new ApiError('INVALID_REQUEST', 'Reload the client before reassigning.')
       const current = await sessionFor(generation), pending = save.pendingInput(current)
       if (pending) {
-        if (pending.id !== id || (packageId && pending.reviewed.purchases[0]?.id !== packageId)) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous reassignment first.')
+        if (pending.id !== id || (packageId && pending.reviewed.purchases[0]?.id !== packageId)) throw new ApiError('SAVE_UNCERTAIN', 'The previous reassignment is still unconfirmed.')
         return { reviewed: pending.reviewed, trainerId: pending.trainerId, uncertain: true }
       }
       const reviewed = await http.get(`/api/clients/${id}/trainer-assignment-review${packageId ? `?purchaseId=${packageId}` : ''}`, { expectedGeneration: current })
@@ -45,9 +45,9 @@ export function clientAssignmentCommands(http, actionSession) {
       if (reviewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This client changed. Reload before reassigning.', 409)
       return { reviewed, trainerId: '', uncertain: false }
     },
-    async save(input, generation) {
+    async save({ retryOnly, ...input }, generation) {
       if (!validAssignmentReview(input?.reviewed) || input.id !== input.reviewed.id || !input.reviewed.choices.some(t => t.id === input.trainerId && t.error === null)) throw new ApiError('INVALID_REQUEST', 'Review an available replacement Trainer before saving.')
-      return save(input, generation)
+      return save(input, generation, { retryOnly })
     },
     async reconcile(generation) {
       if (!save.pendingInput(generation)) return null

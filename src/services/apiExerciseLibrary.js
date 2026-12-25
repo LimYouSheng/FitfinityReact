@@ -1,10 +1,12 @@
+import { settledRequest } from './apiCommand.js'
+import { interruptedWrite } from './confirmReceipt.js'
 import { ApiError } from './apiClient.js'
 import { exerciseMediaError } from '../app/exerciseCatalog.js'
 import { fileDigest, getLibraryMedia, putLibraryMedia } from './apiLibraryMedia.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const stamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
-const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise save could not be verified. Check the original save.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise save could not be verified.') }
 const base = '/api/exercise-library'
 const normalized = value => String(value ?? '').trim().replace(/\s+/g, ' ')
 
@@ -36,9 +38,10 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
     retire(attempt)
     return saved
   }
-  const inspect = async attempt => {
+  const inspect = async (attempt, signal) => {
     try {
-      const viewed = await http.get(`${base}/save-intents/${attempt.key}`, { expectedGeneration: attempt.generation , readPriority: 'recovery' })
+      const viewed = await http.get(`${base}/save-intents/${attempt.key}`, { expectedGeneration: attempt.generation, readPriority: 'recovery', ...(signal && { signal }) })
+      if (signal?.aborted || attempt !== pending) return null
       if (!viewed || Object.keys(viewed).length !== 4 || viewed.key !== attempt.key || !['pending', 'completed', 'expired'].includes(viewed.state) || !stamp(viewed.uploadUntil) || (viewed.state === 'completed') !== (viewed.result !== null)) fail()
       if (viewed.state === 'expired') { retire(attempt); throw new ApiError('SAVE_EXPIRED', 'The original upload expired. Review a new exercise save.', 409) }
       return viewed.state === 'completed' ? accept(attempt, viewed.result, true) : null
@@ -47,6 +50,14 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
       if (error.code === 'not_found') return null
       throw error
     }
+  }
+  const inspectOnce = async attempt => {
+    if (!http.confirmReceipt) return inspect(attempt)
+    const receipt = await http.confirmReceipt(async signal => ({
+      found: true, result: await inspect(attempt, signal),
+    }), () => pending === attempt, [0])
+    if (!receipt) throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the exercise save.')
+    return receipt.result
   }
   const optionsFor = attempt => ({ csrf: true, expectedGeneration: attempt.generation, idempotencyKey: attempt.key })
   const commands = {
@@ -76,15 +87,17 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
           name: normalized(input.draft?.name), category: input.draft?.category, description: String(input.draft?.description ?? '').trim(), status: input.draft?.status,
           removeMedia: input.removeMedia === true, upload: file ? { name: file.name || 'Exercise media', type: file.type, size: file.size, sha256: await fileDigest(file) } : null }
         assertCurrent(sessionGeneration)
+        if (input.retryOnly && !pending) throw settledRequest()
         const fingerprint = JSON.stringify(body)
-        if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', 'Check the original exercise save before changing its values.')
+        if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', 'The original exercise save is still unconfirmed.')
         attempt = pending ?? { key: crypto.randomUUID(), body, file, input: structuredClone(input), fingerprint, generation: sessionGeneration }
         const resumed = Boolean(pending)
         if (!pending) attempt.release = http.holdUpdate?.(() => retire(attempt))
         pending = attempt; attempt.inFlight = true
         if (resumed) {
-          const saved = await inspect(attempt)
+          const saved = await inspectOnce(attempt)
           if (saved) return saved
+          if (pending !== attempt) throw settledRequest()
         }
         await http.post(`${base}/save-intents`, attempt.body, optionsFor(attempt))
         if (resumed) {
@@ -98,12 +111,20 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
         return accept(attempt, await http.post(`${base}/save-intents/${attempt.key}/commit`, {}, optionsFor(attempt)))
       } catch (error) {
         if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING') retire(attempt)
+        else if (attempt && attempt === pending && http.confirmReceipt && (interruptedWrite(error) || error.code === 'UPLOAD_UNCERTAIN' || error instanceof TypeError)) {
+          const receipt = await http.confirmReceipt(async signal => {
+            const result = await inspect(attempt, signal)
+            return { found: Boolean(result), result }
+          }, () => pending === attempt)
+          if (receipt?.found) return receipt.result
+          throw Object.assign(new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the exercise save.'), { commandPending: true })
+        }
         throw error
       } finally { starting = false; if (attempt) attempt.inFlight = false }
     },
     async recover(generation) {
       await sessionFor(generation)
-      return pending && !pending.inFlight ? inspect(pending) : null
+      return pending && !pending.inFlight ? inspectOnce(pending) : null
     },
     hasPending(generation) { return Boolean(pending && pending.generation === generation) },
     pendingInput(generation) { return pending?.generation === generation && !pending.inFlight ? structuredClone(pending.input) : null },

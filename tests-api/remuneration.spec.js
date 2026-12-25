@@ -119,10 +119,23 @@ for (const recovery of ['inline', 'refresh']) test(`lost committed approval uses
   })
   const purpose = recovery === 'refresh' ? 'payrefresh' : 'payloss'
   const { trainer, cycle, review } = await open(page, info, purpose)
-  await confirm(page, 'Approve Remuneration')
-  await expect(page.getByRole('button', { name: 'Check original remuneration approval', exact: true })).toBeVisible()
-  if (recovery === 'refresh') await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.getByRole('button', { name: 'Check original remuneration approval', exact: true }).click()
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const receiptPath = '**/api/remuneration-approvals/*'
+  await page.route(receiptPath, async route => { await gate; await route.continue() })
+  try {
+    const receipt = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/api/remuneration-approvals/'))
+    await confirm(page, 'Approve Remuneration')
+    await receipt
+    const saving = page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })
+    await expect(saving).toBeDisabled()
+    await expect(saving.locator('.saving-spinner')).toBeVisible()
+    if (recovery === 'refresh') await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('button', { name: 'Check original remuneration approval', exact: true })).toHaveCount(0)
+  } finally {
+    release()
+    await page.unroute(receiptPath)
+  }
   await expect(page.getByText('Approved', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => window.payWrites)).toBe(1)
   const context = await freshContext(browser, page), staff = await context.newPage()

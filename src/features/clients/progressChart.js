@@ -8,7 +8,10 @@ export function progressNumber(value) {
 export function progressSummary(exercise) {
   const first = exercise.points[0]?.load ?? 0
   const latest = exercise.points.at(-1)?.load ?? 0
-  return { first, latest, change: latest - first }
+  // A workout may record an exercise more than once. Older chart points lack session IDs.
+  const sessions = new Set(exercise.points.map(point => point.sessionId ?? point.id)).size
+  // Measurements are recorded to four decimal places in kilograms.
+  return { first, latest, change: Number((latest - first).toFixed(4)), sessions }
 }
 
 export function progressChange(value) {

@@ -8,7 +8,7 @@ export function clientDetailCommands(http, actionSession) {
     label: 'Client information', roles: ['owner', 'admin', 'trainer'], path: input => `/api/clients/${input.id}/personal-details`, receiptPath: '/api/client-detail-saves',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
-      if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version', 'people'].includes(key)) || !Array.isArray(value.people) || value.people.length !== input.people.length || value.people.some((person, index) => person.id !== input.people[index].id || person.version !== input.people[index].expectedVersion + 1 || Object.keys(person).some(key => !['id', 'version'].includes(key)))) throw new ApiError('API_RESPONSE', 'The client save could not be verified. Check the same save again.')
+      if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version', 'people'].includes(key)) || !Array.isArray(value.people) || value.people.length !== input.people.length || value.people.some((person, index) => person.id !== input.people[index].id || person.version !== input.people[index].expectedVersion + 1 || Object.keys(person).some(key => !['id', 'version'].includes(key)))) throw new ApiError('API_RESPONSE', 'The client save could not be verified.')
       return value
     },
   })
@@ -22,7 +22,7 @@ export function clientDetailCommands(http, actionSession) {
       phone: person.phone, emergencyContact: person.emergencyContact,
       ...(reviewed.notesEnabled ? { healthNotes: person.healthNotes ?? '' } : {}),
     }))
-    return save({ id, expectedVersion: reviewed.expectedVersion, people, remarks: patch.remarks, genderPreference: 'No gender preference' }, generation)
+    return save({ id, expectedVersion: reviewed.expectedVersion, people, remarks: patch.remarks, genderPreference: 'No gender preference' }, generation, { retryOnly: reviewed.retryOnly })
   }
   command.recovery = save
   return command

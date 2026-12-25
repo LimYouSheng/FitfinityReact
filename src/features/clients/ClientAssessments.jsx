@@ -4,7 +4,7 @@ import ControlIcon from '../../components/ControlIcon.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from "../../components/LoadingIndicator.jsx"
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { memo, useCallback, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { businessClock } from '../../app/clock.js'
@@ -20,6 +20,25 @@ const FORM_FIELDS = Object.fromEntries(ASSESSMENT_FORMS.map(form => {
   const fields = assessmentFields(form).filter(field => placements.some(p => p.id === field.id))
   return [form.id, Object.fromEntries(fields.map(field => [field.id, field]))]
 }))
+
+// Grow each real checkbox over its printed answer, stopping before the next
+// control. The paper coordinates also determine the midpoint between rows.
+function checkboxTarget(page, placement) {
+  const [x, y, w, h] = placement.rect
+  const center = y + h / 2
+  const caption = placement.id.startsWith('family_') ? 85 : Math.min(76, placement.value.length * 5.4 + 4)
+  let right = Math.min(x + w + caption, page.width)
+  let top = center - 9, bottom = center + 9
+  for (const other of page.fields) {
+    if (other === placement) continue
+    const [left, start, width, height] = other.rect
+    if (left > x && start < y + h && start + height > y) right = Math.min(right, left - 1)
+    if (left + width <= x || left >= right) continue
+    if (start >= y + h) bottom = Math.min(bottom, (y + h + start) / 2)
+    if (start + height <= y) top = Math.max(top, (start + height + y) / 2)
+  }
+  return { inset: `${(top - y) / h * 100}% ${Math.min(0, (x + w - right) / w * 100)}% ${(y + h - bottom) / h * 100}% 0` }
+}
 
 // The page artwork uses the PDF's exact geometry. Controls occupy its original answer spaces.
 const PaperField = memo(function PaperField({ placement, page, field, value, onChange, readOnly, error }) {
@@ -45,11 +64,47 @@ const PaperField = memo(function PaperField({ placement, page, field, value, onC
         : <input autoComplete="off" {...input} type={field.type === 'number' ? 'number' : 'text'} min={field.min} max={field.max}
           step={field.type === 'number' ? 'any' : undefined} />
   }
+  if (!readOnly && placement.kind === 'check') return <label className="assessment-paper-field is-check" style={style}>
+    {control}<i aria-hidden="true" style={checkboxTarget(page, placement)} />
+  </label>
   return <div className={`assessment-paper-field is-${placement.kind}${HEADER_FIELDS[placement.id] ? ' is-metadata' : ''}`} style={style}>{control}</div>
 })
 
+// A failed paper download may be retried, never the answers or the save.
+function PaperArtwork({ page, index, setFailedPages }) {
+  const [attempt, setAttempt] = useState(0)
+  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [expired, setExpired] = useState(false)
+  const checking = failed || attempt > 0
+  useEffect(() => {
+    if (loaded || !checking) return
+    const timeout = setTimeout(() => setExpired(true), 10000)
+    return () => clearTimeout(timeout)
+  }, [checking, loaded])
+  useEffect(() => {
+    if (!failed || expired || attempt >= 3) return
+    const retry = () => { setFailed(false); setAttempt(value => value + 1) }
+    const timer = setTimeout(retry, [0, 500, 1500][attempt])
+    return () => clearTimeout(timer)
+  }, [attempt, failed, expired])
+  const exhausted = !loaded && (expired || (failed && attempt >= 3))
+  return <>
+    {exhausted && <FailureFeedback error={`Page ${index + 1} couldn’t load, so this form can’t be saved yet.`} />}
+    <img key={attempt} className="assessment-paper-art" src={`${import.meta.env.BASE_URL}assessment-forms/pages/${page.asset}${attempt ? `?retry=${attempt}` : ''}`} alt=""
+      width={page.width} height={page.height} decoding="async"
+      onLoad={() => {
+        setLoaded(true)
+        setFailedPages(current => current.includes(index) ? current.filter(i => i !== index) : current)
+      }}
+      onError={() => {
+        setFailed(true)
+        setFailedPages(current => current.includes(index) ? current : [...current, index])
+      }} />
+  </>
+}
+
 function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly, failedPages, setFailedPages }) {
-  const [pageRevisions, setPageRevisions] = useState({})
   const fields = FORM_FIELDS[definition.id]
   const pages = paperLayouts[definition.id]
   const headerValues = { $name: person.name, $birthday: person.birthday && formatDate(person.birthday), $date: formatDate(draft.date) }
@@ -64,13 +119,9 @@ function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly
     </label>)}
     {pages.map((page, index) => <section key={page.asset} aria-label={`${definition.paperTitle} — page ${index + 1}`}>
       <p className="assessment-page-number"><span>Page {index + 1} of {pages.length}</span><span>Swipe across ↔</span></p>
-      {failedPages.includes(index) && <div role="alert">Page {index + 1} could not load. <button type="button" className="secondary-button"
-        onClick={() => setPageRevisions(current => ({ ...current, [index]: (current[index] ?? 0) + 1 }))}>Retry</button></div>}
       <div className="assessment-paper-scroll" hidden={failedPages.includes(index)} data-no-swipe role="region" aria-label={`Paper page ${index + 1}`} tabIndex={0}>
         <div className="assessment-paper-page" style={{ aspectRatio: `${page.width} / ${page.height}` }}>
-          <img key={pageRevisions[index] ?? 0} className="assessment-paper-art" src={`${import.meta.env.BASE_URL}assessment-forms/pages/${page.asset}${pageRevisions[index] ? `?retry=${pageRevisions[index]}` : ''}`} alt=""
-            width={page.width} height={page.height} decoding="async" onLoad={() => setFailedPages(current => current.includes(index) ? current.filter(i => i !== index) : current)}
-            onError={() => setFailedPages(current => current.includes(index) ? current : [...current, index])} />
+          <PaperArtwork page={page} index={index} setFailedPages={setFailedPages} />
           <p className="visually-hidden">{page.text}</p>
           {page.fields.map(placement => {
             const metadata = HEADER_FIELDS[placement.id]
@@ -87,7 +138,7 @@ function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly
 }
 
 export function AssessmentDialog({ definition, person, record, onSave, onSaveDraft, onClose, readOnly, assessor, timeZone,
-  fileActions, onEditFilled, actions, guardUncertain = false, saveDisabled = false }) {
+  fileActions, onEditFilled, actions, guardUncertain = false, pendingEvent, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const [initial] = useState(() => record ?? { date: businessClock(new Date(), timeZone).date, assessor: assessor ?? '', answers: {} })
   const [draft, setDraft] = useState(initial)
@@ -96,8 +147,8 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   const [errors, setErrors] = useState({})
   const [savingAction, setSavingAction] = useState(null)
   const saving = savingAction !== null
-  const [uncertain, setUncertain] = useState(false)
-  const submitted = useRef(null)
+  const [uncertain, setUncertain] = useState(Boolean(pendingEvent))
+  const submitted = useRef(pendingEvent ? { completed: pendingEvent !== 'draft', handler: pendingEvent === 'draft' ? onSaveDraft : onSave, record: initial } : null)
   const pendingSave = useRef(false)
   const body = useRef(null)
   const closing = useRef(false)
@@ -107,7 +158,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     closing.current = true
     try {
       if (uncertain) {
-        if (await confirmAction({ title: 'Leave this save unchecked?', message: 'The save may already be recorded. Reopening this client’s assessments will check its result.', confirmLabel: 'Leave Form' })) onClose()
+        if (await confirmAction({ title: 'Leave this form?', message: 'Your answers will stay here while the save is unconfirmed.', confirmLabel: 'Leave Form' })) onClose(true)
         return
       }
       if (!readOnly && dirty && !await confirmAction({ title: 'Discard form changes?',
@@ -117,7 +168,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   }
   useSwipeBack({ enabled: Boolean(readOnly), onBack: close, surface: '.assessment-dialog', routeKey: definition.id })
   const save = (completed = true) => {
-    if (pendingSave.current || blocked) return
+    if (pendingSave.current || blocked || (uncertain && submitted.current.completed !== completed)) return
     const validation = uncertain ? {} : assessmentErrors(definition.id, draft, { completed })
     setErrors(validation)
     if (Object.keys(validation).length) {
@@ -128,16 +179,16 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     const failed = error => {
       pendingSave.current = false
       setSavingAction(null)
-      if (guardUncertain) setUncertain(!(error.status >= 400 && error.status < 500) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code))
-      setErrors({ save: error.message || 'The form could not be saved. Your answers are still here.' })
+      if (guardUncertain) setUncertain((error.commandPending ?? !(error.status >= 400 && error.status < 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code))
+      setErrors({ save: error.message || 'We couldn’t save your answers.' })
     }
     try {
       pendingSave.current = true
       if (!uncertain) submitted.current = { completed, handler: completed ? onSave : onSaveDraft, record: saveAssessment(definition.id, draft, new Date().toISOString(), { completed }) }
-      const result = submitted.current.handler(submitted.current.record)
+      const result = uncertain ? submitted.current.handler(submitted.current.record, true) : submitted.current.handler(submitted.current.record)
       if (result?.then) {
         setSavingAction(submitted.current.completed ? 'complete' : 'draft')
-        void result.then(onClose).catch(failed)
+        void result.then(() => onClose()).catch(failed)
       } else onClose()
     } catch (error) { failed(error) }
   }
@@ -152,13 +203,13 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     return v!=null && String(v).trim()!==''
   }).length
   const progress=fields.length ? filled*100/fields.length : 0
-  return <ConfirmDialog explicitClose={!readOnly} open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : uncertain ? 'Check Assessment Save' : 'Complete'} confirmDisabled={saving || blocked}
+  return <ConfirmDialog explicitClose={!readOnly} open title={definition.title} className="assessment-dialog" cancelDisabled={saving} busyLabel={savingAction === 'complete' && 'Saving'} confirmLabel={onEditFilled ? 'Edit' : 'Complete'} confirmDisabled={saving || blocked || (uncertain && !submitted.current.completed)}
     progress={<div className="form-progress" role="progressbar" aria-label="Form progress" aria-valuenow={Math.round(progress)}>
       <div style={{width:progress+'%'}} />
     </div>}
     formStatus={readOnly && record?.status==='filled' && <StatusBadge tone="green">Completed</StatusBadge>}
     headerActions={fileActions?.(saving || uncertain)}
-    draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || uncertain || blocked} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
+    draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || blocked || (uncertain && submitted.current.completed)} aria-busy={savingAction === 'draft'} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
     cancelLabel={readOnly ? (onEditFilled ? null : 'Close') : 'Cancel'} hideConfirm={readOnly && !onEditFilled} onConfirm={onEditFilled ?? (() => save())} onCancel={close}
     onKeyDown={event => { if (readOnly && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">

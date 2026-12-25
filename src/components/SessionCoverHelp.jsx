@@ -9,7 +9,7 @@ export default function SessionCoverHelp({ profile = false }) {
   }>
     <strong>Session cover</strong>
     <p>{profile
-      ? 'You can view this profile until your last cover session ends, is cancelled or is reassigned.'
-      : 'A different Trainer is taking this session. The package Trainer can still view it but can’t edit it.'}</p>
+      ? 'Cover lets you view this profile until your last cover session is completed, cancelled or reassigned.'
+      : 'The covering Trainer runs this session. The package Trainer can view it but can’t edit it.'}</p>
   </AnchoredHelp>
 }

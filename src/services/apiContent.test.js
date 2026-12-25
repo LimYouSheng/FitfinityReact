@@ -26,6 +26,7 @@ it('reconciles an interrupted committed save on read without another POST', asyn
   const result = await services.readContent()
   expect(result.entries).toHaveLength(1)
   expect(result.pending).toBeNull()
+  await expect(services.contentService.save({ draft: contentDraft, retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   expect(writes).toBe(1)
 })
 

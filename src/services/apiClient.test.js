@@ -16,7 +16,7 @@ describe('real API transport', () => {
   it('explains an unavailable review without inferring a revoked permission or changing receipt errors', async () => {
     const http = make(async () => failure('not_found', 404))
     await expect(http.get('/api/sessions/1/change-review?kind=time')).rejects.toMatchObject({
-      code: 'not_found', status: 404, requestId: 'request-one', message: 'This record is no longer available to you. Reopen the list to check your access.',
+      code: 'not_found', status: 404, requestId: 'request-one', message: 'This record is no longer available to you.',
     })
     await expect(http.get('/api/session-changes/1')).rejects.toMatchObject({ code: 'not_found', message: 'Request failed safely.' })
   })
@@ -222,7 +222,12 @@ it('retires a held identity lock after explicit daily authentication advances', 
   release(); await checked
 })
 
-it('bounds an interrupted authenticator reset response without replaying the write', async () => {
+it.each([
+  ['/auth/authenticator/reset', {}],
+  ['/auth/daily-mfa/verify', {}],
+  ['/auth/email-change/original/verify', {}],
+  ['/api/packages', { idempotencyKey: 'original' }],
+])('bounds an interrupted %s response without replaying the write', async (path, options) => {
   vi.useFakeTimers()
   try {
     const fetch = vi.fn(async (_, { signal }) => ({
@@ -231,7 +236,7 @@ it('bounds an interrupted authenticator reset response without replaying the wri
     }))
     const http = make(fetch)
     http.remember(sessionInfo())
-    const result = http.post('/auth/authenticator/reset', {}, { csrf: true })
+    const result = http.post(path, {}, { csrf: true, ...options })
     const rejected = expect(result).rejects.toMatchObject({ code: 'NETWORK_ERROR', requestMethod: 'POST' })
     await vi.advanceTimersByTimeAsync(29999)
     expect(fetch.mock.calls[0][1].signal.aborted).toBe(false)

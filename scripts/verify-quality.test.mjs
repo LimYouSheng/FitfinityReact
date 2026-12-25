@@ -316,11 +316,11 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 205 passed (205)\nTests 2220 passed (2220)', true)
+  receipt('unit', 'Test Files 207 passed (207)\nTests 2301 passed (2301)', true)
   receipt('unit', 'Test Files 203 passed (203)\nTests 2098 passed (2098)', false)
   receipt('unit', 'Test Files 201 passed (201)\nTests 2063 passed (2063)', false)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
-  receipt('browser', '1200 passed (1m)', true)
+  receipt('browser', '1203 passed (1m)', true)
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
@@ -357,12 +357,12 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 204 passed (204)\nTests 2145 passed (2145)',
     'Test Files 204 passed (204)\nTests 2146 passed (2146)',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)',
-    'Test Files 204 passed (204)\nTests 2220 passed (2220)',
+    'Test Files 205 passed (205)\nTests 2301 passed (2301)',
     'Test Files 205 passed (205)\nTests 2156 passed (2156)',
     'Test Files 205 passed (205)\nTests 2173 passed (2173)',
     'Test Files 205 passed (205)\nTests 2185 passed (2185)',
     'Test Files 205 passed (205)\nTests 2192 passed (2192)',
-    'Test Files 205 passed (205)\nTests 2220 passed (2220)\n1 skipped',
+    'Test Files 207 passed (207)\nTests 2301 passed (2301)\n1 skipped',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)\n1 skipped',
     'Test Files 202 passed (202)\nTests 2123 passed (2123)',
     'Test Files 203 passed (203)\nTests 2123 passed (2123)\n1 skipped',
@@ -375,7 +375,7 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {
   for (const text of ['498 passed', '495 passed', '492 passed', '489 passed', '456 passed', '447 passed', '444 passed', '441 passed', '423 passed', '420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '495 passed\n1 skipped', '495 passed\n(retry #1)', '495 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
-  for (const text of ['1194 passed', '1179 passed', '1173 passed', '1167 passed', '1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1200 passed\n(retry #1)', '1200 passed\n1 skipped', '1200 passed\nError: incomplete']) receipt('browser', text, false)
+  for (const text of ['1200 passed', '1194 passed', '1179 passed', '1173 passed', '1167 passed', '1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1200 passed\n(retry #1)', '1200 passed\n1 skipped', '1200 passed\nError: incomplete']) receipt('browser', text, false)
 })
 
 
@@ -787,10 +787,24 @@ test('intercepted API fixture requests leave no idle socket for later readback',
 })
 
 
+const releaseManifest = '.github/actions/release-stage/action.yml'
 test('dependency inputs and generated inventory agree on the actual checkout', () => {
   const state = readDependencies()
   validateDependencies(state)
   assert.equal(renderInventory(state), state.document)
+  assert.equal(state.inputs[releaseManifest], fs.readFileSync(releaseManifest, 'utf8'))
+  const credentials = state.document.split('\n').find(line => line.startsWith('| `aws-actions/configure-aws-credentials`'))
+  assert.equal(credentials.split(`](../${releaseManifest})`).length - 1, 1)
+})
+
+test('dependency inventory includes a quoted pin used only by a composite action', () => {
+  const state = readDependencies()
+  const pin = 'b'.repeat(40)
+  const file = '.github/actions/local/example/action.yaml'
+  state.actionManifests[file] = `runs:\n  using: composite\n  steps:\n    - uses: 'example/tool@${pin}' # v1\n`
+  validateDependencies(state)
+  const entry = renderInventory(state).split('\n').find(line => line.startsWith('| `example/tool`'))
+  assert.ok(entry.includes(pin) && entry.includes('| v1 |') && entry.includes(`](../${file})`))
 })
 
 for (const [name, change, message] of [
@@ -804,6 +818,8 @@ for (const [name, change, message] of [
   ['missing runtime package in test lock', state => { delete state.test.fastapi }, /runtime\/test/],
   ['divergent Node workflow', state => { state.workflows['.github/workflows/verify.yml'] = state.workflows['.github/workflows/verify.yml'].replace('node-version-file: .nvmrc', "node-version: '22'") }, /Node selection/],
   ['divergent Action pin', state => { state.workflows['.github/workflows/verify.yml'] = state.workflows['.github/workflows/verify.yml'].replace(/actions\/setup-node@[a-f0-9]{40}/, `actions/setup-node@${'a'.repeat(40)}`) }, /conflicting Action/],
+  ['mutable composite Action reference', state => { state.actionManifests[releaseManifest] = state.actionManifests[releaseManifest].replace(/@[a-f0-9]{40}/, '@main') }, /full SHA.*release-stage/],
+  ['composite Action pin differing from workflows', state => { state.actionManifests[releaseManifest] = state.actionManifests[releaseManifest].replaceAll(/@[a-f0-9]{40}/g, `@${'a'.repeat(40)}`) }, /conflicting Action/],
   ['divergent PostgreSQL images', state => { state.compose.services[Object.keys(state.compose.services).find(name => state.compose.services[name].image?.startsWith('postgres:'))].image = 'postgres:99.0' }, /PostgreSQL/],
   ['unpatched override', state => { state.manifest.overrides.minimatch = '10.2.6' }, /minimatch/],
   ['stale installed browser metadata', state => { state.browserVersion = '0.0.0' }, /Playwright/],

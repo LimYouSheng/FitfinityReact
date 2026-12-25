@@ -16,7 +16,7 @@ import { packageForRecord } from '../../app/clientPackages.js'
 // Versions and booking times may change during a review; authority changes may not
 // carry an old editor into the newly scoped record.
 const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer.status, packageForRecord(client, session)?.trainerId, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
-const uncertainSave = error => error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500)
+const uncertainSave = error => Boolean(error.commandPending) || (error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500))
 const scopeDenied = error => [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code)
 
 export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved, verifiedDetail, viewScope, readDetail }) {
@@ -24,10 +24,12 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const { user, policy, sessionGeneration, serverAt, data } = snapshot
   const { activeEdit } = useEditGuard()
   const [acknowledgement, setAcknowledgement] = useState(null)
-  const [summary, setSummary] = useState(null)
-  const [outcome, setOutcome] = useState(null)
+  // Restore only the current session's frozen command when its editor reopens.
+  const retained = services.peekRecovery?.({ resource: 'session', sessionId: selectedSession.id })
+  const [summary, setSummary] = useState(() => retained?.summary && { ...retained.summary, uncertain: true })
+  const [outcome, setOutcome] = useState(() => retained?.outcome && { ...retained.outcome, payload: retained.outcome.outcome, uncertain: true })
   const [video, setVideo] = useState(null)
-  const [plan, setPlan] = useState(null)
+  const [plan, setPlan] = useState(() => retained?.plan && !retained.plan.copySource && { ...retained.plan, uncertain: true })
   const [booking, setBooking] = useState(null), [saved, setSaved] = useState(null)
   const [postponement, setPostponement] = useState(null), [postponementNotice, setPostponementNotice] = useState('')
   const [changeNotice, setChangeNotice] = useState('')
@@ -84,7 +86,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
         setState({ id, generation: sessionGeneration, selectionScope, value })
         setSaved(null); setBooking(null); setPostponementNotice(current => current.replace(' Updating details…', ''))
       } catch {
-        if (lifetime.current === token) setRefreshError('Saved. The latest details could not be loaded. Try again when connected.')
+        if (lifetime.current === token) setRefreshError('Your changes were saved, but the latest session details are unavailable.')
       } finally { finishing.current = false; saved.finish?.() }
     })()
   }, [saved, activeEdit, refresh, services, id, sessionGeneration, refreshError, selectionScope, readDetail, onChangeSaved])
@@ -228,7 +230,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       throw error
     }
     if (!current()) throw new Error('This session is no longer open.')
-    if (result.uncertain) throw new Error('Check the original session save before continuing.')
+    if (result.uncertain) throw new Error('Reopen this session to review your pending change.')
     return result
   }
   const saveSection = async (value, setValue, submit, notice) => {
@@ -247,7 +249,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   const saveSummary = async draft => {
     const view = await verified(summary, services.reviewSessionSummary, ['clientSummary'])
-    return saveSection(view, setSummary,
+    return saveSection({ ...view, summary: draft }, setSummary,
       () => services.sessionService.saveClientSummary({ sessionId: id, reviewed: view.reviewed, summary: draft }),
       view.uncertain ? 'Original client summary confirmed.' : 'Client-facing summary saved.')
   }
@@ -263,7 +265,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   const savePlan = async items => {
     const view = await verified(plan, services.reviewSessionPlan, ['exercisePlan', 'retiredPlanItemIds'])
-    return saveSection(view, setPlan,
+    return saveSection({ ...view, items }, setPlan,
       () => services.sessionService.saveExercisePlan({ sessionId: id, reviewed: view.reviewed, items }), 'Exercise plan saved.')
   }
   const previewPreviousPlan = async () => {
@@ -334,7 +336,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }
     if (signal.aborted) return
     setVideo(viewed)
-    return { item: freshItem, media: viewed.reviewed.media }
+    return { item: freshItem, media: viewed.reviewed.media, candidate: viewed.candidate, remove: viewed.remove }
   }
   // The write receipt is durable. Keep the dialog open until its camera row is ready.
   // A failed read must never repeat an upload, removal or original-request recovery.
@@ -342,15 +344,18 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     if (!receipt || !current()) return receipt
     let value
     try {
-      value = await (readDetail ? readDetail(true) : services.readSessionDetails({ id }))
-      const row = value.session.exercisePlan.find(item => item.id === receipt.exerciseId)
-      if (value.session.id !== id || value.session.version < receipt.version ||
-          (value.session.version === receipt.version && row?.videoAttached !== Boolean(receipt.media))) {
-        throw new Error('Recording status is out of date.')
-      }
+      value = await readAfterSave(async force => {
+        const latest = await (readDetail ? readDetail(true) : services.readSessionDetails({ id, ...(force && { revalidate: true }) }))
+        const row = latest.session.exercisePlan.find(item => item.id === receipt.exerciseId)
+        if (latest.session.id !== id || latest.session.version < receipt.version ||
+            (latest.session.version === receipt.version && row?.videoAttached !== Boolean(receipt.media))) {
+          throw new Error('Recording status is out of date.')
+        }
+        return latest
+      }, current)
     } catch {
       if (current()) setVideo({ receipt, uncertain: true })
-      throw new Error('Change saved. Check the latest recording status without uploading again.')
+      throw new Error('Your change was saved, but the recording status is unavailable.')
     }
     if (!current()) return receipt
     const row = value.session.exercisePlan.find(item => item.id === receipt.exerciseId)
@@ -370,19 +375,20 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       receipt = await checkAccess(() => upload ? services.sessionService.saveVideo({ ...input, ...upload })
         : services.sessionService.removeVideo(input))
     } catch (error) {
-      if (current()) setVideo(previous => ({ ...previous, uncertain: error.code === 'MEDIA_MISSING' || !(error.status >= 400 && error.status < 500) }))
+      // Session checks and file reads can fail before the service retains an upload.
+      if (current()) setVideo(previous => ({ ...previous, uncertain: Boolean(error.commandPending) }))
       throw error
     }
     return confirmMedia(receipt, current)
   }
-  const recoverVideo = async (exerciseId, resume = false) => {
+  const recoverVideo = async exerciseId => {
     const current = beginSave()
     if (video?.receipt) return confirmMedia(video.receipt, current)
     let result
     try {
-      result = await checkAccess(() => services[resume ? 'resumeSessionMedia' : 'reconcileSessionMedia']({ sessionId: id, exerciseId }))
+      result = await checkAccess(() => services.resumeSessionMedia({ sessionId: id, exerciseId }))
     } catch (error) {
-      if (current() && (error.code === 'SAVE_EXPIRED' || (resume && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING'))) {
+      if (current() && (error.code === 'SAVE_EXPIRED' || (!error.commandPending && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING'))) {
         setVideo(previous => ({ ...previous, uncertain: false }))
       }
       throw error
@@ -390,14 +396,14 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     return confirmMedia(result, current)
   }
   return <ConfirmationRefreshing value={Boolean(saved && !refreshError)}>
-    <SessionDetailsPage committed={Boolean(saved?.finish)} onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={loadVideo} onSaveVideo={(exerciseId, file, metadata) => changeVideo(exerciseId, { file, metadata })} onRemoveVideo={exerciseId => changeVideo(exerciseId)} onRecoverVideo={exerciseId => recoverVideo(exerciseId)} onResumeVideo={exerciseId => recoverVideo(exerciseId, true)} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryUncertain={Boolean(summary?.uncertain)} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeUncertain={Boolean(outcome?.uncertain)} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planUncertain={Boolean(plan?.uncertain)} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={reviewRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(retainedBooking)} bookingRecovery={retainedBooking?.draft} onLoadTrainers={loadTrainers} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
+    <SessionDetailsPage committed={Boolean(saved?.finish)} onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={loadVideo} onSaveVideo={(exerciseId, file, metadata) => changeVideo(exerciseId, { file, metadata })} onRemoveVideo={exerciseId => changeVideo(exerciseId)} onRecoverVideo={recoverVideo} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryRecovery={summary?.summary} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeRecovery={outcome?.payload} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planRecovery={plan?.items} requestRecovery={retained?.change} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={reviewRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(retainedBooking)} bookingRecovery={retainedBooking?.draft} onLoadTrainers={loadTrainers} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
     exerciseCatalog={data.exerciseLibrary}
     trainers={data.sessionTrainers ?? data.trainers} messages={data.messages ?? []}
     onOpenClient={canOpenClient ? () => openClient(client.id) : undefined}
     onOpenTrainer={fullTrainer ? () => navigate(managesOperations(user) ? `trainers/${trainer.id}` : 'my-profile') : undefined} />
     {state.error && <FailureFeedback error={state.error} onRecover={() => setAttempt(n => n + 1)} reading retained />}
 
-    {refreshError && <p role="alert">{refreshError} <button type="button" onClick={() => setRefreshError('')}>Retry</button></p>}
+    {refreshError && <FailureFeedback error={refreshError} />}
     {refreshError && <FailureFeedback error={refreshError} onRecover={() => setRefreshError('')} reading retained />}
     {changeNotice && <p role="status">{changeNotice}</p>}
     {postponementNotice && <p role="status">{postponementNotice}</p>}

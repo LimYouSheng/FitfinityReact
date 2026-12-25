@@ -24,7 +24,7 @@ export function ClientPendingGuidance({ intake, couple, canAddPackage, canComple
   </ul>
 }
 
-export function TrainerPendingGuidance({ trainer, self, tab, onSelect }) {
+export function TrainerPendingGuidance({ trainer, self, permissionsLocked, tab, onSelect }) {
   if (!trainerPending(trainer)) return null
   const locked = trainer.approvalNeeded?.availability !== false
   const instruction = trainer.approvalNeeded?.availability === false
@@ -32,7 +32,7 @@ export function TrainerPendingGuidance({ trainer, self, tab, onSelect }) {
   return <ul className="pending-guidance" aria-label="Pending trainer requirements">
     {trainer.awaitingFirstSignIn && <GuidanceItem>First Sign-in</GuidanceItem>}
     {trainer.awaitingAvailability && <GuidanceItem informational={!self || locked} target={locked ? 'permissions' : 'availability'} tab={tab} onSelect={onSelect}>
-      {self ? instruction : locked ? 'Enable Manage Schedules so the Trainer can add availability' : 'The trainer needs to add an availability slot'}
+      {self || (permissionsLocked && locked) ? instruction : locked ? 'Enable Manage Schedules so the Trainer can add availability' : 'The trainer needs to add an availability slot'}
     </GuidanceItem>}
   </ul>
 }

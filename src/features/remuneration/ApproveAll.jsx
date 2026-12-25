@@ -44,7 +44,7 @@ export default function ApproveAll({ onStale, view, label, money, hidden, onAppr
       setPending(null)
       setSaved(true)
     } catch (error) {
-      setPending(readDetail && (!error.status || error.status >= 500) ? intent : null)
+      setPending(readDetail && (error.commandPending || !error.status || error.status >= 500) ? intent : null)
       throw error
     }
   }
@@ -77,7 +77,7 @@ export default function ApproveAll({ onStale, view, label, money, hidden, onAppr
   return <>
     {failure && <FailureFeedback error={failure} />}
     <div className="remuneration-actions"><button className="primary-button" data-action-size="remuneration" type="button" disabled={busy || (!pending && !eligible)} onClick={approve}>
-      {busy ? <BusyLabel>{pending ? 'Check approval' : 'Approve All'}</BusyLabel> : pending ? 'Check approval' : 'Approve All'}
+      {busy ? <BusyLabel>Approve All</BusyLabel> : 'Approve All'}
     </button></div>
   </>
 }

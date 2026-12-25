@@ -11,7 +11,7 @@ const measured = r => load(r.loadKg) && integer(r.reps, 1, 1000) && integer(r.se
 const validRow = r => keys(r, ['id', 'resultId', 'planItemId', 'name', 'loadKg', 'reps', 'sets']) && uuid(r.id) && (r.resultId === null || uuid(r.resultId)) && (r.planItemId === null || uuid(r.planItemId)) && r.id === (r.planItemId ?? r.resultId) && typeof r.name === 'string' && r.name.trim() && (r.loadKg === null ? r.reps === null && r.sets === null : measured(r))
 const validBase = v => uuid(v?.sessionId) && integer(v.version, 1, Number.MAX_SAFE_INTEGER) && integer(v.durationMinutes, 0, 1440) && typeof v.trainerComments === 'string' && rows(v.rows) && v.rows.every(r => validRow(r) && (r.loadKg === null || uuid(r.resultId)))
 const validReview = v => keys(v, ['sessionId', 'version', 'expected', 'durationMinutes', 'trainerComments', 'rows', 'draftRows']) && validBase(v) && rows(v.draftRows) && v.draftRows.length === v.rows.length && v.draftRows.every((r, i) => validRow(r) && r.id === v.rows[i].id && r.name === v.rows[i].name && r.resultId === v.rows[i].resultId) && /^[0-9a-f]{64}$/.test(v.expected)
-const fail = () => { throw new ApiError('API_RESPONSE', 'The personal notes could not be verified. Check the original save.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The personal notes could not be verified.') }
 const invalid = () => { throw new ApiError('INVALID_REQUEST', 'The saved measurements could not be verified. Reopen the session before saving your notes.') }
 const draft = v => ({ durationMinutes: v.durationMinutes, trainerComments: v.trainerComments, exerciseResults: v.draftRows.map(r => ({ id: r.id, name: r.name, loadKg: r.loadKg ?? '', reps: r.reps ?? '', sets: r.sets ?? '' })) })
 
@@ -35,7 +35,7 @@ export function sessionOutcomeCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the original notes before editing another session.')
+        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Personal notes are still pending in another session.')
         return { reviewed: pending.reviewed, draft: pending.outcome, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/outcome-review`, { expectedGeneration: sessionGeneration })

@@ -41,7 +41,7 @@ it('rejects stale reviews, blank text and changed response identity or text', as
   await expect(other.save(input(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
 
-it.each(['open detail', 'recovery screen', 'missing receipt'])('retires only the revoked Trainer draft on %s without replaying the original save', async trigger => {
+it.each(['open detail', 'snapshot refresh', 'missing receipt'])('retires only the revoked Trainer draft on %s without replaying the original save', async trigger => {
   const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'trainer', trainerId: id(9) } }
   const fetchImpl = vi.fn(async (raw, options) => {
     const url = new URL(raw)
@@ -56,13 +56,24 @@ it.each(['open detail', 'recovery screen', 'missing receipt'])('retires only the
   })
   const services = createConfiguredPortalServices({ mode: 'api', fetchImpl })
   await services.load({ resources: [] })
-  await expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  vi.useFakeTimers()
+  try {
+    const timeout = expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: true })
+    await vi.advanceTimersByTimeAsync(10000)
+    await timeout
+  } finally { vi.useRealTimers() }
+  const key = fetchImpl.mock.calls.find(([, options]) => options.method === 'POST')[1].headers['Idempotency-Key']
+  expect(fetchImpl.mock.calls.filter(([url]) => url.endsWith('/api/session-summaries/' + key))).toHaveLength(3)
+  const retained = sessionId => services.peekRecovery({ resource: 'session', sessionId }).summary
+  expect(retained(id(1))).toMatchObject({ summary: 'Reviewed summary', reviewed: reviewed() })
+  expect(retained(id(2))).toBeNull()
   const read = subject => services.readPortalView({ view: 'session', subject })
   await expect(read(id(2))).rejects.toMatchObject({ status: 404 })
   await expect(services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   if (trigger === 'open detail') await expect(read(id(1))).rejects.toMatchObject({ status: 404 })
   else if (trigger === 'missing receipt') await expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ status: 404 })
   else expect((await services.load({ resources: [] })).sessionSummaryPending).toBeNull()
+  expect(retained(id(1))).toBeNull()
   expect((await services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).uncertain).toBe(false)
   expect(fetchImpl.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })

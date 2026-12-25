@@ -13,7 +13,7 @@ const proposal = {
 function show(overrides = {}, role = 'owner') {
   const services = {
     readAdminRequests: vi.fn().mockResolvedValue({ items: [proposal], pending: null }),
-    decideAdminRequest: vi.fn(), recoverAdminDecision: vi.fn(), ...overrides,
+    decideAdminRequest: vi.fn(), ...overrides,
   }
   render(<ActionConfirmationProvider><AdminApprovalInbox subject={proposal.id} services={services} user={{ id: role, role }} /></ActionConfirmationProvider>)
   return services
@@ -26,10 +26,9 @@ async function approve() {
   fireEvent.click(within(await screen.findByRole('dialog', { name: 'Approve?' })).getByRole('button', { name: 'Confirm', description: 'Approve', exact: true }))
 }
 
-it('reviews the exact content and recovers a lost decision response without repeating its write', async () => {
+it('retains one reviewed decision on the original button until explicitly resubmitted', async () => {
   const services = show({
-    decideAdminRequest: vi.fn().mockRejectedValue(new Error('Lost response')),
-    recoverAdminDecision: vi.fn().mockResolvedValue({ result: { ...proposal, version: 2, status: 'approved' } }),
+    decideAdminRequest: vi.fn().mockRejectedValueOnce(new Error('Lost response')).mockResolvedValue({ ...proposal, version: 2, status: 'approved' }),
   })
   await review()
   expect(screen.getByRole('heading', { name: 'Reviewed title' })).toBeInTheDocument()
@@ -39,10 +38,13 @@ it('reviews the exact content and recovers a lost decision response without repe
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost response')
   expect(screen.queryByRole('button', { name: 'Back to Requests' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Refresh Requests' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Check Original Decision' }))
+  expect(screen.queryByRole('button', { name: /Check|Retry|Resume/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled()
+  const original = { id: proposal.id, expectedVersion: 1, decision: 'approved' }
+  expect(services.decideAdminRequest).toHaveBeenCalledExactlyOnceWith(original)
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
   await screen.findByText('Test Admin · approved')
-  expect(services.decideAdminRequest).toHaveBeenCalledExactlyOnceWith({ id: proposal.id, expectedVersion: 1, decision: 'approved' })
-  expect(services.recoverAdminDecision).toHaveBeenCalledTimes(1)
+  expect(services.decideAdminRequest.mock.calls).toEqual([[original], [original]])
   expect(screen.queryByRole('button', { name: 'Approve', exact: true })).not.toBeInTheDocument()
 })
 
@@ -74,7 +76,9 @@ it('rejects a response for a different message subject', async () => {
 it('restores the original uncertain decision for the selected message', async () => {
   show({ readAdminRequests: vi.fn().mockResolvedValue({ items: [proposal], currentPage: 1, pageCount: 1, total: 1, pending: { id: proposal.id, expectedVersion: 1, decision: 'approved' } }) })
   expect(await screen.findByRole('heading', { name: 'Reviewed title' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Check Original Decision' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /Check|Retry|Resume/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled()
   expect(screen.queryByRole('button', { name: 'Back to Requests' })).toBeNull()
 })
 

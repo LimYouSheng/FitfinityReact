@@ -119,16 +119,57 @@ it.each(['admin', 'trainer'])('keeps saved health forms readable for a %s after 
 
 it('offers the original form save only for the right partner', async () => {
   const people = [...records.people, { ...records.people[0], id: 'partner', name: 'Partner' }]
-  const pending = { id: client.id, assessment: { personId: people[0].id, formId: 'balance' } }
+  const pending = { id: client.id, assessment: { personId: people[0].id, expectedPersonVersion: 1, formId: 'balance', event: 'draft', record: { answers: { eyes_open_1: 9 } } } }
   const services = { readClientAssessments: vi.fn().mockResolvedValue({ ...records, people, pending }),
     clientService: { saveAssessment: vi.fn() } }
-  const show = activePerson => <ClientAssessmentWorkspace client={{ ...client, people }} viewer={viewer} generation={1}
-    services={services} activePerson={activePerson} setActivePerson={vi.fn()} />
+  const show = activePerson => <ActionConfirmationProvider><ClientAssessmentWorkspace client={{ ...client, people }} viewer={viewer} generation={1}
+    services={services} activePerson={activePerson} setActivePerson={vi.fn()} onEditChange={vi.fn()} /></ActionConfirmationProvider>
   const view = render(show(1))
   expect(await screen.findByRole('button', { name: 'Static Balance — Not filled' })).toBeEnabled()
-  expect(screen.queryByRole('button', { name: 'Check Previous Assessment Save' })).toBeNull()
+  expect(screen.queryByText(/save for Client/)).toBeNull()
   view.rerender(show(0))
-  expect(await screen.findByText(/Static Balance save for Client/)).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Check Previous Assessment Save' })).toBeEnabled()
+  expect(await screen.findByText(/Open Static Balance to check the unconfirmed save for Client/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /check.*save/i })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Static Balance — Not filled' }))
+  expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveTextContent('9')
+  expect(screen.getByRole('button', { name: 'Complete' })).toBeDisabled()
   expect(services.clientService.saveAssessment).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Save as Draft' }))
+  await waitFor(() => expect(services.clientService.saveAssessment).toHaveBeenCalledExactlyOnceWith({ ...pending, retryOnly: true }))
+})
+
+it('refreshes a late confirmed import after the newer open assessment draft closes', async () => {
+  const receipt = Promise.withResolvers()
+  const imported = structuredClone(records)
+  imported.people[0].assessments.balance = { status: 'draft', revisionId: 'imported', answers: { eyes_open_1: 12 }, date: records.businessDate }
+  const services = {
+    readClientAssessments: vi.fn().mockResolvedValueOnce(records).mockResolvedValue(imported),
+    exportAssessmentPdfs: vi.fn(), importAssessmentPdfs: vi.fn(),
+    recoverAssessmentPdfImport: vi.fn().mockReturnValueOnce(receipt.promise).mockResolvedValue({ pending: null }),
+  }
+  render(<ActionConfirmationProvider><ClientAssessmentWorkspace client={client} viewer={viewer} services={services}
+    generation={1} timeZone="Asia/Singapore" onEditChange={vi.fn()} /></ActionConfirmationProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Not filled' }))
+  const field = screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })
+  fireEvent.change(field, { target: { value: '7' } })
+  await act(async () => receipt.resolve({ recovered: { input: { personId: 'person' }, result: { importId: 'original' } } }))
+  expect(services.readClientAssessments).toHaveBeenCalledOnce()
+  expect(field).toHaveValue(7)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard Changes' }))
+  expect(await screen.findByRole('button', { name: 'Static Balance — Draft' })).toBeEnabled()
+  expect(services.readClientAssessments).toHaveBeenCalledTimes(2)
+  expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+  expect(services.exportAssessmentPdfs).not.toHaveBeenCalled()
+})
+
+it('ignores a confirmed import for another client', async () => {
+  const services = {
+    readClientAssessments: vi.fn().mockResolvedValue(records), exportAssessmentPdfs: vi.fn(),
+    recoverAssessmentPdfImport: vi.fn().mockResolvedValue({ recovered: { input: { personId: 'other' }, result: { importId: 'other-import' } } }),
+  }
+  render(<ClientAssessmentWorkspace client={client} viewer={viewer} services={services} generation={1} timeZone="Asia/Singapore" onEditChange={vi.fn()} />)
+  await screen.findByRole('button', { name: 'Static Balance — Not filled' })
+  expect(services.recoverAssessmentPdfImport).toHaveBeenCalledOnce()
+  expect(services.readClientAssessments).toHaveBeenCalledOnce()
 })

@@ -91,7 +91,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         updateCreation({ saving: false, submitted: null, approvalSubmitted: true, errors: {} }, version)
         return
       }
-      updateCreation({ saving: false, ...(error.status >= 400 && error.status < 500 ? { submitted: null } : {}),
+      updateCreation({ saving: false, ...(!error.commandPending && error.status >= 400 && error.status < 500 ? { submitted: null } : {}),
         errors: { save: error instanceof Error ? error.message : 'Trainer creation failed. Please try again.' } }, version)
     }
   }
@@ -202,8 +202,8 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
             {!returningToReview && previous && <button data-action-size="creation" type="button" className="onboarding-button" disabled={saving || Boolean(submitted)} onClick={() => goTo(stepIndex - 1)} aria-label={`Back to ${previous.title}`}>Back</button>}
-            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-busy={saving} aria-label={saving ? 'Create Trainer' : submitted ? 'Check Trainer Creation' : reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
-              {submitted && !saving ? "Check Trainer" : reviewing || saving ? <CreateLabel busy={saving} /> : returningToReview ? "Review & Confirm" : 'Continue'}
+            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={saving} aria-busy={saving} aria-label={saving || submitted || reviewing ? 'Create Trainer' : returningToReview ? 'Return to Review & Confirm' : `Continue to ${next.title}`}>
+              {reviewing || submitted || saving ? <CreateLabel busy={saving} /> : returningToReview ? "Review & Confirm" : 'Continue'}
             </button>
           </div>
         </Panel>

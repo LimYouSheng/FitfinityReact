@@ -24,7 +24,7 @@ export function sessionHandoffCommands(http, actionSession) {
       const { sessionGeneration } = await actionSession(generation)
       const pending = command.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'Check the original opening action before recording another.')
+        if (pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'The previous opening is still pending.')
         return command(pending, sessionGeneration)
       }
       const reviewed = await http.get(`/api/sessions/${sessionId}/handoff-review`, { expectedGeneration: sessionGeneration })

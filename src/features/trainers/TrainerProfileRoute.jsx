@@ -32,6 +32,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       onAvailabilitySaved={reload}
       reactivationReadOnly={apiMode && !(snapshot.capabilities?.trainerReactivationWrites && services.previewTrainerReactivation)}
       onReviewReactivation={apiMode ? () => runAction(() => reviewProfile(expectedVersion => services.previewTrainerReactivation({ id: trainer.id, expectedVersion }))) : undefined}
+      pendingTrainerSave={resource => services.peekRecovery?.({ resource, id: trainer.id })}
       generalReadOnly={apiMode && !snapshot.capabilities?.trainerPersonalWrites}
       onGeneralSaved={reload}
       ratesReadOnly={apiMode && !snapshot.capabilities?.trainerRateWrites}
@@ -53,21 +54,19 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
         try {
           return await runAction(() => trainerService.saveAvailability({ id: trainer.id, blocks, ...(apiMode ? { expectedVersion } : {}) }), result => scheduleNotification('Availability', result))
         } catch (error) {
-          if (apiMode && (!error.status || error.status >= 500)) {
-            const refreshed = await reload()
-            const recovered = refreshed?.trainerAvailabilityRecovered
-            if (error.code !== 'SAVE_UNCERTAIN' && recovered?.trainer.id === trainer.id) return runAction(async () => recovered, result => scheduleNotification('Availability', result))
-          }
+          // The command already checked its receipt. A general refresh cannot
+          // establish which draft was saved and must not perform another poll.
+          if (apiMode && !error.commandPending && error.status === 409) await reload()
           throw error
         }
       }}
-      onSaveAutonomy={async (settings, expectedVersion) => {
-        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions updated.' })
+      onSaveAutonomy={async (settings, expectedVersion, retryOnly) => {
+        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(retryOnly && { retryOnly: true }), ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions updated.' })
         if (apiMode && result?.id === trainer.id && result.version === expectedVersion + 1 && result.approvalNeeded) onPermissionsSaved?.(result)
         return result
       }}
-      onUpdate={async (patch, expectedVersion) => {
-        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(apiMode ? { expectedVersion } : {}) }), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' })
+      onUpdate={async (patch, expectedVersion, retryOnly) => {
+        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(retryOnly && { retryOnly: true }), ...(apiMode ? { expectedVersion } : {}) }), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' })
       }}
       onDeactivate={ownerMode ? async replacements => {
         await runAction(() => trainerService.deactivate({ id: trainer.id, replacements }), { tone: 'warning', message: 'Account deactivated.' })

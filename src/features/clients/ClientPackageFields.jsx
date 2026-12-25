@@ -9,8 +9,8 @@ export default function ClientPackageFields({ loading = false, packages, package
   return (
     <div className="onboarding-grid">
       <div className="onboarding-package-fields">
-        <Field loading={loading || packagePending} label="PT Package" required error={errors.packageId}><SelectField aria-label="PT Package" value={draft.packageId} menuControls={packageChoices && (packageChoices.error || packageChoices.pending || packageChoices.pageCount > 1) && <div className="select-field-menu-controls stack-gap">
-          {packageChoices.error && <FailureFeedback error={packageChoices.error.message} />}
+        {packageChoices?.error && <FailureFeedback error={packageChoices.error} onRecover={packageChoices.retry} reading retained />}
+        <Field loading={loading || packagePending} label="PT Package" required error={errors.packageId}><SelectField aria-label="PT Package" value={draft.packageId} menuControls={packageChoices && (packageChoices.pending || packageChoices.pageCount > 1) && <div className="select-field-menu-controls stack-gap">
           <PaginationControls currentPage={packageChoices.currentPage ?? packageChoices.requestedPage} pageCount={packageChoices.pageCount ?? Math.max(1, packageChoices.requestedPage)} pending={packageChoices.pending} onPage={packageChoices.setPage} />
         </div>} onChange={event => {
           const item = packages.find(item => item.id === event.target.value)

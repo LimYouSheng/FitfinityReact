@@ -61,9 +61,41 @@ it('blocks voided-form replacement and retains the exact uncertain import for ch
   services.importAssessmentPdfs.mockRejectedValueOnce(new Error('Connection interrupted'))
   choose()
   fireEvent.click(await screen.findByRole('button', { name: 'Import' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Check Original Import' }))
+  await screen.findByText('Connection interrupted')
+  expect(screen.getByRole('dialog')).toHaveTextContent('Static Balance')
+  expect(services.importAssessmentPdfs).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }))
   await waitFor(() => expect(services.importAssessmentPdfs).toHaveBeenCalledTimes(2))
-  expect(services.importAssessmentPdfs.mock.calls[1][0]).toEqual(services.importAssessmentPdfs.mock.calls[0][0])
+  expect(services.importAssessmentPdfs.mock.calls[1][0]).toEqual({ ...services.importAssessmentPdfs.mock.calls[0][0], retryOnly: true })
+})
+
+it('keeps the original import through a temporary failure and closes confirmation when the command retires', async () => {
+  const pending = { personId: person.id, expected: preview.expected, files: [{ filename: original.name, content: btoa('%PDF-test') }] }
+  const check = { name: 'Import' }
+  for (const [code, status] of [['forbidden', 403], ['state_conflict', 409], ['not_found', 404]]) {
+    const services = service(), onSaved = vi.fn()
+    services.recoverAssessmentPdfImport.mockResolvedValueOnce({ pending })
+    services.importAssessmentPdfs.mockRejectedValueOnce(new Error('Temporarily offline'))
+      .mockRejectedValueOnce(Object.assign(new Error('Check again later.'), { code: 'AUTH_BUSY', status: 409, assessmentImportPending: true }))
+      .mockRejectedValueOnce(Object.assign(new Error('Review this form again.'), { code, status, assessmentImportPending: false }))
+    const view = show(services, onSaved)
+    await screen.findByText(/Open Import to check your unconfirmed files/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Import Forms' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(original.name)
+    expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', check))
+    await screen.findByText('Temporarily offline')
+    fireEvent.click(screen.getByRole('button', check))
+    await screen.findByText('Check again later.')
+    fireEvent.click(screen.getByRole('button', check))
+    await screen.findByText('Review this form again.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', check)).not.toBeInTheDocument()
+    expect(services.importAssessmentPdfs.mock.calls).toEqual(Array.from({ length: 3 }, () => [{ ...pending, retryOnly: true }]))
+    expect(onSaved).not.toHaveBeenCalled()
+    view.unmount()
+  }
 })
 
 it('prepares all original filenames before a separate native-share gesture', async () => {

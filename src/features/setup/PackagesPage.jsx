@@ -18,16 +18,17 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { packageErrors } from '../../app/packages.js'
 
-export default function PackagesPage({ readOnly = false, packages, policy, readPage, revision, selectedId, onNavigate, onBack, onSave, onSaved }) {
+export default function PackagesPage({ retained, readOnly = false, packages, policy, readPage, revision, selectedId, onNavigate, onBack, onSave, onSaved }) {
   const arrival = useCreatedList('packages')
   const remote = useResourcePage({ created: arrival, resource: 'packages', ...(selectedId ? { subject: selectedId } : {}) }, `packages/${selectedId ?? ''}`, selectedId === 'new' ? undefined : readPage, revision, catalogueQuery, catalogueKey)
   const records = remote ? remote.items : packages
   const current = records.find(item => item.id === selectedId)
   const confirm = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
+  const [original, setInterrupted] = useState(() => retained ?? null)
   const [editing, setEditing] = useState(!readOnly && selectedId === 'new')
-  const [draft, setDraft] = useState(() => ({ name: current?.name ?? '', total: current?.total ?? '', validityDays: current?.validityDays ?? '' }))
-  const [reviewedVersion, setReviewedVersion] = useState(current?.version)
+  const [draft, setDraft] = useState(() => retained?.draft ?? ({ name: current?.name ?? '', total: current?.total ?? '', validityDays: current?.validityDays ?? '' }))
+  const [reviewedVersion, setReviewedVersion] = useState(retained?.expectedVersion ?? current?.version)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const creationReturn = useCreationReturn()
@@ -57,19 +58,24 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
     pending.current = true
+    const input = { id: current?.id, expectedVersion, draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } }
     try {
       const action = current && status !== current.status ? (status === 'active' ? 'Reactivate Package' : 'Deactivate Package') : current ? 'Save Package' : 'Create Package'
       await confirm({ title: `${action}?`,
         message: `${action} “${values.name.trim()}” with ${values.total} sessions over ${values.validityDays} days without changing existing purchases?`,
         confirmLabel: action }, async () => {
         setBusy(true)
-        const result = await onSave({ id: current?.id, expectedVersion, draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } })
+        const result = await onSave(original ? { ...original, retryOnly: true } : input)
+        setInterrupted(null)
         setEditing(false)
         setSaved(result)
       })
     } catch (error) {
       if (error.code === 'APPROVAL_PENDING') { setEditing(false); setApprovalSubmitted(true) }
-      else setErrors({ form: error.message })
+      else {
+        setInterrupted(error.commandPending ? original ?? input : null)
+        setErrors({ form: error.message })
+      }
     }
     finally { pending.current = false; setBusy(false) }
   }
@@ -83,7 +89,7 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
       : editing ? <Panel className="editing-section create-card catalogue-add">
         <div className="section-head onboarding-step-head"><h2><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Package Details</h2></div>
         <form autoComplete="off" className="package-form" onSubmit={event => { event.preventDefault(); void save() }} noValidate>
-          <fieldset disabled={busy} className="package-fields">
+          <fieldset disabled={busy || Boolean(original)} className="package-fields">
             <label className="package-required"><span>Package name <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package name" required maxLength={80} value={draft.name} aria-invalid={Boolean(errors.name)} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} />{errors.name && <small>{errors.name}</small>}</label>
             <label className="package-required"><span>Session count <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package session count" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.total} aria-invalid={Boolean(errors.total)} aria-describedby={errors.total ? 'package-count-error' : undefined} onChange={event => setDraft(value => ({ ...value, total: event.target.value }))} />{errors.total && <small id="package-count-error">{errors.total}</small>}</label>
             <label className="package-required"><span>Validity (days) <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package validity in days" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.validityDays} aria-invalid={Boolean(errors.validityDays)} onChange={event => setDraft(value => ({ ...value, validityDays: event.target.value }))} />{errors.validityDays && <small>{errors.validityDays}</small>}</label>
@@ -92,9 +98,9 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
           {errors.form && <FailureFeedback error={errors.form} />}
         </form>
       </Panel> : current ? <Panel>
-        <PackageDetails current={current} readOnly={readOnly} busy={busy} onEdit={() => {
-          setSaved(null); setReviewedVersion(current.version)
-          setDraft({ name: current.name, total: current.total, validityDays: current.validityDays })
+        <PackageDetails interrupted={original} current={current} readOnly={readOnly} busy={busy} onEdit={() => {
+          setSaved(null); setReviewedVersion(original?.expectedVersion ?? current.version)
+          setDraft(original?.draft ?? { name: current.name, total: current.total, validityDays: current.validityDays })
           setEditing(true)
         }} onStatus={() => void save(current.status === 'active' ? 'inactive' : 'active')} />
         {errors.form && <FailureFeedback error={errors.form} />}
@@ -107,22 +113,23 @@ export default function PackagesPage({ readOnly = false, packages, policy, readP
   </div>
 }
 
-function PackageDetails({ current, readOnly, busy, onEdit, onStatus }) {
+function PackageDetails({ interrupted, current, readOnly, busy, onEdit, onStatus }) {
+  const statusChange = interrupted && interrupted.draft.status !== current?.status
   const inactive = current?.status === 'inactive'
   return <>
     <div className="section-head">
       <div className="heading-with-status"><h2>Package details</h2>
         <StatusBadge tone={!current ? 'neutral' : inactive ? 'neutral' : 'green'}>{current ? inactive ? 'Inactive' : 'Active' : <LoadingIndicator label="Loading package status…" />}</StatusBadge>
       </div>
-      {!readOnly && <button type="button" data-action-size="edit" className="text-action" aria-label="Edit Package" disabled={!current || busy} onClick={onEdit}>Edit</button>}
+      {!readOnly && <button type="button" data-action-size="edit" className="text-action" aria-label="Edit Package" disabled={!current || busy || Boolean(statusChange)} onClick={onEdit}>Edit</button>}
     </div>
     <div className="package-terms">
       <dl className="package-details">
         <div><dt>Sessions</dt><dd>{current ? current.total : <LoadingIndicator label="Loading package sessions…" />}</dd></div>
         <div><dt>Validity</dt><dd>{current ? `${current.validityDays} days` : <LoadingIndicator label="Loading package validity…" />}</dd></div>
       </dl>
-      {!readOnly && !inactive && <LifecycleAction label="Deactivate Package" disabled={!current || busy} onClick={onStatus} />}
+      {!readOnly && !inactive && <LifecycleAction label="Deactivate Package" disabled={!current || busy || Boolean(interrupted && !statusChange)} onClick={onStatus} />}
     </div>
-    {!readOnly && inactive && <button type="button" data-action-size="package" className="onboarding-button" disabled={busy} onClick={onStatus}>Reactivate Package</button>}
+    {!readOnly && inactive && <button type="button" data-action-size="package" className="onboarding-button" disabled={busy || Boolean(interrupted && !statusChange)} onClick={onStatus}>Reactivate Package</button>}
   </>
 }

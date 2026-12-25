@@ -33,3 +33,21 @@ it('restores the original draft and reviewed version after remount, and clears o
   expect(onSave).toHaveBeenLastCalledWith('Unsaved private draft', { expectedVersion: 3 })
   expect(drafts.size).toBe(0)
 })
+
+it('opens the original unconfirmed note on Edit without reusing a newer version or sending on open', async () => {
+  const onSave = vi.fn().mockResolvedValue({})
+  const pendingNote = () => ({ draft: 'Original remarks', expectedVersion: 2 })
+  function Editor() {
+    const [editing, setEditing] = useState(false)
+    return <ClientEditableText title="Remarks" value="Stored" editable multiline version={3} pendingNote={pendingNote} editing={editing}
+      onBeginEdit={() => setEditing(true)} onEndEdit={() => setEditing(false)} onSave={onSave} />
+  }
+  render(<ActionConfirmationProvider><Editor /></ActionConfirmationProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox')).toHaveValue('Original remarks')
+  expect(screen.getByRole('textbox')).toBeDisabled()
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith('Original remarks', { expectedVersion: 2, retryOnly: true }))
+})

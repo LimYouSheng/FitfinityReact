@@ -16,7 +16,7 @@ export function trainerAvailabilityCommands(http, actionSession) {
       if (!value || Object.keys(value).some(key => !['outcome', 'trainer', 'requestId'].includes(key)) || !['applied', 'requested'].includes(value.outcome)
         || value.trainer?.id !== input.id || Object.keys(value.trainer).some(key => !['id', 'version'].includes(key))
         || value.trainer.version !== input.expectedVersion + (value.outcome === 'applied' ? 1 : 0)
-        || (value.outcome === 'requested' ? !uuid(value.requestId) : value.requestId !== null)) throw new ApiError('API_RESPONSE', 'The availability save could not be verified. Check the original save again.')
+        || (value.outcome === 'requested' ? !uuid(value.requestId) : value.requestId !== null)) throw new ApiError('API_RESPONSE', 'The availability save could not be verified.')
       return value
     },
   })

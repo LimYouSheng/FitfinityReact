@@ -6,13 +6,14 @@ import { PortalData } from '../../hooks/usePortalData.js'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function ClientEditableText({ title, value, editable, loading = false, saveDisabled = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey }) {
+export default function ClientEditableText({ title, value, editable, loading = false, saveDisabled = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey, pendingNote }) {
   const recovery = useContext(PortalData)?.draftRecovery
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(loading || saveDisabled || !editable, recoveryKey)
   const [draft, setDraft] = useState(value)
 
   const reviewed = useRef(null)
+  const [uncertain, setUncertain] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   useEffect(() => { if (!editing) setDraft(value) }, [value, editing])
@@ -29,8 +30,10 @@ export default function ClientEditableText({ title, value, editable, loading = f
   }
   const begin = () => {
     const retained = recoveryKey && recovery?.get(recoveryKey)
-    reviewed.current = retained?.reviewed ?? { expectedVersion: version }
-    setDraft(retained?.draft ?? value)
+    const pending = pendingNote?.()
+    reviewed.current = pending ? { expectedVersion: pending.expectedVersion } : retained?.reviewed ?? { expectedVersion: version }
+    setUncertain(Boolean(pending))
+    setDraft(pending?.draft ?? retained?.draft ?? value)
     onBeginEdit()
   }
   const save = async () => {
@@ -44,11 +47,14 @@ export default function ClientEditableText({ title, value, editable, loading = f
       if (!isCurrent()) return
       try {
         setBusy(true)
-        await onSave(draft, reviewed.current)
+        await onSave(draft, uncertain ? { ...reviewed.current, retryOnly: true } : reviewed.current)
         recovery?.remove(recoveryKey)
         onEndEdit()
         setSaved(true)
-      } catch { /* The action banner reports failure; keep the draft open. */ }
+      } catch (error) {
+        // A receipt lookup can fail with a client error while the write remains unresolved.
+        setUncertain(error.commandPending === true)
+      }
       finally { setBusy(false) }
     })
   }
@@ -85,8 +91,8 @@ export default function ClientEditableText({ title, value, editable, loading = f
       {editing
         ? (
           multiline
-            ? <textarea autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
-            : <input autoComplete="off" aria-label={title} disabled={busy} value={draft} onChange={changeDraft} />
+            ? <textarea autoComplete="off" aria-label={title} disabled={busy || uncertain} value={draft} onChange={changeDraft} />
+            : <input autoComplete="off" aria-label={title} disabled={busy || uncertain} value={draft} onChange={changeDraft} />
         )
         : <div className="notice">{loading ? <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} /> : value}</div>}
     </Panel>

@@ -1,3 +1,4 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
@@ -100,31 +101,17 @@ test('stale plan UI cannot overwrite a competing Owner save and foreign records 
 })
 
 test('committed lost plan response freezes fields and focus refresh recovers the original receipt', async ({ page, browser }, info) => {
-  await page.addInitScript(() => {
-    const fetch = window.fetch.bind(window)
-    window.planWrites = 0
-    window.fetch = async (url, options) => {
-      const response = await fetch(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/plan$/.test(String(url))) {
-        window.planWrites++
-        window.planKey = options.headers['Idempotency-Key']
-        if (window.planWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed plan response') }
-      }
-      return response
-    }
-  })
   const before = await open(page, info, 'planloss')
   await draft(page)
-  await submit(page)
-  await expect(page.getByRole('alert')).toBeVisible()
-  await expect(page.getByLabel('Exercise 1 weight', { exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Add Exercise', exact: true })).toBeDisabled()
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Exercise plan', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-  await expect(page.getByText('Original exercise plan confirmed.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.planWrites)).toBe(1)
-  const key = await page.evaluate(() => window.planKey)
+  const key = await confirmLostSessionSave(page, {
+    action: 'plan', receipt: 'session-plans', message: 'Exercise plan saved.',
+    submit: () => submit(page),
+    frozen: async () => {
+      await expect(page.getByLabel('Exercise 1 weight', { exact: true })).toBeDisabled()
+      await expect(page.getByLabel('Exercise 1 weight', { exact: true })).toHaveValue('16 kg')
+      await expect(page.locator('.exercise-plan-panel button[aria-label="Add Exercise"]')).toBeDisabled()
+    },
+  })
   expect((await read(page, `/api/session-plans/${key}`)).sessionId).toBe(before.sessions[0].id)
   const owner = await freshContext(browser, page), staff = await owner.newPage()
   await signIn(staff, 'owner', account('planloss'), '/#/sessions')

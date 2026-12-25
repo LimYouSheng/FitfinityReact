@@ -4,7 +4,7 @@ import { reconciledCommand } from './apiCommand.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const version = value => Number.isSafeInteger(value) && value > 0
-const invalid = () => { throw new ApiError('API_RESPONSE', 'The content record could not be verified. Check the original save again.') }
+const invalid = () => { throw new ApiError('API_RESPONSE', 'The content record could not be verified.') }
 function projectContent(value, full) {
   if (!value || !uuid(value.id) || !version(value.version)
     || !['key', 'title', 'status', ...(full ? ['body'] : [])].every(key => typeof value[key] === 'string')
@@ -45,7 +45,7 @@ export function contentCommands(http, actionSession, reconciled = () => {}) {
     return { session, pending: save.pendingInput(session.sessionGeneration) }
   }
   return {
-    save: (input, generation) => save(commandInput(input), generation),
+    save: (input, generation) => save(commandInput(input), generation, { retryOnly: input.retryOnly }),
     recover,
     pending: generation => save.pendingInput(generation),
     async read(generation) {

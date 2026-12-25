@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { cycleDialogFocus } from './dialogFocus.js'
 import { createPortal } from 'react-dom'
 
 /** One anchored, scrollable surface for field menus; stays inside its existing modal layer. */
-export default function FieldPopover({ anchorRef, onClose, width, fitContent = false, children, activeOptionId, ...props }) {
+export default function FieldPopover({ anchorRef, onClose, width, fitContent = false, children, activeOptionId, initialFocus, ...props }) {
   const ref = useRef(null)
   const scrolledOption = useRef(null)
   const [position, setPosition] = useState({ visibility: 'hidden' })
@@ -47,6 +48,13 @@ export default function FieldPopover({ anchorRef, onClose, width, fitContent = f
       window.visualViewport?.removeEventListener('scroll', place)
     }
   }, [anchorRef, width, fitContent])
+  const visible = position.visibility !== 'hidden'
+  useLayoutEffect(() => {
+    if (!visible || !initialFocus) return
+    const selected = ref.current.querySelector(initialFocus + '[aria-pressed="true"]')
+    const target = selected ?? ref.current.querySelector(initialFocus) ?? ref.current.querySelector('.date-calendar-actions button:last-child')
+    target?.focus({ preventScroll: true })
+  }, [visible, initialFocus])
   useLayoutEffect(() => {
     if (!activeOptionId || position.visibility === 'hidden' || scrolledOption.current === activeOptionId) return
     const menu = ref.current
@@ -62,6 +70,10 @@ export default function FieldPopover({ anchorRef, onClose, width, fitContent = f
       if (!anchorRef.current?.contains(event.target) && !ref.current?.contains(event.target)) onClose()
     }
     const keyboard = event => {
+      if (event.key === 'Tab' && !event.defaultPrevented && ref.current?.matches('.date-calendar') && ref.current.contains(event.target)) {
+        cycleDialogFocus(event, [ref.current])
+        return
+      }
       if ([...document.querySelectorAll('.field-popover')].at(-1) !== ref.current) return
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); anchorRef.current?.focus({ preventScroll: true }) }
     }

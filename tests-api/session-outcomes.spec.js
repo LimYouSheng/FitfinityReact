@@ -1,3 +1,4 @@
+import { confirmLostSessionSave } from './sessionJourney.js'
 import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
@@ -76,32 +77,18 @@ test('stale measured outcome cannot overwrite a competing save and foreign sessi
 })
 
 test('lost committed outcome freezes measured fields and focus refresh recovers one original write', async ({ page, browser }, info) => {
-  await page.addInitScript(() => {
-    const fetch = window.fetch.bind(window)
-    window.outcomeWrites = 0
-    window.fetch = async (url, options) => {
-      const response = await fetch(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/outcome$/.test(String(url))) {
-        window.outcomeWrites++
-        window.outcomeKey = options.headers['Idempotency-Key']
-        if (window.outcomeWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed outcome') }
-      }
-      return response
-    }
-  })
   const { session, before, panel } = await open(page, info, 'outcomeloss')
   await draft(panel)
-  await submit(page, panel)
-  await expect(panel.getByRole('textbox', { name: 'Personal notes', exact: true })).toBeDisabled()
-  await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled()
-  // Disabled fields also occur during saving; focus recovery needs the uncertain receipt first.
-  await expect(panel.getByRole('button', { name: 'Check original notes', exact: true })).toBeEnabled()
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('heading', { name: 'Personal Notes', exact: true, level: 2 })).toBeVisible()
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-  await expect(page.getByText('Original personal notes confirmed.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.outcomeWrites)).toBe(1)
-  const key = await page.evaluate(() => window.outcomeKey)
+  const key = await confirmLostSessionSave(page, {
+    action: 'outcome', receipt: 'session-outcomes', message: 'Personal notes saved.',
+    submit: () => submit(page, panel),
+    frozen: async () => {
+      const field = panel.getByLabel('Personal notes', { exact: true })
+      await expect(field).toBeDisabled()
+      await expect(field).toHaveValue('Measured safely and reviewed')
+      await expect(panel.locator('button').filter({ hasText: /^Cancel$/ })).toBeDisabled()
+    },
+  })
   expect((await read(page, `/api/session-outcomes/${key}`)).sessionId).toBe(session.id)
   const context = await freshContext(browser, page), staff = await context.newPage()
   await signIn(staff, 'owner', account('outcomeloss'), '/#/sessions')

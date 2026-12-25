@@ -72,7 +72,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       creation.update({ created: await onCreate(payload, requestKey) }, version)
     }
     catch (error) {
-      creation.update({ errors: { save: error.message || 'Account setup could not be completed. Retry with the same details.' } }, version)
+      creation.update({ errors: { save: error.message || 'We couldn’t confirm account setup.' } }, version)
       // A preparation failure never submitted an account. After dispatch, uncertain failures
       // retain the exact payload/key so retries can reconcile an already-created account.
       if (!dispatched || ['validation_error', 'STAFF_EMAIL_EXISTS'].includes(error.code)) {
@@ -97,7 +97,9 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
         <div className="onboarding-grid"><StaffPersonalFields draft={draft} errors={errors} onChange={patch => creation.update({ draft: { ...draft, ...patch }, errors: {} })} /></div>
       </fieldset>
       {reviewing && <>
-      <OnboardingReview sections={[{ key:'general', title:'General Information', groups:[{rows}] }]} onEdit={() => { if (!submitted && !saving) setReview(false) }}/>
+      <fieldset className="onboarding-step-body" disabled={saving || submitted}>
+        <OnboardingReview sections={[{ key: 'general', title: 'General Information', groups: [{ rows }] }]} onEdit={() => setReview(false)} />
+      </fieldset>
       <p className="helper">Trainer rates, remuneration and trainer permissions start disabled.</p>
       {realAuthentication && <p className="helper">The invitation explains how to set a password and add Microsoft Authenticator.</p>}
       </>}
@@ -105,8 +107,8 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       <div className="onboarding-step-actions">
         {reviewing && (!submitted || saving) && <button type="button" data-action-size="form" className="onboarding-button" disabled={saving} onClick={() => setReview(false)}>Back</button>}
         <button type="submit" data-action-size="creation" className="onboarding-button primary" disabled={saving}
-          aria-busy={saving} aria-label={reviewing && (saving || !submitted) ? 'Create Admin' : undefined}>
-          {!reviewing ? 'Continue' : submitted && !saving ? 'Check Account Setup' : <CreateLabel busy={saving} />}
+          aria-busy={saving} aria-label={reviewing ? 'Create Admin' : undefined}>
+          {!reviewing ? 'Continue' : <CreateLabel busy={saving} />}
         </button>
       </div>
       </div>

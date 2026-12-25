@@ -185,13 +185,30 @@ apiTest('Live-mode Owner creation uses the authenticated API and preserves the s
   expect(staffApi.state.adminAccounts.size).toBe(1)
 })
 
-apiTest('An interrupted invitation keeps the form fixed and retries the same request without another account', async ({ page, staffApi }) => {
+apiTest('An interrupted invitation resolves from its receipt without another account or invitation', async ({ page, staffApi }) => {
   staffApi.state.adminCreateFailure = true
   await apiSignIn(page, staffApi)
   await openCreate(page)
   await details(page)
   await createAdmin(page)
-  await expect(page.getByRole('alert').filter({ hasText: 'Staff service unavailable' })).toBeVisible()
+  await expect(page.getByText('Account created. Invitation delivery could not be confirmed.')).toBeVisible()
+  await expect(page.locator('[data-created-row]')).toContainText('admin@example.test')
+  const writes = staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')
+  expect(writes).toHaveLength(1)
+  expect(staffApi.state.adminReceiptReads).toEqual([writes[0].idempotencyKey])
+  expect(staffApi.state.adminAccounts.size).toBe(1)
+})
+
+apiTest('An interrupted invitation keeps the form fixed and retries the same request without another account', async ({ page, staffApi }) => {
+  staffApi.state.adminCreateFailure = true
+  staffApi.state.adminReceiptUnavailable = true
+  await apiSignIn(page, staffApi)
+  await openCreate(page)
+  await details(page)
+  await createAdmin(page)
+  await expect(page.getByRole('alert')).toContainText('We couldn’t confirm the change.')
+  expect(staffApi.state.adminReceiptReads).toHaveLength(3)
+  await expect(page.getByRole('button', { name: 'Check Account Setup' })).toHaveCount(0)
   await expect(page.getByLabel('Staff email', { exact: true })).toBeDisabled()
   // The native history guard must retain its mounted draft during a background outage.
   staffApi.state.unavailable = true
@@ -210,7 +227,8 @@ apiTest('An interrupted invitation keeps the form fixed and retries the same req
   await recoverPortalOnReturn(page)
   await expect(page.getByLabel('Staff email', { exact: true })).toHaveValue('admin@example.test')
   await expect(page.getByLabel('Staff email', { exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Check Account Setup' }).click()
+  expect(staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')).toHaveLength(1)
+  await page.getByRole('form', { name: 'Admin creation' }).getByRole('button', { name: 'Create Admin', exact: true }).click()
   await expect(page.getByText('Account created. Invitation delivery could not be confirmed.')).toBeVisible()
   const writes = staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')
   expect(writes).toHaveLength(2)

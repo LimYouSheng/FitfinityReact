@@ -4,7 +4,7 @@ import { validBookingPosition } from './apiSessionBooking.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const keys = (v, fields) => v && Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k))
-const fail = () => { throw new ApiError('API_RESPONSE', 'The postponement could not be verified. Check the original request again.') }
+const fail = () => { throw new ApiError('API_RESPONSE', 'The postponement could not be verified.') }
 const validReview = v => keys(v, ['id', 'version', 'expected', 'outcome', 'session']) && uuid(v.id) && Number.isSafeInteger(v.version) && v.version > 0 && /^[0-9a-f]{64}$/.test(v.expected)
   && ['applied', 'requested'].includes(v.outcome) && validBookingPosition(v.session) && v.session.id === v.id && v.session.version === v.version && v.session.scheduleState === 'booked'
 const preview = reviewed => ({ reviewed, expected: reviewed.expected, outcome: reviewed.outcome,
@@ -29,7 +29,7 @@ export function sessionPostponementCommands(http, actionSession) {
       if (!uuid(sessionId)) throw new ApiError('INVALID_REQUEST', 'Choose a session before postponing.')
       const { sessionGeneration } = await actionSession(generation), pending = save.pendingInput(sessionGeneration)
       if (pending) {
-        if (pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous postponement first.')
+        if (pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'A postponement is still pending in another session.')
         return { ...preview(pending.reviewed), requestKey: pending.requestKey, uncertain: true }
       }
       const reviewed = await http.get(`/api/sessions/${sessionId}/postponement-review`, { expectedGeneration: sessionGeneration })

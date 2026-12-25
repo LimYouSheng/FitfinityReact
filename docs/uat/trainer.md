@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 12:25 SGT*
+*Documentation review · 25 December 2026, 15:29 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -43,6 +43,10 @@ For Step 4, open the Home Screen app on iPhone or iPad. Sign in, tap the top-rig
 | UAT-009 | Open your profile. Edit permitted personal fields; try changing your name and rates. | Permitted personal changes save. Protected name and rates cannot be changed through your self-profile. | | |
 
 ## Clients, Trainers and package setup
+
+Cover a booking for a client whose next package belongs to you and starts later. Open the client from a freshly loaded list and again from the booking. Both paths should allow the same separately granted contact, health form and own-package actions. Check that the covered package and coaching notes remain read-only. Pass the booking on and confirm the temporary access ends while the future package still appears.
+
+Check that a corrected Late / No-show entry no longer shows the current Late / No-show label in History. Compare two sessions on the same day in Progress and Remuneration. Use their start times to verify the order and open the intended session. Check the approval date against the Message in Singapore time.
 
 - [ ] Pair an Owner with a Trainer allowed to add clients. The Trainer creates a client without a package and another with a package. Verify one **New client** inbox entry for each on the Owner account. Check the foreground banner and, with Owner alerts enabled, the generic alert on an opted-in locked device. The pending client gets no welcome email.
 - [ ] Check both time fields on a phone, portrait and landscape iPad, and desktop. Tap away from the clock icon. With both parties free from 09:00 to 12:00, select a 60-minute session at 10:15. Check 11:15 as the end. Try 11:01 as the start and verify it cannot continue. Verify that Back preserves a valid choice and a booking made by another user before confirmation prevents a conflicting purchase.
@@ -146,7 +150,7 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-077 | Keep an unsaved edit open while the other person saves a change. Wait for refresh, then Cancel and reopen. | Your draft is not silently replaced. Trying to save an outdated edit requires review. Cancel/reopen shows the latest saved information. | | |
 | UAT-078 | Keep a client/session edit open while the manager reassigns or deactivates the record. Try Save and Back. | The old edit cannot save after access is lost. Private information does not return through Back or a late response. | | |
 | UAT-079 | With assistance: Open confirmation, then leave or sign out while loading is delayed. Open a different confirmation afterwards. | The old dialog does not reopen or confirm the new action. No action saves without its required confirmation. | | |
-| UAT-080 | With the organiser, arrange a lost confirmation after a real developer-site save has finished. Repeat for notes, plan, completion and recording. Use Check, refresh and sign in afresh. | The original saved result is recovered once. No duplicate record, credit, approval, message or recording appears. If the organiser cannot confirm the save finished, mark Blocked. | | |
+| UAT-080 | With the organiser, arrange a lost confirmation after a real developer-site save has finished. Repeat for notes, plan, completion and recording. Watch the original button during recovery. Repeat with all confirmation reads unavailable, then sign in afresh. | The same button stays disabled with an inline spinner while the app checks. The background stays still. No extra button, recovery page or interim success appears. A confirmed result appears once. If all checks fail, one short banner reports uncertainty within ten seconds of the interrupted reply. No duplicate record, credit, approval, message or recording appears. If the organiser cannot confirm the save finished, mark Blocked. | | |
 | UAT-081 | With the organiser, arrange a developer-site save failure known to occur before saving. Check, retry if offered and try a quick double-click once. | No partial information remains. A permitted retry produces at most one result without duplicate credits/notices. If the failure point cannot be confirmed, mark Blocked. | | |
 | UAT-082 | With assistance: Start saving, then close the editor while its result is unclear. Visit another page and return. Try changing the pending action’s values. | The original action can still be checked. Closing the editor does not cancel a save already sent. New values do not silently replace the unresolved action. | | |
 | UAT-083 | With the organiser, let a developer-site save succeed but prevent the updated page from loading. Restore connection and refresh. | The app keeps the successful save status. Refresh shows the saved change without asking you to save it again. | | |
@@ -160,7 +164,7 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | --- | --- | --- | --- | --- |
 | UAT-087 | Use only the keyboard for menus, fields, date/select/suggestion controls and dialogs. Try required and disabled controls. | Page/section headings have a consistent size and weight hierarchy; action buttons use regular weight across roles. Client/trainer creation entries use Add Client/Add Trainer. Session Overview shows share immediately left of Postpone and one Edit entry, with field changes preserving role permissions. Labels, focus and errors are clear. Check narrow-screen calendar labels, status badges, forms and dialogs for overlapping or clipped text. Menus stay on screen. Disabled controls do nothing; closing a dialog leaves focus in a sensible place. | | |
 | UAT-088 | Edit a client, weekly schedule and plan. Sign, record video and share PDF. Scroll long pages and use date/file pickers. | No trapped scrolling, missed taps or hidden Save/Cancel. Drafts are retained. Signature, recording and sharing are usable; note any lag. | | |
-| UAT-089 | With system rotation enabled, open a draft in the installed Android phone app and iPad Home Screen app. Rotate both ways. Open and close the keyboard, switch apps and return, then check Back and Forward. Repeat in a browser tab. | Android stays in portrait. On iPad, “Rotate your iPad” blocks editing in portrait. Returning to landscape restores the same draft and focus. The keyboard alone never triggers the prompt. Browser tabs work in either orientation. Another account’s private screen never flashes. | | |
+| UAT-089 | With system rotation enabled, open a draft in the installed Android phone app and iPad Home Screen app. Rotate both ways. If the iPad turns upright, edit the draft in portrait and turn back. Relaunch in portrait with a fresh draft. Open and close the keyboard, switch apps and return, then check Back and Forward. Repeat in a browser tab. | Android requests portrait. On iPad, landscape is preferred. If the device rotates, the draft stays editable without a prompt, including after returning from the background. Check the edited values and focus in landscape. Portrait launch allows input. Daily verification still covers the private draft. Browser tabs work in both orientations. | | |
 | UAT-090 | Use lists with many records. Change filters/pages, open a profile/session, go Back and refresh. | Counts, sorting and selected views remain correct. Navigation starts collapsed and only one category expands. Missing records do not become invented sessions. | | |
 | UAT-091 | On the developer website, time first/repeated page opening, reviews, saving, PDF preparation and recording playback. Try Cancel/Back during a delay. Record device, connection and approximate seconds. | Progress and outcome are clear. No frozen controls or duplicate actions. In Remarks, record any noticeable/disruptive delay even if the action succeeds. | | |
 | UAT-092 | Sign out, disconnect and revisit previously opened private pages and recordings. | Private information is not accessible offline after sign-out. Seeing the app’s empty screen does not mean you can access an account. | | |
@@ -180,7 +184,7 @@ These cases require the UI refinement release; results remain blank until tested
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UI-MSG-01 | Flag a row. Switch among All, Unread and Read. Open an unread message and close it. Open it again and choose Mark as Unread. | The flag pins the message without changing its read state. Closing moves it to Read. The explicit choice returns it to Unread. Only the popup has read actions. |
+| UI-MSG-01 | Flag a row. Switch among All, Unread and Read. Open an unread message and close it. Open it again and choose Mark as Unread. | The flag pins the message without changing its read state. Closing moves it to Read. The explicit choice returns it to Unread. Only the popup has read actions. | | |
 | UI-LOAD-01 | Open a page that loads remotely, then enable the device’s reduced-motion setting and repeat. | The real page headings, controls and sections remain visible; only unavailable values shimmer. Background reads preserve loaded values. Reduced motion stops the shimmer; assistive technology still announces local loading. | | |
 
 
@@ -259,7 +263,7 @@ Action sizing check: compare available Add/Edit/Save/Cancel/Reassign/Deactivate 
 
 Recording acceptance remains unexecuted: check [automatic save and reopened playback](../runbook.md#recording-save-and-playback-checks) on the physical device. Confirm successful preparation saves once, reopened Play renders video, failed conversion requires explicit original-file consent, and a lost save response recovers without a second upload. Record device/browser and visible result; no trace-export control should remain.
 
-Local recording repair checks (device execution pending): metadata reading remains visible beyond1.5seconds; failed reading offers Prepare Video using the original clip; conversion failure retains the clip for retry whether or not the original fits the upload limit; while retrying, Save is unavailable; a successful retry saves processed bytes, while saving the fallback explicitly uploads unchanged bytes without later conversion; preview playback failure displays an actionable error. Closing the dialog discards its unsaved file. Validate native camera return separately from injected-file browser tests.
+**Recording recovery on a device.** Keep the metadata indicator visible during a slow read. After a read or preparation failure, the same Save Video action retries preparation when there is no usable file. If the original can be saved, the warning must say it includes any audio and has no applied captions or later conversion. Verify that only an explicit Save Video uploads it. Cancel and select the clip again to try processing again. A lost save reply must never cause an automatic upload. Check native camera return separately.
 
 
 ### Responsive navigation and message list — pending device acceptance
@@ -269,7 +273,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 | iPad landscape and desktop: collapse and reopen navigation | Full-height narrow rail with centered chevron; page and draft remain mounted; preference survives reload | |
 | Messages with sidebar open and collapsed, including long titles/statuses | Message / Date & Time / Status fit without horizontal scrolling; extra width primarily expands the Message column | |
 | Open message from title, date, status or row whitespace | One detail opens; read styling updates; selection checkbox does not open it | |
-| Session booking changes | Open the message and verify there is no Undo. | | |
+| Session booking changes | A booking change message has no Undo action. | |
 | Client/Trainer/Session list rows, including assigned clients and client history where permitted | Tapping name/date/row whitespace opens the same authorized record once; View works by keyboard; embedded actions do not also navigate | |
 
 
@@ -288,7 +292,7 @@ Local recording repair checks (device execution pending): metadata reading remai
 
 Using synthetic records, interrupt a read while a page and draft are already visible. Confirm the page remains usable with no refresh overlay, spinner or flash. Unavailable content alone shimmers; loaded content stays visible. Confirm the cloud immediately right of Home splits into two halves and rejoins continuously, with no change on navigation. Beside it, “Looks like you might be offline...” uses smaller text in the same grey colour; on phone widths it wraps without covering header controls. Returning online alone must not trigger reconnect polling. Navigate to recover: after confirmed server recovery, the green check appears for two seconds and fades. Interrupt that confirmation with another outage and verify the offline cloud returns. Repeat with reduced motion.
 
-Confirm no Retry/Try Again buttons or inline operational error panels remain. A failed action appears in the shared banner, including inside dialogs; field validation remains by the field. Retain drafts and normal Save/Confirm controls, and confirm a recovered original save produces one persisted effect. Account changes and expiry must retire private content. These are unexecuted device/developer acceptance checks, not a claim of acceptance.
+Confirm no Retry/Try Again buttons or inline operational error panels remain. A failed or unconfirmed action shows one short sentence in the shared banner, including inside dialogs; field validation remains by the field. Retain drafts and normal Save/Confirm controls, and confirm a recovered original save produces one persisted effect. Account changes and expiry must retire private content. These are unexecuted device/developer acceptance checks, not a claim of acceptance.
 
 Verify the profile popup remains readable at phone/iPad widths while offline. In a long dialog, trigger an action failure and verify the banner is readable while all dialog actions remain tappable; scroll the body and confirm the header/actions do not overlap its controls. Record device/browser and results in a separate completed worksheet.
 

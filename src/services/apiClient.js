@@ -2,8 +2,8 @@ import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { DANGER_ZONE, validDangerZone } from '../app/adminApprovals.js'
 
 const principalKey = user => [user.id, user.role, ...DANGER_ZONE.map(([key]) => user.dangerZone?.[key] === true)].join('/')
-// The reset deadline covers the response body too. Never retry a timed-out write.
-// Other writes, including refresh-token consumption, retain their recovery rules.
+// Bound the response body as well as the headers. A timed-out keyed API
+// write hands control back to receipt recovery. Never replay it here.
 const entryReads = new Set(['/auth/policy', '/auth/session', '/me', '/api/portal/context', '/api/portal/initial', '/api/directory'])
 let pendingPosts = 0
 export const hasPendingPost = () => pendingPosts > 0
@@ -98,9 +98,11 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const authorityAtDispatch = authorityEpoch
     let response, result
     const boundedRead = method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/'))
-    const reset = method === 'POST' && path === '/auth/authenticator/reset'
-    const deadline = !signal && (boundedRead || reset) ? new AbortController() : null
-    const timer = deadline && setTimeout(() => deadline.abort(), reset ? 30000 : 15000)
+    const boundedWrite = method === 'POST' && (path === '/auth/authenticator/reset' ||
+      path === '/auth/daily-mfa/verify' || path.startsWith('/auth/email-change/') ||
+      (path.startsWith('/api/') && Boolean(idempotencyKey)))
+    const deadline = !signal && (boundedRead || boundedWrite) ? new AbortController() : null
+    const timer = deadline && setTimeout(() => deadline.abort(), boundedWrite ? 30000 : 15000)
     if (method === 'POST') pendingPosts++
     try {
       response = await fetchImpl(`${base}${path}`, {
@@ -140,7 +142,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       const requestId = /^[A-Za-z0-9_-]{1,100}$/.test(detail?.requestId ?? '') ? detail.requestId : ''
       const message = typeof detail?.message === 'string' && detail.message.length <= 500 ? detail.message : 'The staff request could not be completed.'
       if (code === 'not_found' && response.status === 404 && path.split('?')[0].endsWith('-review')) {
-        throw new ApiError(code, 'This record is no longer available to you. Reopen the list to check your access.', response.status, requestId)
+        throw new ApiError(code, 'This record is no longer available to you.', response.status, requestId)
       }
       if (boundedRead && [500, 502, 503, 504].includes(response.status) && !detail?.code) {
         throw new ApiError('SERVICE_UNAVAILABLE', 'OneFitfinity is temporarily unavailable.', response.status, requestId)

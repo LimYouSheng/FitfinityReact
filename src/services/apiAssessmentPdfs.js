@@ -34,6 +34,7 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
   const authorize = async (generation, session) => (await authorizedSession(generation, session)).sessionGeneration
   const save = reconciledCommand(http, generation => authorizedSession(generation), {
     label: 'Form import', roles: ['owner', 'admin', 'trainer'], receiptPath: '/api/assessment-pdf-imports',
+    definitiveReceiptRejection: error => error.status === 403 && error.code === 'forbidden',
     path: input => `/api/people/${input.personId}/assessment-pdfs/import`,
     bodyFor: ({ files, expected }) => ({ files, expected }),
     validate(value, input) {
@@ -86,10 +87,15 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
           || !changesValid(row))) fail()
       return value
     },
-    async import(input, generation) {
+    async import({ retryOnly, ...input }, generation) {
       if (!assessmentUuid(input.personId) || !filesValid(input.files) || !/^[0-9a-f]{64}$/.test(input.expected)) fail()
-      return save(input, generation)
+      return save(input, generation, { retryOnly }).catch(error => {
+        // A failed check can have the same status as a definitive write rejection.
+        if (error instanceof Error) error.assessmentImportPending = save.hasPending(generation)
+        throw error
+      })
     },
+    retireImport: save.retireForGrantLoss,
     async recover(generation) {
       // Client tabs mount this control on every visit. Only an interrupted import
       // needs a receipt check. Reconcile authorizes the current user before reading it.

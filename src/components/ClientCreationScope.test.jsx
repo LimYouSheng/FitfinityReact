@@ -265,3 +265,25 @@ it.each(['previewClientMatches', 'create'])('rechecks both grants after %s witho
   expect(current.clientCreation).toBeNull()
   expect(prior.getSnapshot()).toEqual({})
 })
+
+it('rolls the active form into the next Singapore day using server time without reloading it', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date('2026-10-13T14:32:00Z'))
+    const services = { load: vi.fn(async () => ({ ...snapshot(), serverAt: '2026-10-13T15:59:58Z', directoryReceivedAt: Date.now() })) }
+    let current
+    function Probe() { current = usePortalData(); return null }
+    await act(async () => { render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>) })
+    const creation = current.clientCreation
+    expect(creation).toBeTruthy()
+    await act(async () => vi.advanceTimersByTimeAsync(1999))
+    expect(current.today).toBe('2026-10-13')
+    await act(async () => vi.advanceTimersByTimeAsync(1))
+    expect(current.today).toBe('2026-10-14')
+    expect(current.clientCreation).toBe(creation)
+    expect(services.load).toHaveBeenCalledOnce()
+  } finally {
+    cleanup()
+    vi.useRealTimers()
+  }
+})

@@ -45,6 +45,7 @@ export default function TrainerProfilePage({
   deactivationWorkflow,
   onReviewReactivation,
   onGeneralSaved,
+  pendingTrainerSave,
   emailVerification,
   onRatesSaved,
   onAutonomySaved,
@@ -100,7 +101,28 @@ export default function TrainerProfilePage({
   const [autonomyBusy, setAutonomyBusy] = useState(false)
   const [autonomyDraft, setAutonomyDraft] = useState(trainer.approvalNeeded)
   const [deactivateOpen, setDeactivateOpen] = useState(false)
+  const [uncertain, setUncertain] = useState(false)
 
+  const beginEdit = editor => {
+    const resource = { general: 'trainerDetails', rates: 'trainerRates', autonomy: 'trainerApprovals' }[editor]
+    const pending = pendingTrainerSave?.(resource)
+    setUncertain(Boolean(pending))
+    const version = pending?.expectedVersion ?? trainer.version
+    if (editor === 'general') {
+      generalVersion.current = version
+      const original = trainerProfileDraft(trainer, policy)
+      setGeneralDraft(pending ? { ...original, ...pending.patch, birthday: pending.patch.birthday ?? '' } : original)
+      setGeneralErrors({})
+    } else if (editor === 'rates') {
+      rateVersion.current = version
+      setRatesDraft(pending ? { peak: pending.rates.peak / 100, offPeak: pending.rates.offPeak / 100 } : trainer.rates)
+      setRatesErrors({})
+    } else {
+      reviewedVersion.current = version
+      setAutonomyDraft(pending?.approvalNeeded ?? trainer.approvalNeeded)
+    }
+    setActiveEditor(editor)
+  }
 
   const draftTrainerId = useRef(trainer.id)
   useEffect(() => {
@@ -165,10 +187,13 @@ export default function TrainerProfilePage({
           trainerType: generalDraft.trainerType,
           qualifications: generalDraft.qualifications,
           publicProfile: generalDraft.publicProfile,
-        }, ...(readOnly ? [generalVersion.current] : []))
+        }, ...(readOnly ? [generalVersion.current] : []), ...(uncertain ? [true] : []))
         setActiveEditor(null)
         setGeneralSaved(true)
-      } catch (error) { setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' }) }
+      } catch (error) {
+        setUncertain(error.commandPending === true)
+        setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' })
+      }
       finally { setGeneralBusy(false) }
     })
   }
@@ -196,10 +221,10 @@ export default function TrainerProfilePage({
             peak: Number(ratesDraft.peak),
             offPeak: Number(ratesDraft.offPeak),
           },
-        }, rateVersion.current)
+        }, rateVersion.current, ...(uncertain ? [true] : []))
         setActiveEditor(null)
         setRatesSaved(true)
-      } catch { /* The action banner reports failure; keep the draft open. */ }
+      } catch (error) { setUncertain(error.commandPending === true) }
       finally { setRatesBusy(false) }
     })
   }
@@ -221,7 +246,7 @@ export default function TrainerProfilePage({
             {loading ? <LoadingIndicator label="Loading trainer status…" /> : trainer.status === 'inactive' ? 'Inactive' : trainerPending(trainer) ? 'Pending' : 'Active'}
           </StatusBadge>
         </div>
-        {!loading && <TrainerPendingGuidance trainer={trainer} self={self}
+        {!loading && <TrainerPendingGuidance trainer={trainer} self={self} permissionsLocked={autonomyReadOnly}
           tab={tab} onSelect={selectTab} />}
       </div>
 
@@ -242,7 +267,7 @@ export default function TrainerProfilePage({
             <div className="section-head">
               <div><h2><svg width="19" height="19" fill="none" stroke="currentColor" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21v-2a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v2M16 6a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/></svg>General Information</h2></div>
               {!generalReadOnly && isManager && adminAllows(viewer, 'trainerDetails') && activeEditor !== 'email' && (activeEditor !== 'general' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { generalVersion.current = trainer.version; setGeneralErrors({}); setActiveEditor('general') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => beginEdit('general')}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
                   <button data-action-size="form" type="button" className="secondary-button" disabled={generalBusy} onClick={() => {
@@ -254,7 +279,7 @@ export default function TrainerProfilePage({
               ))}
             </div>
 
-            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy}>
+            {activeEditor === 'general' && <fieldset ref={generalFields} className="onboarding-step-body" disabled={generalBusy || uncertain}>
               <TrainerGeneralFields draft={generalDraft} errors={generalErrors} policy={policy} trainers={trainers} emailReadOnly={readOnly}
                 onChange={patch => { setGeneralDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
               {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
@@ -273,7 +298,7 @@ export default function TrainerProfilePage({
               <h2>Training & Rates</h2>
 
               {!ratesReadOnly && canEditRates && (activeEditor !== 'rates' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { rateVersion.current = trainer.version; setRatesErrors({}); setActiveEditor('rates') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => beginEdit('rates')}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
                   <button data-action-size="form"
@@ -299,7 +324,7 @@ export default function TrainerProfilePage({
                   ? (
                     <input autoComplete="off"
                       aria-label="Peak rate"
-                      disabled={ratesBusy}
+                      disabled={ratesBusy || uncertain}
                       aria-invalid={Boolean(ratesErrors.peak)}
                       type="number"
                       min="0"
@@ -320,7 +345,7 @@ export default function TrainerProfilePage({
                   ? (
                     <input autoComplete="off"
                       aria-label="Off-peak rate"
-                      disabled={ratesBusy}
+                      disabled={ratesBusy || uncertain}
                       aria-invalid={Boolean(ratesErrors.offPeak)}
                       type="number"
                       min="0"
@@ -349,7 +374,7 @@ export default function TrainerProfilePage({
               <h2>Permissions</h2>
 
               {!autonomyReadOnly && isManager && canManageTrainerGrants(viewer) && (activeEditor !== 'autonomy' ? (
-                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { reviewedVersion.current = trainer.version; setActiveEditor('autonomy') }}>Edit</button>
+                <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => beginEdit('autonomy')}>Edit</button>
               ) : (
                 <div className="exercise-edit-actions">
                   <button data-action-size="form" type="button" className="secondary-button" disabled={autonomyBusy} onClick={() => {
@@ -368,10 +393,10 @@ export default function TrainerProfilePage({
                       if (!isCurrent()) return
                       try {
                         setAutonomyBusy(true)
-                        await onSaveAutonomy(autonomyDraft, reviewedVersion.current)
+                        await onSaveAutonomy(autonomyDraft, reviewedVersion.current, ...(uncertain ? [true] : []))
                         setActiveEditor(null)
                         setAutonomySaved(true)
-                      } catch { /* The action banner reports failure; keep the draft open. */ }
+                      } catch (error) { setUncertain(error.commandPending === true) }
                       finally { setAutonomyBusy(false) }
                     })
                   }} aria-busy={autonomyBusy}>{autonomyBusy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
@@ -381,7 +406,7 @@ export default function TrainerProfilePage({
 
             <TrainerPermissions canGrant={canManageTrainerGrants(viewer)} loading={loading}
               value={activeEditor === 'autonomy' ? autonomyDraft : trainer.approvalNeeded}
-              disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy}
+              disabled={autonomyReadOnly || !isManager || activeEditor !== 'autonomy' || autonomyBusy || uncertain}
               onChange={patch => setAutonomyDraft(current => ({ ...current, ...patch }))} />
           </Panel>)}
       {tab === 'availability' && (

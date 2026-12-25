@@ -12,9 +12,9 @@ export function trainerApprovalCommands(http, actionSession, committed) {
       return value
     },
   })
-  const command = (input, generation) => {
+  const command = (input, generation, options) => {
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input.id) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || Object.keys(input.approvalNeeded ?? {}).length !== fields.length || fields.some(field => typeof input.approvalNeeded[field] !== 'boolean')) throw new ApiError('INVALID_REQUEST', 'Reload the Trainer and review all permissions before saving.')
-    return save(input, generation)
+    return save(input, generation, options)
   }
   command.recovery = save
   return command

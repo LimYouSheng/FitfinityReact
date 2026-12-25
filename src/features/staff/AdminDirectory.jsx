@@ -5,7 +5,7 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { adminPageQuery, adminPageKey } from '../../services/apiPortalAdmins.js'
 import RecordRow from '../../components/RecordRow.jsx'
-import { useState } from 'react'
+import DirectorySearch from '../../components/DirectorySearch.jsx'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
@@ -18,7 +18,6 @@ export default function AdminDirectory({ loading = false, records: initialRecord
   const [query, setQuery] = usePageState('AdminDirectory.query', '')
   const [status, setStatus] = usePageState('AdminDirectory.status', 'all')
   const [gender, setGender] = usePageState('AdminDirectory.gender', '')
-  const [searchOpen, setSearchOpen] = useState(false)
   const resetKey = `${query}|${status}|${gender}`
   const arrival = useCreatedList('admins')
   const remote = useResourcePage({ created: arrival, query, status, gender }, resetKey, readPage, revision, adminPageQuery, adminPageKey)
@@ -29,18 +28,14 @@ export default function AdminDirectory({ loading = false, records: initialRecord
   const visible = records.filter(record => matches(record) && (status === 'all' || record.status === status) && (!gender || record.details.gender === gender))
   const pagination = usePagination(visible, resetKey, 'AdminDirectory.page', remote, arrival, pending)
   return <>
-    <RecordPanel icon="admin" title="Admin" count={pagination.total} unit="admin" pending={pending}
+    <RecordPanel filters={[query.trim() && 'Search', status !== 'all' && 'Status', gender && 'Gender'].filter(Boolean)} icon="admin" title="Admin" count={pagination.total} unit="admin" pending={pending}
         action={<button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onCreate} aria-label="Create Admin"><span className="new-object">Admin<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls admin-controls">
-        <div className="search-suggest-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false) }}>
-          <input autoComplete="off" aria-label="Search admin" aria-autocomplete="list" placeholder="Search admins" title="Search admin or email" value={query}
-            onFocus={() => setSearchOpen(true)} onChange={event => { setQuery(event.target.value); setSearchOpen(true) }} />
-          {searchOpen && suggestions.length > 0 && <div className="search-suggestions" role="listbox" aria-label="Admin search suggestions">
-            {suggestions.map(record => <button key={record.id} type="button" role="option" onMouseDown={event => event.preventDefault()}
-              onClick={() => { setQuery(record.details.name); setSearchOpen(false) }}><strong>{record.details.name}</strong><span>{record.details.email}{record.status === 'inactive' ? ' • Inactive' : ''}</span></button>)}
-          </div>}
-        </div>
+        <DirectorySearch label="Admin" title="Search admin or email" query={query} setQuery={setQuery}
+          suggestions={suggestions.map(record => ({ ...record, name: record.details.name }))}>
+          {record => <>{record.details.email}{record.status === 'inactive' ? ' • Inactive' : ''}</>}
+        </DirectorySearch>
         <SelectField aria-label="Filter admins by status" value={status} onChange={event => setStatus(event.target.value)}>
           <option value="all">All status</option><option value="active">Active</option><option value="inactive">Inactive</option>
         </SelectField>

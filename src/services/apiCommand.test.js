@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { failure } from '../test/api.js'
 import { ApiError, createApiClient } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
@@ -109,4 +110,51 @@ it('retires unresolved input and the update hold on logout without needing anoth
   http.clear()
   expect(save.pendingInput(0)).toBeNull()
   expect(http.hasUnconfirmedSave()).toBe(false)
+})
+
+it('keeps other unresolved work held when one receipt is denied and clears it on terminal expiry', async () => {
+  const lost = new Error('Lost response')
+  const fetchImpl = vi.fn().mockRejectedValueOnce(lost).mockRejectedValueOnce(lost)
+    .mockResolvedValueOnce(failure('forbidden', 403)).mockResolvedValueOnce(failure('SESSION_EXPIRED', 401))
+  const http = createApiClient({ origin: 'https://example.test', fetchImpl })
+  http.remember({ csrfToken: 'a'.repeat(64) })
+  const make = label => reconciledCommand(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 0 }), {
+    label, path: () => '/api/' + label, receiptPath: '/api/receipts', validate: value => value,
+  })
+  const forms = make('assessments'), notes = make('notes')
+  await expect(forms({ answer: 'Draft' }, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await expect(notes({ note: 'Review' }, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect(await forms.reconcile(0, { retireDeniedReceipt: true })).toBeNull()
+  expect(forms.pendingInput(0)).toBeNull()
+  expect(notes.pendingInput(0)).toEqual({ note: 'Review' })
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  await expect(notes.reconcile(0)).rejects.toMatchObject({ code: 'SESSION_EXPIRED' })
+  expect(http.hasUnconfirmedSave()).toBe(false)
+  expect(notes.pendingInput(0)).toBeNull()
+  expect(fetchImpl.mock.calls.map(([, options]) => options.method)).toEqual(['POST', 'POST', 'GET', 'GET'])
+})
+
+it('keeps a replacement attempt when an old receipt denial arrives late', async () => {
+  const receipt = Promise.withResolvers()
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }),
+    post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Lost response')),
+    get: vi.fn().mockReturnValueOnce(receipt.promise).mockResolvedValueOnce({ saved: true }),
+  }
+  const save = reconciledCommand(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 0 }), {
+    label: 'Assessment', path: () => '/write', receiptPath: '/receipt', validate: value => value,
+  })
+  await expect(save({ draft: 1 }, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  const original = save.reconcile(0, { retireDeniedReceipt: true })
+  await vi.waitFor(() => expect(http.get).toHaveBeenCalledOnce())
+  // Reads for the same attempt now share a promise. Retire the first
+  // intent on grant loss before testing a late denial against its replacement.
+  save.retireForGrantLoss(0)
+  expect(http.hasUnconfirmedSave()).toBe(false)
+  await expect(save({ draft: 2 }, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  receipt.reject(new ApiError('forbidden', 'Denied', 403))
+  await expect(original).resolves.toBeNull()
+  expect(save.pendingInput(0)).toEqual({ draft: 2 })
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  expect(http.post).toHaveBeenCalledTimes(2)
 })

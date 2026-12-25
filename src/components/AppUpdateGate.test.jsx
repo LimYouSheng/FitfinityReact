@@ -374,7 +374,7 @@ it('retains the receipt key after interrupted saves even when the editor closes 
   fireEvent.click(reloadButton())
   await expect(save({ note: 'draft' })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   fireEvent(window, new Event('finish-edit'))
-  await screen.findByText('Check your unconfirmed save before OneFitfinity updates automatically.')
+  await screen.findByText('OneFitfinity will update once your save is confirmed.')
   expect(worker.postMessage).not.toHaveBeenCalled()
   await act(async () => { await save.reconcile() })
   expect(fetchImpl).toHaveBeenCalledTimes(2)

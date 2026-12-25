@@ -322,6 +322,7 @@ class DirectoryPurchase(Contract):
     stage: Literal["queued", "current", "archived"]
     used: int
     fully_used_at: datetime | None = None
+    has_unfinished_cover: bool = False
     schedule: list[DirectorySlot]
 
 

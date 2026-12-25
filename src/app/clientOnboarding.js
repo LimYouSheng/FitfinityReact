@@ -191,6 +191,8 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
     for (let index = 0; index < count; index += 1) {
       if (!people[index]?.name?.trim()) {
         errors[`people.${index}.name`] = `${count === 2 ? `Client ${index + 1}` : 'Client'} name is required.`
+      } else if (Array.from(people[index].name.trim()).length > 200) {
+        errors[`people.${index}.name`] = 'Enter a name of 200 characters or fewer.'
       }
       if ((requireComplete || people[index]?.gender) && !GENDERS.includes(people[index]?.gender)) errors[`people.${index}.gender`] = 'Choose a gender.'
       const person = people[index] ?? {}
@@ -208,6 +210,10 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
       if ((requireComplete || emergency.countryCode || emergency.number) && !COUNTRY_CODES.includes(emergency.countryCode)) errors[key('emergencyCountryCode')] = 'Choose an emergency contact country code.'
       if (!emergency.number?.trim()) { if (requireComplete) errors[key('emergencyNumber')] = 'Emergency contact phone number is required.' }
       else if (!validPhoneNumber(emergency)) errors[key('emergencyNumber')] = 'Enter a valid emergency contact phone number.'
+    }
+    if (count === 2 && !errors['people.0.name'] && !errors['people.1.name'] &&
+        Array.from(people.slice(0, count).map(person => person.name.trim()).join(' & ')).length > 400) {
+      errors['people.1.name'] = 'Shorten the combined client name to 400 characters or fewer.'
     }
   }
 

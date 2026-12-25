@@ -1033,7 +1033,7 @@ test('video attaches after planning and remains available for read-only playback
   await camera.click()
   await expect(videoDialog).toContainText('Maximum video length: 1 minute')
   await attachInput.setInputFiles('tests/fixtures/silent-one-second.webm')
-  const originalWarning = videoDialog.getByText(/captions and your audio option have not been applied/)
+  const originalWarning = videoDialog.getByText(/with any audio and no added captions/)
   await expect.poll(async () => !await videoDialog.count() || await originalWarning.isVisible(), { timeout: 15000 }).toBe(true)
   if (await originalWarning.isVisible()) await videoDialog.getByRole('button', { name: 'Save Video' }).click()
   await expect(videoDialog).toHaveCount(0)

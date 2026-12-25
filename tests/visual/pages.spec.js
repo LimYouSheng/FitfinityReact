@@ -25,7 +25,7 @@ async function open(page, route) {
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator('.sidebar')).toHaveCSS('box-shadow', 'none')
   await page.evaluate(() => document.fonts.ready)
-  await expect(page.locator('.portrait-orientation')).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: /Rotate your iPad|Please rotate your device/ })).toHaveCount(0)
 }
 
 async function screenshot(page, name, fullPage = true) {

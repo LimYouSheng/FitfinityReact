@@ -60,6 +60,7 @@ export default function ClientProfilePage({
   onUpdate,
   timeZone,
   onRecordProgressReport,
+  pendingClientSave,
   onSaveFixedWeeklySchedule,
   onReassignTrainer,
   assignmentWorkflow,
@@ -112,6 +113,11 @@ export default function ClientProfilePage({
     !client.temporaryCover && user.trainerId === client.trainerId &&
     client.status !== 'inactive'
 
+  const pendingNote = field => {
+    const pending = pendingClientSave?.('clientNotes')
+    if (pending && Object.hasOwn(pending.patch, field)) return { draft: pending.patch[field], expectedVersion: pending.expectedVersion }
+    return null
+  }
   const scheduleEditable =
     !readOnly && canSchedule(user) && client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)
 
@@ -182,7 +188,7 @@ export default function ClientProfilePage({
       <div className="profile-overview-stack">
         <ClientGeneralInformation activePerson={activePerson} setActivePerson={setActivePerson} membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
           loading={loading} saveDisabled={authorityPending}
-          ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
+          pendingDetails={() => pendingClientSave?.('clientDetails')} ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
         {(client.package || loading) && (weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow} loading={loading} saveDisabled={authorityPending}
           editable={canSchedule(user) && client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)}
@@ -204,7 +210,7 @@ export default function ClientProfilePage({
           title="Health / Limitation Notes"
           loading={notesPending}
           saveDisabled={loading || authorityPending}
-          recoveryKey={`client/${client.id}/health`}
+          pendingNote={() => pendingNote('healthNotes')} recoveryKey={`client/${client.id}/health`}
           value={client.healthNotes}
           editable={notesEditable}
           version={client.version}
@@ -221,7 +227,7 @@ export default function ClientProfilePage({
           title="Remarks"
           loading={notesPending}
           saveDisabled={loading || authorityPending}
-          recoveryKey={`client/${client.id}/remarks`}
+          pendingNote={() => pendingNote('remarks')} recoveryKey={`client/${client.id}/remarks`}
           value={client.remarks}
           editable={notesEditable}
           version={client.version}

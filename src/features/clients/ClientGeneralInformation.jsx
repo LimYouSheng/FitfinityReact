@@ -19,7 +19,7 @@ function displayEmergency(contact) {
   return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{profilePhone(contact)}</span></>
 }
 
-export default function ClientGeneralInformation({ client, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, loading = false, saveDisabled = false }) {
+export default function ClientGeneralInformation({ client, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, pendingDetails, loading = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation()
   const beginReview = useReviewLifetime(loading || saveDisabled || !personalEditable, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
@@ -27,6 +27,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
   const [generalErrors, setGeneralErrors] = useState({})
   const generalFields = useRef(null)
   const reviewed = useRef(null)
+  const [uncertain, setUncertain] = useState(false)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -43,6 +44,23 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
     setSaved(false)
     onSaved?.()
   }, [saved, activeEditor, onSaved])
+
+  const beginEdit = () => {
+    const pending = pendingDetails?.()
+    const notesEnabled = !contactOnly && client.notesAvailable
+    const resume = Boolean(pending && pending.people.length === client.people?.length &&
+      pending.people.every((person, index) => person.id === client.people[index].id && (!Object.hasOwn(person, 'healthNotes') || notesEnabled)))
+    const original = resume ? pending : client
+    reviewed.current = {
+      ...(notesEnabled && (!resume || Object.hasOwn(pending.people[0], 'healthNotes')) ? { notesEnabled: true } : {}),
+      expectedVersion: resume ? pending.expectedVersion : client.version,
+      people: (original.people ?? []).map(person => ({ id: person.id, expectedVersion: resume ? person.expectedVersion : person.version })),
+    }
+    if (resume) setDraft({ ...clientProfileDraft(client, policy), people: pending.people, remarks: pending.remarks })
+    setUncertain(resume)
+    setGeneralErrors({})
+    setActiveEditor('general')
+  }
 
   const saveGeneral = async () => {
     if (!personalEditable || busy || loading || saveDisabled) return
@@ -64,10 +82,13 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
         await onUpdate({
           people: contactOnly ? draft.people.map(person => ({ ...person, healthNotes: '' })) : draft.people,
           remarks: contactOnly ? '' : draft.remarks,
-        }, reviewed.current)
+        }, uncertain ? { ...reviewed.current, retryOnly: true } : reviewed.current)
         setActiveEditor(null)
         setSaved(true)
-      } catch (error) { setGeneralErrors({ save: error.message || 'Client information could not be saved.' }) }
+      } catch (error) {
+        setUncertain(error.commandPending === true)
+        setGeneralErrors({ save: error.message || 'Client information could not be saved.' })
+      }
       finally { setBusy(false) }
     })
   }
@@ -93,7 +114,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
             type="button"
             className="text-action"
             disabled={loading || Boolean(activeEditor)}
-            onClick={() => { reviewed.current = { ...(!contactOnly && client.notesAvailable ? { notesEnabled: true } : {}), expectedVersion: client.version, people: (client.people ?? []).map(person => ({ id: person.id, expectedVersion: person.version })) }; setGeneralErrors({}); setActiveEditor('general') }}
+            onClick={beginEdit}
           >
             Edit
           </button>
@@ -116,12 +137,12 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
       </div>
 
       <ClientPersonSelect people={people} activePerson={activePerson} setActivePerson={setActivePerson} disabled={loading || busy} />
-      {editing ? <div ref={generalFields}>
+      {editing ? <fieldset className="onboarding-step-body" ref={generalFields} disabled={uncertain || busy}>
         {client.type === 'Couple' && client.people?.length !== 2 && <p className="helper">This older couple profile has one combined record. Review both clients’ names and details before saving.</p>}
         <ClientGeneralFields editing contactOnly={contactOnly} draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
-      </div> : <ProfileInformation record={person} loading={loading}>
+      </fieldset> : <ProfileInformation record={person} loading={loading}>
         <div className="info-row"><span>Gym membership</span><strong>{value('Gym membership', membership ? 'Included' : 'Not included')}</strong></div>
         <div className="info-row"><span>Start date</span><strong>{value('Start date', client.startDate ? formatDate(client.startDate) : '—')}</strong></div>
         <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(person.emergencyContact))}</strong></div>

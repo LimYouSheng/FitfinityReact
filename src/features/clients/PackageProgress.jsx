@@ -15,10 +15,10 @@ export default function PackageProgress({ loading = false, client, sessions = []
   const reportClient = useMemo(() => ({ ...client, strengthProgress: progressData ?? clientProgressExercises(client, sessions) }), [client, sessions, progressData])
   const today = businessDate ?? businessClock(new Date(), props.timeZone).date
   const packages = clientPackages(client)
-    .filter(item => item.status === 'inactive' || item.startDate <= today)
+    .filter(item => item.startDate <= today)
     .sort((a, b) => b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id))
   const { current, past } = groupPurchases(packages, today, packageCreditTransactions)
-  const pages = usePagination(past, client.id, `client.${client.id}.progressPackagesPage`)
+  const pages = usePagination(past, client.id, `client.${client.id}.progressPackagesPage`, null, null, loading, packageId)
   const [selection, setSelection] = usePageState(`client.${client.id}.expandedProgress`, undefined)
   const open = packageId || (selection === undefined ? current[0]?.id : selection)
   function toggle(id) {

@@ -38,7 +38,7 @@ export function clientRenewalCommands(http, actionSession) {
     bodyFor: ({ draft }) => ({ ...purchaseTermsBody(draft), expected: draft.renewalExpected, trainerId: draft.trainerId,
       trainerVersion: draft.trainerVersion, fixedWeeklySchedule: slots(draft) }),
     validate(value, input) {
-      if (!keys(value, ['id', 'version', 'purchaseId']) || value.id !== input.id || !uuid(value.purchaseId) || value.version !== input.draft.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'Package addition could not be verified. Check the original save again.')
+      if (!keys(value, ['id', 'version', 'purchaseId']) || value.id !== input.id || !uuid(value.purchaseId) || value.version !== input.draft.expectedVersion + 1) throw new ApiError('API_RESPONSE', 'Package addition could not be verified.')
       return value
     },
   })
@@ -51,7 +51,9 @@ export function clientRenewalCommands(http, actionSession) {
     async review({ id, expectedVersion }, generation) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the client before adding a package.')
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous package addition before opening another.')
+      const pending = save.pendingInput(current)
+      if (pending?.id === id) return { pending: pending.draft }
+      if (pending) throw new ApiError('SAVE_UNCERTAIN', 'A package addition for another client is still unconfirmed.')
       const value = await http.get(`/api/clients/${id}/renewal-review`, { expectedGeneration: current })
       if (!validRenewalReview(value) || value.id !== id) throw new ApiError('API_RESPONSE', 'Package renewal details could not be verified.')
       if (value.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This client changed. Reload before adding a package.', 409)
@@ -60,18 +62,15 @@ export function clientRenewalCommands(http, actionSession) {
     async preview({ id, draft }, generation) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !digest(draft?.expected ?? draft?.renewalExpected)) throw new ApiError('INVALID_REQUEST', 'Review the client before matching trainers.')
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'Check the original package addition before changing its schedule.')
+      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous package addition is still unconfirmed.')
       const query = renewalMatchBody(draft)
       return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches?include_trainer_names=true`, query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), query)
     },
-    save(input, generation) {
+    save({ retryOnly, ...input }, generation) {
       const d = input?.draft
       if (!uuid(input?.id) || !uuid(d?.requestId) || !version(d.expectedVersion) || !digest(d.renewalExpected) || !Array.isArray(d.clientPreferences) || !Array.isArray(d.fixedWeeklySchedule)) throw new ApiError('INVALID_REQUEST', 'Review the package and saved client details.')
-      return save(input, generation)
+      return save(input, generation, { retryOnly })
     },
-    async recover(generation) {
-      const recovered = save.pendingInput(generation) ? await save.reconcile(generation) : null
-      return { pending: save.pendingInput(generation), recovered }
-    },
+    recovery: save,
   }
 }

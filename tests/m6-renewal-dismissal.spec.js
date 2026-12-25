@@ -58,8 +58,7 @@ test('API Owner renewal dismissal recovers a committed interrupted response and 
   await openRenewals(page, staffApi)
   staffApi.state.dismissalUnknown = true
   await confirmRemoval(page)
-  await expect(page.getByRole('alert').first()).toBeVisible()
-  await confirmRemoval(page)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(remove(page)).toHaveCount(0)
   expect(staffApi.state.renewalDismissalAttempts).toHaveLength(1)
   await page.reload()
@@ -97,11 +96,9 @@ test('API renewal dismissal retains an uncommitted intent through reload before 
   await confirmRemoval(page)
   await expect(page.getByRole('alert').first()).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await page.getByRole('button', { name: 'Save original request', exact: true }).click()
-  // Recovery remounts the message from its retained history entry.
-  const recoveredDialog = page.getByRole('dialog', { name: 'Renewal follow-up', exact: true })
-  await expect(recoveredDialog.getByText('Removed from renewals', { exact: true })).toBeVisible()
-  await recoveredDialog.getByRole('button', { name: 'Close message', exact: true }).click()
+  await expect(remove(page)).toBeEnabled()
+  expect(staffApi.state.renewalDismissalAttempts).toHaveLength(1)
+  await confirmRemoval(page)
   await retainedNotice(page, staffApi.origin)
   const [first, second] = staffApi.state.renewalDismissalAttempts
   expect(second).toEqual(first)

@@ -24,10 +24,11 @@ export function trainerCreationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     label: 'Trainer creation', path: () => '/api/staff/trainers', receiptPath: '/api/staff/trainer-creations',
     keyFor: input => input.draft.requestId, bodyFor: trainerCreationBody,
+    resumeProvisioning: true,
     complete: value => ['sent', 'unknown'].includes(value.invitation),
     definitiveRejection: error => error.status >= 400 && error.status < 500 && !pendingCodes.includes(error.code),
     validate(value) {
-      if (!uuid(value?.id) || !['pending', 'sending', 'sent', 'unknown'].includes(value.invitation) || Object.keys(value).some(key => !['id', 'invitation'].includes(key))) throw new ApiError('API_RESPONSE', 'Trainer creation could not be verified. Check the original request again.')
+      if (!uuid(value?.id) || !['pending', 'sending', 'sent', 'unknown'].includes(value.invitation) || Object.keys(value).some(key => !['id', 'invitation'].includes(key))) throw new ApiError('API_RESPONSE', 'Trainer creation could not be verified.')
       return value
     },
   })

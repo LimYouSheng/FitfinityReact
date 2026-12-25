@@ -109,6 +109,32 @@ def read_inbox(
         )
 
 
+def booking_search_text(principal):
+    """Match the rendered booking headline and action before paging personal receipts."""
+    first = func.split_part(Message.body, "\n", 1)
+    previous = func.split_part(first, " → ", 1)
+    following = func.split_part(first, " → ", 2)
+    # Date plus start time, excluding an end-time-only correction.
+    verb = case(
+        (previous == "Open", "scheduled"),
+        (following == "Open", "postponed"),
+        (following == "", "updated"),
+        (func.left(previous, 18) == func.left(following, 18), "changed the end of"),
+        else_="moved",
+    )
+    heading = case((previous == "Open", "Session scheduled"), else_="Session updated")
+    actor = case((Message.actor_id == principal.user_id, "You"), else_=Message.actor_name)
+    client = func.substr(Message.title, len("Session details saved: ") + 1)
+    return case(
+        (
+            (Message.kind == "session_update")
+            & Message.title.startswith("Session details saved: "),
+            func.concat(heading, " ", actor, " ", verb, " ", client, "’s session"),
+        ),
+        else_="",
+    )
+
+
 def scoped_read_inbox(
     session,
     principal,
@@ -157,9 +183,9 @@ def scoped_read_inbox(
             statement = statement.where(messages.active_renewal_scope())
     if query.strip():
         statement = statement.where(
-            func.lower(Message.title + " " + Message.body).contains(
-                query.strip().lower(), autoescape=True
-            )
+            func.lower(
+                Message.title + " " + Message.body + " " + booking_search_text(principal)
+            ).contains(query.strip().lower(), autoescape=True)
         )
     zone = ZoneInfo("Asia/Singapore")
     if start:

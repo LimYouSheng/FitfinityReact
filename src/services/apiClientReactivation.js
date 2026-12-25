@@ -39,7 +39,7 @@ function reactivationCommands(http, actionSession, packageMode) {
     label, path: input => `${targetPath(input)}/reactivation`, receiptPath: packageMode ? '/api/package-reactivations' : '/api/client-reactivations',
     bodyFor: ({ reviewed, dates }) => ({ expected: reviewed.expected, dates }),
     validate(value, input) {
-      if (!keys(value, ['id', 'version', 'status', ...(packageMode ? ['packageId'] : [])]) || value.id !== input.id || value.version !== input.reviewed.version + 1 || value.status !== 'active' || packageMode && value.packageId !== input.packageId) throw new ApiError('API_RESPONSE', 'The reactivation could not be verified. Check the original request again.')
+      if (!keys(value, ['id', 'version', 'status', ...(packageMode ? ['packageId'] : [])]) || value.id !== input.id || value.version !== input.reviewed.version + 1 || value.status !== 'active' || packageMode && value.packageId !== input.packageId) throw new ApiError('API_RESPONSE', 'The reactivation could not be verified.')
       return value
     },
   })
@@ -59,7 +59,7 @@ function reactivationCommands(http, actionSession, packageMode) {
       if (!uuid(id) || !version(expectedVersion) || packageMode && !uuid(packageId)) throw new ApiError('INVALID_REQUEST', 'Reload the client before reactivating.')
       const pending = save.pendingInput(current)
       if (pending) {
-        if (pending.id !== id || packageMode && pending.packageId !== packageId) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous client reactivation before starting another.')
+        if (pending.id !== id || packageMode && pending.packageId !== packageId) throw new ApiError('SAVE_UNCERTAIN', 'The previous client reactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, dates: pending.dates, uncertain: true }
       }
       const reviewed = await http.get(`${targetPath({ id, packageId })}/reactivation-review`, { expectedGeneration: current })
@@ -70,10 +70,11 @@ function reactivationCommands(http, actionSession, packageMode) {
     async preview(input, generation) {
       inputFor(input)
       const current = await sessionFor(generation)
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'Check the original reactivation before editing dates.')
+      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous reactivation is still unconfirmed.')
       return validate(await http.post(`${targetPath(input)}/reactivation-review`, { expected: input.reviewed.expected, dates: input.dates }, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), input)
     },
-    save: (input, generation) => save(inputFor(input), generation),
+    save: ({ retryOnly, ...input }, generation) => save(inputFor(input), generation, { retryOnly }),
+    recovery: save,
     async recover(generation) {
       if (save.pendingInput(generation)) await save.reconcile(generation)
       return save.pendingInput(generation)
