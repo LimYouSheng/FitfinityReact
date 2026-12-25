@@ -26,7 +26,10 @@ export default function FixedWeeklySchedule({
   saveDisabled = false,
 }) {
   const confirmAction = useActionConfirmation(editable, recordLoading || saveDisabled)
-  const beginReview = useReviewLifetime(!editable)
+  // A delayed preview must never open after a permission check starts.
+  // Once displayed, the same decision may pause and resume with unchanged access.
+  const beginReview = useReviewLifetime(recordLoading || saveDisabled || !editable)
+  const beginDecision = useReviewLifetime(!editable)
   const [draft, setDraft] = useState(() => cloneSlots(slots))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -50,13 +53,14 @@ export default function FixedWeeklySchedule({
     if (saving || recordLoading || saveDisabled || !editable) return
     if (new Set(draft.map(slot => slot.day)).size !== draft.length) return setError('Choose a different day for each session.')
     if (!draft.length || draft.some(slot => availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }))) return setError('Choose an end time after the start time.')
-    const isCurrent = beginReview()
+    let isCurrent = beginReview()
     setError('')
     setSaving(Boolean(!uncertain && onReviewSave))
     try {
       const message = !uncertain && onReviewSave ? await onReviewSave(draft, isCurrent) : null
       if (!isCurrent()) return
       setSaving(false)
+      isCurrent = beginDecision()
       const commit = async () => {
         if (!isCurrent()) return
         setSaving(true)

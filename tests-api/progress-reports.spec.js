@@ -107,7 +107,11 @@ for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${r
     expect(await page.evaluate(() => window.receiptChecks)).toBe(3)
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(page.locator('.recovery-panel')).toHaveCount(0)
+    // Focus alone must settle the matching private receipt. The next deliberate
+    // tap prepares a fresh PDF and must never repeat the previous handoff.
+    await expect(page.getByRole('alert').filter({ hasText: 'history could not be saved' })).toHaveCount(0)
     await action.click()
+    await expect(page.getByRole('status').filter({ hasText: 'Tap Share again to send or save your PDF.' })).toBeVisible()
   }
   await expect.poll(() => page.evaluate(() => window.receiptChecks)).toBe(recovery === 'refresh' ? 4 : 1)
   await expect(action).toBeEnabled()

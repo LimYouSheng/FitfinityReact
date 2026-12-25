@@ -18,6 +18,7 @@ export function progressReportCommands(http, actionSession) {
   // launch ID even if /me fails before the history POST can acquire its key.
   const launches = new Map()
   const scopeFor = input => input.id + '/' + input.action.packageId
+  const intent = ({ id, action }) => ({ id, action: { id: `report-${operationId(action)}`, packageId: action.packageId, kind: action.kind } })
   const forget = entry => {
     if (launches.get(entry.key) === entry) launches.delete(entry.key)
     entry.release?.()
@@ -34,9 +35,12 @@ export function progressReportCommands(http, actionSession) {
     },
   })
   return {
+    confirmed(input, generation) {
+      return Boolean(input?.action && command.confirmed(generation, intent(input)))
+    },
     async record(input, generation) {
       if (!uuid(input?.id) || !uuid(operationId(input.action)) || !uuid(input.action.packageId) || !kinds.slice(0, 3).includes(input.action.kind)) invalid()
-      const value = { id: input.id, action: { id: `report-${operationId(input.action)}`, packageId: input.action.packageId, kind: input.action.kind } }
+      const value = intent(input)
       if (http.generation && generation !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your session changed.')
       const scope = scopeFor(value)
       const key = generation + '/' + scope

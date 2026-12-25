@@ -335,6 +335,25 @@ it('guards an active native share but lets another purchase finish during a rece
   expect(pending).toBeNull()
 })
 
+it('clears a lost history response on an exact passive receipt without a second tap', async () => {
+  const share = nativeShare()
+  const save = vi.fn().mockRejectedValue(new Error('Lost reply'))
+  const view = receipt => <PortalData value={{ snapshot: { user: owner }, services: {
+    peekRecovery: ({ resource, id, action }) => resource === 'progressReportConfirmed' && id === client.id && action.id === receipt,
+  } }}>
+    <StrengthProgress client={{ ...client, reportPackageId: 'first' }} user={owner} onRecordAction={save} />
+  </PortalData>
+  const { rerender } = render(view(null))
+  fireEvent.click(await prepareShare())
+  await screen.findByText(/history could not be saved/)
+  rerender(view('other'))
+  expect(screen.getByRole('alert')).toHaveTextContent('history could not be saved')
+  rerender(view(save.mock.calls[0][0].id))
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(share).toHaveBeenCalledTimes(1)
+})
+
 it.each([
   ['preflight', 503], ['write', 503], ['preflight', 423], ['write', 423],
 ])('reopens after a failed %s (%s) and confirms the audit without reopening the system share sheet', async (stage, status) => {

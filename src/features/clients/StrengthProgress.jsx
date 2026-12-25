@@ -3,7 +3,7 @@ import PdfAction from '../../components/PdfAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import usePageState from '../../hooks/usePageState.js'
-import { useContext, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
@@ -61,6 +61,17 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
     return pending?.packageId === client.reportPackageId ? pending ?? null : null
   }
   const [unsavedAction, setUnsavedAction] = useState(pendingHere)
+  // Focus can recover history while sharing is disabled for a permission check.
+  // Missing pending input alone cannot prove that this device action succeeded.
+  const confirmed = unsavedAction && services?.peekRecovery?.({
+    resource: 'progressReportConfirmed', id: client.id, action: unsavedAction,
+  }) === true
+  useEffect(() => {
+    if (confirmed && !busy) {
+      setUnsavedAction(null)
+      setActionError('')
+    }
+  }, [confirmed, busy])
   const reportService = useReportService()
   const report = usePreparedReport(reportService.progressFile, { client, timeZone }, !loading && reportsAvailable && exercises.length > 0)
   const sharing = useReportSharing({ kind: 'progress', targetId: client.id, purchaseId: client.reportPackageId, includeSummary: true, videoIds: [] }, { client, timeZone }, reportService.progressFile)

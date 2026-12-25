@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 26 December 2026, 00:12 SGT*
+*Documentation review · 26 December 2026, 00:34 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -332,7 +332,7 @@ Project only required booking and Trainer columns on preview. Share [conflict ch
 
 The progress read accepts a one-based `page` and the existing `include_counts` option. A profile with more than 2,000 measurements or package counts may arrive with `progressDeferred` during initial preparation. On demand the browser reads pages of at most 2,000, checking `window.page`, `window.total`, `window.packageTotal` and the same `window.revision` before combining them. Re-read if the underlying history changes. Smaller histories fit in a single response without page metadata. A report for a selected purchase includes its complete history.
 
-Only one device share can be active at a time. After it opens, retain any unconfirmed history entry by login, client and purchase, including when verification fails before the history write. Another purchase can proceed independently. A background refresh can read a receipt. Only a deliberate Share on the original purchase can retry its history write with the same action ID. Recovery never opens device sharing again, even if all measurements have since been removed.
+Only one device share can be active at a time. After it opens, retain any unconfirmed history entry by login, client and purchase, including when verification fails before the history write. Another purchase can proceed independently. A background refresh clears the failure banner automatically when the private receipt matches the login, client, purchase, action ID and type. A missing or unrelated receipt cannot clear it. Only a deliberate Share on the original purchase can retry its history write with the same action ID. Recovery never opens device sharing again, even if all measurements have since been removed.
 
 During an access check the existing PDF and Share controls stay disabled. Preserve an authorised Open PDF fallback when access remains unchanged. Discard the prepared file when the account, purchase or sharing grant changes.
 

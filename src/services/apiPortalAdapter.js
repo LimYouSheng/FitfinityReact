@@ -439,7 +439,7 @@ export function createApiPortalAdapter(options = {}) {
       if (retained) onChange(retainedEvent(retained))
       return unsubscribe
     },
-    peekRecovery({ resource, id, sessionId, packageId, field }, { expectedGeneration = http.generation() } = {}) {
+    peekRecovery({ resource, id, sessionId, packageId, field, action }, { expectedGeneration = http.generation() } = {}) {
       if (resource === 'update') return expectedGeneration === http.generation() && http.hasUnconfirmedSave()
       if (resource === 'progressReportPending') return expectedGeneration === http.generation() && Boolean(progressReports.pendingInput(expectedGeneration, id, packageId))
       if (expectedGeneration !== http.generation() || !retainedIdentity(true)) return null
@@ -475,6 +475,7 @@ export function createApiPortalAdapter(options = {}) {
         const pending = clientWeeklySchedule.pendingInput(expectedGeneration, id)
         return pending?.id === id ? pending : null
       }
+      if (resource === 'progressReportConfirmed' && id) return progressReports.confirmed({ id, action }, expectedGeneration)
       if (resource === 'progressReport' && id) {
         return progressReports.pendingInput(expectedGeneration, id, packageId)?.action ?? null
       }
