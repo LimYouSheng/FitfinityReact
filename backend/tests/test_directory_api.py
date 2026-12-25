@@ -624,6 +624,16 @@ def test_assigned_client_filter_is_manager_only_but_current_cover_can_open_subje
     rows = response.json()["value"]["clients"]
     assert {str(graph["client_id"]), str(covered_client)} <= {row["id"] for row in rows}
     assert response.json()["trainerChoices"] == []
+    for invalid in (-1, 8, "two"):
+        response = api.get("/api/portal/directory", params={**params, "frequency": invalid})
+        assert response.status_code == 422
+    for frequency in range(1, 8):
+        filtered = api.get("/api/portal/directory", params={**params, "frequency": frequency})
+        assert filtered.status_code == 200, filtered.text
+        assert filtered.json()["frequency"] == frequency
+        matches = [row["id"] for row in filtered.json()["value"]["clients"]]
+        assert str(covered_client) not in matches
+        assert matches.count(str(graph["client_id"])) == (1 if frequency == 1 else 0)
     regular = api.get(
         "/api/portal/directory", params={"resource": "clients", "trainer": str(graph["trainer_id"])}
     )

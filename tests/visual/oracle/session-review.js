@@ -40,6 +40,9 @@ async function reviewBooking({ id, page, data, session, open, tab, click, time }
   if (id === 307) {
     await open('trainers/' + trainer.id)
     await tab('Assigned Clients')
+    const list = page.getByLabel('Assigned client list')
+    await expect(list.getByText('Type', { exact: true })).toBeVisible()
+    await expect(list.getByText('Package', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Pending trainer requirements')).toHaveText('First Sign-in')
     const row = page.locator('.client-compact-grid').filter({ hasText: longName }).last()
     await expect(row.getByText('Pending', { exact: true })).toBeVisible()

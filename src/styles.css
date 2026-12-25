@@ -3575,12 +3575,6 @@ body main .detail-surface button.assessment-card{background:light-dark(#f9fafe,#
 .onboarding-availability>button:last-child{justify-self:end}
 .remuneration-actions{justify-content:flex-end}
 .onboarding-availability>button:last-child,.remuneration-actions>button[data-action-size]{margin:4px 0 0 auto;min-height:36px;width:144px;max-width:100%;font-size:13px}
-.assigned-breakdown span+span:before{content:' · '}
-@media(max-width:699px){
- .assigned-breakdown>span{display:block;line-height:1.45}
- .assigned-breakdown span+span:before{content:none}
- .compact-list[aria-label="Assigned client list"] .client-compact-grid{grid-template-columns:minmax(0,1fr) minmax(133px,1fr) var(--action-height);gap:7px}
-}
 .modal-card:has(.reassign-list) .reassign-list{gap:0}
 .modal-card .remaining-label{padding-bottom:10px;font-size:14px}
 .modal-card:has(.reassign-list) .reassign-row{padding:12px 0;gap:6px 12px;border:0;border-top:1px solid light-dark(#cbd1d8,#30343f);background:none}

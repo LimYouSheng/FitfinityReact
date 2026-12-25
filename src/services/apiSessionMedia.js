@@ -16,13 +16,18 @@ const reviewValid = value => validTarget(value) && positive(value.version) && ha
 /** Retain one original reviewed recording command and file across ambiguous responses. */
 export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis.fetch) {
   let pending = null, starting = null
+  const retire = attempt => {
+    if (!attempt || pending !== attempt) return
+    pending = null
+    attempt.release?.()
+  }
   http.trackSessionIntent?.({
     subject: generation => pending?.generation === generation && !pending.inFlight ? pending.body.sessionId : null,
     retire(id, generation) {
       if (starting?.generation === generation && starting.id === id) starting.revoked = true
       if (pending?.generation === generation && pending.body.sessionId === id) {
         pending.revoked = true
-        pending = null
+        retire(pending)
       }
     },
   })
@@ -32,7 +37,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
   const assertCurrent = generation => { if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.') }
   const current = async generation => {
     const session = await actionSession(generation)
-    if (pending?.generation !== session.sessionGeneration) pending = null
+    if (pending?.generation !== session.sessionGeneration) retire(pending)
     return session
   }
   const options = attempt => {
@@ -44,7 +49,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
     if (attempt.body.remove ? value.media !== null : !value.media || value.media.name !== attempt.body.upload.name || value.media.type !== attempt.body.upload.type || value.media.size !== attempt.body.upload.size) fail()
 
     if (recovered) http.reconcileMutation?.(base, attempt.generation)
-    if (pending === attempt) pending = null
+    retire(attempt)
     return value
   }
   const inspect = async attempt => {
@@ -52,7 +57,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       const value = await http.get(`${base}/intents/${attempt.key}`, { expectedGeneration: attempt.generation , readPriority: 'recovery' })
       requireAccess(attempt)
       if (!value || value.key !== attempt.key || !['pending', 'completed', 'expired'].includes(value.state) || !stamp(value.uploadUntil) || (value.state === 'completed') !== (value.result !== null)) fail()
-      if (value.state === 'expired') { pending = null; throw new ApiError('SAVE_EXPIRED', 'The original recording save expired. Review a new save.', 409) }
+      if (value.state === 'expired') { retire(attempt); throw new ApiError('SAVE_EXPIRED', 'The original recording save expired. Review a new save.', 409) }
       return value.state === 'completed' ? accept(attempt, value.result, true) : null
     } catch (error) {
       if (error.code !== 'not_found' || attempt.revoked) throw error
@@ -99,6 +104,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         assertCurrent(generation)
         requireAccess(starting)
         attempt = { key: crypto.randomUUID(), body, file, input: { sessionId: input.sessionId, exerciseId: input.exerciseId, reviewed: structuredClone(input.reviewed) }, generation, inFlight: true }
+        if (!pending) attempt.release = http.holdUpdate?.(() => retire(attempt))
         pending = attempt
         await http.post(`${base}/intents`, body, options(attempt))
         if (file) {
@@ -107,7 +113,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         }
         return accept(attempt, await http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt)))
       } catch (error) {
-        if (attempt && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING' && pending === attempt) pending = null
+        if (attempt && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING') retire(attempt)
         throw error
       } finally { starting = null; if (attempt) attempt.inFlight = false }
     },
@@ -132,7 +138,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         await putLibraryMedia(fetchImpl, lease, attempt.file, attempt.body.upload.sha256, () => { assertCurrent(generation); requireAccess(attempt) })
         return accept(attempt, await http.post(`${base}/intents/${attempt.key}/commit`, {}, options(attempt)))
       } catch (error) {
-        if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING' && pending === attempt) pending = null
+        if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING') retire(attempt)
         throw error
       } finally { attempt.inFlight = false }
     },

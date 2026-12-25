@@ -1588,7 +1588,13 @@ test('trainer assigned clients provide search and package filters', async ({ pag
   const search = page.getByLabel('Search assigned clients')
   await expect(search).toBeVisible()
   await expect(page.getByLabel('Filter assigned clients by type')).toBeVisible()
-  await expect(page.getByLabel('Filter assigned clients by frequency')).toBeVisible()
+  const frequency = page.getByLabel('Filter assigned clients by frequency')
+  await expect(frequency).toBeVisible()
+  await expect(frequency.locator('option')).toHaveCount(8)
+  const assigned = page.getByLabel('Assigned client list')
+  await expect(assigned.getByText('Type', { exact: true })).toBeVisible()
+  await expect(assigned.getByText('Package', { exact: true })).toHaveCount(0)
+  await expect(assigned.getByText(/sessions|weekly/i)).toHaveCount(0)
   await expectSameHeight([
     search,
     page.getByLabel('Filter assigned clients by type'),

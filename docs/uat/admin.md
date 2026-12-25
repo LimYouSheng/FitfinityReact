@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 11:40 SGT*
+*Documentation review · 25 December 2026, 12:25 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -42,6 +42,8 @@ Trainer A has Manage Schedules off. Trainer B has it on. each has a different as
 | UAT-009 | Open a Trainer profile. Check the Trainer label above the name and the same first six fields as My Profile. Try editing allowed personal fields. Try restricted financial fields. | Permitted edits save; financial fields stay inaccessible. Owner-only actions are not available. | | |
 
 ## Clients, Trainers and package setup
+
+**Assigned Clients.** Open a Trainer with two active purchases for one client and another purchase for that client held by a different Trainer. Confirm one row, one count and one arrow. Check the client type and open the Package tab from the profile. Filter by each of the selected Trainer’s weekly frequencies, including a queued purchase. A frequency unique to the other Trainer must exclude the row. Clear the filter and confirm the original count.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |

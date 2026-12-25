@@ -63,10 +63,17 @@ export function assessmentCommands(http, actionSession, readSession = actionSess
     async read(client, generation) {
       const current = await authorize(generation)
       if (!assessmentUuid(client?.id)) invalid()
-      if (save.pendingInput(current)?.clientId === client.id) await save.reconcile(current)
+      const belongs = command => command?.clientId === client.id &&
+        client.people.some(person => person.id === command.personId)
+      if (belongs(save.pendingInput(current))) {
+        // A refreshing directory may temporarily lack the write grant. Let the
+        // receipt endpoint check access without weakening the grant on writes.
+        await save.reconcile(current, { receiptSession: readSession, retireDeniedReceipt: true })
+      }
       const value = await http.get(`/api/clients/${client.id}/assessment-records`, { expectedGeneration: current })
       const data = clientAssessmentRecords(value, client)
-      return { ...data, pending: restoreInput(save.pendingInput(current)) }
+      const pending = save.pendingInput(current)
+      return { ...data, pending: belongs(pending) ? restoreInput(pending) : null }
     },
     async history({ personId, formId, assessmentId, offset = 0 }, generation) {
       const current = await authorize(generation)

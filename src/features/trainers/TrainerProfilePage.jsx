@@ -405,7 +405,7 @@ export default function TrainerProfilePage({
       )}
 
       {isManager && tab === 'clients' && (
-        <TrainerAssignedClients trainer={trainer} clients={clients} sessions={sessions} onOpenClient={onOpenClient} loading={loading} />
+        <TrainerAssignedClients weeklyFrequencies={policy.weeklyFrequencies} trainer={trainer} clients={clients} sessions={sessions} onOpenClient={onOpenClient} loading={loading} />
       )}
 
       <TrainerDeactivationDialog trainer={trainer} trainers={trainers} clients={clients} sessions={sessions}

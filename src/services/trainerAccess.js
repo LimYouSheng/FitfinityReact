@@ -2,14 +2,15 @@ import { readDomain } from './portalResourcePolicy.js'
 
 // An explicit denial concerns this operation. Only fresh server facts can establish
 // whether a grant, assignment or individual record changed.
-const clientActions = new Set(['previewClientMatches', 'clientService.create', 'clientService.update'])
+const clientActions = new Set(['clientService.create', 'clientService.update'])
 const formActions = new Set(['clientService.saveAssessment', 'reviewAssessmentPdfs', 'importAssessmentPdfs', 'exportAssessmentPdfs'])
 const packageActions = new Set(['reviewPackageAction', 'reviewClientRenewal', 'previewClientRenewalMatches',
   'previewPackageReactivation', 'previewPackageReactivationDates', 'clientService.reactivatePackage',
   'clientService.renewPackage', 'clientService.deactivatePackage', 'clientService.deletePackageSessions'])
 
-export function deniedTrainerAction(name, error) {
+export function deniedTrainerAction(name, error, input) {
   if (error.status !== 403 || error.code !== 'forbidden') return null
+  if (name === 'previewClientMatches' || (name === 'clientService.create' && input?.draft?.includePackage)) return 'combined'
   if (formActions.has(name)) return 'forms'
   if (clientActions.has(name)) return 'client'
   if (packageActions.has(name)) return 'package'
@@ -23,6 +24,10 @@ export function withholdTrainerAccess(snapshot, action) {
   if (action === 'forms') return { ...snapshot, canExchangeHealthForms: false,
     user: { ...snapshot.user, healthFormExchange: false },
     accountReads: { ...snapshot.accountReads, trainerProfile: undefined } }
+  // The server can deny matching or the combined save for either grant.
+  // Preserve the mounted contact draft, but freeze it until fresh grants arrive.
+  if (action === 'combined') return { ...withholdTrainerAccess(snapshot, 'package'),
+    checkingClientGrants: true, canAddClient: false }
   const client = action === 'client'
   const blocked = client
     ? { clientCreation: false, clientPersonalWrites: false }

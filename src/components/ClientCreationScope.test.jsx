@@ -237,3 +237,31 @@ it.each(['offline', 'switch'])('keeps a denied assessment isolated when the gran
   }
   expect(saveAssessment).toHaveBeenCalledTimes(1)
 })
+
+it.each(['previewClientMatches', 'create'])('rechecks both grants after %s without discarding permitted contacts', async method => {
+  let current, release
+  const initial = { ...snapshot(), user: { id: 'trainer', role: 'trainer' }, canAddClient: true, canManagePackages: true }
+  const error = Object.assign(new Error('Permission changed'), { status: 403, code: 'forbidden' })
+  const operation = vi.fn().mockRejectedValue(error)
+  const services = { load: vi.fn().mockResolvedValueOnce(initial).mockImplementationOnce(() => new Promise(resolve => { release = resolve })),
+    previewClientMatches: operation, clientService: { create: operation } }
+  function Probe() { current = usePortalData(); return null }
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.clientCreation).toBeTruthy())
+  const prior = current.clientCreation
+  const draft = { people: [{ name: 'Keep contact' }], includePackage: true }
+  prior.update({ form: { draft } })
+  const action = current.services[method] ?? current.services.clientService[method]
+  await act(async () => { await expect(action({ draft })).rejects.toBe(error) })
+  expect(current.snapshot.checkingClientGrants).toBe(true)
+  expect(current.snapshot.canManagePackages).toBe(false)
+  await act(async () => release({ ...initial, canManagePackages: false }))
+  expect(current.snapshot.checkingClientGrants).toBeUndefined()
+  expect(current.clientCreation).toBe(prior)
+  expect(prior.getSnapshot().form.draft.people[0].name).toBe('Keep contact')
+  expect(operation).toHaveBeenCalledOnce()
+  services.load.mockResolvedValueOnce({ ...initial, canAddClient: false, capabilities: { clientCreation: false } })
+  await act(async () => current.refresh())
+  expect(current.clientCreation).toBeNull()
+  expect(prior.getSnapshot()).toEqual({})
+})

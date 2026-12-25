@@ -847,7 +847,7 @@ it('keeps the remarks editor and entered draft when pending assessment controls 
   fireEvent.click(screen.getByRole('button', { name: 'Complete 1 health form for Sam' }))
   expect(selector).toHaveDisplayValue('Sam')
   fireEvent.click(screen.getByRole('button', { name: 'Share All 11 Forms' }))
-  await waitFor(() => expect(services.exportAssessmentPdfs).toHaveBeenCalledWith({ personId: people[1].id, version: people[1].version }))
+  await waitFor(() => expect(services.exportAssessmentPdfs).toHaveBeenCalledWith({ personId: people[1].id, version: people[1].version, requestId: expect.stringMatching(/^[a-f0-9-]{36}$/) }))
   expect(services.readClientAssessments).toHaveBeenCalledTimes(1)
 })
 
@@ -903,4 +903,19 @@ it('retains the trainer header when a first saved slot clears the Pending area',
   expect(screen.queryByRole('list', { name: 'Pending trainer requirements' })).toBeNull()
   expect(screen.getByLabelText('Trainer status')).toHaveTextContent('Active')
   expect(heading).toBeVisible()
+})
+
+it('returns to contact-only creation when the package grant is withdrawn', () => {
+  const props = { user: { id: 'u', role: 'trainer', trainerId: 't1' }, policy: seed.settings, today: '2026-11-13',
+    packages: seed.packages, trainers: [], onCreate: vi.fn(), onCreated: vi.fn(), onCancel: vi.fn() }
+  const view = render(<ClientOnboardingForm {...props} packageAllowed />, { wrapper: Wrapper })
+  fireEvent.change(screen.getByLabelText('Client name'), { target: { value: 'Retained Contact' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Add package now' }))
+  view.rerender(<ClientOnboardingForm {...props} packageAllowed={false} saveDisabled />)
+  expect(screen.getByRole('button', { name: 'Continue to Package Details' })).toBeDisabled()
+  view.rerender(<ClientOnboardingForm {...props} packageAllowed={false} />)
+  expect(screen.queryByRole('checkbox', { name: 'Add package now' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Create Client' })).toBeEnabled()
+  expect(screen.getByLabelText('Client name')).toHaveValue('Retained Contact')
+  expect(props.onCreate).not.toHaveBeenCalled()
 })

@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 11:40 SGT*
+*Documentation review · 25 December 2026, 12:25 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -193,6 +193,10 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-075 | Use prepared developer-site recordings that are recent, expired or intentionally unavailable. Try edits after completion/inactivity; with a manager, remove access while a recording loads. Do not change device time or storage settings yourself. | Expired/missing or newly restricted recordings do not play as if available. Restricted edits are blocked. Editing or Undo does not extend original expiry. | | |
 
 ## Two users editing and interrupted actions
+
+**Review before signing.** Open a session on two devices. Change the plan or summary on one before opening the signature dialog on the other. Confirm the second device shows the changed details for review before a signature can be taken. Try an invalid local entry, correct it and save once.
+
+**Update during recovery.** Interrupt a recording upload response, close the dialog and request the waiting update. Verify the current version retains the original recovery action until its outcome is resolved. Repeat for an Exercise Library upload. Check the saved file appears just once and the app can then update. In a separate run, sign out and confirm the next login cannot resume the previous account’s file.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |

@@ -70,7 +70,16 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   })
   const { initialDraft, draft, stepIndex, returningToReview, activePerson, selectedDays,
     from, to, errors, saving, created, submitted } = creation
+  const mayIncludePackage = packageAllowed ?? hasPackagePermission(user, trainers)
+  const removedPackage = !addingPackage && !mayIncludePackage && draft.includePackage && !submitted && !saving && !created
   const pendingOnly = !addingPackage && !draft.includePackage
+  useLayoutEffect(() => {
+    if (!removedPackage || loading || saveDisabled) return
+    const { type, people, remarks } = draft
+    updateCreation({ draft: { ...initialDraft, type, people, remarks, includePackage: false },
+      stepIndex: 0, returningToReview: false, activePerson: 0, selectedDays: [], errors: {},
+      from: policy.availability.from, to: policy.availability.to })
+  }, [removedPackage, loading, saveDisabled, draft, initialDraft, policy.availability, updateCreation])
   const titleName=draft.people.slice(0,draft.type==='Couple'?2:1).map(p=>p.name.trim()).filter(Boolean).join(' & ')
   useLayoutEffect(()=>onName?.(titleName),[titleName,onName])
   const choices = usePackageChoices(draft.packageId, fallbackPackages)
@@ -133,7 +142,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
     [previewMatches, trainers, trainerCreation, user?.trainerId, draft, selectedPack, sessions, clients, packageDraft?.clientId],
   )
   const remoteMatches = useClientMatches(previewMatches, { ...draft, packageVersion: selectedPack?.version }, trainers,
-    ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) && !validateStep(draft, 'package').startDate, matchBody)
+    !removedPackage && ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) && !validateStep(draft, 'package').startDate, matchBody)
   const visibleMatches = previewMatches ? remoteMatches.matches : localMatches
   const selectedMatch = visibleMatches.find(result => result.trainer.id === draft.trainerId)
   const selectedTrainer = submitted ? { id: submitted.trainerId, name: submitted.trainerName } : selectedMatch?.trainer ?? null
@@ -375,7 +384,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
           {errors.save && <FailureFeedback error={errors.save} />}
           {Object.keys(errors).some(key => key !== 'save') && <p className="onboarding-error" role="alert">{Object.entries(errors).find(([key]) => key !== 'save')?.[1]}</p>}
           <div className="onboarding-step-actions">
-            {!addingPackage && (packageAllowed ?? hasPackagePermission(user, trainers)) && step.key === 'general' && !returningToReview && <label className="include-package">
+            {!addingPackage && mayIncludePackage && step.key === 'general' && !returningToReview && <label className="include-package">
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
             {(!submitted || saving) && !returningToReview && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}

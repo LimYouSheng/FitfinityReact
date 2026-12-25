@@ -48,14 +48,19 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
   // A receipt may still be needed after a POST has stopped using the network.
   // Keep only opaque markers for this login, never the request or its recovery key.
   const unconfirmed = new Set()
-  const holdUpdate = () => {
-    const marker = {}
+  const holdUpdate = retire => {
+    const marker = { retire }
     unconfirmed.add(marker)
     return () => {
       if (unconfirmed.delete(marker) && !unconfirmed.size) idleListeners.forEach(listener => listener())
     }
   }
-  const clear = () => { unconfirmed.clear(); csrfToken = null; principal = null; generation++; sessionCleared = true; refreshPending = null; refreshBlocked = false }
+  const clear = () => {
+    const obsolete = [...unconfirmed]
+    unconfirmed.clear()
+    csrfToken = null; principal = null; generation++; sessionCleared = true; refreshPending = null; refreshBlocked = false
+    for (const marker of obsolete) marker.retire?.()
+  }
   const remember = body => {
     if (!/^[0-9a-f]{64}$/.test(body?.csrfToken ?? '')) throw new ApiError('API_RESPONSE', 'The server returned an invalid session. Sign in again.')
     const nextPrincipal = body.user ? principalKey(body.user) : principal

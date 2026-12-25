@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { ApiError } from './apiClient.js'
+import { ApiError, createApiClient } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
 it.each([true, false])('serializes explicit retries while the original receipt is being checked (committed: %s)', async committed => {
@@ -95,4 +95,18 @@ it('looks up an outgoing Trainer’s own handoff receipt after revocation and ne
   expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/session/trainer-change', 0)
   expect(command.pendingInput(0)).toBeNull()
   expect(http.post).toHaveBeenCalledOnce()
+})
+
+it('retires unresolved input and the update hold on logout without needing another save', async () => {
+  const http = createApiClient({ origin: 'https://example.test', fetchImpl: vi.fn().mockRejectedValue(new Error('Lost response')) })
+  http.remember({ csrfToken: 'a'.repeat(64) })
+  const save = reconciledCommand(http, async () => ({ user: { role: 'owner' }, sessionGeneration: http.generation() }), {
+    path: () => '/api/notes', receiptPath: '/api/receipts', label: 'Notes', validate: value => value,
+  })
+  await expect(save({ note: 'Local draft' })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  expect(save.pendingInput(0)).toEqual({ note: 'Local draft' })
+  http.clear()
+  expect(save.pendingInput(0)).toBeNull()
+  expect(http.hasUnconfirmedSave()).toBe(false)
 })

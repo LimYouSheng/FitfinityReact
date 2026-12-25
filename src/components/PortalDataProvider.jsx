@@ -366,7 +366,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         }
         const handled = isCurrent() && applyAuthenticationFailure(error, scopeAtStart)
         if (handled === 'recheck') void refresh().catch(() => {})
-        const denied = trainerSession && isCurrent() && deniedTrainerAction(readName, error)
+        const denied = trainerSession && isCurrent() && deniedTrainerAction(readName, error, args[0])
         if (denied) {
           notifyAccess?.({ tone: 'error', message: error.message })
           if (denied === 'client') retireClientCreation()

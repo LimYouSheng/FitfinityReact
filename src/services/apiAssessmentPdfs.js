@@ -63,13 +63,13 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
       if (!validFile(value)) fail()
       return value
     },
-    async export({ personId, version }, generation) {
-      if (!assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
+    async export({ personId, version, requestId = crypto.randomUUID() }, generation) {
+      if (!assessmentUuid(requestId) || !assessmentUuid(personId) || !Number.isSafeInteger(version) || version < 1) fail()
       // Reuse the generation-bound identity. The export POST checks live form access,
       // session CSRF, active person and version before recording the manifest.
       const current = await authorize(generation, readSession)
       const value = await http.post(`/api/people/${personId}/assessment-pdfs/export`, { expectedPersonVersion: version },
-        { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current })
+        { csrf: true, idempotencyKey: requestId, expectedGeneration: current })
       if (!value || Object.keys(value).length !== 2 || !assessmentUuid(value.exportId)
         || !filesValid(value.files) || value.files.length !== 11) fail()
       return value.files

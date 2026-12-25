@@ -9,6 +9,7 @@ import { staff } from '../../test/api.js'
 import { drawSignature } from '../../test/drawSignature.js'
 import { sessionDetailData } from '../../test/sessionReads.js'
 import { directoryId } from '../../test/directory.js'
+import { sessionAcknowledgementCommands } from '../../services/apiSessionAcknowledgements.js'
 import { sessionDetail } from '../../services/apiSessionReads.js'
 import ApiSessionDetailsRoute from './ApiSessionDetailsRoute.jsx'
 import ApiSessionEntry from './ApiSessionEntry.jsx'
@@ -990,4 +991,51 @@ it('shows the winning summary after cancelling a conflict following a successful
   expect(readPortalView).toHaveBeenCalledTimes(4)
   expect(readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
   expect(saveClientSummary).toHaveBeenCalledOnce()
+})
+
+it('requires fresh review when another device changes signing evidence', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  value.session.date = '2026-01-01'
+  const latest = structuredClone(value)
+  latest.session.version++
+  latest.session.clientSummary = 'Saved on the other device'
+  latest.session.exercisePlan[0].name = 'New movement'
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValueOnce(value).mockResolvedValue(latest),
+    reviewSessionAcknowledgement: vi.fn().mockRejectedValueOnce({ code: 'VERSION_CONFLICT', status: 409 })
+      .mockResolvedValue({ reviewed: { signoffs: [] } }),
+    sessionService: { signoff: vi.fn(), acknowledge: vi.fn() },
+  }
+  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
+  expect(await screen.findByText('Saved on the other device')).toBeVisible()
+  expect(await screen.findByText(/Review the updated session before signing/)).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(services.sessionService.signoff).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
+  await screen.findByRole('textbox', { name: 'Client name' })
+  expect(services.reviewSessionAcknowledgement).toHaveBeenLastCalledWith(expect.objectContaining({ expectedVersion: latest.session.version }))
+})
+
+it('keeps a locally rejected signer name editable and allows closing without a pending save', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  value.session.date = '2026-01-01'
+  const reviewed = { sessionId: value.session.id, version: value.session.version, expected: 'a'.repeat(64),
+    signoffs: [], previousMethod: null, used: 3, total: 12 }
+  const http = { post: vi.fn(), get: vi.fn().mockResolvedValue(reviewed) }
+  const commands = sessionAcknowledgementCommands(http, async () => ({ user: staff, sessionGeneration: 0 }))
+  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionAcknowledgement: commands.review,
+    sessionService: { signoff: commands.sign } }
+  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionAcknowledgementWrites: true } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign', exact: true })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign', exact: true }))
+  await signWhenReady('Draw client signature')
+  const name = screen.getByRole('textbox', { name: 'Client name' })
+  fireEvent.change(name, { target: { value: 'a'.repeat(201) } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+  await screen.findByText('Review the session and its acknowledgement before completing it.')
+  expect(name).toBeEnabled()
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
+  expect(http.post).not.toHaveBeenCalled()
 })

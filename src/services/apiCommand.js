@@ -27,8 +27,8 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
     pending = null
     attempt.release?.()
   }
-  const sessionFor = async expectedGeneration => {
-    const { user, sessionGeneration } = await actionSession(expectedGeneration)
+  const sessionFor = async (expectedGeneration, verify = actionSession) => {
+    const { user, sessionGeneration } = await verify(expectedGeneration)
     if (!allowed(user)) throw new ApiError('forbidden', `${label} is unavailable for this account.`, 403)
     if (pending?.generation !== sessionGeneration) retireAttempt(pending)
     return sessionGeneration
@@ -71,9 +71,10 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
     const body = structuredClone(input)
     const fingerprint = JSON.stringify(body)
     if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', `Check the previous ${label.toLowerCase()} save with its original values before making another change.`)
-    const attempt = pending ?? { fingerprint, body, key: keyFor(body), generation: sessionGeneration, release: http.holdUpdate?.() }
+    const attempt = pending ?? { fingerprint, body, key: keyFor(body), generation: sessionGeneration }
     if (pending?.inFlight) throw new ApiError('SAVE_PENDING', `${label} is still saving.`)
     const retrying = Boolean(pending)
+    if (!retrying) attempt.release = http.holdUpdate?.(() => retireAttempt(attempt))
     pending = attempt
     attempt.inFlight = true
     try {
@@ -93,12 +94,19 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       }
     } finally { attempt.inFlight = false }
   }
-  command.reconcile = async expectedGeneration => {
-    const generation = await sessionFor(expectedGeneration)
+  command.reconcile = async (expectedGeneration, { receiptSession, retireDeniedReceipt = false } = {}) => {
     const attempt = pending
-    if (!attempt || attempt.inFlight) return null
-    const receipt = await readReceipt(attempt, generation)
-    return receipt.found ? { input: structuredClone(attempt.body), result: receipt.result } : null
+    const generation = await sessionFor(expectedGeneration, receiptSession)
+    if (!attempt || attempt !== pending || attempt.inFlight) return null
+    try {
+      const receipt = await readReceipt(attempt, generation)
+      return receipt.found ? { input: structuredClone(attempt.body), result: receipt.result } : null
+    } catch (error) {
+      // Only an explicit denial from this receipt endpoint can retire its original attempt.
+      if (!retireDeniedReceipt || error.status !== 403 || error.code !== 'forbidden') throw error
+      if (!attempt.inFlight) retireAttempt(attempt)
+      return null
+    }
   }
   // Background snapshots must not replace the active editor with recovery UI.
   command.hasPending = generation => pending !== null && pending.generation === generation && !pending.inFlight

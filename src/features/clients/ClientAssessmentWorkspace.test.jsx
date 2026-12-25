@@ -1,6 +1,7 @@
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render } from '../../test/renderWithNotifications.jsx'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import ClientAssessmentWorkspace from './ClientAssessmentWorkspace.jsx'
 
@@ -113,5 +114,21 @@ it.each(['admin', 'trainer'])('keeps saved health forms readable for a %s after 
   expect(screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })).toHaveValue(12)
   rerender(view(false))
   expect(controls()).toHaveLength(0)
+  expect(services.clientService.saveAssessment).not.toHaveBeenCalled()
+})
+
+it('offers the original form save only for the right partner', async () => {
+  const people = [...records.people, { ...records.people[0], id: 'partner', name: 'Partner' }]
+  const pending = { id: client.id, assessment: { personId: people[0].id, formId: 'balance' } }
+  const services = { readClientAssessments: vi.fn().mockResolvedValue({ ...records, people, pending }),
+    clientService: { saveAssessment: vi.fn() } }
+  const show = activePerson => <ClientAssessmentWorkspace client={{ ...client, people }} viewer={viewer} generation={1}
+    services={services} activePerson={activePerson} setActivePerson={vi.fn()} />
+  const view = render(show(1))
+  expect(await screen.findByRole('button', { name: 'Static Balance — Not filled' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Check Previous Assessment Save' })).toBeNull()
+  view.rerender(show(0))
+  expect(await screen.findByText(/Static Balance save for Client/)).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Check Previous Assessment Save' })).toBeEnabled()
   expect(services.clientService.saveAssessment).not.toHaveBeenCalled()
 })

@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 11:40 SGT*
+*Last updated · 25 December 2026, 12:41 SGT*
+
+## Recovering interrupted work and filtering assigned clients
+
+*25 December 2026*
+
+A Trainer’s contact draft now survives loss of package access while client creation remains allowed. Assigned Clients lists one entry per client and filters by that Trainer’s own active current and queued purchases. The old query rejected valid numeric filters. The directory and contract checks passed against isolated PostgreSQL, covering 60 cases. Nine local Linux Chromium comparisons covered the revised list and both Oracle themes on phone, tablet and desktop.
+
+A stale signing review now stops if the underlying details changed. Correctable input stays editable. A pending form follows only its original client and person. An interrupted save survived an unavailable grant cache and a network error in the regression check after moving receipt verification to the saved-form read path. A definitive receipt denial still permits a separately authorized read. A retry of the same interrupted PDF export retains its request ID.
+
+A queued update waits for the original recording or Exercise Library upload to be resolved. Sign-out or an account change retires outstanding commands. The full local unit run passed all 2,220 cases across 205 files. Three Assigned Clients browser checks and six update checks across both deployment paths also passed on local Chromium and WebKit. The installed-device and provider checks in the [handover](../PROGRESS.md) remain open.
 
 ## Returning to the installed app
 

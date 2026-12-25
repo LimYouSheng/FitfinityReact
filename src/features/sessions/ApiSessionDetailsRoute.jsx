@@ -1,5 +1,5 @@
 import { readAfterSave } from '../../services/readAfterSave.js'
-import { reviewSession } from './reviewSession.js'
+import { reviewSession, sameSessionInputs } from './reviewSession.js'
 import { completionNotice } from '../../app/sessionSignoffs.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -16,6 +16,7 @@ import { packageForRecord } from '../../app/clientPackages.js'
 // Versions and booking times may change during a review; authority changes may not
 // carry an old editor into the newly scoped record.
 const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer.status, packageForRecord(client, session)?.trainerId, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
+const uncertainSave = error => error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500)
 const scopeDenied = error => [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code)
 
 export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved, verifiedDetail, viewScope, readDetail }) {
@@ -168,6 +169,11 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       if (!fresh) await refreshConflict()
       return { closed: true }
     }
+    if (fresh && !viewed.uncertain && (!sameSessionInputs(session, fresh.session,
+      ['exercisePlan', 'exerciseResults', 'outcome', 'clientSummary', 'signoffHistory']) ||
+      fresh.client.name !== client.name || fresh.trainer.name !== trainer.name)) {
+      throw new Error('Session details changed. Review the updated session before signing.')
+    }
     setAcknowledgement(viewed)
     return { ...viewed.draft, signoffs: viewed.reviewed.signoffs }
   }
@@ -191,7 +197,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       setSaved('signature')
       return result
     } catch (error) {
-      setAcknowledgement(current => ({ ...current, uncertain: !(error.status >= 400 && error.status < 500) }))
+      setAcknowledgement(current => ({ ...current, uncertain: uncertainSave(error) }))
       throw error
     }
   }
@@ -202,7 +208,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       setSaved('portal')
       return result
     } catch (error) {
-      setAcknowledgement(current => ({ ...current, uncertain: !(error.status >= 400 && error.status < 500) }))
+      setAcknowledgement(current => ({ ...current, uncertain: uncertainSave(error) }))
       throw error
     }
   }
@@ -235,7 +241,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       return result
     } catch (error) {
       if (error.status === 409) staleReview.current = true
-      setValue(error.status >= 400 && error.status < 500 ? null : { ...value, uncertain: true })
+      setValue(uncertainSave(error) ? { ...value, uncertain: true } : null)
       throw error
     }
   }

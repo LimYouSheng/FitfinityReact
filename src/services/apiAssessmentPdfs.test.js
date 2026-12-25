@@ -14,7 +14,9 @@ it('exports exactly all original form filenames and rejects foreign filename res
   const fetch = vi.fn(async (_url, options) => jsonResponse(options.method === 'POST'
     ? { exportId: directoryId(2), files } : sessionInfo()))
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
-  expect(await adapter.exportAssessmentPdfs({ personId, version: 1 })).toEqual(files)
+  const requestId = directoryId(77)
+  expect(await adapter.exportAssessmentPdfs({ personId, version: 1, requestId })).toEqual(files)
+  expect(fetch.mock.calls.find(([, options]) => options.method === 'POST')[1].headers['Idempotency-Key']).toBe(requestId)
   fetch.mockImplementation(async (_url, options) => jsonResponse(options.method === 'POST'
     ? { exportId: directoryId(2), files: [{ ...files[0], filename: 'foreign.pdf' }, ...files.slice(1)] } : sessionInfo()))
   await expect(adapter.exportAssessmentPdfs({ personId, version: 1 })).rejects.toMatchObject({ code: 'API_RESPONSE' })

@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 11:40 SGT*
+*Documentation review · 25 December 2026, 12:25 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -136,6 +136,10 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-075 | Use prepared developer-site recordings that are recent, expired or intentionally unavailable. Try edits after completion/inactivity; with a manager, remove access while a recording loads. Do not change device time or storage settings yourself. | Expired/missing or newly restricted recordings do not play as if available. Restricted edits are blocked. Editing or Undo does not extend original expiry. | | |
 
 ## Two users editing and interrupted actions
+
+**Permission change during Add Client.** Enter both partners’ contact details and choose a first package. Have the Owner remove only Manage Client Packages. Confirm that the first step retains the names and contact details, clears the purchase and allows a separate client-only confirmation. Repeat with Add and Edit Clients withdrawn and confirm the wizard closes without creating a record.
+
+**Interrupted assessment.** With synthetic data, interrupt a save response. Check another client and the other partner. Neither should offer the interrupted answers. Return to the affected person, have the Owner remove Manage Health Forms and check the saved forms. Confirm read-only access without a repeated write. Restore the grant and retry a failed PDF preparation for one unchanged person. Confirm one export record for that request.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |

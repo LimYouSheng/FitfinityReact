@@ -13,9 +13,10 @@ import usePagination from '../../hooks/usePagination.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import RecordPanel from '../../components/RecordPanel.jsx'
+import { weeklyFrequencyLabel } from '../../app/packages.js'
 import { clientAssignedToTrainer } from '../../app/clientPackages.js'
 
-export default function TrainerAssignedClients({ trainer, clients, sessions, onOpenClient, loading: recordLoading = false }) {
+export default function TrainerAssignedClients({ trainer, clients, sessions, weeklyFrequencies, onOpenClient, loading: recordLoading = false }) {
   const pending = usePendingResource('calendar')
   const portal = useContext(PortalData)
   const [assignedQuery, setAssignedQuery] = usePageState('TrainerProfilePage.assignedQuery', '')
@@ -35,15 +36,17 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
     return assignedClients.filter(client => {
       if (search && !client.name.toLowerCase().includes(search) && !client.email.toLowerCase().includes(search)) return false
       if (assignedType && client.type !== assignedType) return false
-      if (assignedFrequency && String(client.package?.sessionsPerWeek) !== assignedFrequency) return false
+      if (assignedFrequency && ![client.package, ...(client.additionalPackages ?? [])].some(purchase =>
+        purchase && purchase.status !== 'inactive' && (purchase.trainerId ?? client.trainerId) === trainer.id &&
+        String(purchase.sessionsPerWeek) === assignedFrequency)) return false
       return true
     })
-  }, [assignedClients, assignedFrequency, assignedQuery, assignedType])
+  }, [assignedClients, assignedFrequency, assignedQuery, assignedType, trainer.id])
 
   const assignedClientPagination = usePagination(filteredAssignedClients, `${trainer.id}|${assignedQuery}|${assignedType}|${assignedFrequency}`, 'trainer.assignedPage', remote)
 
   return (
-    <RecordPanel as="h2" icon="clients" title="Assigned Clients" filters={[assignedQuery.trim()?'Search':'',assignedType,assignedFrequency?(assignedFrequency==='1'?'Once weekly':'Twice weekly'):''].filter(Boolean)} count={assignedClientPagination.total} unit="client" pending={loading}>
+    <RecordPanel as="h2" icon="clients" title="Assigned Clients" filters={[assignedQuery.trim()?'Search':'',assignedType,assignedFrequency ? weeklyFrequencyLabel(assignedFrequency, true) : ''].filter(Boolean)} count={assignedClientPagination.total} unit="client" pending={loading}>
 
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls assigned-client-controls">
@@ -60,17 +63,16 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, onO
         </SelectField>
         <SelectField aria-label="Filter assigned clients by frequency" value={assignedFrequency} onChange={event => setAssignedFrequency(event.target.value)}>
           <option value="">All frequencies</option>
-          <option value="1">Once per week</option>
-          <option value="2">Twice per week</option>
+          {weeklyFrequencies.map(frequency => <option key={frequency} value={frequency}>{weeklyFrequencyLabel(frequency)}</option>)}
         </SelectField>
       </div>
 
       <div className="compact-list" aria-label="Assigned client list">
-        <div className="compact-list-head client-compact-grid"><span>Client</span><span>Package</span><span>View</span></div>
+        <div className="compact-list-head client-compact-grid"><span>Client</span><span>Type</span><span>View</span></div>
         {assignedClientPagination.items.map(client => (
           <RecordRow className={`compact-list-row client-compact-grid ${!clientPending(client) && !clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
             <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Pending' : 'Client inactive'}</span>}</div>
-            <span className="compact-secondary assigned-breakdown">{client.package ? <><span>{client.type} · {client.package.total} sessions</span><span>{client.package.sessionsPerWeek === 2 ? 'Twice' : 'Once'} weekly</span></> : 'No current package'}</span>
+            <span className="compact-secondary">{client.type}</span>
             <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>
         ))}

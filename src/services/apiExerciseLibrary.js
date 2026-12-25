@@ -18,27 +18,32 @@ export function libraryExercise(value) {
 /** One original file/command per login; recovery reads never repeat an upload or commit. */
 export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalThis.fetch) {
   let pending = null, starting = false
+  const retire = attempt => {
+    if (!attempt || pending !== attempt) return
+    pending = null
+    attempt.release?.()
+  }
   const assertCurrent = generation => { if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.') }
   const sessionFor = async generation => {
     const session = await actionSession(generation)
-    if (pending?.generation !== session.sessionGeneration) pending = null
+    if (pending?.generation !== session.sessionGeneration) retire(pending)
     return session
   }
   const accept = (attempt, value, recovered = false) => {
     const saved = libraryExercise(value), body = attempt.body
     if ((body.id && saved.id !== body.id) || saved.version !== (body.expectedVersion ?? 0) + 1 || saved.name !== body.name || saved.category !== body.category || saved.description !== body.description || saved.status !== body.status || (body.removeMedia && saved.media !== null) || (body.upload && (!saved.media || saved.media.name !== body.upload.name || saved.media.type !== body.upload.type || saved.media.size !== body.upload.size))) fail()
     if (recovered) http.reconcileMutation?.(base, attempt.generation)
-    if (pending === attempt) pending = null
+    retire(attempt)
     return saved
   }
   const inspect = async attempt => {
     try {
       const viewed = await http.get(`${base}/save-intents/${attempt.key}`, { expectedGeneration: attempt.generation , readPriority: 'recovery' })
       if (!viewed || Object.keys(viewed).length !== 4 || viewed.key !== attempt.key || !['pending', 'completed', 'expired'].includes(viewed.state) || !stamp(viewed.uploadUntil) || (viewed.state === 'completed') !== (viewed.result !== null)) fail()
-      if (viewed.state === 'expired') { if (pending === attempt) pending = null; throw new ApiError('SAVE_EXPIRED', 'The original upload expired. Review a new exercise save.', 409) }
+      if (viewed.state === 'expired') { retire(attempt); throw new ApiError('SAVE_EXPIRED', 'The original upload expired. Review a new exercise save.', 409) }
       return viewed.state === 'completed' ? accept(attempt, viewed.result, true) : null
     } catch (error) {
-      if (['APPROVAL_PENDING', 'approval_closed'].includes(error.code) && pending === attempt) pending = null
+      if (['APPROVAL_PENDING', 'approval_closed'].includes(error.code)) retire(attempt)
       if (error.code === 'not_found') return null
       throw error
     }
@@ -75,6 +80,7 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
         if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', 'Check the original exercise save before changing its values.')
         attempt = pending ?? { key: crypto.randomUUID(), body, file, input: structuredClone(input), fingerprint, generation: sessionGeneration }
         const resumed = Boolean(pending)
+        if (!pending) attempt.release = http.holdUpdate?.(() => retire(attempt))
         pending = attempt; attempt.inFlight = true
         if (resumed) {
           const saved = await inspect(attempt)
@@ -91,7 +97,7 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
         }
         return accept(attempt, await http.post(`${base}/save-intents/${attempt.key}/commit`, {}, optionsFor(attempt)))
       } catch (error) {
-        if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING' && pending === attempt) pending = null
+        if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING') retire(attempt)
         throw error
       } finally { starting = false; if (attempt) attempt.inFlight = false }
     },

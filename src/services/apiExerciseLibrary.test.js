@@ -1,7 +1,7 @@
 import { webcrypto } from 'node:crypto'
 import { Blob, File, Buffer } from 'node:buffer'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ApiError } from './apiClient.js'
+import { ApiError, createApiClient } from './apiClient.js'
 import { exerciseLibraryCommands } from './apiExerciseLibrary.js'
 import { fileDigest, getLibraryMedia } from './apiLibraryMedia.js'
 import { directoryId as id } from '../test/directory.js'
@@ -35,7 +35,7 @@ it('keeps the library and inbox together in the authenticated snapshot', async (
 it('recovers a lost commit without sending another file or accepting changed intent', async () => {
   let key, result = null
   const original = input(), hash = await fileDigest(original.mediaFile)
-  const http = { generation: () => 0, reconcileMutation: vi.fn(),
+  const http = { ...createApiClient({ origin: 'https://example.test' }), reconcileMutation: vi.fn(),
     get: vi.fn(async () => ({ key, state: result ? 'completed' : 'pending', result, uploadUntil: '2026-10-24T10:05:00Z' })),
     post: vi.fn(async (path, _body, options) => {
       key = options.idempotencyKey
@@ -47,6 +47,7 @@ it('recovers a lost commit without sending another file or accepting changed int
   const service = exerciseLibraryCommands(http, actor, fetch)
   await expect(service.save(original, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.save({ ...original, draft: { ...original.draft, name: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(http.hasUnconfirmedSave()).toBe(true)
   expect(http.reconcileMutation).not.toHaveBeenCalled()
   expect(service.hasPending(0)).toBe(true)
   expect(service.hasPending(1)).toBe(false)
@@ -57,6 +58,7 @@ it('recovers a lost commit without sending another file or accepting changed int
   result = originalResult
   expect(await service.recover(0)).toEqual(saved())
   expect(service.hasPending(0)).toBe(false)
+  expect(http.hasUnconfirmedSave()).toBe(false)
   expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/api/exercise-library', 0)
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' })
