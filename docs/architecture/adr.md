@@ -1,6 +1,6 @@
 # Architecture decision records
 
-*Documentation review · 25 December 2026, 16:09 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 [Database schema](database-schema.md) maps PostgreSQL tables, keys and domain relationships.
 

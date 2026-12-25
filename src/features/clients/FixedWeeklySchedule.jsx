@@ -1,3 +1,4 @@
+import { availabilityBlockError } from '../../app/availability.js'
 import SelectField from '../../components/SelectField.jsx'
 import { DAYS } from '../../app/constants.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -52,7 +53,7 @@ export default function FixedWeeklySchedule({
   const save = async () => {
     if (saving || recordLoading || saveDisabled || !editable) return
     if (new Set(draft.map(slot => slot.day)).size !== draft.length) return setError('Choose a different day for each session.')
-    if (draft.some(slot => !slot.from || !slot.to || slot.from >= slot.to)) return setError('Choose an end time after the start time.')
+    if (!draft.length || draft.some(slot => availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }))) return setError('Choose an end time after the start time.')
     const isCurrent = beginReview()
     setError('')
     setSaving(Boolean(!uncertain && onReviewSave))

@@ -1,3 +1,4 @@
+import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSignature } from '../app/signature.js'
@@ -33,10 +34,9 @@ export function sessionAcknowledgementCommands(http, actionSession) {
   return {
     async sign(input, generation) {
       const s = input?.signoff
-      if (!validReview(input?.reviewed) || input.sessionId !== input.reviewed.sessionId || !s || !['client', 'trainer'].includes(s.kind) || typeof s.signerName !== 'string' || !s.signerName.trim() || s.signerName.length > 200 || !validSignature(s.signature)) invalid()
+      if (!validReview(input?.reviewed) || input.sessionId !== input.reviewed.sessionId || !s || !['client', 'trainer'].includes(s.kind) || !validText(s.signerName, 200, { required: true }) || !validSignature(s.signature)) invalid()
       return signoff({ sessionId: input.sessionId, reviewed: input.reviewed, signoff: { kind: s.kind, signerName: s.signerName.trim(), signature: s.signature } }, generation)
     },
-    pendingSignoff: signoff.pendingInput,
     async review({ id, expectedVersion, signing = false }, generation) {
       if (!uuid(id) || !integer(expectedVersion) || expectedVersion < 1) invalid()
       const { sessionGeneration } = await actionSession(generation)
@@ -57,12 +57,11 @@ export function sessionAcknowledgementCommands(http, actionSession) {
     },
     async save(input, generation) {
       const a = input?.acknowledgement
-      if (!validReview(input?.reviewed) || input.reviewed.previousMethod === 'signature' || input.sessionId !== input.reviewed.sessionId || !a || !['signature', 'late_no_show'].includes(a.method) || typeof a.note !== 'string' || a.note.length > 10000 || (input.reviewed.previousMethod && a.method !== 'signature')) invalid()
-      if (a.method === 'signature' && (typeof a.signerName !== 'string' || !a.signerName.trim() || a.signerName.length > 200 || !validSignature(a.signature))) invalid()
+      if (!validReview(input?.reviewed) || input.reviewed.previousMethod === 'signature' || input.sessionId !== input.reviewed.sessionId || !a || !['signature', 'late_no_show'].includes(a.method) || !validText(a.note, 10000, { multiline: true }) || (input.reviewed.previousMethod && a.method !== 'signature')) invalid()
+      if (a.method === 'signature' && (!validText(a.signerName, 200, { required: true }) || !validSignature(a.signature))) invalid()
       if (a.trainerSignature !== undefined && !validSignature(a.trainerSignature)) invalid()
       const acknowledgement = { method: a.method, note: a.note.trim(), ...(a.method === 'signature' ? { signerName: a.signerName.trim(), signature: a.signature } : {}), ...(a.trainerSignature ? { trainerSignature: a.trainerSignature } : {}) }
       return command({ sessionId: input.sessionId, reviewed: input.reviewed, acknowledgement }, generation)
     },
-    pendingInput: command.pendingInput,
   }
 }

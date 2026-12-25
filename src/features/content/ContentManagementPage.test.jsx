@@ -137,3 +137,16 @@ it('does not restart receipt recovery or lose a draft on an unrelated passive re
   expect(services.readContent).toHaveBeenCalledTimes(1)
   expect(screen.getByLabelText('Content body')).toHaveValue('Keep this local draft')
 })
+
+it('rejects invalid and oversized content without silently discarding pasted text', () => {
+  const { options } = show()
+  for (const [label, value] of [['Content title', '\u200b'], ['Content key', 'a'.repeat(121)], ['Content body', 'x'.repeat(20001)]]) {
+    const input = screen.getByLabelText(label)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Content', exact: true }))
+    expect(input).toHaveValue(value)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+  }
+  expect(options.onSave).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

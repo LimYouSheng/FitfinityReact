@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, TypeAdapter, field_validator
 from starlette.responses import JSONResponse
 
 from app.api.schemas import (
@@ -22,6 +22,7 @@ from app.api.schemas import (
     SignedIn,
     SignedOut,
 )
+from app.api.validation import valid_text
 from app.auth.daily_mfa import DailyMfa
 from app.auth.errors import AuthError
 from app.auth.recovery import reset_authenticator, reset_status
@@ -35,8 +36,23 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
 
+def login_email(value):
+    # Keep single-label domains supported for established sign-ins.
+    address = value.strip()
+    if (
+        not valid_text(value, 320, required=True)
+        or address.count("@") != 1
+        or address.startswith("@")
+        or address.endswith("@")
+        or any(char.isspace() for char in address)
+    ):
+        raise ValueError("Invalid login address")
+    return value
+
+
 class SignIn(Input):
     email: str = Field(min_length=3, max_length=320)
+    _email = field_validator("email")(login_email)
     password: SecretStr = Field(min_length=1, max_length=256)
 
 
@@ -56,11 +72,20 @@ class ChangePassword(Input):
 
 class ForgotPassword(Input):
     email: str = Field(min_length=3, max_length=320)
+    _email = field_validator("email")(login_email)
 
 
 class ResetPassword(Input):
     code: SecretStr = Field(min_length=1, max_length=64)
     newPassword: SecretStr = Field(min_length=15, max_length=128)
+
+    @field_validator("code")
+    @classmethod
+    def recovery_code(cls, value):
+        code = value.get_secret_value()
+        if not valid_text(code, 64, required=True) or any(char.isspace() for char in code):
+            raise ValueError("Invalid recovery code")
+        return value
 
 
 class DailyMfaCode(Input):

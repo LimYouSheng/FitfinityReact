@@ -1,4 +1,3 @@
-import { ASSESSMENT_FORMS } from './assessmentForms.js'
 import { weeklyFrequencyLabel } from './packages.js'
 import { TRAINER_PERMISSIONS, isTrainerGrant } from './constants.js'
 import { packageForDraft } from './clientOnboarding.js'
@@ -40,15 +39,6 @@ export function clientReviewSections(draft, trainer, policy) {
         ],
       })),
     ] },
-    { key: 'assessments', title: 'Health & Assessments', layout: 'assessments', groups: people.map((person, index) => ({
-      title: draft.type === 'Couple' ? `Client ${index + 1} · ${person.name}` : person.name,
-      rows: ASSESSMENT_FORMS.map(form => {
-        const record = person.assessments?.[form.id]
-        return record?.status === 'filled'
-          ? { ...row(form.title, 'Filled'), detail: `${formatDate(record.date)} · ${record.assessor}`, open: { personIndex: index, formId: form.id } }
-          : row(form.title, 'Not filled')
-      }),
-    })) },
     { key: 'package', title: 'Package Details', groups: [group([
       row('PT Package', `${pack.total} sessions`), row('Validity', `${pack.validityDays} days`),
       ...(draft.packageName ? [row('Package name', draft.packageName)] : []),

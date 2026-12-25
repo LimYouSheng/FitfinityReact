@@ -72,7 +72,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
   }),
   messageService: Object.freeze({
     dismissRenewal: contract({ 'id': 'string', 'expectedClientVersion?': 'number' }, 'message', 'PersonalMessage | RenewalState', true),
-    undo: contract({ 'id': 'string', 'receiptOnly?': 'boolean' }, 'message', 'SessionUndoResult', true),
+    undo: contract({ 'id': 'string', 'receiptOnly?': 'boolean', 'retryOnly?': 'boolean' }, 'message', 'SessionUndoResult', true),
     markRead: contract({ 'id': 'string', 'expectedVersion?': 'number' }, 'message', 'PersonalMessage | MessageReadState', true),
     markUnread: contract({ 'id': 'string', 'expectedVersion?': 'number' }, 'message', 'PersonalMessage | MessageReadState', true),
   }),
@@ -140,7 +140,7 @@ export function portalRequest(request, adapter) {
   const { service, operation } = request
   if (typeof service !== 'string' || typeof operation !== 'string' || !Object.hasOwn(PORTAL_CONTRACTS, service) || !Object.hasOwn(PORTAL_CONTRACTS[service], operation)) unavailable()
   const definition = PORTAL_CONTRACTS[service][operation]
-  if (adapter !== 'api' && service === 'messageService' && operation === 'undo' && request.input?.receiptOnly) unavailable()
+  if (adapter !== 'api' && service === 'messageService' && operation === 'undo' && (request.input?.receiptOnly || request.input?.retryOnly)) unavailable()
   if (adapter === 'api' && !definition.api) unavailable()
   return { service, operation, input: validateInput(request.input, definition.fields), definition }
 }

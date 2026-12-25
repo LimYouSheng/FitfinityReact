@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.validation import valid_text
 from app.assessment_validation import validate_answers
 from app.models.assessments import (
     AssessmentFormVersion,
@@ -78,7 +79,7 @@ def _record(
     if event not in valid_events[prior_status]:
         raise PersistenceConflict("Assessment state changed; review its current revision")
     if event in {"correction", "voided"}:
-        if not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 2000 or "\x00" in reason:
+        if not valid_text(reason, 2000, required=True, multiline=True):
             raise ValueError("A correction or void reason is required")
         reason = reason.strip()
     elif reason is not None:

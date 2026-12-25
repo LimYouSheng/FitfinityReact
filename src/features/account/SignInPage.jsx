@@ -1,3 +1,4 @@
+import { validLoginEmail, validCurrentPassword, validNewPassword, validRecoveryCode, validVerificationCode } from '../../app/staffAuthentication.js'
 import AuthenticatorSetup from './AuthenticatorSetup.jsx'
 import { authFeedback } from './authFeedback.js'
 import InstallApp from './InstallApp.jsx'
@@ -65,9 +66,12 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     if (challenge && Date.now() >= Date.parse(challenge.expiresAt)) {
       reset(); setError('The sign-in step expired. Start again.'); return
     }
+    if (real && (stage === 'password' || stage === 'forgot') && !validLoginEmail(identifier)) { setError('Enter a valid email address.'); return }
+    if (stage === 'password' && !validCurrentPassword(password)) { setError('Enter your password using up to 256 characters.'); return }
+    if (stage === 'challenge' && !needsNewPassword && !validVerificationCode(code)) { setError('Enter the six-digit authenticator code.'); return }
+    if (stage === 'reset' && !validRecoveryCode(code)) { setError('Enter the recovery code from your email.'); return }
     if (needsNewPassword) {
-      const length = Array.from(newPassword).length
-      if (length < (policy?.minimumLength ?? 15) || length > (policy?.maximumLength ?? 128) || /\s/u.test(newPassword)) { setError(passwordHelp); return }
+      if (!validNewPassword(newPassword, policy)) { setError(passwordHelp); return }
       if (newPassword !== confirmation) { setError('The new passwords do not match.'); return }
     }
     pending.current = true
@@ -114,7 +118,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
         {stage === 'password' && <label>Password<input autoComplete="off" aria-label="Password" placeholder="Enter your password" type="password" required value={password} onChange={event => setPassword(event.target.value)} /></label>}
         {needsNewPassword && <><p className="helper">{passwordHelp}</p><label>New password<input autoComplete="off" type="password" required value={newPassword} onChange={event => setNewPassword(event.target.value)} /></label><label>Confirm new password<input autoComplete="off" type="password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} /></label></>}
         {verifying && <VerificationCode code={code} onChange={setCode} />}
-        {(stage === 'reset' || challenge?.challenge === 'MFA_SETUP') && <label>{stage === 'reset' ? 'Recovery code' : 'Authentication code'}<input autoComplete="off" aria-label={stage === 'reset' ? 'Recovery code' : 'Authenticator code'} placeholder={stage === 'reset' ? 'Recovery code from email' : '6-digit code from authenticator app'} inputMode="numeric" required pattern={stage === 'reset' ? undefined : '[0-9]{6}'} maxLength={stage === 'reset' ? 64 : 6} value={code} onChange={event => setCode(event.target.value)} /></label>}
+        {(stage === 'reset' || challenge?.challenge === 'MFA_SETUP') && <label>{stage === 'reset' ? 'Recovery code' : 'Authentication code'}<input autoComplete="off" aria-label={stage === 'reset' ? 'Recovery code' : 'Authenticator code'} placeholder={stage === 'reset' ? 'Recovery code from email' : '6-digit code from authenticator app'} inputMode="numeric" required pattern={stage === 'reset' ? undefined : '[0-9]{6}'} value={code} onChange={event => setCode(event.target.value)} /></label>}
       </fieldset>
       {error && <FailureFeedback error={error} />}
       <button data-action-size="auth" type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? <BusyLabel>{verifying ? 'Verifying' : 'Please wait'}</BusyLabel> : button}</button>

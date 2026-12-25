@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 16:30 SGT*
+*Last updated · 25 December 2026, 16:34 SGT*
+
+## Field validation and remaining recovery work
+
+*25 December 2026*
+
+The follow-up aligns data entry with the API across contact details, staff credentials, health forms, assignments, packages, training and catalogue records. Shared validation covers Unicode text, dates, search and contact details. Each feature keeps its own optional fields and domain rules. The [Owner worksheet](uat/owner.md#field-validation-and-interrupted-actions) gives device checks for all roles.
+
+The review found that partners could share an unresolved form command, a permission change could alter a pending invitation, and a lost Undo could block a later eligible one. Separate person receipts, retained invitation identity and a fresh eligibility review now cover those cases. The [technical map](code-owners/technical-behavior.md#recovery-checks-by-feature) describes their lifetimes. Older Account links open the same role profile as the avatar. The former account screen, manual update check, redundant command fields and unused styles were removed.
+
+Progress uses results from signed completed sessions. Postponement resolves the booking’s actual active package, including a later purchase. Message search includes the wording shown when a booking is postponed without a replacement date. Recording cleanup selects expired uploads for the intended bucket before applying its batch limit.
+
+Focused checks covered each feature and 37 desktop journeys. Eight integration cases passed against isolated PostgreSQL and S3-compatible storage, covering media expiry, abandoned uploads, Undo and inbox paging. The container returned zero. The first cleanup returned an error after removal. A second check found no remaining test containers or network. Test discovery counted 2,363 frontend cases in 208 files and 1,762 backend cases. Full verification runs separately for this follow-up.
 
 ## One action for interrupted saves
 

@@ -13,6 +13,7 @@ from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.session_receipts import session_receipt
 from app.api.transaction_locks import transaction_lock
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, unavailable
 from app.models.api import SessionSummaryReceipt
@@ -26,7 +27,7 @@ class SaveSummary(Contract):
     @field_validator("summary")
     @classmethod
     def nonblank(cls, value):
-        if not value.strip():
+        if not valid_text(value, 20000, required=True, multiline=True):
             raise ValueError("Enter a client-facing summary")
         return value.strip()
 

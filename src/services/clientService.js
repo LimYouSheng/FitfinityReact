@@ -23,6 +23,7 @@ import {
   buildClientSessions,
   nextClientId,
   scheduleFitsWindows,
+  validClientNote,
   validateClientDraft,
 } from '../app/clientOnboarding.js'
 
@@ -278,6 +279,9 @@ export const clientService = {
       } else if (!managesOperations(staff) && (!canEditClientCoachingNotes(staff, client) || !db.trainers.some(item => item.id === staff.trainerId && item.status === 'active'))) throw new Error('This client is unavailable for your account.')
       const fields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact', 'healthNotes', 'remarks', 'notes', 'people']
       if (!patch || Object.keys(patch).some(key => !fields.includes(key))) throw new Error('Use the dedicated package, schedule or client status action for these changes.')
+      if (['remarks', 'healthNotes', 'notes'].some(key => Object.hasOwn(patch, key) && !validClientNote(patch[key]))) {
+        throw new Error('Enter up to 10,000 characters without unsupported control characters.')
+      }
       const personalFields = ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact']
       if (client.type === 'Couple' && !Object.hasOwn(patch, 'people') && personalFields.some(key => Object.hasOwn(patch, key))) throw new Error('Edit each couple client’s personal details separately.')
       let changes = { ...patch }

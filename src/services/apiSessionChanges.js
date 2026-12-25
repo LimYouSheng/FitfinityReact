@@ -59,6 +59,5 @@ export function sessionChangeCommands(http, actionSession) {
       return command(input, generation)
     },
     pendingInput: command.pendingInput,
-    reconcile: command.reconcile,
   }
 }

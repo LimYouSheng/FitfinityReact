@@ -13,6 +13,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.api.validation import valid_text
+
 
 class AssessmentAnswers(RootModel[dict[str, StrictStr | StrictInt | StrictFloat]]):
     @model_validator(mode="after")
@@ -34,13 +36,13 @@ class AssessmentAnswers(RootModel[dict[str, StrictStr | StrictInt | StrictFloat]
                     raise ValueError("A finite JSON number is required")
                 if value < field["min"] or ("max" in field and value > field["max"]):
                     raise ValueError("Assessment number is out of range")
-            elif not isinstance(value, str) or not value.strip() or "\x00" in value:
-                raise ValueError("Omit unanswered fields; use nonblank text for answers")
             elif "options" in field:
                 if value not in field["options"]:
                     raise ValueError("Unsupported assessment choice")
-            elif len(value) > field["max_length"]:
-                raise ValueError("Assessment text is too long")
+            elif not valid_text(
+                value, field["max_length"], required=True, multiline=field["type"] == "textarea"
+            ):
+                raise ValueError("Omit unanswered fields and use valid text for answers")
         # PostgreSQL JSONB adds spaces after separators and outputs Unicode literally.
         # The DB check is authoritative for its serialized representation as well.
         try:

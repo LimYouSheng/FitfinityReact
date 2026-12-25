@@ -1,5 +1,5 @@
 import { expandFilters } from '../tests/expand-filters.js'
-import { apiRequest, test, expect, preparedDashboard, signIn, read, account, freshContext, fetchRoute } from './fixtures.js'
+import { apiRequest, test, expect, preparedDashboard, signIn, signOut, read, account, freshContext, fetchRoute } from './fixtures.js'
 
 async function password(page, email, value = 'browser-test-password-only') {
   await page.goto('/')
@@ -35,10 +35,10 @@ test('temporary password and MFA enrollment persist a real session; logout preve
   await page.reload()
   expect((await read(page, '/me')).user.id).toBe(identity)
   await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
-  await page.goto('/#/account')
-  await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  // Give Back a real private entry to revisit after logout.
+  await page.goto('/#/clients')
+  await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
+  await signOut(page)
   await page.goBack()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
@@ -54,17 +54,18 @@ for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing 
     const other = await context.newPage()
     // Both independent sessions must be live before the password mutation.
     await Promise.all([signIn(page, 'owner', email), signIn(other, 'owner', email, '/#/account')])
-    await expect(other.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+    await expect(other.getByRole('region', { name: 'Owner login email' })).toBeVisible()
     const identity = (await read(page, '/me')).user.id
     if (mode === 'change') {
-      await page.goto('/#/change-password')
+      await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Change Password', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Change Password', exact: true })).toBeVisible()
       await page.getByLabel('Current password').fill('browser-test-password-only')
       await page.getByLabel('New password', { exact: true }).fill(nextPassword)
       await page.getByLabel('Confirm new password').fill(nextPassword)
       await page.getByRole('button', { name: 'Save Password', exact: true }).click()
       await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     } else {
-      await page.goto('/#/account')
       // Reproduce the CI race with a real signed-out /me response delivered only
       // after recovery succeeds. No fake API data or timing sleeps.
       let release, observed, delivered
@@ -86,9 +87,7 @@ for (const mode of ['change', 'reset']) test(`password ${mode} revokes existing 
       // that in-flight request instead of making a new interceptable request.
       await page.route('**/me', staleSession)
       try {
-        await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
-        await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
-        await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+        await signOut(page)
         await captured
         await page.getByLabel('Email', { exact: true }).fill(email)
         await page.getByRole('button', { name: 'Forgot password?', exact: true }).click()
@@ -174,10 +173,7 @@ test('real directory pagination and Back survive reload but do not cross account
   await page.reload()
   await expect(page.getByLabel('Search client', { exact: true })).toHaveValue(info.project.name)
   await expect(page.getByLabel('List pages')).toContainText('Page 2 of')
-  await page.goto('/#/account')
-  await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await signOut(page)
   await signIn(page, 'trainer')
   await page.goto('/#/clients')
   await expect(page.getByLabel('Search client', { exact: true })).toHaveValue('')

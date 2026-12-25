@@ -1,3 +1,4 @@
+import { searchText } from '../utils/validation.js'
 import { useId, useLayoutEffect, useState } from 'react'
 
 export default function DirectorySearch({ label, title, query, setQuery, suggestions, children }) {
@@ -31,7 +32,7 @@ export default function DirectorySearch({ label, title, query, setQuery, suggest
     <input maxLength={label === 'Client' ? 400 : 200} autoComplete="off" aria-label={'Search ' + label.toLowerCase()} aria-autocomplete="list"
       aria-controls={expanded ? listId : undefined} aria-activedescendant={selected ? listId + '-' + active : undefined}
       value={query} onClick={() => setOpen(true)} onKeyDown={keyDown}
-      onChange={event => { setQuery(event.target.value); setActive(-1); setOpen(true) }}
+      onChange={event => { setQuery(searchText(event.target.value)); setActive(-1); setOpen(true) }}
       placeholder={'Search ' + label.toLowerCase() + 's'} title={title} />
     {expanded && <div id={listId} className="search-suggestions" role="listbox" aria-label={label + ' search suggestions'}>
       {suggestions.map((item, index) => <button key={item.id} id={listId + '-' + index}

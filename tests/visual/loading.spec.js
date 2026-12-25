@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { assertLoadingLayout } from './assert-layout.js'
 
-for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin', 'content', 'history', 'upcoming', 'messages', 'update', 'update-progress', 'update-checking', 'offline-entry']) {
+for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin', 'content', 'history', 'upcoming', 'messages', 'update', 'update-progress', 'update-idle', 'offline-entry']) {
   test(`loading structure ${state}`, async ({ page }) => {
     await page.goto(`/tests/visual/loading.fixture.html?state=${state}`)
     await page.evaluate(() => document.fonts.ready)
@@ -15,18 +15,22 @@ for (const state of ['schedule', 'session', 'owner', 'health', 'admins', 'admin'
       const reload = page.getByRole('button', { name: 'Update ready. Reload OneFitfinity' })
       await expect(reload).toHaveCount(state === 'update' ? 1 : 0)
       if (state === 'update-progress') await expect(page.getByRole('progressbar')).toHaveAttribute('value', '24')
-      if (state === 'update-checking') await expect(page.locator('.saving-spinner')).toBeVisible()
-      const bounds = await page.locator('.topbar').evaluate(header => {
-        const notice = header.querySelector('.app-reload,.update-progress,.update-check')
-        const rect = notice.getBoundingClientRect()
-        return { fits: notice.scrollWidth <= notice.clientWidth, height: rect.height, gap: header.querySelector('.topbar-user').getBoundingClientRect().left - rect.right }
-      })
-      expect(bounds.fits).toBe(true)
-      expect(bounds.gap).toBeGreaterThan(0)
-      if (state === 'update') {
-        expect(bounds.height).toBe(44)
-        await expect(reload).toContainText('Update ready')
-        await expect(reload.locator('.update-tap:visible,.update-click:visible')).toHaveCount(1)
+      if (state === 'update-idle') {
+        await expect(page.locator('.topbar .saving-spinner,.update-progress')).toHaveCount(0)
+        await expect(page.getByRole('heading', { name: 'Welcome back, Review Owner' })).toBeVisible()
+      } else {
+        const bounds = await page.locator('.topbar').evaluate(header => {
+          const notice = header.querySelector('.app-reload,.update-progress')
+          const rect = notice.getBoundingClientRect()
+          return { fits: notice.scrollWidth <= notice.clientWidth, height: rect.height, gap: header.querySelector('.topbar-user').getBoundingClientRect().left - rect.right }
+        })
+        expect(bounds.fits).toBe(true)
+        expect(bounds.gap).toBeGreaterThan(0)
+        if (state === 'update') {
+          expect(bounds.height).toBe(44)
+          await expect(reload).toContainText('Update ready')
+          await expect(reload.locator('.update-tap:visible,.update-click:visible')).toHaveCount(1)
+        }
       }
     } else {
       const counts = await page.locator('.resource-loading').evaluateAll(values => values.map(value => value.querySelectorAll('.resource-loading-bar').length))

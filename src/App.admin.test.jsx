@@ -11,7 +11,7 @@ import { mockDb } from './services/mockDb.js'
 import { MOCK_SESSION_KEY } from './services/authService.js'
 import { createConfiguredPortalServices } from './services/defaultPortalServices.js'
 import { directoryData, directoryId } from './test/directory.js'
-import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
+import { authPolicy, failure, jsonResponse, ownerProfile, sessionInfo } from './test/api.js'
 
 beforeEach(() => {
   localStorage.clear(); mockDb.reset()
@@ -19,10 +19,10 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-function show(route = 'dashboard', { admin = false, services, onRender } = {}) {
+function show(route = 'dashboard', { admin = false, userId = admin ? 'test-admin' : 'u-owner', services, onRender } = {}) {
   window.history.replaceState({}, '', `/#${route}`)
   if (admin) mockDb.mutate(db => { db.users.push({ id: 'test-admin', name: 'Operations Admin', email: 'admin@example.test', role: 'admin', status: 'active' }) })
-  localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: admin ? 'test-admin' : 'u-owner', expiresAt: Date.now() + 3600000 }))
+  localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId, expiresAt: Date.now() + 3600000 }))
   const app = <NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>
   render(onRender ? <Profiler id="portal" onRender={onRender}>{app}</Profiler> : app)
 }
@@ -149,6 +149,13 @@ it('opens the demo Admin profile from its menu and returns to the previous train
   await act(async () => { history.back() })
   await screen.findByRole('heading', { name: 'Marcus Tan' })
 })
+it('opens the signed-in Trainer’s own profile from a legacy account link', async () => {
+  show('/account', { userId: 'u-marcus' })
+  await screen.findByRole('heading', { name: 'Marcus Tan' })
+  expect(document.querySelector('.profile-identity-card .eyebrow')).toHaveTextContent(/^Profile$/)
+  expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Training & Rates' })).toBeVisible()
+})
 it('loads the demo Admin account directly and returns there from password settings', async () => {
   show('account', { admin: true })
   await screen.findByRole('heading', { name: 'Operations Admin', exact: true })
@@ -177,9 +184,15 @@ it('renders the live Admin directory without expecting hidden rate fields or ena
   expect(screen.getByText('Admin', { exact: true, selector: '.info-row strong' })).toBeVisible()
   expect(screen.queryByRole('heading', { name: 'Account', exact: true })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Home', exact: true }))
-  await screen.findByRole('heading', { name: 'Your account', exact: true })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
+  expect(screen.getByRole('group', { name: 'Admin Dashboard' })).toBeVisible()
+  expect(screen.queryByRole('heading', { name: 'Calendar' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Calendar filters' })).not.toBeInTheDocument()
   expect(screen.queryByText(/Other workflows will be available in a later release/)).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'View Clients', exact: true })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+  const navigation = within(screen.getByRole('navigation', { name: 'Portal navigation' }))
+  fireEvent.click(navigation.getByRole('button', { name: 'Operations section' }))
+  expect(navigation.getByRole('button', { name: 'Clients' })).toBeEnabled()
 })
 
 
@@ -188,6 +201,7 @@ function recoveryApp(route = 'owner-profile/create-admin', onRender) {
   const fetchImpl = vi.fn(async (url, request) => {
     if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
     if (url.endsWith('/me') || url.endsWith('/auth/session')) return state.session ? state.session() : state.user ? jsonResponse({ ...sessionInfo(), user: state.user, csrfToken: state.token }) : failure('SESSION_EXPIRED')
+    if (url.endsWith('/api/owner-profile')) return jsonResponse(ownerProfile)
     if (url.endsWith('/auth/sign-out')) { state.user = null; return jsonResponse({ signedOut: true }) }
     if (url.endsWith('/api/directory')) {
       if (state.directoryRead) return state.directoryRead()
@@ -366,7 +380,7 @@ it('retains the original unresolved invitation key after a long installed PWA ab
   await act(async () => window.dispatchEvent(new Event('pagehide')))
   now += 1800001
   await act(async () => window.dispatchEvent(new Event('pageshow')))
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   await openAdminCreationFromSystem()
   expect(screen.getByLabelText('Staff email')).toBeDisabled()
   expect(state.posts).toHaveLength(1)
@@ -486,7 +500,7 @@ it.each(['different Owner', 'lost Owner role'])('retires Admin recovery on %s ev
 })
 
 async function openRecoveryAdmin() {
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   await openAdminCreationFromSystem()
   await screen.findByRole('dialog', { name: /^Add Admin/ })
 }
@@ -525,7 +539,8 @@ it('explicitly discards an outage draft through Close, preserves Forward, and gu
   await act(async () => { history.forward() })
   await screen.findByRole('dialog', { name: /^Add Admin/ })
   await act(async () => { location.hash = 'account' })
-  await screen.findByRole('heading', { name: 'Your account', exact: true })
+  await screen.findByRole('heading', { name: ownerProfile.name })
+  expect(screen.getByText(ownerProfile.email)).toBeVisible()
   await act(async () => { history.back() })
   await screen.findByRole('dialog', { name: /^Add Admin/ }); fillRecoveryAdmin()
   await outage(state)

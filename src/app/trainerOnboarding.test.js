@@ -72,3 +72,23 @@ describe('trainer onboarding', () => {
     expect(validateTrainerDraft({ ...validDraft(), email: '', availabilityBlocks: [] })).toEqual(['Email is required.'])
   })
 })
+
+it('checks Trainer birthdays, Unicode lengths and blank or pasted control characters', () => {
+  const check = patch => trainerStepErrors({ ...validDraft(), ...patch }, 'general', { today: '2026-01-31' })
+  expect(check({ name: '🌱'.repeat(200), trainerType: 'X'.repeat(120), qualifications: 'A\n' + 'B'.repeat(9998), birthday: '2026-01-31' })).toEqual({})
+  for (const [field, value] of [
+    ['birthday', '2026-02-01'], ['birthday', '0000-01-01'], ['name', '\u200b'], ['name', '🌱'.repeat(201)],
+    ['trainerType', 'a'.repeat(121)], ['trainerType', 'Coach\u007f'], ['email', 'a'.repeat(310) + '@example.test'],
+    ['qualifications', 'x'.repeat(10001)], ['qualifications', 'A\u0000B'],
+  ]) expect(check({ [field]: value })[field]).toBeTruthy()
+  expect(check({ phone: { countryCode: '+65', number: '1234\t5678' } }).phoneNumber).toBeTruthy()
+  expect(trainerStepErrors({ ...validDraft(), phone: { countryCode: '+65', number: '' }, birthday: '' }, 'general', { requireComplete: false })).toEqual({})
+})
+it('validates both rates against the exact API cent range before review', () => {
+  const check = value => trainerStepErrors({ rates: { peak: value, offPeak: value } }, 'rates')
+  expect(check('90071992547409.91')).toEqual({})
+  expect(check(' 0.01 ')).toEqual({})
+  for (const invalid of ['90071992547409.92', '1e2', '3.141', ['3'], true, '   ']) {
+    expect(Object.keys(check(invalid))).toEqual(['peak', 'offPeak'])
+  }
+})

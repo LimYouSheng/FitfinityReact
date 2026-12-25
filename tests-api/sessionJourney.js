@@ -2,7 +2,7 @@ import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
-import { apiRequest, expect, fetchRoute, read, post } from './fixtures.js'
+import { apiRequest, expect, fetchRoute, read, post, signOut } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -154,9 +154,8 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
 }
 
 async function enterInvitedAccount(page, email, name) {
-  await page.goto('/#/account')
-  await button(page, 'Sign Out').click()
-  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
+  await button(page, 'Home').click()
+  await signOut(page)
   await field(page, 'Email').fill(email)
   await field(page, 'Password').fill('browser-test-password-only')
   await button(page, 'Sign In').click()

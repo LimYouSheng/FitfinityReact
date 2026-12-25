@@ -1,3 +1,5 @@
+import { validText } from '../utils/validation.js'
+
 export const freeGymEligible = (frequency, minimum) => Number.isFinite(minimum) && Number(frequency) >= minimum
 export const weeklyFrequencyLabel = (frequency, compact = false) =>
   `${Number(frequency) === 1 ? 'Once' : Number(frequency) === 2 ? 'Twice' : `${frequency} times`} ${compact ? 'weekly' : 'per week'}`
@@ -13,13 +15,16 @@ export function packageValidityDays(total, policy) {
   return Math.ceil(Number(total) * days / sessions)
 }
 
+const wholeNumber = (value, min, max) => (typeof value === 'string' || typeof value === 'number') &&
+  /^\d+$/.test(String(value)) && Number(value) >= min && Number(value) <= max
+
 export function packageErrors(draft, policy) {
   const errors = {}
   if (typeof draft.name !== 'string' || !draft.name.trim()) errors.name = 'Package name is required.'
-  else if (draft.name.trim().length > 80) errors.name = 'Use 80 characters or fewer.'
+  else if (!validText(draft.name, 80, { required: true })) errors.name = 'Enter a package name of up to 80 characters.'
   const { minimum, maximum } = policy.packageSessionCount
-  if (!/^\d+$/.test(String(draft.total)) || !Number.isSafeInteger(Number(draft.total)) || Number(draft.total) < minimum || Number(draft.total) > maximum) errors.total = `Enter a whole number from ${minimum} to ${maximum}.`
-  if (draft.validityDays != null && (!/^\d+$/.test(String(draft.validityDays)) || !Number.isSafeInteger(Number(draft.validityDays)) || Number(draft.validityDays) < 1 || Number(draft.validityDays) > 3650)) errors.validityDays = 'Enter a whole number of days from 1 to 3650.'
+  if (!wholeNumber(draft.total, minimum, maximum)) errors.total = `Enter a whole number from ${minimum} to ${maximum}.`
+  if (draft.validityDays != null && !wholeNumber(draft.validityDays, 1, 3650)) errors.validityDays = 'Enter a whole number of days from 1 to 3650.'
   return errors
 }
 

@@ -1,3 +1,4 @@
+import { validText } from '../utils/validation.js'
 import { canSeeBooking } from './sessionCover.js'
 import { managesOperations } from './permissions.js'
 import { today as currentDate } from './clock.js'
@@ -71,8 +72,22 @@ export function sortSessions(sessions, today = currentDate(), period = 'upcoming
 }
 
 export function validateExercisePlan(items, savedItems = []) {
+  if (!Array.isArray(items)) return 'Enter a valid exercise plan.'
   if (!items.length && !savedItems.length) return 'Add at least one exercise before saving.'
-  if (items.some(item => !item.name?.trim())) return 'Every exercise needs a name.'
+  if (items.length > 2000) return 'Use up to 2,000 exercises per plan.'
+  for (const [index, item] of items.entries()) {
+    if (typeof item?.name !== 'string' || !item.name.trim()) return 'Every exercise needs a name.'
+    if (!validText(item.name, 200, { required: true })) return `Enter a name of up to 200 characters for exercise ${index + 1}.`
+    for (const field of ['weight', 'reps', 'rounds', 'rest']) {
+      if (!validText(item[field] ?? '', 100)) return `Use up to 100 characters for ${field} in exercise ${index + 1}.`
+    }
+    const details = item.customDetails ?? []
+    if (!Array.isArray(details) || details.length > 100) return `Use up to 100 details for exercise ${index + 1}.`
+    for (const [position, detail] of details.entries()) {
+      const value = typeof detail === 'string' ? detail : detail?.value
+      if (typeof value !== 'string' || !validText(value, 10000, { required: Boolean(value.trim()) })) return `Enter up to 10,000 characters for detail ${position + 1} in exercise ${index + 1}.`
+    }
+  }
   return null
 }
 

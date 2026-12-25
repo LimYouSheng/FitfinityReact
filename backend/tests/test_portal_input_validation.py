@@ -1,0 +1,46 @@
+"""Check the query types bound to the routes before any database access."""
+
+from typing import get_type_hints
+
+import pytest
+from pydantic import TypeAdapter, ValidationError
+
+from app.api import (
+    portal_admins,
+    portal_catalogue,
+    portal_content,
+    portal_directory,
+    portal_inbox,
+    portal_session_page,
+)
+from app.api.validation import valid_text
+
+
+def test_shared_text_preserves_valid_unicode_and_multiline_content():
+    assert valid_text("李🏋", 2, required=True)
+    assert not valid_text("李🏋a", 2)
+    assert valid_text("", 2)
+    for value in (None, {}, " \u200b", "\x00", "\ud800", "a\nb", "a\tb"):
+        assert not valid_text(value, 3, required=True)
+    assert valid_text("a\r\nb\tc", 6, multiline=True)
+    assert not valid_text("a\x00", 2, multiline=True)
+
+
+@pytest.mark.parametrize(
+    ("handler", "limit"),
+    [
+        (portal_directory.read_page, 400),
+        (portal_admins.read_admins, 200),
+        (portal_inbox.read_inbox, 100),
+        (portal_session_page.read_page, 100),
+        (portal_content.read_content, 180),
+        (portal_catalogue.catalogue, 180),
+    ],
+)
+def test_list_queries_reject_control_characters_and_preserve_the_limit(handler, limit):
+    query = TypeAdapter(get_type_hints(handler, include_extras=True)["query"])
+    assert query.validate_python("") == ""
+    assert query.validate_python("李" * limit) == "李" * limit
+    for invalid in ("A\x00B", "A\tB", "A\nB", "A\x7fB", "a" * (limit + 1)):
+        with pytest.raises(ValidationError):
+            query.validate_python(invalid)

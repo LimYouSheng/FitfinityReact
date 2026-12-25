@@ -31,7 +31,7 @@ class SessionChangeReview(booking_review.SessionBookingReview):
 
 class ChangeTime(Contract):
     expected: StrictStr = Field(pattern=r"^[0-9a-f]{64}$")
-    date: StrictStr = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    date: StrictStr = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
     startsAt: StrictStr = Field(pattern=booking_review.CLOCK)
     endsAt: StrictStr = Field(pattern=booking_review.CLOCK)
 

@@ -6,7 +6,7 @@ import LoadingIndicator from './LoadingIndicator.jsx'
 import { applyTheme, readTheme, saveTheme } from '../app/theme.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { canViewRemuneration } from '../app/permissions.js'
+import { canViewRemuneration, staffProfileRoute } from '../app/permissions.js'
 import { OWNER_NAV, ADMIN_NAV, TRAINER_NAV } from '../app/constants.js'
 import { useActionConfirmation } from './ActionConfirmationProvider.jsx'
 import { useEditGuard } from './EditGuardProvider.jsx'
@@ -383,7 +383,7 @@ export default function AppShell({
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => onRoute(user.role === 'owner' ? 'owner-profile' : user.role === 'admin' ? 'account' : 'my-profile')}
+                    onClick={() => onRoute(staffProfileRoute(user))}
                   >
                     My Profile
                   </button>

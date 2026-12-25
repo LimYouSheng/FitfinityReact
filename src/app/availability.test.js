@@ -6,6 +6,8 @@ describe('shared availability rules', () => {
   it('rejects absent days, malformed times and duplicate blocks', () => {
     expect(availabilityBlockError({ ...block, days: [] })).toBeTruthy()
     expect(availabilityBlockError({ ...block, from: '25:00' })).toBeTruthy()
+    expect(availabilityBlockError({ ...block, days: ['Monday', 'Monday'] })).toContain('only once')
+    expect(availabilityBlockError({ ...block, from: ['18:00'] })).toBeTruthy()
     expect(availabilityBlockError(block, [block])).toContain('already')
   })
   it('allows adjacent windows but rejects overlapping trainer windows only', () => {

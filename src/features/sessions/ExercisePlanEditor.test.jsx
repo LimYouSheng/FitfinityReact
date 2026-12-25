@@ -65,6 +65,20 @@ it('keeps the read-only heading free of counts and shows one empty message', () 
   expect(screen.queryByRole('button', { name: 'Start Plan' })).not.toBeInTheDocument()
 })
 
+it('keeps invalid exercise values visible and enables saving when corrected', () => {
+  const { props } = show({ canEdit: true, editing: true })
+  const weight = screen.getByLabelText('Exercise 1 weight')
+  const save = screen.getByRole('button', { name: 'Save' })
+  fireEvent.change(weight, { target: { value: 'x'.repeat(101) } })
+  expect(weight).toHaveValue('x'.repeat(101))
+  expect(screen.getByRole('alert')).toHaveTextContent('100 characters for weight in exercise 1')
+  expect(save).toBeDisabled()
+  fireEvent.change(weight, { target: { value: 'Bodyweight' } })
+  expect(save).toBeEnabled()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(props.onSave).not.toHaveBeenCalled()
+})
+
 it('confirms clearing the last saved exercise and allows cancelling before saving', async () => {
   const { props } = show({ canEdit: true, editing: true, items: [{ ...exercise, videoAttached: false }] })
   fireEvent.click(screen.getByRole('button', { name: 'Remove exercise 1 from plan' }))

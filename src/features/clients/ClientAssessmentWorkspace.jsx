@@ -78,7 +78,7 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ClientAssessments people={client.people ?? []} activePerson={activePerson} setActivePerson={setActivePerson} loading /></>
   const data = ready.value
   const person = data.people[activePerson] ?? data.people[0]
-  const pending = data.pending?.id === client.id && data.pending.assessment?.personId === person.id ? data.pending : null
+  const pending = (data.pendingForms ?? [data.pending]).find(item => item?.id === client.id && item.assessment?.personId === person.id)
   const revision = Object.values(person.assessments ?? {}).map(record => record.revisionId).sort()
   const exchangeKey = JSON.stringify([generation, person.id, person.version, data.businessDate, revision, savedRevision])
   return <>

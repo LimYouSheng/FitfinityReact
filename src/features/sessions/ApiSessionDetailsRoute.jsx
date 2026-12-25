@@ -84,7 +84,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
           else if (saved.notice) onChangeSaved?.(saved.notice)
         }
         setState({ id, generation: sessionGeneration, selectionScope, value })
-        setSaved(null); setBooking(null); setPostponementNotice(current => current.replace(' Updating details…', ''))
+        setSaved(null); setBooking(null)
       } catch {
         if (lifetime.current === token) setRefreshError('Your changes were saved, but the latest session details are unavailable.')
       } finally { finishing.current = false; saved.finish?.() }

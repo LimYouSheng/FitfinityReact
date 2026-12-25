@@ -24,7 +24,7 @@ const portal = { snapshot: { user, sessionGeneration: 0, capabilities: { readCac
 const disconnectedServices = { load: async () => { throw Object.assign(new Error('Network unavailable'), { code: 'NETWORK_ERROR' }) } }
 function Contents() {
   if (state.startsWith('update')) {
-    const value = state === 'update' ? 'ready' : state === 'update-progress' ? { completed: 24, total: 40 } : 'checking'
+    const value = state === 'update' ? 'ready' : state === 'update-progress' ? { completed: 24, total: 40 } : 'idle'
     return <UpdateStatus.Provider value={value}><AppShell user={user} userId={user.id} users={[user]} messages={[]} route="dashboard" canGoBack onBack={() => {}} onRoute={() => {}}>
       <div className="page-head dashboard-page-head"><h1>Welcome back, {user.name}</h1></div>
     </AppShell></UpdateStatus.Provider>

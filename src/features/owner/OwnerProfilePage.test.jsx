@@ -55,7 +55,7 @@ it('uses shared contact fields and saves the reviewed version while keeping emai
   expect(screen.getByLabelText('Owner phone number')).toHaveValue('91234567')
   await userEvent.clear(screen.getByLabelText('Owner name'))
   await userEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Profile not saved. Enter the staff name.')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/^Enter the staff name\.$/)
   expect(save).not.toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText('Owner name'), 'Updated Owner')
   expect(screen.queryByRole('alert')).toBeNull()

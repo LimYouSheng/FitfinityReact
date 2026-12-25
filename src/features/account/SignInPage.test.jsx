@@ -7,10 +7,14 @@ import App from '../../App.jsx'
 import { createConfiguredPortalServices } from '../../services/defaultPortalServices.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
-import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } from '../../test/api.js'
+import { authPolicy, challenge, csrfToken, failure, jsonResponse, ownerProfile, sessionInfo } from '../../test/api.js'
 
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const fill = (name, value) => fireEvent.change(screen.getByLabelText(name), { target: { value } })
+function selectProfileAction(name) {
+  fireEvent.click(screen.getByRole('button', { name: 'Open profile menu' }))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}
 const credentials = () => { fill('Email', 'owner@example.test'); fill('Password', 'initial-password') }
 const props = overrides => ({ policy: authPolicy.password, onSignIn: vi.fn().mockResolvedValue(challenge()), onChallenge: vi.fn().mockResolvedValue(sessionInfo()), onAuthenticated: vi.fn(), ...overrides })
 
@@ -168,9 +172,9 @@ it('mounts the real account boundary, signs out after password change and never 
   })
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
   render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   expect(screen.queryByText('Reset Demo')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
+  selectProfileAction('Change Password')
   await screen.findByLabelText('Current password')
   fill('Current password', 'old-password'); fill('New password', 'replacement-passphrase'); fill('Confirm new password', 'replacement-passphrase')
   fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))
@@ -193,12 +197,12 @@ it.each(['sign-out', 'change-password'])('preserves a replacement login and its 
   })
   const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
   render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   if (operation === 'sign-out') {
-    fireEvent.click(screen.getByRole('button', { name: 'Sign Out', exact: true }))
+    selectProfileAction('Sign Out')
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Sign out?' })).getByRole('button', { name: 'Sign Out' }))
   } else {
-    fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
+    selectProfileAction('Change Password')
     fill('Current password', 'old-password'); fill('New password', 'old-replacement-passphrase'); fill('Confirm new password', 'old-replacement-passphrase')
     fireEvent.click(screen.getByRole('button', { name: 'Save Password' }))
     const dialog = await screen.findByRole('dialog', { name: 'Change password?' })
@@ -209,7 +213,7 @@ it.each(['sign-out', 'change-password'])('preserves a replacement login and its 
   token = 'b'.repeat(64)
   await act(async () => window.dispatchEvent(new Event('focus')))
   await waitFor(() => expect(directoryReads).toBeGreaterThan(reads))
-  if (operation === 'sign-out') fireEvent.click(screen.getByRole('button', { name: 'Change Password', exact: true }))
+  if (operation === 'sign-out') selectProfileAction('Change Password')
   await waitFor(() => expect(screen.getByLabelText('Current password')).toHaveValue(''))
   expect(screen.getByLabelText('Current password')).toBeEnabled()
   fill('Current password', 'new-session-password'); fill('New password', 'new-session-passphrase'); fill('Confirm new password', 'new-session-passphrase')
@@ -323,7 +327,7 @@ it('preserves the installed workspace for exactly thirty minutes away, then reti
   await visibility(true)
   now += 1800001
   await visibility(false)
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   expect(location.hash).toBe('#/dashboard')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
@@ -372,7 +376,7 @@ it('resumes account checks after leaving an MFA prompt and respects an early ser
   expect(screen.getByLabelText('Password')).toHaveValue('')
   signedIn = true // Another tab has now completed its own login.
   await act(async () => window.dispatchEvent(new Event('focus')))
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   expect(writes).toEqual(['/auth/sign-in', '/auth/challenge', '/auth/sign-in'])
 })
 
@@ -382,14 +386,20 @@ it('returns a recreated PWA to the dashboard after a hidden navigation replaced 
   let now = Date.now(), hidden = false
   vi.spyOn(Date, 'now').mockImplementation(() => now)
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
-  const fetch = async url => jsonResponse(url.endsWith('/auth/policy') ? authPolicy : url.endsWith('/api/directory') ? emptyDirectory() : sessionInfo())
+  const fetch = async url => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/api/directory')) return jsonResponse(emptyDirectory())
+    if (url.endsWith('/api/owner-profile')) return jsonResponse(ownerProfile)
+    return jsonResponse(sessionInfo())
+  }
   const show = () => {
     const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl: fetch })
     return render(<><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></>)
   }
   history.replaceState(null, '', '/#/account')
   const original = show()
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: ownerProfile.name })
+  expect(screen.getByText(ownerProfile.email)).toBeVisible()
   hidden = true
   await act(async () => document.dispatchEvent(new Event('visibilitychange')))
   // A pending route transition can finish before Android discards the hidden document.
@@ -398,7 +408,27 @@ it('returns a recreated PWA to the dashboard after a hidden navigation replaced 
   now += 1800001
   hidden = false
   show()
-  await screen.findByRole('heading', { name: 'Your account' })
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
   expect(location.hash).toBe('#/dashboard')
   expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+})
+
+it('rejects overlong credentials and pasted codes without truncating them or rewriting a legacy password', async () => {
+  const actions = props()
+  render(<SignInPage {...actions} />)
+  const submit = label => fireEvent.submit(screen.getByLabelText(label).closest('form'))
+  const password = ' Legacy password '
+  fill('Email', 'a'.repeat(320) + '@example.test'); fill('Password', password); submit('Password')
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.')
+  fill('Email', 'owner@legacy'); fill('Password', '🌱'.repeat(257)); submit('Password')
+  expect(actions.onSignIn).not.toHaveBeenCalled()
+  fill('Password', password); submit('Password')
+  await screen.findByLabelText('Authenticator code')
+  expect(actions.onSignIn).toHaveBeenCalledExactlyOnceWith({ identifier: 'owner@legacy', password })
+  for (const code of ['1234567', '123 45', '12345A', '１２３４５６']) {
+    fill('Authenticator code', code); submit('Authenticator code')
+    expect(screen.getByLabelText('Authenticator code')).toHaveValue(code)
+    expect(screen.getByRole('alert')).toHaveTextContent('six-digit authenticator code')
+  }
+  expect(actions.onChallenge).not.toHaveBeenCalled()
 })

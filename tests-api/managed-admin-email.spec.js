@@ -4,7 +4,7 @@ for (const verifier of ['Owner', 'Admin']) test(`Owner starts an Admin email cha
   const purpose = verifier === 'Owner' ? 'admincreate' : 'interrupted'
   const original = account(purpose, 'admin')
   const address = `${info.project.name}-managed-by-${verifier.toLowerCase()}@example.test`
-  await signIn(page, 'owner', account(purpose), '/#/account')
+  await signIn(page, 'owner', account(purpose))
   const session = await read(page, '/auth/session')
   const directory = await apiRequest(page, 'GET', `/api/portal/admins?query=${encodeURIComponent(original)}`, {
     headers: { 'X-CSRF-Token': session.csrfToken },

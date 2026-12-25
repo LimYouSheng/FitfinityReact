@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import re
 from datetime import date
 from typing import Literal
 from uuid import UUID
@@ -13,11 +12,12 @@ from sqlalchemy import select, text
 from app.alerts import stage
 from app.api.admin_supervision import require_admin_access, supervised, supervised_recovery
 from app.api.assessments import audit, safe_answers
-from app.api.client_details import Emergency, Phone
+from app.api.client_details import Emergency, Phone, client_birthday, client_email, client_note
 from app.api.client_matching import MatchedSlot, Preference, PurchaseRequest
 from app.api.notice_delivery import copy_for, purchase_description
 from app.api.purchase_creation import persist_purchase, prepare_purchase
 from app.api.schemas import Contract
+from app.api.validation import valid_text
 from app.assessment_persistence import create_assessment, save_assessment
 from app.auth.errors import AuthError
 from app.authorization import require_client_management, require_package_management, unavailable
@@ -57,15 +57,15 @@ class NewPerson(Contract):
 
     @model_validator(mode="after")
     def complete_person(self):
-        self.name, self.email = self.name.strip(), self.email.strip().lower()
-        if not self.name or (
-            self.email and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", self.email)
-        ):
-            raise ValueError("Enter a client name and a valid email when provided")
+        if not valid_text(self.name, 200, required=True):
+            raise ValueError("Enter a client name")
+        self.name, self.email = self.name.strip(), client_email(self.email)
+        client_birthday(self.birthday)
+        client_note(self.healthNotes)
         if (
             not self.phone.number
             or not self.emergencyContact.number
-            or not self.emergencyContact.name.strip()
+            or not valid_text(self.emergencyContact.name, 200, required=True)
             or not self.emergencyContact.relationship
         ):
             raise ValueError("Complete the client phone and emergency contact")
@@ -96,6 +96,7 @@ class CreateClient(PurchaseRequest):
 
     @model_validator(mode="after")
     def people_and_cadence(self):
+        client_note(self.remarks)
         if len(self.people) != (2 if self.type == "Couple" else 1):
             raise ValueError("Review every person's details")
         if len(" & ".join(p.name for p in self.people)) > 400:

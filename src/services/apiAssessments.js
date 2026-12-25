@@ -1,6 +1,7 @@
-import { assessmentForm, assessmentFields } from '../app/assessmentForms.js'
+import { validText } from '../utils/validation.js'
+import { assessmentForm, assessmentAnswerErrors, normalizedAnswers } from '../app/assessmentForms.js'
 import { ApiError } from './apiClient.js'
-import { reconciledCommand } from './apiCommand.js'
+import { assessmentPersonCommands } from './assessmentPersonCommands.js'
 import { assessmentHistoryPage, assessmentRecord, assessmentUuid, assessmentVersion, clientAssessmentRecords } from './apiAssessmentRecords.js'
 
 const invalid = () => { throw new ApiError('INVALID_REQUEST', 'Review the client and assessment before saving.') }
@@ -9,12 +10,12 @@ function commandInput({ id, assessment: value }) {
     || !assessmentForm(value.formId) || value.formVersion !== assessmentForm(value.formId).version
     || !value.record?.answers || typeof value.record.answers !== 'object' || Array.isArray(value.record.answers)
     || !['draft', 'completed', 'correction', 'voided'].includes(value.event)) invalid()
-  const answers = structuredClone(value.record.answers)
-  for (const field of assessmentFields(assessmentForm(value.formId))) {
-    if (answers[field.id] === null || (typeof answers[field.id] === 'string' && !answers[field.id].trim())) delete answers[field.id]
-    else if (field.type === 'number' && typeof answers[field.id] === 'string' && Number.isFinite(Number(answers[field.id]))) answers[field.id] = Number(answers[field.id])
-    else if (typeof answers[field.id] === 'string') answers[field.id] = answers[field.id].trim()
-  }
+  const form = assessmentForm(value.formId)
+  const complete = value.event === 'completed' || value.event === 'correction'
+  if (Object.keys(assessmentAnswerErrors(form, value.record.answers, complete)).length) invalid()
+  const answers = normalizedAnswers(form, value.record.answers)
+  const needsReason = ['correction', 'voided'].includes(value.event)
+  if (needsReason ? !validText(value.reason, 2000, { required: true, multiline: true }) : value.reason !== undefined) invalid()
   const body = { expectedClientId: id, expectedPersonVersion: value.expectedPersonVersion, answers, event: value.event }
   if (value.assessmentId) {
     if (!assessmentUuid(value.assessmentId) || !assessmentVersion(value.expectedVersion) || value.previousAssessmentId || value.expectedPreviousVersion) invalid()
@@ -42,7 +43,7 @@ export function assessmentCommands(http, actionSession, readSession = actionSess
     if (!['owner', 'admin', 'trainer'].includes(session.user.role)) throw new ApiError('forbidden', 'Assessment forms are unavailable for this account.', 403)
     return session.sessionGeneration
   }
-  const save = reconciledCommand(http, actionSession, {
+  const commands = assessmentPersonCommands(http, actionSession, {
     roles: ['owner', 'admin', 'trainer'],
     label: 'Assessment', receiptPath: '/api/assessment-saves',
     path: input => input.assessmentId ? `/api/assessments/${input.assessmentId}/revisions` : `/api/people/${input.personId}/assessments`,
@@ -58,22 +59,25 @@ export function assessmentCommands(http, actionSession, readSession = actionSess
     },
   })
   return {
-    hasPending: (id, generation) => save.pendingInput(generation)?.clientId === id,
-    save: (input, generation) => save(commandInput(input), generation, { retryOnly: input.retryOnly }),
+    hasPending: (id, generation) => commands.pendingPeople(generation).some(personId => commands.pending(generation, personId)?.clientId === id),
+    save: (input, generation) => commands.save(commandInput(input), generation, { retryOnly: input.retryOnly }),
     async read(client, generation) {
       const current = await authorize(generation)
       if (!assessmentUuid(client?.id)) invalid()
-      const belongs = command => command?.clientId === client.id &&
-        client.people.some(person => person.id === command.personId)
-      if (belongs(save.pendingInput(current))) {
+      const forClient = personId => {
+        const input = commands.pending(current, personId)
+        return input?.clientId === client.id ? input : null
+      }
+      for (const person of client.people) {
+        if (!forClient(person.id)) continue
         // A refreshing directory may temporarily lack the write grant. Let the
         // receipt endpoint check access without weakening the grant on writes.
-        await save.reconcile(current, { receiptSession: readSession, retireDeniedReceipt: true })
+        await commands.reconcile(current, person.id, { receiptSession: readSession, retireDeniedReceipt: true })
       }
       const value = await http.get(`/api/clients/${client.id}/assessment-records`, { expectedGeneration: current })
       const data = clientAssessmentRecords(value, client)
-      const pending = save.pendingInput(current)
-      return { ...data, pending: belongs(pending) ? restoreInput(pending) : null }
+      const pendingForms = data.people.map(person => restoreInput(forClient(person.id))).filter(Boolean)
+      return { ...data, pending: pendingForms[0] ?? null, pendingForms }
     },
     async history({ personId, formId, assessmentId, offset = 0 }, generation) {
       const current = await authorize(generation)

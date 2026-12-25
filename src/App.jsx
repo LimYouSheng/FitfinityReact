@@ -21,7 +21,7 @@ import ApiTrainerProfileEntry from './features/trainers/ApiTrainerProfileEntry.j
 import ApiContentWorkspace from './features/content/ApiContentWorkspace.jsx'
 import CreationRecovery from './components/CreationRecovery.jsx'
 import CreateAdminDialog, { AdminCreationRecovery } from './features/staff/CreateAdminDialog.jsx'
-import { adminAllows, canAddClient, managesOperations, canViewRemuneration } from './app/permissions.js'
+import { adminAllows, canAddClient, managesOperations, canViewRemuneration, staffProfileRoute } from './app/permissions.js'
 import ContentManagementPage from './features/content/ContentManagementPage.jsx'
 import PackagesPage from './features/setup/PackagesPage.jsx'
 import { packageDefinitions, activePackages } from './app/packages.js'
@@ -232,7 +232,8 @@ function StaffPortal({ navigation }) {
   const messageById = id => messages.find(message => message.id === id) ?? snapshot.homeSummary?.renewals.find(message => message.id === id)
 
   const parts = path.split('/').filter(Boolean)
-  const route = parts[0] || 'dashboard'
+  // Old installations can still reopen the shared account URL.
+  const route = parts[0] === 'account' ? staffProfileRoute(user) : parts[0] || 'dashboard'
   const detailId = parts[1] ?? null
   const calendarDay = route === 'dashboard' && detailId === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(parts[2] ?? '') ? parts[2] : null
   const creatingAdmin = ((route === 'owner-profile' && detailId === 'create-admin') || (route === 'admins' && detailId === 'new')) && user.role === 'owner'
@@ -312,8 +313,8 @@ function StaffPortal({ navigation }) {
       await runAction(() => messageService.markRead({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messageById(id))?.version } : {}) }), null)
       await reload()
     },
-    onUndo: async (id, receiptOnly = false) => {
-      const result = await runAction(() => messageService.undo(receiptOnly ? { id, receiptOnly } : { id }), { message: 'Upcoming sessions restored.' })
+    onUndo: async (id, options) => {
+      const result = await runAction(() => messageService.undo({ ...options, id }), { message: 'Upcoming sessions restored.' })
       await reload()
       return result
     },
@@ -336,7 +337,7 @@ function StaffPortal({ navigation }) {
 
   const dashboard = <DashboardPage
       renewals={<MessageInbox {...messageInboxProps} readPage={snapshot.capabilities?.readCaching ? services.readInboxPage : undefined} revision={snapshot.serverAt} {...(snapshot.homeSummary ? { messages: snapshot.homeSummary.renewals, totalCount: snapshot.homeSummary.renewalCount } : {})} embedded category="renewals" onViewAll={() => navigate('messages/renewals')} />}
-      state={calendarState} onState={setCalendarState} user={user}
+      state={calendarState} onState={setCalendarState} user={user} showCalendar={!apiMode || Boolean(snapshot.capabilities?.sessionReads)}
       sessions={visibleSessionsForUser(user, sessions, clients)} clients={sessionClients} trainers={sessionTrainers}
       selectedDay={calendarDay} onOpenDay={day => navigate(`dashboard/day/${day}`, { preserveView: true })} onCloseDay={() => goBack('dashboard')}
       today={snapshot.capabilities?.readCaching ? snapshot.businessDate ?? today : today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
@@ -480,17 +481,17 @@ function StaffPortal({ navigation }) {
       emailAuth={user.role === 'owner' && snapshot.capabilities?.trainerEmailVerification && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined}
       canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} demo={snapshot.capabilities?.demoControls} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readAdminPage : undefined} readRevision={snapshot.serverAt} creating={creatingAdmin} selectedId={creatingAdmin ? undefined : detailId} today={today} onNavigate={navigate} onCreate={() => navigate('admins/new')} />
   } else if (route === 'change-password') {
-    page = <ChangePasswordPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), null) }} />
+    page = <ChangePasswordPage signOutAfterChange={apiMode} key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} policy={policy.password} onBack={() => goBack('dashboard')} onSave={async draft => { await runAction(() => services.auth.changePassword(draft), null) }} />
   } else if (route === 'owner-profile' && user.role === 'owner') {
     page = <OwnerProfilePage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} cachedProfile={snapshot.accountReads?.profile} cachedEmailChange={snapshot.accountReads?.emailChange} services={services} today={today} emailAuth={apiMode && snapshot.capabilities?.trainerEmailWrites ? services.auth : undefined} canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={refreshConfirmed} />
   } else if (route === 'owner-profile') {
     page = <UnavailablePage message="This profile is available to the owner." />
   } else if (route === 'content' && managesOperations(user)) {
     page = apiMode ? <ApiContentWorkspace readOnly={!adminAllows(user, 'content')} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage readOnly={!adminAllows(user, 'content')} entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), options.id ? { message: 'Content saved.' } : null); if (!options.id) return creationReturn.prepare('content', result); await reload(); return result }} />
-  } else if (route === 'account' || (apiMode && !snapshot.capabilities?.sessionReads && route === 'dashboard')) {
-    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} adminContact={snapshot.adminContact} profile={route === 'account'}
+  } else if (route === 'account' && user.role === 'admin') {
+    page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} adminContact={snapshot.adminContact}
       emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}
-      canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} onNavigate={navigate} onSignOut={signOut} busy={accountBusy} />
+      canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} />
   } else if (route === 'dashboard') {
     page = dashboard
   } else {

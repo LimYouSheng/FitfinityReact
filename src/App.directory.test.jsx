@@ -261,8 +261,11 @@ it('does not immediately expire a session beyond the browser timer maximum', asy
 })
 it('shows real client/package details through existing pages and preserves Back navigation', async () => {
   show()
-  await screen.findByRole('heading', { name: 'Your account' })
-  fireEvent.click(screen.getByRole('button', { name: 'View Clients' }))
+  await screen.findByRole('heading', { name: 'Welcome back, Owner' })
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+  const navigation = within(screen.getByRole('navigation', { name: 'Portal navigation' }))
+  fireEvent.click(navigation.getByRole('button', { name: 'Operations section' }))
+  fireEvent.click(navigation.getByRole('button', { name: 'Clients' }))
   await screen.findByRole('heading', { name: 'Clients', exact: true })
   expect(screen.queryByRole('button', { name: 'Add Client' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'View API Client' }))

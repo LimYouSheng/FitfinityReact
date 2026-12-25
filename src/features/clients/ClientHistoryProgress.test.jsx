@@ -106,10 +106,11 @@ it('preserves page two and the selected exercise on Back while progress loads ag
 
 it('orders same-day loads by workout time and counts sessions separately from sets of results', () => {
   const workout = (id, from, to, loads) => ({
-    id, date: today, from, to, status: 'completed', clientId: client.id, packageId: client.package.id,
+    id, date: today, from, to, status: 'completed', acknowledgement: { method: 'signature' }, clientId: client.id, packageId: client.package.id,
     exerciseResults: loads.map((loadKg, i) => ({ id: id + i, name: 'Squat', loadKg, reps: 10, sets: 3 })),
   })
-  const sessions = [workout('a', '18:00', '19:00', [12.6]), workout('z', '08:00', '09:00', [12.4, 12.5])]
+  const sessions = [workout('a', '18:00', '19:00', [12.6]), workout('z', '08:00', '09:00', [12.4, 12.5]),
+    { ...workout('unsigned', '20:00', '21:00', [55]), acknowledgement: null }]
   render(<PackageProgress client={client} user={staff} today={today} sessions={sessions} reportsAvailable={false} />)
   const row = screen.getByRole('button', { name: 'Show Squat progress chart' })
   expect(row).toHaveTextContent('12.6 kg')
@@ -117,6 +118,7 @@ it('orders same-day loads by workout time and counts sessions separately from se
   expect(row.querySelector('span:last-of-type')).toHaveTextContent(/^2$/)
   fireEvent.click(row)
   expect(screen.getByText('Completed').nextElementSibling).toHaveTextContent(/^2$/)
+  expect(screen.getByText(`3 / ${client.package.total}`)).toBeVisible()
   expect(screen.getByRole('img', { name: 'Squat load progress chart' }).querySelectorAll('circle')).toHaveLength(3)
 })
 

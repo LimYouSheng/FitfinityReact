@@ -2,7 +2,7 @@ import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validPlanItem } from './apiSessionReads.js'
 import { CUSTOM_EXERCISE } from '../app/exerciseLibrary.js'
-import { normalizeExercisePlan } from '../app/sessionRules.js'
+import { normalizeExercisePlan, validateExercisePlan } from '../app/sessionRules.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'The exercise plan could not be verified.') }
@@ -61,6 +61,8 @@ export function sessionPlanCommands(http, actionSession) {
     },
     async save(input, generation) {
       if (!validReview(input?.reviewed) || input.sessionId !== input.reviewed.sessionId || !Array.isArray(input.items)) throw new ApiError('INVALID_REQUEST', 'Review the exercise plan before saving.')
+      const error = validateExercisePlan(input.items, input.reviewed.items)
+      if (error) throw new ApiError('INVALID_REQUEST', error)
       return command({ ...input, items: writable(input.items) }, generation)
     },
     pendingInput: command.pendingInput,

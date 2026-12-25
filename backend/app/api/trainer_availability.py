@@ -21,7 +21,7 @@ from app.models.communications import (
 )
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 
-CLOCK = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
+CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
 
 class AvailabilityWindow(Contract):

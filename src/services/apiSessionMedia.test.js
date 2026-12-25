@@ -44,11 +44,11 @@ it('recovers a lost recording commit without repeating the upload or write', asy
   expect(await pending.candidate.blob.text()).toBe('recording')
   const originalResult = result
   result = { ...result, exerciseId: id(99) }
-  await expect(service.recover(target(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+  await expect(service.resume(target(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   expect(http.hasUnconfirmedSave()).toBe(true)
   expect(http.reconcileMutation).not.toHaveBeenCalled()
   result = originalResult
-  expect(await service.recover(target(), 0)).toEqual(saved())
+  expect(await service.resume(target(), 0)).toEqual(saved())
   expect(http.hasUnconfirmedSave()).toBe(false)
   expect(http.reconcileMutation).toHaveBeenCalledExactlyOnceWith('/api/session-media', 0)
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -59,17 +59,18 @@ it('recovers a lost recording commit without repeating the upload or write', asy
 it('keeps an uncertain removal tied to its original recording and never uploads bytes', async () => {
   let key
   const http = { ...createApiClient({ origin: 'https://example.test' }),
+    confirmReceipt: (read, active) => confirmReceipt(read, active, [0]),
     get: vi.fn(async () => ({ key, state: 'pending', result: null, uploadUntil: '2026-10-24T10:05:00Z' })),
-    post: vi.fn(async (_path, _body, options) => { key = options.idempotencyKey; throw new ApiError('NETWORK_ERROR', 'Lost request') }) }
+    post: vi.fn(async (_path, _body, options) => { key = options.idempotencyKey; throw Object.assign(new ApiError('NETWORK_ERROR', 'Lost request'), { requestMethod: 'POST' }) }) }
   const fetch = vi.fn(), service = sessionMediaCommands(http, actor, fetch)
-  await expect(service.save({ ...target(), reviewed: reviewed() }, 0, true)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await expect(service.save({ ...target(), reviewed: reviewed() }, 0, true)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   await expect(service.review({ ...target(), exerciseId: id(9), expectedVersion: 3 }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect(await service.recover(target(), 0)).toBeNull()
+  expect(http.get).toHaveBeenCalledOnce()
   expect(http.hasUnconfirmedSave()).toBe(true)
   http.get.mockResolvedValueOnce({ key, state: 'expired', result: null, uploadUntil: '2026-10-24T10:05:00Z' })
-  await expect(service.recover(target(), 0)).rejects.toMatchObject({ code: 'SAVE_EXPIRED' })
+  await expect(service.resume(target(), 0)).rejects.toMatchObject({ code: 'SAVE_EXPIRED' })
   expect(http.hasUnconfirmedSave()).toBe(false)
-  expect(await service.recover(target(), 0)).toBeNull()
+  await expect(service.resume(target(), 0)).rejects.toMatchObject({ code: 'SAVE_PENDING' })
   expect(http.get).toHaveBeenCalledTimes(2)
   expect(http.post).toHaveBeenCalledTimes(1); expect(fetch).not.toHaveBeenCalled()
 })
@@ -105,6 +106,16 @@ it('refuses oversized files before issuing an intent or uploading bytes', async 
   const http = { generation: () => 0, post: vi.fn() }, fetch = vi.fn()
   await expect(sessionMediaCommands(http, actor, fetch).save({ ...input(), file: new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: 'video/webm' }) }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   expect(http.post).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled()
+})
+
+it('rejects malformed recording metadata before reserving the upload', async () => {
+  const http = { generation: () => 0, post: vi.fn() }, fetch = vi.fn()
+  const service = sessionMediaCommands(http, actor, fetch)
+  for (const metadata of [{ name: 'x'.repeat(256) }, { name: '\u200b' }, { duration: 61 }, { duration: 0 }, { caption: 'x'.repeat(10001) }]) {
+    await expect(service.save({ ...input(), metadata }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
+  expect(http.post).not.toHaveBeenCalled()
+  expect(fetch).not.toHaveBeenCalled()
 })
 
 it('allows an absent session recording without weakening library response validation', async () => {
@@ -198,7 +209,7 @@ it('stops a pending recording recovery before upload or commit if this same cove
   await expect(resume).rejects.toMatchObject({ status: 404 })
   expect(upload).not.toHaveBeenCalled()
   expect(http.post).toHaveBeenCalledOnce()
-  expect(await media.recover(target(), 0)).toBeNull()
+  await expect(media.resume(target(), 0)).rejects.toMatchObject({ code: 'SAVE_PENDING' })
 })
 
 it.each(['completed', 'pending'])('checks an interrupted recording removal automatically when the receipt is %s', async state => {

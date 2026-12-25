@@ -85,7 +85,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
         </div>
       </Field>
 
-      {showLegacyNotes && <Field label="Health / Limitation Notes" className="onboarding-span-2">
+      {showLegacyNotes && <Field label="Health / Limitation Notes" error={errors.healthNotes} className="onboarding-span-2">
         <textarea autoComplete="off"
           aria-label={`${labelPrefix} health or limitation notes`}
           value={person.healthNotes}

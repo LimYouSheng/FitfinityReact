@@ -1,5 +1,7 @@
+import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
+import { validateExerciseResults } from '../app/progress.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
@@ -44,8 +46,10 @@ export function sessionOutcomeCommands(http, actionSession) {
       return { reviewed: viewed, draft: draft(viewed), uncertain: false }
     },
     async save(input, generation) {
-      if (!validReview(input?.reviewed) || input.sessionId !== input.reviewed.sessionId || typeof input.outcome?.trainerComments !== 'string' || !Array.isArray(input.outcome.exerciseResults)) invalid()
-      const exerciseResults = input.outcome.exerciseResults.filter(r => r.loadKg !== '' && r.loadKg != null).map(r => ({ id: r.id, name: r.name, loadKg: Number(r.loadKg), reps: Number(r.reps), sets: Number(r.sets) }))
+      if (!validReview(input?.reviewed) || input.sessionId !== input.reviewed.sessionId || !validText(input.outcome?.trainerComments, 20000, { multiline: true }) || !Array.isArray(input.outcome.exerciseResults)) invalid()
+      let exerciseResults
+      try { exerciseResults = validateExerciseResults(input.outcome.exerciseResults) }
+      catch { invalid() }
       if (!rows(exerciseResults) || exerciseResults.some(r => !uuid(r.id) || !measured(r) || !input.reviewed.rows.some(s => s.id === r.id))) invalid()
       return command({ sessionId: input.sessionId, reviewed: input.reviewed, outcome: { trainerComments: input.outcome.trainerComments.trim(), exerciseResults } }, generation)
     },

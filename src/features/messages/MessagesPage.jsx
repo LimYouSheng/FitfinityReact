@@ -1,3 +1,4 @@
+import { searchText } from '../../utils/validation.js'
 import MessageChanges from './MessageChanges.jsx'
 import { messageCopy } from './messageCopy.js'
 import { onOverlayTraversal } from '../../app/historyTraversal.js'
@@ -354,7 +355,7 @@ export function MessageInbox({
             <input autoComplete="off"
               aria-label="Search messages" maxLength={100}
               value={query}
-              onChange={event => setQuery(event.target.value)}
+              onChange={event => setQuery(searchText(event.target.value))}
               placeholder="Search messages"
             />
           </label>

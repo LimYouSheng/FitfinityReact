@@ -1,3 +1,4 @@
+import { validVerificationCode } from '../../app/staffAuthentication.js'
 import { useRef, useState } from 'react'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -22,6 +23,10 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const busy = Boolean(active || disabled)
   const act = async operation => {
     if (running.current || disabled || (uncertain && verifying !== (operation === 'verifyEmailChange'))) return
+    if (!uncertain && operation === 'verifyEmailChange' && !validVerificationCode(code)) {
+      setError({ code: 'INVALID_CODE', message: 'Enter the six-digit verification code.' })
+      return
+    }
     running.current = true
     setActive(operation); setError(null)
     try {
@@ -61,7 +66,7 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
     </div>
     {awaitingApproval ? <p className="email-approval" role="status">Awaiting Owner approval</p> : holderOnly ? <p role="status">The Trainer must verify this address in My Profile.</p> :
       <form className="email-verification-form" autoComplete="off" onSubmit={event => { event.preventDefault(); if (entry && !expired) act('verifyEmailChange') }}>
-        {entry && <label>Verification code<input autoComplete="off" aria-label="Email verification code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={code} disabled={busy || uncertain} aria-invalid={invalid} onChange={event => { setCode(event.target.value); if (invalid) setError(null) }} /></label>}
+        {entry && <label>Verification code<input autoComplete="off" aria-label="Email verification code" placeholder="6-digit code" inputMode="numeric" pattern="[0-9]{6}" required value={code} disabled={busy || uncertain} aria-invalid={invalid} onChange={event => { setCode(event.target.value); if (invalid) setError(null) }} /></label>}
         {managed && !entry && !uncertain && !error && <p role="alert">No code was sent. Check the address or resend the code.</p>}
         {uncertain ? <FailureFeedback error={error?.message || 'We couldn’t confirm the email change.'} />
           : error && <div role="alert" className="onboarding-field-error">{expired ? 'Verification code expired. Request a new code.' : error.message}</div>}

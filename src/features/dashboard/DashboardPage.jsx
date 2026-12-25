@@ -69,7 +69,7 @@ function CalendarDay({ day, today, count, month, pending, onOpenDay, column }) {
   </section>
 }
 
-export default function DashboardPage({ user, sessions, clients, trainers, today, state, onState, onOpenSession, onAddClient, onAddTrainer, renewals, selectedDay, onOpenDay, onCloseDay }) {
+export default function DashboardPage({ user, showCalendar = true, sessions, clients, trainers, today, state, onState, onOpenSession, onAddClient, onAddTrainer, renewals, selectedDay, onOpenDay, onCloseDay }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const pending = usePendingResource('calendar')
   const displayName = user.name?.trim()
@@ -139,7 +139,7 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
 
       <div className="dashboard-sections">
         {renewals}
-        <Panel className={`list-panel ${trainer ? 'trainer-calendar' : 'staff-calendar'}`}>
+        {showCalendar && <Panel className={`list-panel ${trainer ? 'trainer-calendar' : 'staff-calendar'}`}>
           <ListHeading className="calendar-header" title="Calendar" icon="calendar">
             <ListCount count={records.length} unit="session" label={`Sessions this ${mode}`} pending={pending && !records.length} />
             <button type="button" className="filter-toggle" aria-label="Calendar filters" aria-description={filterLabel || undefined}
@@ -181,9 +181,9 @@ export default function DashboardPage({ user, sessions, clients, trainers, today
             </section>)}
             {pending ? event(null) : !records.length && <p className="empty">No sessions this {mode}.</p>}
           </div>}
-        </Panel>
+        </Panel>}
       </div>
-      {selectedDay && <ModalPortal>
+      {showCalendar && selectedDay && <ModalPortal>
         <div className="modal-backdrop" role="presentation" {...dismissDay}>
           <section className="modal-card calendar-day-dialog" role="dialog" aria-modal="true" aria-label="Calendar sessions"
             onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onCloseDay() } }}>

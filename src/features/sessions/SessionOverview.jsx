@@ -7,7 +7,7 @@ import { trainerPending } from '../../app/status.js'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
-import { isOpenSession, sessionSequence } from '../../app/sessionRules.js'
+import { isOpenSession, sessionSequence, sessionScheduleError } from '../../app/sessionRules.js'
 import Panel from '../../components/Panel.jsx'
 import DateField from '../../components/DateField.jsx'
 import SelectField from '../../components/SelectField.jsx'
@@ -46,13 +46,15 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
   const onboarding = pendingPeople && <StatusBadge tone="amber">{pendingPeople} pending</StatusBadge>
   const options = schedule.eligible ?? trainers
   const uncertain = isOwner ? bookingUncertain : schedule.requestUncertain
+  const needsFutureSlot = !isOwner || isOpenSession(session)
+  const ownerScheduleError = isOwner && schedule.timeChanged && (needsFutureSlot ? schedule.timeRequestError : sessionScheduleError(detailsDraft))
   const timeDisabled = saving || uncertain || (!isOwner && (schedule.trainerChanged || Boolean(timeChangeError)))
   const updateField = field => event => {
     const value = event.target.value
     setDetailsError('')
     setDetailsDraft(current => ({ ...current, [field]: value }))
   }
-  const postponementError = isOpenSession(session) ? 'This session is already open.' : !purchased || purchased.id !== client.package?.id ? 'Postpone is available only for the current package.' : timeChangeError
+  const postponementError = isOpenSession(session) ? 'This session is already open.' : !purchased ? 'The package for this session could not be found.' : timeChangeError
 
   return (
     <Panel className={`session-section session-overview-panel ${isOwner ? 'owner' : 'trainer'} ${activeEditor === 'details' || requestKind ? 'editing-section' : ''}`}>
@@ -85,7 +87,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
                 setActiveEditor(null)
               }}>Cancel</button>
               <button data-action-size="form" type="button" className="text-action"
-                disabled={saving || (!isOwner && !uncertain && !schedule.requestValid)}
+                disabled={saving || (!uncertain && (isOwner ? needsFutureSlot && Boolean(schedule.timeRequestError) : !schedule.requestValid))}
                 onClick={isOwner ? saveDetails : schedule.submitRequest}
                 aria-label={saving ? 'Saving' : 'Save'}>
                 {saving ? <SavingLabel /> : 'Save'}
@@ -121,9 +123,9 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
           {activeEditor === 'details' ? (
             <div className="session-schedule-fields">
               <label>Date<DateField aria-label={isOwner ? 'Session date' : 'Requested session date'} disabled={timeDisabled}
-                min={isOwner ? undefined : schedule.clock.date} value={detailsDraft.date} onChange={updateField('date')} /></label>
+                min={needsFutureSlot ? schedule.clock.date : undefined} value={detailsDraft.date} onChange={updateField('date')} /></label>
               <label>From<input autoComplete="off" aria-label={isOwner ? 'Session start time' : 'Requested start time'} type="time" disabled={timeDisabled}
-                min={!isOwner && detailsDraft.date === schedule.clock.date ? schedule.clock.time : undefined} value={detailsDraft.from} onChange={updateField('from')} /></label>
+                min={needsFutureSlot && detailsDraft.date === schedule.clock.date ? schedule.clock.time : undefined} value={detailsDraft.from} onChange={updateField('from')} /></label>
               <label>To<input autoComplete="off" aria-label={isOwner ? 'Session end time' : 'Requested end time'} type="time" disabled={timeDisabled}
                 value={detailsDraft.to} onChange={updateField('to')} /></label>
             </div>
@@ -139,6 +141,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
           {packageInactive && <StatusBadge tone="neutral">Package inactive</StatusBadge>}
         </div>
       </div>
+      {activeEditor === 'details' && !uncertain && ownerScheduleError && <p className="session-schedule-warning validation-copy" role="alert">{ownerScheduleError}</p>}
       {activeEditor === 'details' && !isOwner && !uncertain && !schedule.trainerChanged && schedule.timeRequestError && (
         <p className="session-schedule-warning validation-copy" role="alert">{schedule.timeRequestError}</p>
       )}

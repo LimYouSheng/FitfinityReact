@@ -1,3 +1,4 @@
+import { validText } from '../utils/validation.js'
 import { clientProfileDraft } from '../app/clientOnboarding.js'
 import { isTemporaryCover } from '../app/sessionCover.js'
 import { canReadForms, canExchangeForms } from '../app/permissions.js'
@@ -66,7 +67,7 @@ export async function saveClientAssessment(id, input, actor) {
         && JSON.stringify(current.answers) === JSON.stringify(record.answers)) return
       stale()
     }
-    if (current?.status === 'filled' ? event !== 'correction' || !input.reason : !['completed', 'draft'].includes(event)) stale()
+    if (current?.status === 'filled' ? event !== 'correction' || !validText(input.reason, 2000, { required: true, multiline: true }) : !['completed', 'draft'].includes(event) || input.reason !== undefined) stale()
     store(context, index, formId, record.answers, event)
     if (event !== 'draft') {
       const all = event === 'completed' && context.people.every(person =>

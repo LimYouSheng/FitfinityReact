@@ -1,7 +1,8 @@
+import { validBirthday, validText } from '../utils/validation.js'
 import { normaliseAssessments } from './assessmentForms.js'
 import { freeGymEligible } from './packages.js'
 import { DAYS, DEFAULT_SESSION_MINUTES, availabilityBlockError, firstFreeSession, freeWindows, offsetTime, preferenceContains, sharedWindows, validSessionMinutes } from './availability.js'
-import { GENDERS, COUNTRY_CODES, RELATIONSHIPS, phoneDraft, validPhoneNumber } from './contact.js'
+import { GENDERS, COUNTRY_CODES, RELATIONSHIPS, phoneDraft, validContactEmail, validPhoneNumber } from './contact.js'
 import { sessionBookingConflict, sessionOccupiesTime } from './bookingAvailability.js'
 export { DAYS } from './availability.js'
 export { COUNTRY_CODES, RELATIONSHIPS } from './contact.js'
@@ -173,44 +174,50 @@ export function nextClientId(clients) {
 
 export const CLIENT_ONBOARDING_STEPS = [
   { key: 'general', title: 'General Information' },
-  { key: 'assessments', title: 'Health & Assessments' },
   { key: 'package', title: 'Package Details' },
   { key: 'availability', title: 'Client Availability' },
   { key: 'matching', title: 'Trainer Matching' },
 ]
 
+export const MAX_CLIENT_PREFERENCES = 100
+export const validClientNote = value => validText(value, 10000, { multiline: true })
+const blank = value => value === undefined || typeof value === 'string' && !value.trim()
+
 /** Step and final validation share the same rules; Continue never writes records. */
-export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
+export function clientStepErrors(draft, step, { requireComplete = true, today } = {}) {
   const errors = {}
   const people = draft.people ?? []
-  const requiredSlots = Number(draft.sessionsPerWeek)
+  const requiredSlots = typeof draft.sessionsPerWeek === 'string' && /^[1-7]$/.test(draft.sessionsPerWeek)
+    ? Number(draft.sessionsPerWeek) : draft.sessionsPerWeek
 
   if (step === 'general') {
     if (!['Individual', 'Couple'].includes(draft.type)) errors.type = 'Choose a client type.'
     const count = draft.type === 'Couple' ? 2 : 1
     for (let index = 0; index < count; index += 1) {
-      if (!people[index]?.name?.trim()) {
+      if (blank(people[index]?.name)) {
         errors[`people.${index}.name`] = `${count === 2 ? `Client ${index + 1}` : 'Client'} name is required.`
-      } else if (Array.from(people[index].name.trim()).length > 200) {
+      } else if (!validText(people[index].name, 200, { required: true })) {
         errors[`people.${index}.name`] = 'Enter a name of 200 characters or fewer.'
       }
       if ((requireComplete || people[index]?.gender) && !GENDERS.includes(people[index]?.gender)) errors[`people.${index}.gender`] = 'Choose a gender.'
       const person = people[index] ?? {}
       const key = field => `people.${index}.${field}`
       if ((requireComplete || person.phone?.countryCode || person.phone?.number) && !COUNTRY_CODES.includes(person.phone?.countryCode)) errors[key('phoneCountryCode')] = 'Choose a phone country code.'
-      if (!person.phone?.number?.trim()) { if (requireComplete) errors[key('phoneNumber')] = 'Phone number is required.' }
+      if (blank(person.phone?.number)) { if (requireComplete) errors[key('phoneNumber')] = 'Phone number is required.' }
       else if (!validPhoneNumber(person.phone)) errors[key('phoneNumber')] = 'Enter a valid phone number.'
-      if (person.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person.email.trim())) errors[key('email')] = 'Enter a valid email address.'
-      const birthday = parseIsoDate(person.birthday)
-      if (!person.birthday) { if (requireComplete) errors[key('birthday')] = 'Birthday is required.' }
-      else if (!/^\d{4}-\d{2}-\d{2}$/.test(person.birthday) || !birthday || !Number.isFinite(birthday.getTime()) || isoDate(birthday) !== person.birthday) errors[key('birthday')] = 'Choose a valid birthday.'
+      if (person.email !== undefined && (!validText(person.email, 320) || !blank(person.email) && !validContactEmail(person.email))) errors[key('email')] = 'Enter a valid email address.'
+      if (person.birthday == null || person.birthday === '') { if (requireComplete) errors[key('birthday')] = 'Birthday is required.' }
+      else if (!validBirthday(person.birthday, today)) errors[key('birthday')] = 'Choose a valid birthday on or before today.'
       const emergency = person.emergencyContact ?? {}
-      if (requireComplete && !emergency.name?.trim()) errors[key('emergencyName')] = 'Emergency contact name is required.'
+      if (requireComplete && blank(emergency.name)) errors[key('emergencyName')] = 'Emergency contact name is required.'
+      else if (emergency.name !== undefined && !validText(emergency.name, 200, { required: requireComplete })) errors[key('emergencyName')] = 'Enter an emergency contact name of 200 characters or fewer.'
       if ((requireComplete || emergency.relationship) && !RELATIONSHIPS.includes(emergency.relationship)) errors[key('emergencyRelationship')] = 'Choose an emergency contact relationship.'
       if ((requireComplete || emergency.countryCode || emergency.number) && !COUNTRY_CODES.includes(emergency.countryCode)) errors[key('emergencyCountryCode')] = 'Choose an emergency contact country code.'
-      if (!emergency.number?.trim()) { if (requireComplete) errors[key('emergencyNumber')] = 'Emergency contact phone number is required.' }
+      if (blank(emergency.number)) { if (requireComplete) errors[key('emergencyNumber')] = 'Emergency contact phone number is required.' }
       else if (!validPhoneNumber(emergency)) errors[key('emergencyNumber')] = 'Enter a valid emergency contact phone number.'
+      if (person.healthNotes !== undefined && !validClientNote(person.healthNotes)) errors[key('healthNotes')] = 'Enter health notes of 10,000 characters or fewer.'
     }
+    if (draft.remarks !== undefined && !validClientNote(draft.remarks)) errors.remarks = 'Enter remarks of 10,000 characters or fewer.'
     if (count === 2 && !errors['people.0.name'] && !errors['people.1.name'] &&
         Array.from(people.slice(0, count).map(person => person.name.trim()).join(' & ')).length > 400) {
       errors['people.1.name'] = 'Shorten the combined client name to 400 characters or fewer.'
@@ -241,10 +248,10 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
       errors.sessionMinutes = 'Enter a session length between 1 and 1439 whole minutes.'
     }
     const blocks = draft.clientPreferences ?? []
-    const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-    if (!blocks.length) errors.availability = 'Add at least one availability block.'
-    else if (blocks.some(block => !block.days?.length || block.days.some(day => !DAYS.includes(day)) || !timePattern.test(block.from) || !timePattern.test(block.to) || block.from >= block.to)) {
-      errors.availability = 'Each block needs a valid day and a From time earlier than To.'
+    if (!Array.isArray(blocks) || !blocks.length) errors.availability = 'Add at least one availability block.'
+    else if (blocks.length > MAX_CLIENT_PREFERENCES) errors.availability = 'Add up to 100 availability blocks.'
+    else if (blocks.some(block => availabilityBlockError(block))) {
+      errors.availability = 'Each block needs distinct weekdays and a From time earlier than To.'
     } else if (new Set(blocks.flatMap(block => block.days)).size < requiredSlots) {
       errors.availability = requiredSlots === 2 ? 'Twice-weekly training needs at least two possible days.' : `Add at least ${requiredSlots} possible training days.`
     }
@@ -252,7 +259,10 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
 
   if (step === 'matching') {
     if (!draft.trainerId) errors.trainerId = 'Choose a matched trainer.'
-    if ((draft.fixedWeeklySchedule ?? []).length < requiredSlots) {
+    const schedule = draft.fixedWeeklySchedule
+    if (!Array.isArray(schedule) || schedule.length !== requiredSlots || new Set(schedule.map(slot => slot?.day)).size !== schedule.length ||
+        schedule.some(slot => !slot || availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }) ||
+          !Array.isArray(draft.clientPreferences) || !draft.clientPreferences.some(block => !availabilityBlockError(block) && preferenceContains(block, slot)))) {
       errors.fixedWeeklySchedule = `The selected trainer needs ${requiredSlots} matching fixed weekly ${requiredSlots === 1 ? 'day' : 'days'}.`
     }
   }
@@ -261,7 +271,9 @@ export function clientStepErrors(draft, step, { requireComplete = true } = {}) {
 
 export function validateClientDraft(draft) {
   if (draft.pendingOnly) return Object.values(clientStepErrors(draft, 'general'))
-  return CLIENT_ONBOARDING_STEPS.flatMap(step => Object.values(clientStepErrors(draft, step.key)))
+  // Imported client data can contain historical assessments outside the wizard.
+  return [...CLIENT_ONBOARDING_STEPS.flatMap(step => Object.values(clientStepErrors(draft, step.key))),
+    ...Object.values(clientStepErrors(draft, 'assessments'))]
 }
 
 function normalisePerson(person, policy) {

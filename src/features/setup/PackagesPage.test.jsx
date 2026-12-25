@@ -123,3 +123,18 @@ it('loads a direct off-page package with its real detail scaffold', async () => 
   expect(readPage).toHaveBeenCalledWith({ resource: 'packages', subject: 'selected' })
   expect(screen.getByText('24')).toBeVisible()
 })
+
+it('keeps long pasted package names visible and rejects invalid validity days', async () => {
+  const user = userEvent.setup(), onSave = vi.fn()
+  show({ onSave })
+  const name = screen.getByLabelText('Package name')
+  await user.click(name)
+  await user.paste('🌟'.repeat(81))
+  await user.type(screen.getByLabelText('Package session count'), '30')
+  await user.type(screen.getByLabelText('Package validity in days'), '3651')
+  await user.click(screen.getByRole('button', { name: 'Create Package', exact: true }))
+  expect(name).toHaveValue('🌟'.repeat(81))
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByLabelText('Package validity in days')).toHaveAttribute('aria-invalid', 'true')
+  expect(onSave).not.toHaveBeenCalled()
+})

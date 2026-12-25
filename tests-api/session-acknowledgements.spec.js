@@ -1,7 +1,7 @@
 import { confirmLostSessionSave } from './sessionJourney.js'
 import { drawSignature as draw } from '../tests/drawSignature.js'
 import { signatureFixture } from '../src/test/fixtures/signature.js'
-import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, signOut, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, browser, info, purpose, role = 'trainer') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose, role), '/#/sessions')
@@ -46,11 +46,7 @@ async function submit(page) {
   await page.getByRole('dialog', { name: 'Trainer signature', exact: true }).getByRole('button', { name: 'Complete Session', exact: true }).click()
 }
 async function switchToTrainer(page, info, purpose) {
-  await page.goto('/#/account')
-  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await signOut(page)
   await signIn(page, 'trainer', `${info.project.name}-${purpose}@example.test`, '/#/sessions')
 }
 for (const [purpose, role] of [['ack', 'trainer'], ['ackadmin', 'admin']]) {
@@ -195,11 +191,8 @@ test('another-tab logout retires the private signature confirmation without comp
   await draw(page, 'Draw trainer signature')
   await expect(page.getByRole('button', { name: 'Complete Session', exact: true })).toBeEnabled()
   const otherTab = await page.context().newPage()
-  await otherTab.goto('/#/account')
-  await otherTab.getByRole('button', { name: 'Open profile menu', exact: true }).click()
-  await otherTab.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
-  await otherTab.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
-  await expect(otherTab.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await otherTab.goto('/')
+  await signOut(otherTab)
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Trainer signature', exact: true })).toHaveCount(0)

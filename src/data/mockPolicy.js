@@ -14,7 +14,7 @@ export const mockPolicy = {
   trainerRates: { peak: 80, offPeak: 55 },
   approvalDefaults: { healthFormExchange: true, availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false },
   exerciseCategories: Object.keys(EXERCISE_LIBRARY),
-  password: { minimumLength: 12, maximumLength: 128 },
+  password: { minimumLength: 15, maximumLength: 128, spacesAllowed: false },
   sessionHours: 24,
   remuneration: { cycleEndDay: 15, payoutDay: 16, weekendDays: [0, 6], peakWindows: [[390, 510], [1080, 1230]] },
 }

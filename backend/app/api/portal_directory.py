@@ -20,6 +20,7 @@ from app.api.portal_roster import (
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.renewal_policy import client_active, usable_purchase
 from app.api.schemas import ERROR_RESPONSES
+from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.people import Client, ClientPerson, Trainer
@@ -37,10 +38,10 @@ def read_page(
     locate: UUID | None = None,
     subject: UUID | None = None,
     revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
-    query: Annotated[str, Query(max_length=400)] = "",
+    query: Annotated[str, Query(max_length=400, pattern=SEARCH_PATTERN)] = "",
     status: Literal["all", "active", "inactive", "pending"] = "all",
-    kind: Annotated[str, Query(max_length=100)] = "",
-    gender: Annotated[str, Query(max_length=100)] = "",
+    kind: Annotated[str, Query(max_length=100, pattern=SEARCH_PATTERN)] = "",
+    gender: Annotated[str, Query(max_length=100, pattern=SEARCH_PATTERN)] = "",
     trainer: UUID | None = None,
     assigned: bool = False,
     frequency: Annotated[int, Query(ge=0, le=7)] = 0,

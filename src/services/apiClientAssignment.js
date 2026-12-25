@@ -50,9 +50,7 @@ export function clientAssignmentCommands(http, actionSession) {
       return save(input, generation, { retryOnly })
     },
     async reconcile(generation) {
-      if (!save.pendingInput(generation)) return null
-      await save.reconcile(generation)
-      return save.pendingInput(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation)
     },
   }
 }

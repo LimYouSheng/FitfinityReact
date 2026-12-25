@@ -1,6 +1,6 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
-import { clientMatchBody, decodeClientMatches, purchaseTermsBody } from './apiClientCreation.js'
+import { checkPurchaseDraft, clientMatchBody, decodeClientMatches, purchaseTermsBody } from './apiClientCreation.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
@@ -63,12 +63,14 @@ export function clientRenewalCommands(http, actionSession) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !digest(draft?.expected ?? draft?.renewalExpected)) throw new ApiError('INVALID_REQUEST', 'Review the client before matching trainers.')
       if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous package addition is still unconfirmed.')
+      checkPurchaseDraft(draft)
       const query = renewalMatchBody(draft)
       return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches?include_trainer_names=true`, query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), query)
     },
     save({ retryOnly, ...input }, generation) {
       const d = input?.draft
       if (!uuid(input?.id) || !uuid(d?.requestId) || !version(d.expectedVersion) || !digest(d.renewalExpected) || !Array.isArray(d.clientPreferences) || !Array.isArray(d.fixedWeeklySchedule)) throw new ApiError('INVALID_REQUEST', 'Review the package and saved client details.')
+      checkPurchaseDraft(d, { matching: true })
       return save(input, generation, { retryOnly })
     },
     recovery: save,

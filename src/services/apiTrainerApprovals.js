@@ -8,7 +8,7 @@ export function trainerApprovalCommands(http, actionSession, committed) {
     committed, allowed: canManageTrainerGrants, label: 'Trainer permissions', path: input => `/api/trainers/${input.id}/approvals`, receiptPath: '/api/trainer-approval-saves',
     bodyFor: ({ expectedVersion, approvalNeeded }) => ({ expectedVersion, approvalNeeded }),
     validate(value, input) {
-      if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version', 'approvalNeeded'].includes(key)) || Object.keys(value.approvalNeeded ?? {}).length !== fields.length || fields.some(field => typeof value.approvalNeeded[field] !== 'boolean' || value.approvalNeeded[field] !== input.approvalNeeded[field])) throw new ApiError('API_RESPONSE', 'The Trainer permission changes could not be verified. Check the same save again.')
+      if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version', 'approvalNeeded'].includes(key)) || Object.keys(value.approvalNeeded ?? {}).length !== fields.length || fields.some(field => typeof value.approvalNeeded[field] !== 'boolean' || value.approvalNeeded[field] !== input.approvalNeeded[field])) throw new ApiError('API_RESPONSE', 'The Trainer permission changes could not be verified.')
       return value
     },
   })

@@ -191,3 +191,51 @@ it('keeps an interrupted save through a directory refresh and temporary receipt 
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(grant).toHaveBeenCalledTimes(1)
 })
+
+it('keeps each partner’s assessment receipt, answers and explicit retry separate', async () => {
+  const partner = { ...client.people[0], id: directoryId(211), name: 'Partner' }
+  const couple = { ...client, people: [...client.people, partner] }
+  const other = { id: client.id, assessment: { ...assessment, personId: partner.id, record: { answers: { eyes_open_1: 7 } } } }
+  const writes = []
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') {
+      writes.push({ url, key: options.headers['Idempotency-Key'], body: options.body })
+      if (writes.length < 3) throw new Error('Lost')
+      const answers = JSON.parse(options.body).answers
+      return jsonResponse(assessmentRevision({ answers }))
+    }
+    if (url.includes('/assessment-saves/')) return failure('not_found', 404)
+    return jsonResponse(assessmentSnapshot(couple))
+  })
+  const portal = createPortalServices(createApiPortalAdapter({ fetchImpl }))
+  for (const entry of [input, other]) {
+    await expect(portal.clientService.saveAssessment(entry)).rejects.toMatchObject({ commandPending: true })
+  }
+  expect(writes[0].key).not.toBe(writes[1].key)
+  const { pendingForms } = await portal.readClientAssessments(couple)
+  expect(pendingForms.map(item => [item.assessment.personId, item.assessment.record.answers.eyes_open_1]))
+    .toEqual([[assessment.personId, 0], [partner.id, 7]])
+  expect(writes).toHaveLength(2)
+  await portal.clientService.saveAssessment({ ...pendingForms[1], retryOnly: true })
+  expect(writes[2]).toEqual(writes[1])
+  await expect(portal.clientService.saveAssessment({ ...pendingForms[1], retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect((await portal.readClientAssessments(couple)).pendingForms).toEqual([pendingForms[0]])
+  await portal.clientService.saveAssessment({ ...pendingForms[0], retryOnly: true })
+  expect(writes).toHaveLength(4)
+  expect(writes[3]).toEqual(writes[0])
+  expect(portal.peekRecovery({ resource: 'update' })).toBe(false)
+})
+
+it('checks answers and correction reasons before submitting a clinical write', async () => {
+  const fetch = vi.fn(async () => jsonResponse(sessionInfo()))
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  for (const patch of [
+    { record: { answers: { eyes_open_1: '0x10' } } },
+    { record: { answers: { eyes_open_1: '-1' } } },
+    { assessmentId: directoryId(20), expectedVersion: 2, event: 'correction', reason: ' ' },
+  ]) {
+    await expect(services.clientService.saveAssessment({ ...input, assessment: { ...assessment, ...patch } })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(0)
+})

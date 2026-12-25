@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 25 December 2026, 15:29 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -564,6 +564,12 @@ The [intake predicate](../../backend/app/api/intake.py) uses current completed f
 [ActionConfirmationProvider](../../src/components/ActionConfirmationProvider.jsx) owns the pending confirmation and its busy state. [Dialog return](../../src/hooks/useDialogReturn.js) captures the initiating section before focus moves. [Session details](../../src/features/sessions/ApiSessionDetailsRoute.jsx) keeps the confirmation busy until the committed read is ready or fails. [Trainer permissions](../../src/features/trainers/TrainerPermissions.jsx) converts the four approval flags to positive checkboxes while checking Manage Trainer Permissions independently.
 
 ### Recovery checks by feature
+
+- The original editor owns its unresolved action. Portal snapshots carry the authorised view, while the service for the current login retains the original request. A new login retires those drafts. A stale form or revoked grant cannot silently submit old terms.
+- [Form commands](../../src/services/assessmentPersonCommands.js) keep separate receipts per person for assessment saves and PDF imports. A receipt for one partner cannot settle or block the other partner’s work. A denied grant retires private values.
+- [Trainer creation](../../src/services/apiTrainerCreation.js) can check an invitation sent before a rate permission changed. The retained request cannot silently drop rates and issue another invitation. The daily code challenge preserves an unresolved action for the same login.
+- [Undo](../../src/services/apiMessageUndo.js) checks for an existing receipt before reviewing a retry. A missing receipt plus confirmed expiry or lost access releases the original hold. A failed connection cannot establish expiry.
+- [Media cleanup](../../backend/app/session_media_cleanup.py) filters the target bucket before limiting each batch and prioritises abandoned uploads that still have bytes. The deletion hold and expiry checks still apply.
 
 | Area | Evidence and next check |
 | --- | --- |

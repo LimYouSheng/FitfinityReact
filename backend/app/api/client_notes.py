@@ -8,6 +8,7 @@ from pydantic import Field, StrictInt, StrictStr, model_validator
 from sqlalchemy import select, text
 
 from app.api.admin_supervision import supervised, supervised_recovery
+from app.api.client_details import client_note
 from app.api.schemas import Contract
 from app.auth.errors import AuthError
 from app.authorization import active_cover, coaching_scope, conflict, unavailable
@@ -25,6 +26,8 @@ class NotePatch(Contract):
             getattr(self, field) is None for field in self.model_fields_set
         ):
             raise ValueError("Supply the note fields being changed")
+        for field in self.model_fields_set:
+            client_note(getattr(self, field))
         return self
 
 

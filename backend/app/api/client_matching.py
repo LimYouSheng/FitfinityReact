@@ -41,14 +41,15 @@ from app.purchase_schedule import (
     shared_windows,
 )
 
+CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 Day = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 class Preference(Contract):
     days: list[Day] = Field(min_length=1, max_length=7)
-    from_: StrictStr = Field(alias="from", pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
-    to: StrictStr = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    from_: StrictStr = Field(alias="from", pattern=CLOCK)
+    to: StrictStr = Field(pattern=CLOCK)
 
     @model_validator(mode="after")
     def interval(self):
@@ -76,7 +77,7 @@ class PurchaseRequest(Contract):
     @field_validator("startDate", mode="before")
     @classmethod
     def calendar_date(cls, value):
-        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
             raise ValueError("A calendar date is required")
         return value
 
@@ -88,8 +89,14 @@ class MatchRequest(PurchaseRequest):
 
 class MatchedSlot(Contract):
     day: Day
-    from_: StrictStr = Field(alias="from", pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
-    to: StrictStr = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    from_: StrictStr = Field(alias="from", pattern=CLOCK)
+    to: StrictStr = Field(pattern=CLOCK)
+
+    @model_validator(mode="after")
+    def interval(self):
+        if self.from_ >= self.to:
+            raise ValueError("Choose a From time earlier than To")
+        return self
 
 
 class TrainerMatch(Contract):

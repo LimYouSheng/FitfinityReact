@@ -67,7 +67,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
     const isCurrent = beginReview()
     const errors = clientStepErrors(draft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) {
-      setGeneralErrors({ ...errors, save: `Client information not saved. ${Object.values(errors)[0]}` })
+      setGeneralErrors({ ...errors, save: Object.values(errors)[0] })
       if (draft.type === 'Couple') setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
       return
     }

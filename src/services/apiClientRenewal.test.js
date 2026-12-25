@@ -178,12 +178,14 @@ it('distinguishes a missing package grant from confirmed loss after an interrupt
   await flow.load()
   await expect(flow.send()).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   delete flow.context.canManagePackages
-  expect((await flow.load()).packageActionPending).toBeFalsy()
+  expect(await flow.load()).not.toHaveProperty('packageActionPending')
   expect(flow.held()).toBe(true)
   flow.context.canManagePackages = true
-  expect((await flow.load()).packageActionPending).toMatchObject({ operation: 'deactivate', deleteUpcomingSessions: true })
+  expect(await flow.load()).not.toHaveProperty('packageActionPending')
+  expect(flow.held()).toBe(true)
+  expect(flow.writes[0].body.deleteUpcomingSessions).toBe(true)
   flow.context.canManagePackages = false
-  expect((await flow.load()).packageActionPending).toBeFalsy()
+  expect(await flow.load()).not.toHaveProperty('packageActionPending')
   expect(flow.held()).toBe(false)
   await expect(flow.send()).rejects.toMatchObject({ code: 'forbidden' })
   expect(flow.writes).toHaveLength(1)

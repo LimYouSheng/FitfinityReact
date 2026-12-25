@@ -114,3 +114,17 @@ it('retains individual assessments and historical notes when top-level contact f
   expect(updated.people[0].assessments).toEqual({ balance: record() })
   expect(updated.healthNotes).toBe(before.healthNotes)
 })
+
+it('checks short and multiline answers, total UTF-8 bytes and numeric literals before saving either state', () => {
+  const check = answers => assessmentErrors('health_history', { ...draft(), answers }, { completed: false })
+  expect(check({ physician_visit: '🙂'.repeat(500), medications: 'text\n'.repeat(800) })).toEqual({})
+  expect(check({ physician_visit: '🙂'.repeat(501) }).physician_visit).toMatch(/500/)
+  expect(check({ medications: 'a'.repeat(4001) }).medications).toMatch(/4000/)
+  expect(check({ medications: 'a\u0000' }).medications).toBeTruthy()
+  expect(check({ medications: 12 }).medications).toBeTruthy()
+  const fields = ['medications', 'medication_reason', 'supplement_details', 'health_details', 'cholesterol_results']
+  expect(check(Object.fromEntries(fields.map(id => [id, '🙂'.repeat(4000)]))).answers).toMatch(/64 KiB/)
+  for (const value of ['0x1', '0b1', '1e999', [], true]) expect(check({ stress: value }).stress).toBeTruthy()
+  expect(check({ stress: '0' }).stress).toBeTruthy()
+  expect(check({ stress: '1', sleep_hours: '5.5' })).toEqual({})
+})

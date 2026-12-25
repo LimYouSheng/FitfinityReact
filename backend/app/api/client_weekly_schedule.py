@@ -25,7 +25,7 @@ from app.models.training import (
     TrainingSession,
 )
 
-CLOCK = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
+CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
 
 class ClientWeeklySlot(Contract):

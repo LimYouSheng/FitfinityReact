@@ -1,3 +1,4 @@
+import { searchText } from '../../utils/validation.js'
 import { PortalData } from '../../hooks/usePortalData.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { catalogueKey, catalogueQuery } from '../../services/apiPortalCatalogue.js'
@@ -68,10 +69,10 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
       {open && (
         <FieldPopover anchorRef={pickerRef} onClose={() => setOpen(false)} className="exercise-picker-menu" aria-label={`Exercise ${index} choices`}>
           <input autoComplete="off"
-            type="search"
+            type="search" maxLength={180}
             aria-label={`Search exercise ${index}`}
             value={query}
-            onChange={event => setQuery(event.target.value)}
+            onChange={event => setQuery(searchText(event.target.value))}
             placeholder="Search exercises"
           />
 

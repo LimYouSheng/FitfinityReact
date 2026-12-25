@@ -34,6 +34,18 @@ async function choose(file = new File(['original'], 'test.webm', { type: 'video/
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save Video' })).toBeEnabled())
 }
 
+it('warns before recording or preparing video if the planned details exceed the caption limit', () => {
+  setupVideoEnvironment()
+  const saved = vi.fn()
+  render(<ExerciseVideoDialog open sessionId="session" exercise={{ id: 'exercise', name: 'Squat', customDetails: ['x'.repeat(10000)] }} onLoad={vi.fn()} onSaved={saved} onCancel={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Record new video for Squat' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('10,000 characters')
+  expect(screen.queryByLabelText('Camera preview')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [new File(['x'], 'test.webm', { type: 'video/webm' })] } })
+  expect(readVideoDuration).not.toHaveBeenCalled()
+  expect(saved).not.toHaveBeenCalled()
+})
+
 describe('session video audio selection', () => {
   it('defaults to silent conversion and saves the prepared audio setting', async () => {
     const saved = setup()
@@ -77,12 +89,12 @@ describe('session video audio selection', () => {
     prepareExerciseVideo.mockRejectedValue(new Error('Unsupported codec'))
     const file = new File([new Uint8Array(12 * 1024 * 1024)], 'camera.mp4', { type: 'video/mp4' })
     fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [file] } })
-    expect(await screen.findByRole('alert')).toHaveTextContent('exceeds 10 MB')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Video must be 10 MB or smaller.')
     expect(screen.queryByRole('button', { name: 'Prepare Video' })).toBeNull()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Video' })))
     expect(prepareExerciseVideo).toHaveBeenCalledTimes(2)
     expect(prepareExerciseVideo).toHaveBeenLastCalledWith(file, expect.any(Array), expect.any(Function), expect.objectContaining({ includeAudio: false }))
-    expect(screen.getByRole('alert')).toHaveTextContent('exceeds 10 MB')
+    expect(screen.getByRole('alert')).toHaveTextContent('Video must be 10 MB or smaller.')
     expect(saved).not.toHaveBeenCalled()
   })
   it('rejects a native camera recording longer than one minute before conversion', async () => {

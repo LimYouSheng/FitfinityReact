@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 25 December 2026, 16:00 SGT*
+*Last updated · 25 December 2026, 16:34 SGT*
 
 ## Current work
+
+The local follow-up `fix/remaining-workflow-recovery` builds on [PR #257](https://github.com/LimYouSheng/FitfinityReact/pull/257). It covers [recovery and cleanup](docs/code-owners/technical-behavior.md#recovery-checks-by-feature), [input validation](docs/business-rules.md#br-037) and the [device checklist](docs/uat/owner.md#field-validation-and-interrupted-actions). The [local evidence](docs/journey.md#field-validation-and-remaining-recovery-work) applies only to this follow-up. Full follow-up CI and physical testing are outstanding.
 
 [PR #257](https://github.com/LimYouSheng/FitfinityReact/pull/257) on `fix/deferred-updates-permission-dependencies` starts from [PR #256](https://github.com/LimYouSheng/FitfinityReact/pull/256) at `1d5152b1`. The [previous developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) precedes the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app). The branch also covers [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients). The [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) keeps receipt checks in the background. The [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) covers the second review, including recovery, calendar changes, booking history, Progress, directory search and permission changes. Full branch verification, merge, deployment and physical testing remain outstanding. Run the [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) return, form and cover checks. Verify the Owner and Admin email-code paths against the developer provider after checking the two Cognito templates. Follow the [attendance switch procedure](docs/deployment/workflows/index.md#attendance-alerts) after target approval. Confirm all 35 events and the 60 intended role switches, then test a two-step handoff on separate devices. Exercise concurrent changes on two devices, including a changed Trainer, time, exercise attachment and staff email. Confirm each Save writes once.
 

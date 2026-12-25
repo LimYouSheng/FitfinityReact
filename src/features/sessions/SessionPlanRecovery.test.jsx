@@ -17,7 +17,7 @@ async function reopen(pending, sessionService) {
   const data = sessionDetail(sessionDetailData(), sessionId, staff)
   const snapshot = {
     user: staff, sessionGeneration: 0, data: { clients: [], trainers: [] }, policy: { timeZone: 'Asia/Singapore' },
-    capabilities: { apiBackedWorkflows: true, readCaching: true, sessionPlanWrites: true }, sessionPlanPending: pending,
+    capabilities: { apiBackedWorkflows: true, readCaching: true, sessionPlanWrites: true },
   }
   const services = {
     sessionService, readPortalView: async () => ({ data, scope: { authority: 'owner' } }),

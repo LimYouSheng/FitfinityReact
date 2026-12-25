@@ -41,9 +41,9 @@ it('confirms a lost cover transfer without needing or reconstructing the booking
   await expect(command.save(data, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   for (const session of [{ id: id(9), version: 3 }, { id: id(1), version: 2 }, { ...applied.session, date: '2026-10-24' }]) {
     http.get.mockResolvedValueOnce({ ...applied, session })
-    await expect(command.reconcile(0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+    await expect(command.save(data, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   }
-  expect((await command.reconcile(0)).result).toEqual(applied)
+  expect(await command.save(data, 0)).toEqual(applied)
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(command.pendingInput(0)).toBeNull()
 })

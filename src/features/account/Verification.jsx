@@ -13,7 +13,7 @@ export function VerificationCode({ code, onChange, disabled, initialFocus, hint,
     <label htmlFor={id}>{label}</label>
     <p id={id + '-hint'}>{hint || 'Enter the 6-digit code from your authenticator app.'}</p>
     <input id={id} aria-describedby={id + '-hint'} autoComplete="off" inputMode="numeric"
-      data-modal-initial-focus={initialFocus || undefined} maxLength={6} pattern="[0-9]{6}" required
+      data-modal-initial-focus={initialFocus || undefined} pattern="[0-9]{6}" required
       placeholder="6-digit code" value={code} disabled={disabled} onChange={event => onChange(event.target.value)} />
   </div>
 }

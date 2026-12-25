@@ -24,7 +24,6 @@ export function BeforeVerification({ hasWorkspace, children }) {
 }
 
 const notices = {
-  current: 'You’re using the latest version of OneFitfinity.',
   failed: 'Couldn’t finish the update. Please try again later.',
   windows: 'Close the other OneFitfinity windows, then tap Reload.',
   edit: 'OneFitfinity will update automatically when you finish editing.',
@@ -55,7 +54,7 @@ export default function AppUpdateGate({ children, services, enabled = import.met
   const show = useEffectEvent((next, notice) => {
     if (next === 'idle' || next === 'ready') setStarting(false)
     setStatus(next)
-    if (notices[notice]) notify({ tone: notice === 'current' ? 'success' : ['windows', 'failed'].includes(notice) ? 'warning' : 'info', message: notices[notice] })
+    if (notices[notice]) notify({ tone: ['windows', 'failed'].includes(notice) ? 'warning' : 'info', message: notices[notice] })
   })
   useEffect(() => {
     if (!enabled) return

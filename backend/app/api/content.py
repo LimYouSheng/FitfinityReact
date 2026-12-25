@@ -13,6 +13,7 @@ from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.directory import bounded
 from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import ContentSaveReceipt
@@ -29,11 +30,11 @@ class ContentDraft(Contract):
 
     @field_validator("title", "body")
     @classmethod
-    def required_text(cls, value):
-        value = value.strip()
-        if not value:
+    def required_text(cls, value, info):
+        body = info.field_name == "body"
+        if not valid_text(value, 20000 if body else 180, required=True, multiline=body):
             raise ValueError("Content title and body are required")
-        return value
+        return value.strip()
 
 
 class ContentState(ContentDraft):

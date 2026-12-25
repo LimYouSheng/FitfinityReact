@@ -1,8 +1,7 @@
 import { expandFilters } from './expand-filters.js'
-import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
+import { expandSidebarSection, expectBackgroundReadFailure, fillClientRequiredFields, recoverPortalOnReturn } from './fixtures.js'
 import { directoryData, directoryId } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
-import { fillClientRequiredFields } from './fixtures.js'
 
 async function profileTab(page, name) {
   const menu = page.locator('details.profile-menu')
@@ -20,6 +19,20 @@ async function openDirectory(page, staffApi, legacy = false) {
   await verifyAuthenticator(page)
 }
 
+async function openDirectoryPage(page, label) {
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
+  await expandSidebarSection(page, label, { keepOpen: true })
+  await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('button', { name: label, exact: true }).click()
+}
+
+async function signOutFromHome(page) {
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
+}
+
 async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = {}) {
   await openDirectory(page, staffApi)
   Object.assign(staffApi.state.directory, { clientCreation: true, clientOnboardingPolicy: {
@@ -31,7 +44,7 @@ async function beginApiClient(page, staffApi, { admin = false, minutes = 45 } = 
     delete staffApi.state.directory.trainers[0].off_peak_rate_cents
   }
   await page.reload()
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await openDirectoryPage(page, 'Clients')
   await page.getByRole('button', { name: 'Add Client', exact: true }).click()
   await page.getByLabel('Client name', { exact: true }).fill('Created API Client')
   await fillClientRequiredFields(page)
@@ -132,7 +145,7 @@ test('API trainer profile saves preserve verified email and cleared optional con
   staffApi.state.directory.trainerPersonalWrites = true
   staffApi.state.directory.trainerProfilePolicy = { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] }
   await page.reload()
-  await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
+  await openDirectoryPage(page, 'Trainers')
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -176,7 +189,7 @@ test('API trainer email stays pending until account-holder verification and reco
   await openDirectory(page, staffApi)
   staffApi.state.directory.trainerEmailWrites = true
   await page.reload()
-  await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
+  await openDirectoryPage(page, 'Trainers')
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   const emailLabel = page.getByText('Email', { exact: true })
   const emailAction = page.getByRole('button', { name: 'Change Login Email', exact: true })
@@ -236,9 +249,7 @@ test('API trainer email stays pending until account-holder verification and reco
   await expect(emailRow).toContainText('trainer@fixture.test')
   await expect(emailRow).not.toContainText('new@fixture.test')
   await expect(page.getByRole('region', { name: 'Email verification' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
+  await signOutFromHome(page)
   staffApi.state.user = { id: directoryId(80), name: 'API Trainer', role: 'trainer', trainerId: directoryId(1), email: 'trainer@fixture.test' }
   staffApi.state.directory.viewerId = directoryId(80)
   staffApi.state.directory.packages = []
@@ -281,7 +292,7 @@ test('API trainer email stays pending until account-holder verification and reco
 
 test('API directory searches clients and opens purchased terms with working Back', async ({ page, staffApi }) => {
   await openDirectory(page, staffApi)
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await openDirectoryPage(page, 'Clients')
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add Client' })).toHaveCount(0)
   await expandFilters(page)
@@ -306,7 +317,7 @@ test('API directory searches clients and opens purchased terms with working Back
 
 test('older API keeps trainer and package writes unavailable without the package policy', async ({ page, staffApi }) => {
   await openDirectory(page, staffApi, true)
-  await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
+  await openDirectoryPage(page, 'Trainers')
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   await expect(page.getByText('$80 / session', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'General Information', exact: true })).toHaveCSS('font-size', '20px')
@@ -316,7 +327,7 @@ test('older API keeps trainer and package writes unavailable without the package
   await expect(page.getByText('10:00 – 11:00', { exact: true })).toBeVisible()
   await expect(page.getByText('10:00 – 11:00', { exact: true })).toHaveCSS('font-size', '14px')
   await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await page.getByRole('button', { name: 'View Packages', exact: true }).click()
+  await openDirectoryPage(page, 'Packages')
   await page.getByRole('button', { name: 'View package Current Template', exact: true }).click()
   await expect(page.getByText('180 days', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Edit Package', exact: true })).toHaveCount(0)
@@ -326,7 +337,7 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   await openDirectory(page, staffApi)
   staffApi.state.directory.clients[0].purchases = []
   await page.reload()
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await openDirectoryPage(page, 'Clients')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   await profileTab(page, 'Package')
   await expect(page.getByText('No current packages.', { exact: true })).toBeVisible()
@@ -340,16 +351,14 @@ test('API empty purchase and interrupted refresh never become fabricated or cach
   const saved = await page.evaluate(() => JSON.stringify({ local: localStorage, session: sessionStorage }))
   expect(saved).not.toContain('client@fixture.test')
   expect(saved.replace(/\s/g, '')).not.toContain('91234568')
-  await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
+  await signOutFromHome(page)
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
 })
 
 test('API package setup reconciles interruption and retains a committed save through refresh failure', async ({ page, staffApi }) => {
   await openDirectory(page, staffApi)
-  await page.getByRole('button', { name: 'View Packages', exact: true }).click()
+  await openDirectoryPage(page, 'Packages')
   await page.getByRole('button', { name: 'Add Package', exact: true }).click()
   await page.getByLabel('Package name', { exact: true }).fill('API Eighteen')
   await page.getByLabel('Package session count', { exact: true }).fill('18')
@@ -393,7 +402,7 @@ test('API approval settings reconcile interrupted saves and survive refresh fail
   await openDirectory(page, staffApi)
   staffApi.state.directory.trainerApprovalWrites = true
   await page.reload()
-  await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
+  await openDirectoryPage(page, 'Trainers')
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   await profileTab(page, 'Permissions')
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Permissions' }) })
@@ -432,7 +441,7 @@ test('API client optional contacts stay cleared after saving and reloading', asy
   await openDirectory(page, staffApi)
   staffApi.state.directory.clientPersonalWrites = true
   await page.reload()
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await openDirectoryPage(page, 'Clients')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information' }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -455,7 +464,7 @@ test('API client contact edits preserve purchases and automatically reconcile an
   staffApi.state.directory.clientPersonalWrites = true
   const purchases = structuredClone(staffApi.state.directory.clients[0].purchases)
   await page.reload()
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await openDirectoryPage(page, 'Clients')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information' }) })
   await expect(page.getByRole('button', { name: 'Reassign Trainer' })).toHaveCount(0)
@@ -495,7 +504,7 @@ test('API general notes reconcile saves and survive reload without enabling asse
   await openDirectory(page, staffApi)
   staffApi.state.directory.clientNoteWrites = true
   await page.reload()
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await openDirectoryPage(page, 'Clients')
   await page.getByRole('button', { name: 'View API Client', exact: true }).click()
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Health / Limitation Notes', exact: true }) })
   await panel.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -530,7 +539,7 @@ test('API Owner rates reconcile uncertain saves and persist exact cents after re
   await openDirectory(page, staffApi)
   staffApi.state.directory.trainerRateWrites = true
   await page.reload()
-  await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
+  await openDirectoryPage(page, 'Trainers')
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   const panel = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'Training & Rates', exact: true }) })
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1)

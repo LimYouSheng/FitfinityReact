@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
 
 from app.api.schemas import Contract
+from app.api.validation import valid_text
 
 Category = Literal["Full Body", "Upper Body", "Core", "Lower Body", "Single Leg", "Cardio"]
 CATEGORIES = ["Full Body", "Upper Body", "Core", "Lower Body", "Single Leg", "Cardio"]
@@ -63,9 +64,15 @@ class SaveLibrary(Contract):
     def reviewed(self):
         if (self.id is None) != (self.expectedVersion is None):
             raise ValueError("Existing records require their reviewed version")
+        if not valid_text(self.name, 180, required=True) or not valid_text(
+            self.description, 2000, multiline=True
+        ):
+            raise ValueError("Check the exercise name and description")
+        if self.upload and not valid_text(self.upload.name, 255, required=True):
+            raise ValueError("Enter a valid file name")
         self.name = " ".join(self.name.split())
         self.description = self.description.strip()
-        if not self.name or self.name.lower() in {"custom exercise", "__custom__"}:
+        if self.name.lower() in {"custom exercise", "__custom__"}:
             raise ValueError("Choose a unique exercise name")
         if self.upload and self.removeMedia:
             raise ValueError("Choose either replacement or removal")

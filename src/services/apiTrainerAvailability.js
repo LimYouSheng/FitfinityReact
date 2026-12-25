@@ -27,8 +27,7 @@ export function trainerAvailabilityCommands(http, actionSession) {
       return save(input, generation)
     },
     async recover(generation) {
-      const recovered = save.pendingInput(generation) ? await save.reconcile(generation) : null
-      return { pending: save.pendingInput(generation), recovered: recovered?.result ?? null }
+      if (save.hasPending(generation)) await save.reconcile(generation)
     },
   }
 }

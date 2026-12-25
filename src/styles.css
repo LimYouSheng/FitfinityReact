@@ -764,7 +764,6 @@ body:has(.portal-shell.sidebar-collapsed:not([hidden], [hidden] *)) .notificatio
 .dashboard-sections{display:grid;gap:16px}
 .renewal-remove-action{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .renewal-remove-action button{min-height:var(--action-height)}
-.renewal-remove-action p{flex-basis:100%;margin:0}
 
 /* Calendar */
 .calendar-modes{width:168px;flex-shrink:0;display:flex;position:relative;isolation:isolate;gap:0;padding:3px;border:1px solid var(--line);border-radius:9px;background:light-dark(#eff1f7,#0b0d14)}
@@ -968,10 +967,6 @@ body .auth-card .auth-setup .setup-key{filter:none;appearance:none;border:0;marg
 .auth-setup .helper span{grid-area:1/1}
 .account-form{display:grid;gap:16px;max-width:520px}
 .account-editor-panel{max-width:568px}
-.account-details{display:grid;gap:16px;margin:24px 0}
-.account-details>div{display:grid;gap:6px}
-.account-details dt{font-size:var(--size-label);color:var(--grey)}
-.account-details dd{margin:0;font-size:var(--size-text);overflow-wrap:anywhere}
 .password-input-wrap{position:relative;display:block;min-width:0}
 .password-input-wrap:has(.password-rules-info)>input{padding-right:48px}
 .password-rules-info{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:var(--grey);border-radius:6px}
@@ -1411,10 +1406,6 @@ body main .signoff-ack .signoff-row button.signoff-eye{filter:none!important;pos
 .acknowledgement-method-switch{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0;font-size:var(--size-label);font-weight:var(--weight-regular)}
 .acknowledgement-method-switch input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--blue)}
 .acknowledgement-field+ .acknowledgement-field{margin-top:12px}
-.acknowledgement-history{display:grid;gap:14px;margin:0;padding:0;list-style:none}
-.acknowledgement-history li{display:grid;gap:5px;min-width:0;padding-left:12px;border-left:2px solid var(--blue);font-size:var(--size-text);overflow-wrap:anywhere}
-.acknowledgement-history time,.acknowledgement-history li>span{color:light-dark(#4b5568,#abb4c5)}
-.acknowledgement-history p{margin:0;white-space:pre-wrap}
 /* Person-specific health and assessment forms */
 .client-assessments{display:grid;gap:14px;min-width:0}
 .assessment-grid-heading{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:var(--size-label)}
@@ -1548,14 +1539,6 @@ fieldset.onboarding-field>.onboarding-label{margin-bottom:6px}
 .onboarding-review-values>div{min-width:0}
 .onboarding-review-values dt{color:light-dark(#202838,#9aa5b8);font-size:var(--size-caption);font-weight:var(--weight-bold);line-height:1.45}
 .onboarding-review-values dd{margin:4px 0 0;color:light-dark(#4b5568,#edf0f5);font-size:var(--size-label);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.onboarding-review-assessments{display:grid;gap:6px;list-style:none;margin:0;padding:0;min-width:0}
-.onboarding-review-form{box-sizing:border-box;width:100%;min-width:0;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:10px 12px;border:1px solid light-dark(#bac3d1,#303b4d);border-radius:0;background:light-dark(#f0f3f8,#141b27);color:light-dark(#4b5568,#edf0f5);text-align:left;line-height:1.45}
-.onboarding-review-form strong{font-size:var(--size-label);overflow-wrap:anywhere}
-.onboarding-review-status{border-radius:4px;padding:3px 7px;background:light-dark(#f0f3f8,#2a313e);color:light-dark(#4b5568,#b4bdcb);font-size:var(--size-caption);font-weight:var(--weight-bold);white-space:nowrap}
-.onboarding-review-status.is-filled{background:light-dark(#e9eafb,#183d2b);color:light-dark(#1e8046,#92e5b4)}
-.onboarding-review-detail{grid-column:1/-1;color:light-dark(#202838,#aeb6c4);font-size:var(--size-compact);overflow-wrap:anywhere}
-button.onboarding-review-form:not(:disabled):hover{border-color:#8796f5;background:light-dark(#f0f3f8,#1b2333)}
-button.onboarding-review-form:focus-visible{outline:2px solid #a4b0ff;outline-offset:2px}
 
 /* Profiles */
 .profile-identity-card{
@@ -2560,13 +2543,6 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
   stroke-linejoin:round;
 }
 
-[aria-label="Message categories"]{max-width:280px;margin-bottom:16px}
-.message-bulk-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:16px 0}
-.message-selection-buttons{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-left:auto}
-.message-page-selection{display:inline-flex;align-items:center;gap:8px;font-size:var(--size-compact);color:light-dark(#202838,#aab2c3)}
-.message-page-selection input{margin:0;width:18px;height:18px;accent-color:#4b5cde}
-.message-title-grid input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#4b5cde;cursor:pointer}
-
 .message-title-content{min-width:0}
 .message-title-content>.message-title-button{width:100%;min-width:0}
 .message-title-grid{
@@ -2588,19 +2564,8 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
   font-size:var(--size-caption);
 }
 .message-undo-action button{height:var(--action-height);min-height:var(--action-height)}
-.message-undo-action p{flex-basis:100%;margin:0}
 .postponement-preview{width:100%;border-collapse:collapse;font-size:var(--size-label)}
 .postponement-preview th,.postponement-preview td{padding:8px 4px;text-align:left}
-
-.message-title-head{
-  padding:0 12px 6px;
-  color:light-dark(#202838,#858d9c);
-  font-size:var(--size-caption);
-  font-weight:var(--weight-bold);
-  letter-spacing:.5px;
-  text-transform:uppercase;
-}
-.message-title-head span:nth-child(n+3){text-align:center}
 
 .message-title-row{
   cursor:pointer;
@@ -2702,7 +2667,7 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .message-title-row,.message-title-button{-webkit-tap-highlight-color:transparent}
 .message-title-button:focus-visible{outline:none}
 .message-title-row:has(.message-title-button:focus-visible){outline:2px solid var(--blue);outline-offset:-2px}
-.message-title-row:is(.read,.unread):active:not(:has(input:active)){
+article.message-title-grid.message-title-row:is(.read,.unread):active{
   transition:none;
   background:light-dark(#d7dcff,#233767);
   border-color:light-dark(#3444bd,#92a5ff);
@@ -2710,8 +2675,6 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 }
 @media(max-width:600px){
   .message-title-grid{grid-template-columns:24px minmax(0,1fr);column-gap:10px;row-gap:6px}
-  .message-title-head{display:none}
-  .message-title-grid>input{grid-row:1 / 3}
   .message-title-content{grid-column:2 / -1}
   .message-title-time{grid-column:2;grid-row:2;text-align:left;white-space:nowrap}
   .message-approval-status{grid-column:2;grid-row:3;justify-self:end}
@@ -2726,7 +2689,6 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .message-popup-buttons{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto}
 .message-popup-actions button{height:var(--action-height);min-height:var(--action-height);min-width:0;width:var(--action-width,var(--action-form-width));margin:0;white-space:nowrap}
 .message-popup-buttons button{flex:none}
-.message-popup-actions p{flex-basis:100%;margin:0;color:light-dark(#8e1024,#ff9aaa)}
 
 /* Exercise Library: owner catalog and reference attachments. */
 .exercise-library-page{min-width:0}
@@ -2850,7 +2812,6 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 }
 
 .request-status{gap:5px;font-size:var(--size-caption);line-height:1.3;white-space:nowrap}
-.request-status-dot{width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:currentColor}
 .message-approval-status .status-badge{max-width:100%;white-space:normal;text-align:center}
 .message-approval-status{display:flex;flex-wrap:wrap;gap:6px;align-items:center;align-self:end;justify-content:flex-end;min-width:0;overflow-wrap:anywhere}
 .request-review{display:grid;gap:14px}
@@ -3152,7 +3113,7 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .exercise-video-play svg{width:24px;height:24px;fill:currentColor}
 
 .app-update-cover{position:fixed;inset:0;z-index:9999;background:var(--near)}
-.topbar-left .app-reload,.update-progress,.update-check{color:light-dark(#545454,#c4c4c4);font-size:var(--size-caption);white-space:nowrap}
+.topbar-left .app-reload,.update-progress{color:light-dark(#545454,#c4c4c4);font-size:var(--size-caption);white-space:nowrap}
 .topbar-left .app-reload,.update-progress{display:flex;align-items:center;gap:8px;height:44px;min-width:0;padding:0 3px}
 .topbar-left .app-reload{width:auto;border:none;background:none;text-align:left;font-weight:var(--weight-regular);animation:update-appear .22s ease-out both}
 .topbar-left .app-reload .control-icon,.update-progress .control-icon{flex:none;width:30px;height:30px;padding:6px;border-radius:50%;background:light-dark(#eee,#262626)}
@@ -3235,8 +3196,8 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
   border-bottom:1px solid var(--list-divider);
   border-radius:0;
 }
-.record-panel :is(.message-title-grid,.message-page-selection){padding-inline-start:10px}
-.record-panel :is(.compact-list-head,.message-title-head,.library-table-head,.strength-progress-columns){
+.record-panel .message-title-grid{padding-inline-start:10px}
+.record-panel :is(.compact-list-head,.library-table-head,.strength-progress-columns){
   font-size:var(--size-caption);
   font-weight:500;
   color:light-dark(#48546a,#aab2c4);
@@ -3285,16 +3246,13 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .record-panel .message-title-row.read strong{font-weight:400}
 .record-panel .message-title-row.unread strong{font-weight:var(--weight-semibold)}
 .record-panel :is(.selectable-record-row,.message-title-row:not([aria-busy="true"])):hover{background:light-dark(#f0f3f8,#171d30)}
-.record-panel :is(.message-title-row:has(input:checked),.selectable-record-row:active){background:light-dark(#e9eafb,#172443)}
+.record-panel :is(div,article).selectable-record-row:active{background:light-dark(#e9eafb,#172443)}
 .record-panel .package-row>div{flex-basis:0}
 .record-panel .list-controls{align-items:center}
-.record-panel .approval-list .info-row{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding-block:10px}
-.record-panel .approval-list .info-row>span{font-weight:var(--weight-regular);text-transform:none;letter-spacing:0;overflow-wrap:anywhere;color:inherit}
 .record-panel .report-history-head{font-size:var(--size-caption)}
 .record-panel .report-history-row{font-size:var(--size-label);gap:6px 12px}
 .record-panel .report-history-row strong{font-weight:var(--weight-semibold)}
-.record-panel :is(.list-controls,.library-filters,.content-filters,.message-search-controls) :is(input:not([type=checkbox]),select),
-.record-panel.message-panel>[role=group] select{font-size:var(--size-compact)}
+.record-panel :is(.list-controls,.library-filters,.content-filters,.message-search-controls) :is(input:not([type=checkbox]),select){font-size:var(--size-compact)}
 .session-time,.session-number{white-space:nowrap;display:inline-block}
 .session-time::before{content:" · ";white-space:pre}
 .client-record-row strong .session-time{font:inherit;color:inherit}
@@ -3346,11 +3304,6 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
   }
   .session-overview-grid .session-overview-item:nth-child(2){border-top:1px solid var(--rule)}
 }
-
-.record-panel .message-bulk-actions{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:14px 0 8px; padding-bottom:12px;border-bottom:1px solid var(--list-divider)}
-.record-panel .message-page-selection{gap:10px;white-space:nowrap}
-.record-panel .message-selection-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.record-panel .message-selection-buttons button[data-action-size]{width:auto;min-width:0;max-width:none;white-space:nowrap;padding-inline:12px}
 .progress-body{padding-top:10px;margin-top:12px}
 .progress-body .progress-tools{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--grey)}
 .progress-tools strong{color:light-dark(#172040,#eef0f6)}
@@ -3360,15 +3313,10 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .progress-body :is(.strength-progress-columns,.strength-progress-row)>:not(:first-child){white-space:nowrap}
 .progress-body .strength-progress-name{font-weight:600;font-size:15px}
 @container (max-width:550px){
-.record-panel .message-selection-buttons button[data-action-size]{font-size:12px;padding-inline:8px;min-height:36px}
-.record-panel .message-page-selection{font-size:12px;gap:8px}
 .progress-body :is(.strength-progress-name,.strength-progress-row){font-size:14px}
 .progress-body .strength-progress-columns,.progress-body .strength-progress-row small{font-size:12px}
 }
 @container (max-width:305px){
-.record-panel .message-selection-buttons button[data-action-size]{padding-inline:5px;font-size:11.5px}
-.record-panel .message-selection-buttons{grid-template-columns:auto auto}
-.record-panel .message-page-selection{gap:6px}
 .progress-body .progress-tools{font-size:12px}
 .progress-body :is(.strength-progress-columns,.strength-progress-row){grid-template-columns:minmax(0,1fr) 46px 46px 52px 15px;gap:3px}
 .progress-body :is(.strength-progress-name,.strength-progress-row){font-size:13px}
@@ -3383,7 +3331,6 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .message-panel .message-search-controls select{font-size:13px}
 .message-panel .message-search-controls label{grid-column:auto}
 .message-panel .message-search-controls .filter-label{font-size:12px;letter-spacing:0;text-transform:none;font-weight:500;color:light-dark(#48546a,#aab2c4)}
-.message-panel .message-bulk-actions{margin-top:0}
 @container (max-width:700px){
 .message-panel .message-search-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
 .message-panel .message-search-controls>label:first-child{grid-column:auto}
@@ -3418,7 +3365,7 @@ body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboard
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.secondary-button,.text-action,.danger-button,.onboarding-button):disabled:not(.calendar-modes button){background:light-dark(#eee,#1c1c1c);border-color:light-dark(#ccc,#373737);color:light-dark(#666,#989898)}
 body :where(main, [role=dialog], .modal-card) button:is(.secondary-button,.text-action,.pencil-button,.danger-button):enabled:active{background:light-dark(#ddd,#484848)}
 body :where(main, [role=dialog], .modal-card) button:focus-visible{outline-color:light-dark(#6879ca,#eee)}
-body .record-panel :is(.message-title-row:has(input:checked),.selectable-record-row:active){background:light-dark(#eee,#282828);outline-color:light-dark(#888,#aaa)}
+body .record-panel :is(div,article).selectable-record-row:active{background:light-dark(#eee,#282828);outline-color:light-dark(#888,#aaa)}
 body .record-panel input[type=checkbox]{accent-color:light-dark(#343434,#ddd)}
 .record-create>button:not(.action-icon){border-color:light-dark(#293ba8,#7282ff);background:light-dark(#3444bd,#4254dd);color:#fff}
 body .record-create>button.action-icon{filter:grayscale(1);background:light-dark(#f5f5f5,#242424);border-color:light-dark(#c7cbd2,#505050);color:light-dark(#222,#f0f0f0)}
@@ -4008,19 +3955,13 @@ body .onboarding-availability .slot-plus svg{display:block;width:18px;height:18p
 
 body .message-detail-modal .message-detail-body>p{margin:2px 0 14px;font-size:14px}
 body .message-detail-modal .message-detail-meta{margin:0}
-body .message-detail-modal .timeCompare strong{font-size:14px;font-weight:500;line-height:1.6}
 body .message-detail-modal .message-related button{grid-template-columns:80px 1fr 15px}
 body .message-detail-modal .message-related button strong{font-size:13px}
-body .message-detail-modal .timesGrid{background:light-dark(#f0f2fa,#191c29);display:grid;grid-template-columns:.58fr 1fr 1fr;padding:8px 10px;font-size:13px;font-variant-numeric:tabular-nums}
-body .message-detail-modal .timesGrid span{padding:7px 0}
-body .message-detail-modal .timesGrid span:nth-child(-n+3){color:light-dark(#535c72,#b5bdd2);border-bottom:1px solid var(--line)}
-body .message-detail-modal .timesGrid span:nth-child(3n){text-align:right}
 body .message-detail-modal .modal-head .status-badge{margin-left:5px}
 body .message-detail-modal .message-popup-buttons{display:flex;justify-content:flex-end}
 body .message-detail-modal .message-popup-buttons button{filter:grayscale(1)}
 @media(max-width:600px){
 body .message-panel .message-title-row.message-title-grid{display:grid!important;grid-template-columns:27px minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;grid-template-areas:none!important;row-gap:3px!important;column-gap:8px!important;align-items:center;padding-block:12px!important}
-body .message-panel .message-title-row input{grid-area:1/1/3/2!important;align-self:center;justify-self:center}
 body .message-panel .message-title-row .message-title-content{grid-area:1/2/2/3!important}
 body .message-panel .message-title-row time{grid-area:2/2/3/4!important;justify-self:start}
 body .message-panel .message-title-row .message-approval-status{grid-area:1/3/2/4!important;align-self:center;justify-self:end}
@@ -4029,7 +3970,7 @@ body .message-panel .message-title-row .message-title-button strong{white-space:
 }
 body .message-detail-modal .message-detail-body>p{padding:0!important;overflow-wrap:anywhere}
 body .message-panel,body .message-detail-modal{--msg-bg:light-dark(#fff,#11131a);--msg-edge:light-dark(#dee2eb,#2c303b);--msg-press:light-dark(#e6e8ef,#272a34)}
-body .message-panel .message-title-row,body .message-detail-modal .message-related .message-related-item,body .message-detail-modal .message-detail-body,body .message-detail-modal .message-popup-actions,body .message-detail-body .timeCompare,body .message-detail-body .timesGrid{background:var(--msg-bg)!important;box-shadow:none!important;outline-offset:-2px;border-color:var(--msg-edge)!important}
+body .message-panel .message-title-row,body .message-detail-modal .message-related .message-related-item,body .message-detail-modal .message-detail-body,body .message-detail-modal .message-popup-actions{background:var(--msg-bg)!important;box-shadow:none!important;outline-offset:-2px;border-color:var(--msg-edge)!important}
 body .message-panel .message-title-row{min-height:var(--row-height)!important;border-bottom:1px solid var(--msg-edge)!important;transition:background-color .12s}
 body .message-panel .message-title-button,body .message-panel .message-title-content,body .message-panel .message-title-time,body .message-panel .message-approval-status,body .message-panel .message-title-button strong,body .message-detail-modal .message-related .message-related-item>*{background:transparent!important;box-shadow:none!important}
 body .message-panel .message-title-row:hover,body .message-detail-modal .message-related .message-related-item:hover{background:light-dark(#f3f4f7,#1b1e26)!important}
@@ -4038,19 +3979,12 @@ body .message-detail-modal .message-related .message-related-item{border-radius:
 body .message-detail-modal .message-related .message-related-item strong{font-size:14px;font-weight:600}
 body .message-detail-modal .message-detail-body>p{margin:2px 0 13px!important}
 body .message-detail-modal .message-detail-body{padding-bottom:8px}
-body .message-detail-modal .timeCompare,body .message-detail-modal .timesGrid{border:0;border-top:1px solid var(--msg-edge);margin:0;border-radius:0}
-body .message-detail-modal .timesGrid{padding:6px 0 0}
-body .message-detail-modal .timeCompare>div{padding:12px 0 4px}
-body .message-detail-modal .timeCompare strong{line-height:1.5}
 body .message-detail-modal .renewal-remove-action,body .message-detail-modal .renewal-remove-action button{max-width:none!important;min-width:0!important;width:auto!important}
 body .message-detail-modal .renewal-remove-action button{font-size:14px!important;height:38px;padding-inline:14px;display:block}
 body .message-detail-modal .message-popup-actions{padding:13px 16px}
 body .message-detail-modal .message-detail-meta{min-height:56px}
-body .message-detail-modal .timeCompare .trainerLink{display:inline-flex;align-items:center;gap:6px;background:none!important;border:0;justify-content:center;padding:0;font-size:14px;min-height:24px;color:light-dark(#313a50,#eff1f6)}
-body .message-detail-modal .timeCompare .trainerLink svg{width:14px;height:14px}
-body .message-detail-modal .timeCompare .trainerLink span{display:none}
 body .message-detail-modal .message-related .message-related-item:last-child{border-bottom:0}
-body .message-detail-modal .message-related .message-related-item,body .message-detail-modal .timeCompare button.trainerLink,body .message-panel .message-title-row .message-title-button{filter:none!important;background-color:transparent!important}
+body .message-detail-modal .message-related .message-related-item,body .message-panel .message-title-row .message-title-button{filter:none!important;background-color:transparent!important}
 body .message-detail-modal .message-related .message-related-item:is(:active,:hover),body .message-panel .message-title-row:active{background:var(--msg-press)!important}
 body .message-detail-modal .message-related .message-related-item>span{font-weight:400!important}
 body .message-panel .inbox-sections{display:flex;margin:0 0 5px;border-bottom:1px solid light-dark(#d2d6e2,#353843)}
@@ -4064,7 +3998,6 @@ body .message-panel .message-title-row.message-title-grid .message-approval-stat
 body .message-panel .message-title-row.message-title-grid .flag-action{grid-area:1/3/3/4!important;background:transparent!important;border:0!important;min-height:42px!important;height:42px;width:40px;display:grid;place-items:center;color:#969fae;filter:none!important;padding:0!important}
 body .message-panel .message-title-row.message-title-grid .flag-action[aria-pressed=true]{color:light-dark(#283652,#f3f3f5)}
 body .message-panel .message-title-row :is(strong,.message-title-button){text-align:left;white-space:normal;line-height:1.35}
-body .message-detail-modal .message-detail-meta button.unreadButton{display:grid!important;place-items:center!important;width:34px!important;min-width:34px!important;padding:0!important;height:34px!important;background:#222!important;border-color:#484848}
 /* Keep the date in its column as the sidebar opens. Give wrapped timestamps
    room by letting the status track narrow on smaller tablets. */
 @container (min-width:480px){
@@ -4073,7 +4006,6 @@ body .message-panel .message-title-row.message-title-grid .message-title-time{gr
 body .message-panel .message-title-row.message-title-grid .message-approval-status{grid-area:1/3!important}
 body .message-panel .message-title-row.message-title-grid .flag-action{grid-area:1/4!important}
 }
-body .message-detail-modal .message-detail-meta button.unreadButton{width:auto!important;min-width:104px!important;height:32px!important;padding-inline:10px!important;font-size:13px;white-space:nowrap;line-height:1.3}
 
 .approval-group + .approval-group{border-top:1px solid var(--line)}
 body .detail-surface .approval-group h3{color:light-dark(#394366,#c8ccef);font-size:14px;font-weight:600;margin:0}

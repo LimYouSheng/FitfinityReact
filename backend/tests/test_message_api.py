@@ -107,7 +107,16 @@ def test_portal_inbox_pages_filter_receipts_before_limit_and_allow_direct_item(
         moved = notice(session, graph, **change)
         notice(session, graph, [graph["user_id"]], **change)
         scheduled = notice(session, graph, **{**change, "body": "Open → 28/12/2026 · 14:00–15:00"})
+        postponement = {
+            "kind": "session_update",
+            "title": "Session postponed · Amanda",
+            "body": "28/12/2026 · 14:00–15:00 → Open\nPostponed by Owner",
+        }
+        postponed = notice(session, graph, **postponement)
+        notice(session, graph, [graph["user_id"]], **postponement)
     for term, expected in (
+        ("You postponed Amanda", postponed),
+        ("Amanda’s session without setting a new date.", postponed),
         ("Session updated", moved),
         ("You moved Amanda", moved),
         ("Session scheduled", scheduled),

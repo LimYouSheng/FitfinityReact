@@ -1,3 +1,4 @@
+import { searchText } from '../../utils/validation.js'
 import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
 import { isCoveredSession } from '../../app/sessionCover.js'
 import useSessionLayout from './useSessionLayout.js'
@@ -123,7 +124,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
             <input autoComplete="off"
               aria-label="Search sessions" maxLength={100}
               value={query}
-              onChange={event => setQuery(event.target.value)}
+              onChange={event => setQuery(searchText(event.target.value))}
               placeholder={showTrainer ? 'Search client or trainer' : 'Search clients'}
             />
           </label>

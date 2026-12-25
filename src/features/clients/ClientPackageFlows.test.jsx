@@ -1,3 +1,4 @@
+import { createCreationState } from '../../app/creationState.js'
 import { CreationReturn } from '../../hooks/useCreationReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { isPastPurchase } from '../../app/clientPackages.js'
@@ -193,12 +194,12 @@ it('shares only the selected package through the same PDF renderer while preserv
       { id: 'c', date: '2025-01-01', load: 5, packageId: null },
     ] }] }
   const sessions = [
-    { id: 'a', clientId: source.id, packageId: 'old', date: '2026-03-01', status: 'completed', exerciseResults: [{ id: 'row', name: 'Row', loadKg: 15, reps: 10, sets: 3 }] },
+    { id: 'a', clientId: source.id, packageId: 'old', date: '2026-03-01', status: 'completed', acknowledgement: { method: 'signature' }, exerciseResults: [{ id: 'row', name: 'Row', loadKg: 15, reps: 10, sets: 3 }] },
     ...['b', 'missing-2', 'missing-3', 'missing-4', 'no-show'].map(id => ({ id, clientId: source.id, packageId: 'new', status: 'completed', ...(id === 'no-show' ? { acknowledgement: { method: 'late_no_show' } } : {}) })),
     { id: 'planned', clientId: source.id, packageId: 'new', status: 'planned' },
     { id: 'cancelled', clientId: source.id, packageId: 'new', status: 'cancelled' },
   ]
-  Object.assign(sessions.find(item => item.id === 'b'), { date: '2026-09-01', exerciseResults: [{ id: 'row', name: 'Row', loadKg: 25, reps: 10, sets: 3 }] })
+  Object.assign(sessions.find(item => item.id === 'b'), { date: '2026-09-01', acknowledgement: { method: 'signature' }, exerciseResults: [{ id: 'row', name: 'Row', loadKg: 25, reps: 10, sets: 3 }] })
   source.strengthProgress[0].points[0].load = 999 // A stale aggregate must not change the report.
   const save = vi.fn().mockResolvedValue(), history = vi.fn().mockResolvedValue([])
   render(<PackageProgress client={source} sessions={sessions} today="2026-09-02" user={owner}
@@ -1046,4 +1047,52 @@ it('restores only the same client and person’s reviewed information while a sa
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ people: pending.people, remarks: 'Retained' },
     { expectedVersion: 5, people: [{ id: 'one', expectedVersion: 2 }], retryOnly: true }))
+})
+
+function contactCreation(onCreate) {
+  const recovery = createCreationState(owner.id)
+  const props = { user: owner, packages: seed.packages, trainers: [], policy: seed.settings, today: '2026-11-13',
+    recovery, previewMatches: vi.fn(), onCreate, onCreated: vi.fn() }
+  const form = disabled => <ClientOnboardingForm {...props} saveDisabled={disabled} />
+  const view = render(form(false), { wrapper: Wrapper })
+  fireEvent.change(screen.getByLabelText('Client name'), { target: { value: 'New Client' } })
+  const current = recovery.getSnapshot().form
+  const person = { ...current.draft.people[0], email: 'new@example.test', birthday: '1990-01-01', gender: 'Female',
+    phone: { countryCode: '+65', number: '91234567' },
+    emergencyContact: { name: 'Contact', relationship: 'Friend', countryCode: '+65', number: '91234568' } }
+  act(() => recovery.update({ form: { ...current, draft: { ...current.draft, people: [person, current.draft.people[1]] } } }))
+  return { recovery, onCreated: props.onCreated, verify: disabled => view.rerender(form(disabled)) }
+}
+
+it('retires an open creation confirmation when verification starts and requires a fresh confirmation', async () => {
+  const onCreate = vi.fn()
+  const { verify } = contactCreation(onCreate)
+  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
+  await screen.findByRole('dialog', { name: 'Create New Client?' })
+  verify(true)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await act(async () => verify(false))
+  expect(screen.getByLabelText('Client name')).toHaveValue('New Client')
+  expect(onCreate).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
+  expect(await screen.findByRole('dialog', { name: 'Create New Client?' })).toBeVisible()
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it('preserves a confirmed creation across preflight verification and submits only on the original action', async () => {
+  const onCreate = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Verify your account.'), { status: 423, code: 'DAILY_MFA_REQUIRED' }))
+    .mockResolvedValueOnce({ id: 'created' })
+  const { recovery, onCreated, verify } = contactCreation(onCreate)
+  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(recovery.getSnapshot().form.saving).toBe(false))
+  expect(recovery.getSnapshot().form.submitted).toEqual(onCreate.mock.calls[0][0])
+  verify(true)
+  verify(false)
+  expect(onCreate).toHaveBeenCalledOnce()
+  expect(screen.getByLabelText('Client name')).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
+  await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
+  expect(onCreate).toHaveBeenCalledTimes(2)
+  expect(onCreate.mock.calls[1][0]).toEqual(onCreate.mock.calls[0][0])
 })

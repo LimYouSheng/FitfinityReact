@@ -1,26 +1,23 @@
-import { ASSESSMENT_FORMS, assessmentFields } from '../app/assessmentForms.js'
+import { validPdfContent } from '../utils/formPdfFiles.js'
+import { ASSESSMENT_FORMS, assessmentAnswerErrors, assessmentFields } from '../app/assessmentForms.js'
 import { ApiError } from './apiClient.js'
 import { assessmentUuid } from './apiAssessmentRecords.js'
-import { reconciledCommand } from './apiCommand.js'
+import { assessmentPersonCommands } from './assessmentPersonCommands.js'
 
 const forms = new Map(ASSESSMENT_FORMS.map(form => [form.source, form]))
 const fail = () => { throw new ApiError('API_RESPONSE', 'The form files could not be verified. Review them again.') }
 const validFile = file => file && Object.keys(file).length === 2 && forms.has(file.filename)
-  && typeof file.content === 'string' && file.content.length > 0 && file.content.length <= 2796204
-  && /^[A-Za-z0-9+/]+={0,2}$/.test(file.content)
+  && validPdfContent(file.content)
 const filesValid = files => Array.isArray(files) && files.length > 0 && files.length <= 11
   && files.every(validFile) && new Set(files.map(file => file.filename)).size === files.length
   && files.reduce((size, file) => size + file.content.length, 0) <= 4 * 1024 * 1024
 const changesValid = row => {
   if (!row.changes || typeof row.changes !== 'object' || Array.isArray(row.changes)) return false
-  const fields = new Map(assessmentFields(forms.get(row.filename)).map(field => [field.id, field]))
-  return Object.entries(row.changes).every(([name, value]) => {
-    const field = fields.get(name)
-    if (!field) return false
-    return field.type === 'number' ? typeof value === 'number' && Number.isFinite(value)
-      && value >= field.min && (field.max === undefined || value <= field.max)
-      : typeof value === 'string' && value.trim().length > 0 && value.length <= 4000
-  })
+  const definition = forms.get(row.filename)
+  if (Object.keys(assessmentAnswerErrors(definition, row.changes, false)).length) return false
+  const fields = new Map(assessmentFields(definition).map(field => [field.id, field]))
+  return Object.entries(row.changes).every(([name, value]) =>
+    fields.get(name).type === 'number' ? typeof value === 'number' : typeof value === 'string' && value.trim().length > 0)
 }
 
 export function assessmentPdfCommands(http, actionSession, readSession, granted = () => false) {
@@ -32,7 +29,7 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
     return current
   }
   const authorize = async (generation, session) => (await authorizedSession(generation, session)).sessionGeneration
-  const save = reconciledCommand(http, generation => authorizedSession(generation), {
+  const commands = assessmentPersonCommands(http, generation => authorizedSession(generation), {
     label: 'Form import', roles: ['owner', 'admin', 'trainer'], receiptPath: '/api/assessment-pdf-imports',
     definitiveReceiptRejection: error => error.status === 403 && error.code === 'forbidden',
     path: input => `/api/people/${input.personId}/assessment-pdfs/import`,
@@ -89,19 +86,21 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
     },
     async import({ retryOnly, ...input }, generation) {
       if (!assessmentUuid(input.personId) || !filesValid(input.files) || !/^[0-9a-f]{64}$/.test(input.expected)) fail()
-      return save(input, generation, { retryOnly }).catch(error => {
+      return commands.save(input, generation, { retryOnly }).catch(error => {
         // A failed check can have the same status as a definitive write rejection.
-        if (error instanceof Error) error.assessmentImportPending = save.hasPending(generation)
+        if (error instanceof Error) error.assessmentImportPending = Boolean(commands.pending(generation, input.personId))
         throw error
       })
     },
-    retireImport: save.retireForGrantLoss,
-    async recover(generation) {
+    retireImport: commands.retire,
+    async recover(generation, personId) {
       // Client tabs mount this control on every visit. Only an interrupted import
       // needs a receipt check. Reconcile authorizes the current user before reading it.
-      if (!save.hasPending(generation)) return { recovered: null, pending: null }
-      const recovered = await save.reconcile(generation)
-      return { recovered, pending: save.pendingInput(generation) }
+      const pending = commands.pendingPeople(generation)
+      const target = personId ?? (pending.length === 1 ? pending[0] : null)
+      if (!pending.includes(target)) return { recovered: null, pending: null }
+      const recovered = await commands.reconcile(generation, target)
+      return { recovered, pending: commands.pending(generation, target) }
     },
   }
 }

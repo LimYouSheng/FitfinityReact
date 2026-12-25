@@ -16,6 +16,7 @@ from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
 from app.api.staff_authority import lock_trainer_pair
+from app.api.staff_schemas import staff_email
 from app.auth.errors import AuthError, busy
 from app.authorization import conflict, unavailable
 from app.email_delivery import enqueue
@@ -31,15 +32,7 @@ class EmailRequest(Contract):
     expectedVersion: StrictInt = Field(ge=1)
     email: StrictStr = Field(min_length=3, max_length=320)
 
-    @field_validator("email")
-    @classmethod
-    def email_address(cls, value):
-        if any(ord(char) < 32 for char in value):
-            raise ValueError("Invalid email address")
-        value = value.strip().lower()
-        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
-            raise ValueError("Invalid email address")
-        return value
+    _email = field_validator("email")(staff_email)
 
 
 class EmailState(Contract):

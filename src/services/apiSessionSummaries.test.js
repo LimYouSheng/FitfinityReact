@@ -72,7 +72,7 @@ it.each(['open detail', 'snapshot refresh', 'missing receipt'])('retires only th
   await expect(services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   if (trigger === 'open detail') await expect(read(id(1))).rejects.toMatchObject({ status: 404 })
   else if (trigger === 'missing receipt') await expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ status: 404 })
-  else expect((await services.load({ resources: [] })).sessionSummaryPending).toBeNull()
+  else expect(await services.load({ resources: [] })).not.toHaveProperty('sessionSummaryPending')
   expect(retained(id(1))).toBeNull()
   expect((await services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).uncertain).toBe(false)
   expect(fetchImpl.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)

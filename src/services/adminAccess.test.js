@@ -20,6 +20,17 @@ const create = () => staffService.createAdmin(body, crypto.randomUUID(), owner()
 beforeEach(() => { localStorage.clear(); mockDb.reset(); signIn(owner().id) })
 afterEach(() => { vi.unstubAllGlobals() })
 
+it('rejects mixed Admin actions and malformed permission fields without changing the demo account', async () => {
+  const admin = await create()
+  const before = await staffService.getById(admin.id, owner())
+  for (const fields of [
+    { operation: 'deactivate', approvalNeeded: before.approvalNeeded },
+    { operation: 'approvals', approvalNeeded: before.approvalNeeded, dangerZone: {} },
+    { operation: 'details', details: { ...before.details, status: 'inactive' } },
+  ]) await expect(staffService.update(admin.id, { ...fields, expectedVersion: before.version }, owner())).rejects.toThrow('Review the Admin changes.')
+  expect(await staffService.getById(admin.id, owner())).toEqual(before)
+})
+
 it.each([
   ['renewPackage', actor => clientService.renewPackage('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],
   ['deactivatePackage', actor => clientService.deactivatePackage('c1', {}, actor), 'Ask the owner to enable Manage Client Packages for your assigned clients.'],

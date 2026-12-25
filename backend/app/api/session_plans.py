@@ -20,6 +20,7 @@ from app.api.session_mutation_journal import remember_locked
 from app.api.session_read_schemas import SessionPlanRead
 from app.api.session_receipts import session_receipt
 from app.api.transaction_locks import transaction_lock
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, session_scope, unavailable
 from app.models.api import SessionPlanReceipt
@@ -52,12 +53,21 @@ class PlanItem(Contract):
 
     @model_validator(mode="after")
     def valid_details(self):
-        if not self.name.strip() or len({d.id for d in self.customDetails}) != len(
-            self.customDetails
+        if not valid_text(self.name, 200, required=True) or not valid_text(
+            self.id, 200, required=True
         ):
-            raise ValueError("Every exercise needs a name and distinct detail identities")
-        if any(not d.id.strip() or not d.value.strip() for d in self.customDetails):
-            raise ValueError("Details need an identity and text")
+            raise ValueError("Every exercise needs a name and identity")
+        if not all(
+            valid_text(value, 100) for value in (self.weight, self.reps, self.rounds, self.rest)
+        ):
+            raise ValueError("Check the exercise prescription")
+        if len({d.id for d in self.customDetails}) != len(self.customDetails):
+            raise ValueError("Every exercise needs distinct detail identities")
+        for detail in self.customDetails:
+            if not valid_text(detail.id, 200, required=True) or not valid_text(
+                detail.value, 10000, required=True
+            ):
+                raise ValueError("Details need an identity and text")
         return self
 
 

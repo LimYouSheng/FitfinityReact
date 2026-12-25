@@ -173,3 +173,18 @@ it('ignores a confirmed import for another client', async () => {
   expect(services.recoverAssessmentPdfImport).toHaveBeenCalledOnce()
   expect(services.readClientAssessments).toHaveBeenCalledOnce()
 })
+
+it('resumes the selected partner’s own draft when both saves are interrupted', async () => {
+  const people = [...records.people, { ...records.people[0], id: 'partner', name: 'Partner' }]
+  const pendingForms = people.map((person, index) => ({ id: client.id, assessment: { personId: person.id,
+    expectedPersonVersion: 1, formId: 'balance', event: 'draft', record: { answers: { eyes_open_1: index + 3 } } } }))
+  const services = { readClientAssessments: vi.fn().mockResolvedValue({ ...records, people, pending: pendingForms[0], pendingForms }),
+    clientService: { saveAssessment: vi.fn() } }
+  render(<ActionConfirmationProvider><ClientAssessmentWorkspace client={{ ...client, people }} viewer={viewer}
+    services={services} activePerson={1} generation={1} setActivePerson={vi.fn()} onEditChange={vi.fn()} /></ActionConfirmationProvider>)
+  await screen.findByText(/unconfirmed save for Partner/)
+  fireEvent.click(screen.getByRole('button', { name: 'Static Balance — Not filled' }))
+  expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveTextContent('4')
+  fireEvent.click(screen.getByRole('button', { name: 'Save as Draft' }))
+  await waitFor(() => expect(services.clientService.saveAssessment).toHaveBeenCalledExactlyOnceWith({ ...pendingForms[1], retryOnly: true }))
+})

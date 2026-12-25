@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 15:29 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -352,6 +352,17 @@ Record the iPad model, iPadOS version, test accounts and deployed revision above
 | Open the first icon and sign in as Owner. Open the second and sign in as Trainer. Switch between them, close both and relaunch in reverse order within the session lifetime. | Check the account and avatar every time. The Owner can manage staff. The Trainer sees assigned clients and can sign only assigned sessions. Neither copy inherits the other account's access. | |
 | With device alerts configured, trigger a message private to each test account. Open each notification from the lock screen. | Each alert opens the correct inbox after any required verification. Check for crossed banners, messages or cached records. Mark blocked if alerts are unavailable. | |
 | Sign out of the Trainer copy. Reopen both, then repeat in the other direction after signing back in. | Only the selected copy signs out. If iPadOS shares sessions or combines the icons, record the result and use Safari for one account and an installed copy for the other. | |
+
+### Field validation and interrupted actions
+
+Use synthetic records and repeat the relevant steps on phone, iPad and desktop. Record the device, input, expected result and observed result for each check.
+
+- [ ] Paste a blank name, an invalid email, a malformed phone number, a future birthday and 29 February in a non-leap year. Correct the field without losing the other entries. Accept an optional blank client email.
+- [ ] Enter a couple whose names fit individually but exceed 400 characters together. Shorten one name and continue. Interrupt one partner’s form save, switch people and confirm that the other person has a separate draft and PDF history.
+- [ ] Reject overlapping Trainer windows, an end before the start, invalid times and non-numeric measurements. Accept adjacent shifts, zero where permitted, and free-text plan targets.
+- [ ] Paste a tab between words in a search field. Verify both words remain searchable. Reverse a date range, then correct it and check the result list.
+- [ ] Interrupt the reply after a submitted change. Confirm only the original button spins, the background stays still and a single short banner appears if checks time out. Reopen the record and confirm a single saved change.
+- [ ] Return through an older Account bookmark. Verify the same Profile opens as from the avatar. Check that an ordinary update check leaves the current view in place.
 
 ### Shared mobile controls — pending device acceptance
 

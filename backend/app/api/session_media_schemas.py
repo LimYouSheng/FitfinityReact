@@ -8,6 +8,7 @@ from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
 
 from app.api.library_schemas import ReadLease
 from app.api.schemas import Contract
+from app.api.validation import valid_text
 
 
 class RecordingReadLease(ReadLease):
@@ -35,6 +36,10 @@ class SaveRecording(Contract):
 
     @model_validator(mode="after")
     def action(self):
+        if self.upload and not valid_text(self.upload.name, 255, required=True):
+            raise ValueError("Enter a valid file name")
+        if not valid_text(self.caption, 10000, multiline=True):
+            raise ValueError("Enter a valid caption")
         if self.remove != (self.upload is None):
             raise ValueError("Choose replacement or removal")
         return self

@@ -10,7 +10,7 @@ export function sessionPostponement(db, sessionId, now = new Date(), ignoredRequ
   if (!selected) throw new Error('Session not found.')
   const client = requireActiveSessionClient(db.clients.find(item => item.id === selected.clientId), selected)
   const purchased = packageForRecord(client, selected)
-  if (!purchased || purchased.id !== client.package?.id) throw new Error('Only a session in the current package can be postponed.')
+  if (!purchased) throw new Error('The package for this session could not be found.')
   const clock = businessClock(now, db.settings.timeZone)
   if (isOpenSession(selected) || `${selected.date}T${selected.from}` <= `${clock.date}T${clock.time}` ||
     ['completed', 'cancelled'].includes(selected.status) || selected.acknowledgement || hasSessionDebit(db.packageCreditTransactions ?? [], selected.id)) {

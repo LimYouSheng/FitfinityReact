@@ -238,3 +238,19 @@ it('refreshes a rejected profile version and keeps the draft for a fresh decisio
   expect(within(verification).getByText(pending.email)).toBeVisible()
   expect(request.mock.calls).toEqual([[{ email: pending.email }, 1], [{ email: pending.email }, 2]])
 })
+
+it('keeps an overlong login address editable without offering to send a truncated address', async () => {
+  const request = vi.fn()
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
+  render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
+  const input = screen.getByLabelText('New trainer login email')
+  expect(input).not.toHaveAttribute('maxlength')
+  const email = 'a'.repeat(309) + '@example.test'
+  fireEvent.change(input, { target: { value: email } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.')
+  expect(input).toHaveValue(email)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(request).not.toHaveBeenCalled()
+})

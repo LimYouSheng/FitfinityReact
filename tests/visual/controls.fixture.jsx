@@ -46,7 +46,7 @@ if (state === 'owner-profile' || state === 'admin-profile') {
     email: admin ? 'jamie@example.test' : 'owner@example.test', version: 1, gender: 'Female', birthday: '1991-03-26',
     phone: { countryCode: '+65', number: '81234567' }, status: 'active' }
   return <AppShell user={user} route={admin ? 'my-profile' : 'owner-profile'} messages={[]} canGoBack onBack={noop} onRoute={noop}>
-    {admin ? <StaffAccountPage profile user={user} emailAuth={auth} canCorrectEmail onSaved={noop} /> :
+    {admin ? <StaffAccountPage user={user} emailAuth={auth} canCorrectEmail onSaved={noop} /> :
       <OwnerProfilePage user={user} cachedProfile={user} today="2026-09-02" emailAuth={auth} canCorrectEmail onSaved={noop} />}
   </AppShell>
 }

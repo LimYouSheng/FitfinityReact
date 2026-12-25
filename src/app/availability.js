@@ -8,7 +8,9 @@ export function availabilityBlockError(block, existing = [], rejectOverlaps = fa
   if (!Array.isArray(block?.days) || !block.days.length || block.days.some(day => !DAYS.includes(day))) {
     return 'Select at least one possible day.'
   }
-  if (!TIME.test(block.from) || !TIME.test(block.to) || block.from >= block.to) {
+  if (new Set(block.days).size !== block.days.length) return 'Choose each day only once.'
+  if (typeof block.from !== 'string' || typeof block.to !== 'string' ||
+    !TIME.test(block.from) || !TIME.test(block.to) || block.from >= block.to) {
     return 'Choose a From time earlier than To.'
   }
   const days = DAYS.filter(day => block.days.includes(day))

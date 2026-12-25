@@ -3,7 +3,7 @@ import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { failure, jsonResponse, sessionInfo } from '../test/api.js'
 import { directoryId } from '../test/directory.js'
 
-const draft = () => ({ requestId: directoryId(40), name: 'New Trainer', email: 'trainer@example.test', phone: { countryCode: '+65', number: '91234567' }, birthday: '1990-01-01', gender: 'Other', trainerType: 'Personal Trainer', qualifications: 'Qualified', publicProfile: 'Visible', rates: { peak: '80.25', offPeak: '55' }, availabilityBlocks: [{ days: ['Monday'], from: '18:00', to: '19:00' }], approvalNeeded: { availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true } })
+const draft = () => ({ requestId: directoryId(40), name: 'New Trainer', email: 'trainer@example.test', phone: { countryCode: '+65', number: '91234567' }, birthday: '1990-01-01', gender: 'Other', trainerType: 'Personal Trainer', qualifications: 'Qualified', publicProfile: 'Visible', rates: { peak: '80.25', offPeak: '55' }, availabilityBlocks: [{ days: ['Monday'], from: '18:00', to: '19:00' }], approvalNeeded: { availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false, healthFormExchange: true } })
 const created = { id: directoryId(41), invitation: 'sent' }
 const request = (value = draft()) => ({ service: 'trainerService', operation: 'create', input: { draft: value } })
 
@@ -64,5 +64,59 @@ it('retains an uncertain request after malformed receipt evidence', async () => 
 it('rejects incomplete input and null rates before transport', async () => {
   const fetch = vi.fn(), adapter = createApiPortalAdapter({ fetchImpl: fetch })
   for (const value of [{}, { ...draft(), rates: null }]) await expect(adapter.invoke(request(value))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('checks the original invitation after daily verification interrupts a pending creation', async () => {
+  let writes = 0
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') return ++writes === 1 ? failure('INVITATION_BUSY', 409) : failure('DAILY_MFA_REQUIRED', 423)
+    if (url.endsWith('/api/staff/trainer-creations/' + draft().requestId)) return jsonResponse({ ...created, invitation: writes === 1 ? 'pending' : 'sent' })
+    throw new Error('Unexpected read')
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'DAILY_MFA_REQUIRED', status: 423, commandPending: true })
+  expect(writes).toBe(2)
+  await expect(adapter.invoke(request())).resolves.toEqual(created)
+  expect(writes).toBe(2)
+  const posts = fetch.mock.calls.filter(([, options]) => options.method === 'POST')
+  const [[url, original], [retryUrl, retry]] = posts
+  expect(retryUrl).toBe(url)
+  expect(original.signal).toBeInstanceOf(AbortSignal)
+  expect(retry.signal).toBeInstanceOf(AbortSignal)
+  expect(retry.signal).not.toBe(original.signal)
+  expect(retry).toEqual({ ...original, signal: retry.signal })
+})
+
+it('can only read the original Trainer invitation after rate access changes', async () => {
+  let found = false
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('Interrupted')
+    if (url.endsWith('/api/staff/trainer-creations/' + draft().requestId)) return found ? jsonResponse(created) : failure('not_found', 404)
+    throw new Error('Unexpected request')
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  const read = (requestId = draft().requestId) => adapter.invoke(request({ requestId, receiptOnly: true }))
+  await expect(adapter.invoke(request())).rejects.toMatchObject({ commandPending: true })
+  await expect(read(directoryId(99))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  await expect(read()).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  found = true
+  await expect(read()).resolves.toEqual(created)
+  await expect(read()).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
+it('rejects invalid contact, qualification, rate, slot and permission inputs before creating an invitation', async () => {
+  const fetch = vi.fn()
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  for (const patch of [
+    { name: '   ' }, { birthday: '2999-12-01' }, { trainerType: 'x'.repeat(121) },
+    { qualifications: 'ab\x00cd' }, { rates: { peak: '90071992547409.92', offPeak: '0' } },
+    { availabilityBlocks: [{ days: ['Monday', 'Monday'], from: '09:00', to: '10:00' }] },
+    { approvalNeeded: { ...draft().approvalNeeded, sessionTime: 'yes' } },
+  ]) await expect(adapter.invoke(request({ ...draft(), ...patch }))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   expect(fetch).not.toHaveBeenCalled()
 })

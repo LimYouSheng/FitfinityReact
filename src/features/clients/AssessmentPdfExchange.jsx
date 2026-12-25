@@ -1,3 +1,4 @@
+import { ASSESSMENT_FORMS } from '../../app/assessmentForms.js'
 import { recordReturnEvent } from '../../app/returnDiagnostics.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import PdfAction from '../../components/PdfAction.jsx'
@@ -6,7 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { browserReportService, reportShareError } from '../../services/reportService.js'
 import useAssessmentArchive from './useAssessmentArchive.js'
-import { encodeFormFiles } from '../../utils/formPdfFiles.js'
+import { encodeFormFiles, validPdfContent } from '../../utils/formPdfFiles.js'
 
 export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onRecovered, onEditChange, autoPrepare = true }) {
   const input = useRef(null)
@@ -28,7 +29,7 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   useEffect(() => {
     live.current = true
     let current = true
-    services.recoverAssessmentPdfImport().then(value => {
+    services.recoverAssessmentPdfImport({ personId: person.id }).then(value => {
       if (!current) return
       if (value.recovered?.input.personId === person.id) {
         confirmed(value.recovered)
@@ -66,7 +67,11 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   })
   const review = files => perform('import', async () => {
     if (definition && (files.length !== 1 || files[0].name !== definition.source)) throw new Error('Choose the original PDF for this form.')
+    if (new Set(files.map(file => file.name)).size !== files.length || files.some(file => !ASSESSMENT_FORMS.some(form => form.source === file.name))) {
+      throw new Error('Choose each original assessment PDF once with its original filename.')
+    }
     const input = { personId: person.id, files: await encodeFormFiles(files) }
+    if (input.files.some(file => !validPdfContent(file.content))) throw new Error('Choose the original assessment PDFs with valid PDF content.')
     if (!live.current) return
     recordReturnEvent('pdf-preview-request')
     const preview = await services.reviewAssessmentPdfs(input)

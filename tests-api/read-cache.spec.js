@@ -141,7 +141,9 @@ for (const group of ['own profile', 'Overview', 'Package', 'Progress', 'Session 
 test('Trainer update reload prepares the first views before returning from Account to Dashboard', async ({ page }) => {
   await signIn(page, 'trainer')
   await page.goto('/#/account')
-  await expect(page.getByRole('button', { name: 'Check for updates' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Browser Trainer', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Check for updates' })).toHaveCount(0)
+  await expect(page).toHaveURL(/#\/account$/)
   const reads = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname

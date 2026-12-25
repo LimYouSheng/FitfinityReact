@@ -19,6 +19,7 @@ function validateSave(db, options, actor) {
   if (current && current.version !== options.expectedVersion) throw staleRecord('This exercise changed.')
   const errors = exerciseDraftErrors(options.draft, catalog, options.id, db.settings.exerciseCategories)
   if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
+  if (options.mediaFile && options.removeMedia) throw new Error('Choose either a replacement or removal.')
   if (options.mediaFile) {
     if (!(options.mediaFile instanceof Blob)) throw new Error('Choose a valid media file.')
     const error = exerciseMediaError(options.mediaFile)
@@ -39,7 +40,8 @@ export const exerciseLibraryService = {
     const id = options.id || libraryId('library')
     let newMediaId = null, previousMediaId = null, saved
     try {
-      if (options.mediaFile) {
+      if (options.mediaFile && options.removeMedia) throw new Error('Choose either a replacement or removal.')
+  if (options.mediaFile) {
         newMediaId = libraryId('library-media')
         await exerciseLibraryMedia.save(newMediaId, options.mediaFile)
       }

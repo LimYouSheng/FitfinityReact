@@ -78,6 +78,10 @@ function load() {
   const before = JSON.stringify(loaded)
   // Only newly issued demo sessions use the current lifetime. Preserve stored handle expiries.
   if ([8, 180 * 24].includes(loaded.settings?.sessionHours)) normalized.settings.sessionHours = seed.settings.sessionHours
+  const password = loaded.settings?.password
+  if (password?.minimumLength === 12 && password.maximumLength === 128 && Object.keys(password).length === 2) {
+    normalized.settings.password = clone(seed.settings.password)
+  }
   normalizePermissions(normalized)
   for (const client of normalized.clients) normalizeClientRecords(normalized, client)
   const renewalChanged = migrateRenewalMessages(normalized)

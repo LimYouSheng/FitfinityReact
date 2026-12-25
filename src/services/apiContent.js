@@ -1,3 +1,4 @@
+import { validText } from '../utils/validation.js'
 import { contentErrors } from '../app/content.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
@@ -8,7 +9,7 @@ const invalid = () => { throw new ApiError('API_RESPONSE', 'The content record c
 function projectContent(value, full) {
   if (!value || !uuid(value.id) || !version(value.version)
     || !['key', 'title', 'status', ...(full ? ['body'] : [])].every(key => typeof value[key] === 'string')
-    || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(value.key) || value.key.length > 120 || !value.title.trim() || value.title.length > 180 || !['draft', 'ready', 'archived'].includes(value.status)
+    || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(value.key) || value.key.length > 120 || !validText(value.title, 180, { required: true }) || !['draft', 'ready', 'archived'].includes(value.status)
     || (full && Object.keys(contentErrors(value)).length)
     || Object.keys(value).some(key => !['id', 'version', 'key', 'title', 'status', 'created_at', 'updated_at', ...(full ? ['body'] : [])].includes(key))
     || !['created_at', 'updated_at'].every(key => typeof value[key] === 'string' && Number.isFinite(Date.parse(value[key])))
