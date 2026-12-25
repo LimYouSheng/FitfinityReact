@@ -735,6 +735,40 @@ it('returns an expired package date to its field when the business date advances
   expect(props.onCreate).not.toHaveBeenCalled()
 })
 
+it.each([true, false])('keeps independent rights for a future purchase while covering a different purchase (API %s)', async apiBackedWorkflows => {
+  const trainer = { ...seed.trainers[1], approvalNeeded: { managePackages: true, addClient: true, healthFormExchange: true, fixedWeeklySchedule: false } }
+  const user = { id: trainer.userId, role: 'trainer', trainerId: trainer.id, healthFormExchange: true, canManageSchedules: true }
+  const people = [{ id: 'person', version: 1, name: 'Test Client', birthday: '1990-01-01', assessments: {
+    balance: { status: 'draft', revisionId: 'saved', answers: { eyes_open_1: 12 }, date: '2026-09-09' },
+  } }]
+  const client = { ...seed.clients[0], people: people.map(person => ({ ...person, assessments: {} })), temporaryCover: true, notesAvailable: true, remarks: 'Read only', version: 1 }
+  client.package = { ...client.package, trainerName: 'Original Trainer' }
+  client.additionalPackages = [{ ...client.package, id: 'future', name: 'Independent purchase', trainerId: trainer.id,
+    startDate: '2099-01-01', endDate: '2099-06-01', used: 0, status: 'active' }]
+  const data = { ...seed, clients: [client], trainers: [trainer], sessions: [] }
+  const capabilities = { apiBackedWorkflows, clientPersonalWrites: true, clientNoteWrites: true, clientWeeklyScheduleWrites: true,
+    clientAssignmentWrites: true, packageActionWrites: true, packageReactivationWrites: true, clientRenewalWrites: true,
+    clientReactivationWrites: true, clientDeactivationWrites: true, clientAssessmentWorkflows: true, sessionOutcomeWrites: true,
+    progressReportWrites: true, sessionReads: true }
+  const snapshot = { user, policy: seed.settings, sessionGeneration: 1, data, capabilities }
+  const services = { clientService: {}, exportAssessmentPdfs: vi.fn(), recoverAssessmentPdfImport: vi.fn().mockResolvedValue({}),
+    readClientNotes: vi.fn().mockResolvedValue(client), readClientAssessments: vi.fn().mockResolvedValue({ businessDate: '2026-09-09', people, pending: null }) }
+  render(<PortalData value={{ snapshot, services, today: '2026-09-09', refresh: vi.fn() }}>
+    <ClientProfileRoute selectedClient={client} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} />
+  </PortalData>, { wrapper: Wrapper })
+  expect(await screen.findByText('Read only')).toBeVisible()
+  expect(screen.getAllByRole('button', { name: /^Edit/i })).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /Deactivate Client/ })).toBeNull()
+  const tab = name => fireEvent.click(screen.getByRole('button', { name, exact: true }))
+  tab('Package')
+  expect(screen.getByRole('button', { name: 'Add Package' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /Deactivate Package/ })).toBeNull()
+  tab(/Independent purchase/)
+  expect(screen.getByRole('button', { name: /Deactivate Package/ })).toBeEnabled()
+  tab('Health & Assessments')
+  expect((await screen.findAllByRole('button', { name: /— Not filled$/ }))[0]).toBeEnabled()
+})
+
 it.each([true, false])('keeps the temporary cover profile view-only even with all Trainer grants (API %s)', async apiBackedWorkflows => {
   const trainer = { ...seed.trainers[1], approvalNeeded: { managePackages: true, addClient: true, healthFormExchange: true, fixedWeeklySchedule: false } }
   const user = { id: trainer.userId, role: 'trainer', trainerId: trainer.id, healthFormExchange: true, canManageSchedules: true }
@@ -742,7 +776,8 @@ it.each([true, false])('keeps the temporary cover profile view-only even with al
     balance: { status: 'draft', revisionId: 'saved', answers: { eyes_open_1: 12 }, date: '2026-09-09' },
   } }]
   const client = { ...seed.clients[0], people: people.map(person => ({ ...person, assessments: {} })), temporaryCover: true, notesAvailable: true, remarks: 'Read only', version: 1 }
-  const data = { ...seed, clients: [client], trainers: [seed.trainers[0], trainer] }
+  client.package = { ...client.package, trainerName: 'Original Trainer' }
+  const data = { ...seed, clients: [client], trainers: [trainer] }
   const capabilities = { apiBackedWorkflows, clientPersonalWrites: true, clientNoteWrites: true, clientWeeklyScheduleWrites: true,
     clientAssignmentWrites: true, packageActionWrites: true, packageReactivationWrites: true, clientRenewalWrites: true,
     clientReactivationWrites: true, clientDeactivationWrites: true, clientAssessmentWorkflows: true, sessionOutcomeWrites: true,
@@ -759,6 +794,7 @@ it.each([true, false])('keeps the temporary cover profile view-only even with al
   expect(await screen.findByText('Read only')).toBeVisible()
   viewOnly()
   tab('Package')
+  expect(screen.getByText('Original Trainer')).toBeVisible()
   expect(screen.getByRole('progressbar', { name: 'Sessions completed' })).toBeVisible()
   viewOnly()
   tab('Health & Assessments')

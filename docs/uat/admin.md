@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 24 December 2026, 12:39 SGT*
+*Documentation review · 25 December 2026, 11:40 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -50,7 +50,7 @@ Trainer A has Manage Schedules off. Trainer B has it on. each has a different as
 | UAT-012 | Browse/search clients and Trainers. Filter active records. Open a profile and refresh. | Lists and profiles agree. Missing information is not made up. Inactive Trainers are not offered as eligible replacements. | | |
 | UAT-014 | Edit client contact details and remarks. Cancel once, then repeat and save. | Cancel leaves saved values unchanged. Save changes only the intended details; the people remain the same. | | |
 | UAT-015 | Create a Trainer using a designated test inbox. Try missing required fields and an existing email before valid details. Open the actual invitation and complete the new Trainer sign-in. | Invalid entries leave no usable partial account. One valid Trainer account/invitation is created. Required password/authenticator setup works; qualifications remain optional. Repeat without hours. The confirmation and notices to the Owner and Trainer say Pending. The Trainer stays Pending until first sign-in and the first saved availability slot. | | |
-| UAT-016 | With all four Danger Zone permissions off, try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are not shown. You cannot change rates or approve pay. | | |
+| UAT-016 | With all four Danger Zone permissions off, try viewing Trainer rates and remuneration through the menus and supplied test links. | Rates and remuneration are hidden. You cannot change rates or approve pay. Next enable only Manage Trainer Rates, keeping Trainer details editing off. Saving a rate works in the demo and connected app. Editing the Trainer’s contact details remains unavailable. | | |
 | UAT-018 | Try editing Trainer permissions without Manage Trainer Permissions. Have the Owner enable it, sign in again and change only Manage Schedules. | The four controls start read-only for an Admin without the grant. Only the selected setting changes after saving. | | |
 | UAT-019 | Create/edit a package template. Try 0, 366 and a decimal session count. Check 12/24/36 sessions. Deactivate/reactivate the template. | Invalid counts are rejected. Standard validity is 90/180/270 days, counting the start date. Inactive templates cannot be bought; existing purchases keep their terms. | | |
 | UAT-020 | Add a package to an existing client. Try today/past dates, then a future date overlapping another purchase with a different Trainer and non-conflicting sessions. Cancel, then save and reload. | Today/past starts are rejected. Cancel creates nothing. Overlapping validity is allowed; actual booking conflicts are rejected. Purchases retain separate Trainers, schedules, credits and expiry. | | |
@@ -321,7 +321,7 @@ Compact-action check — on phone and iPad, compare the 22 reviewed groups, incl
 | --- | --- | --- | --- |
 | Open an authorized profile, session and each available tab on a slow connection | The actual headings, labels, grids and controls remain visible. Each unavailable value has one correctly positioned shimmer; unknown status has no semantic colour. Loaded values remain visible during background refresh. | | |
 | Check the avatar menu, then return to the app when an update is available and the hourly check is due | The menu has no update command. A download shows file progress in the connection slot, then Reload. The screen stays usable. | | |
-| Tap Reload during an edit or recording, then try with a second app window open | Work remains intact. Finish or cancel the task and close the other window before reloading. Reload once and verify session recovery and prepared views. | | |
+| Tap Reload during an edit or recording, then try with a second app window open | One tap preserves the draft and waits for the task to finish. With one window the update starts automatically once safe. With two windows, close the other window and tap Reload again. Verify session recovery and prepared views. | | |
 | Return to the app, then start it with a completed update | Returning preserves the screen. A fresh single-window start can activate a waiting update before preparation. Verify MFA if due and open Clients and Messages without first-view shimmers. | | |
 | Open exercise video on phone and iPad, including errors | Record and Attach each fill half the row at the agreed action height; both remain reachable without divider clipping. | | |
 | Open Messages on phone | Timestamp and SGT stay together on the next line; status sits bottom right. | | |

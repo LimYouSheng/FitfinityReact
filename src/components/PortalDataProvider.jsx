@@ -293,6 +293,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   useEffect(() => {
     if (!sessionExpiresAt) return
     const expire = () => {
+      recordReturnEvent('session-deadline')
       invalidateRequests()
       retireWorkflows()
       sessionScope.current = null
@@ -353,6 +354,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
         if ((clearSession || result?.signedOut === true) && isCurrent()) {
           const message = readName === 'auth.changePassword' ? 'Password changed. Please sign in again.'
             : result?.state === 'completed' && /\.(verify|reconcile)EmailChange$/.test(readName) ? 'Email updated. Sign in with your new email.' : null
+          recordReturnEvent(clearSession ? 'sign-out' : 'account-change-sign-out')
           signOutSnapshot(message ? { tone: 'success', message } : null)
         }
         return result

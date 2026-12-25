@@ -435,6 +435,24 @@ def test_temporary_cover_has_read_only_profile_until_onward_transfer(
     assert [row["id"] for row in trainers.json()["value"]["trainers"]] == [str(graph["trainer_id"])]
 
 
+def test_access_expires_between_provider_check_and_portal_lock(api, auth_service, monkeypatch):
+    verify = auth_service.verified_credentials
+
+    def cross_expiry(*args, **kwargs):
+        record, claims = verify(*args, **kwargs)
+        patch.setattr(auth_service, "clock", lambda: record.access_expires_at)
+        return record, claims
+
+    with monkeypatch.context() as patch:
+        patch.setattr(auth_service, "verified_credentials", cross_expiry)
+        response = api.get("/api/portal/context")
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "TOKEN_EXPIRED"
+    assert api.get("/auth/session").status_code == 200
+    assert api.post("/auth/refresh", json={}).status_code == 200
+    assert api.get("/api/portal/context").status_code == 200
+
+
 def test_portal_context_has_no_entity_collections_and_keeps_bound_owner_policy(api, graph):
     response = api.get("/api/portal/context")
     assert response.status_code == 200, response.text

@@ -88,7 +88,10 @@ const writeAreas = {
 export function authorizePortalRequest({ input, definition, service, operation }, actor, db) {
   if (actor.role === 'admin') {
     const current = db.users.find(row => row.id === actor.id && row.role === 'admin')
-    const area = writeAreas[service]?.[operation]
+    // The demo uses one update operation for the API's separate rate and profile writes.
+    const ratesOnly = service === 'trainerService' && operation === 'update' &&
+      Object.keys(input.patch).length === 1 && Object.hasOwn(input.patch, 'rates')
+    const area = ratesOnly ? undefined : writeAreas[service]?.[operation]
     if (!current || !adminAllows(current, area) || (area === 'clientCreation' && input.draft?.includePackage && !adminAllows(current, 'clientPackages'))) deny('This action is disabled in your Admin permissions.')
   }
   if (!Object.hasOwn(policies, definition.access)) deny('This action has no access policy.')

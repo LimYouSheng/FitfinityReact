@@ -38,6 +38,12 @@ export function canExchangeForms(user, trainers) {
   return user?.role === 'owner'
 }
 
+// Cover extends read access to notes. It never replaces an independent purchase.
+export function coverOnly(user, client) {
+  return client?.temporaryCover === true && !(user?.role === 'trainer' && user.trainerId &&
+    client.status === 'active' && assignedPurchase(user, client))
+}
+
 export function canReadForms(user, client) {
   return managesOperations(user) ||
     (user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' && (client.temporaryCover || assignedPurchase(user, client)))
@@ -56,7 +62,7 @@ export function hasPackagePermission(user, trainers = []) {
 }
 
 export function canManageClientPackage(user, client, trainers = [], purchase, sessions = []) {
-  if (client?.temporaryCover || !hasPackagePermission(user, trainers)) return false
+  if (coverOnly(user, client) || !hasPackagePermission(user, trainers)) return false
   if (managesOperations(user)) return true
   return client?.status === 'active' &&
     (purchase ? purchase.trainerId === user.trainerId && !sessions.some(row =>

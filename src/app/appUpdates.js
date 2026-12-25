@@ -1,3 +1,4 @@
+import { waitForReload } from './waitForReload.js'
 import { recordReturnEvent } from './returnDiagnostics.js'
 
 export const CHECK_APP_UPDATE = 'fitfinity:check-app-update'
@@ -66,9 +67,14 @@ async function localRegistration(workers) {
 }
 
 /** Automatic activation is limited to startup and the interval before a daily unlock prompt. */
-export function watchUpdates({ workers, safe, show, reload, signal }) {
+export function watchUpdates({ workers, blocker, onChange, show, reload, signal }) {
   let reg, installing, checking, switching, manual, deadline, lastCheck = -Infinity
   let entry = { startup: true }
+  let requested
+  const cancelRequest = () => {
+    requested?.stop?.()
+    requested = undefined
+  }
   const ready = () => Boolean(workers?.controller && reg?.active && reg.waiting && reg.waiting !== reg.active)
   const finish = status => {
     if (signal.aborted || switching) return
@@ -80,11 +86,34 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     manual = false
     completed?.resume?.()
   }
+  const defer = () => {
+    if (!requested?.current() || !ready()) {
+      cancelRequest()
+      return finish()
+    }
+    const reason = navigator.onLine === false ? 'offline' : blocker() ?? 'busy'
+    if (!requested.notified || (reason === 'recovery' && requested.notified !== reason)) {
+      recordReturnEvent('update-wait-' + reason)
+      requested.notified = reason
+      show('ready', reason)
+    }
+    manual = false
+    requested.stop ??= waitForReload(() => {
+      if (!requested?.current() || !ready()) return cancelRequest()
+      if (visible() && !blocker()) void switchVersion()
+      else if (visible() && requested.notified !== 'recovery' && blocker() === 'recovery') defer()
+    }, onChange)
+  }
   const switchVersion = async () => {
     if (signal.aborted || switching) return
     const request = entry
-    const permitted = () => request === entry && (request?.startup || safe())
-    if (!visible() || !ready() || !permitted()) return finish('deferred')
+    const permitted = () => request === entry && (request?.startup || (!blocker() && (request || requested?.current())))
+    if (!visible() || !ready() || !permitted()) return requested ? defer() : finish()
+    if (requested) {
+      requested.stop?.()
+      requested.stop = null
+      manual = true
+    }
     switching = true
     clearTimeout(deadline)
     const result = await activate(workers, reg, permitted, request?.resume ? () => {} : show, signal)
@@ -95,6 +124,8 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
       return
     }
     switching = false
+    if (result === 'deferred' && requested) return defer()
+    cancelRequest()
     finish(result)
   }
   const checked = () => {
@@ -150,8 +181,11 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     } finally { checking = false }
   }
   const requestReload = () => {
-    if (switching) return
-    manual = true
+    if (switching || requested || !ready()) return
+    const worker = reg.waiting
+    const shell = document.querySelector('.portal-shell')
+    const user = shell?.dataset.userId
+    requested = { current: () => worker === reg.waiting && shell?.isConnected && shell.dataset.userId === user && !shell.closest('[hidden]') }
     void switchVersion()
   }
   async function start() {
@@ -172,6 +206,7 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
     void check()
   }
   signal.addEventListener('abort', () => {
+    cancelRequest()
     clearTimeout(deadline)
     installing?.removeEventListener('statechange', changed)
     reg?.removeEventListener('updatefound', found)
@@ -183,6 +218,7 @@ export function watchUpdates({ workers, safe, show, reload, signal }) {
   }, { once: true })
   void start()
   return resume => {
+    cancelRequest()
     const request = { resume }
     entry = request
     void check()

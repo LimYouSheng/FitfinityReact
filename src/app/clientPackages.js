@@ -4,13 +4,17 @@ import { clientPackages, packageForRecord } from './purchaseLookup.js'
 
 export { clientPackages, packageForRecord }
 
+export function packageTrainerName(purchase, trainers, fallbackId) {
+  return trainers.find(row => row.id === (purchase?.trainerId ?? fallbackId))?.name ?? purchase?.trainerName ?? '—'
+}
+
 /** Display distinct assignments on usable purchases, independent of legacy stage/defaults. */
 export function clientPackageTrainers(client, trainers = []) {
   const assigned = new Map()
   for (const purchased of clientPackages(client)) {
     if (!purchased.trainerId || purchased.status === 'inactive' || purchased.used >= purchased.total) continue
     assigned.set(purchased.trainerId, { id: purchased.trainerId,
-      name: trainers.find(trainer => trainer.id === purchased.trainerId)?.name ?? purchased.trainerName ?? '—' })
+      name: packageTrainerName(purchased, trainers) })
   }
   return [...assigned.values()]
 }

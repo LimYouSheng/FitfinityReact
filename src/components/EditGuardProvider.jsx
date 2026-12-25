@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
 import { useActionConfirmation } from './ActionConfirmationProvider.jsx'
 
@@ -46,6 +47,7 @@ export function EditGuardProvider({ children }) {
       if (!confirmed) return false
 
       if (activeEdit) {
+        recordReturnEvent('draft-discarded')
         window.dispatchEvent(new Event(PORTAL_DRAFT_DISCARDED))
         setActiveEdit(null)
       }

@@ -2357,9 +2357,11 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .date-calendar .field-popover [role="option"]{font-size:var(--size-label)}
 .date-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
 .date-calendar-grid>span{color:light-dark(#202838,#8d96a7);font-size:var(--size-caption);padding:3px}
-.date-calendar-grid>button{width:100%;height:44px;min-width:0;min-height:44px;border:1px solid transparent;border-radius:5px;background:transparent;color:light-dark(#4b5568,#dce2ec);font-size:var(--size-label);cursor:pointer}
-.date-calendar-grid>button:hover,.date-calendar-grid>button[aria-pressed="true"]{background:light-dark(#e9eafb,#1a2453);border-color:#5968e7;color:light-dark(#202838,#fff)}
-.date-calendar-grid>button:disabled{opacity:1;cursor:default;background:transparent;border-color:transparent;color:light-dark(#687385,#8791a2)}
+.date-calendar-grid>button{width:100%;height:44px;min-width:0;min-height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:light-dark(#202838,#f0f2f8);font-size:var(--size-label);font-weight:600;cursor:pointer}
+.date-calendar-grid>button:enabled[aria-pressed="true"]{background:light-dark(#e9eafb,#1a2453);box-shadow:inset 0 0 0 1px #5968e7}
+.date-calendar-grid>button:focus-visible{outline:2px solid light-dark(#384cc0,#a2adff);outline-offset:-2px}
+@media (hover:hover){.date-calendar-grid>button:enabled:hover{text-decoration:underline;text-underline-offset:3px}}
+.date-calendar-grid>button:disabled{opacity:1;cursor:default;color:light-dark(#717989,#8791a2);font-weight:400}
 .date-calendar-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:10px}
 .date-calendar-actions>button{width:var(--action-form-width);padding:6px 10px}
 

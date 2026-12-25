@@ -168,26 +168,35 @@ it('retains permitted Trainer creation in the same login and retires it when the
   expect(original.getSnapshot()).toEqual({})
 })
 
-it.each(['reviewPackageAction', 'deactivatePackage', 'saveAssessment'])('withholds revoked controls and refreshes once after %s without replay', async method => {
+it.each([
+  'reviewPackageAction', 'deactivatePackage', 'saveAssessment', 'update',
+  'reviewAssessmentPdfs', 'importAssessmentPdfs', 'exportAssessmentPdfs',
+])('withholds revoked controls and refreshes once after %s without replay', async method => {
   let current, release
-  const client = method === 'saveAssessment'
+  const client = method === 'update', forms = method.includes('Assessment')
   const initial = snapshot()
   initial.user.role = 'trainer'
+  initial.user.healthFormExchange = true
+  initial.canExchangeHealthForms = true
   initial.capabilities = { ...initial.capabilities, packageActionWrites: true, clientRenewalWrites: true, clientAssessmentWorkflows: true, clientPersonalWrites: true }
   const denied = Object.assign(new Error('Permission changed'), { code: 'forbidden', status: 403 })
   const operation = vi.fn(async () => { throw denied })
   const services = { load: vi.fn().mockResolvedValueOnce(initial).mockImplementation(() => new Promise(resolve => { release = resolve })),
-    reviewPackageAction: operation, clientService: { deactivatePackage: operation, saveAssessment: operation } }
+    reviewPackageAction: operation, reviewAssessmentPdfs: operation,
+    importAssessmentPdfs: operation, exportAssessmentPdfs: operation, clientService: { deactivatePackage: operation, saveAssessment: operation, update: operation } }
   function Probe() { current = usePortalData(); return null }
   render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
   await waitFor(() => expect(current.clientCreation).toBeTruthy())
-  const action = method === 'reviewPackageAction' ? current.services[method] : current.services.clientService[method]
+  const prior = current.clientCreation
+  const action = current.services[method] ?? current.services.clientService[method]
   await act(async () => { await expect(action({})).rejects.toBe(denied) })
   expect(services.load).toHaveBeenCalledTimes(2)
-  expect(current.snapshot.user).toEqual(initial.user)
+  expect(current.snapshot.user).toEqual({ ...initial.user, healthFormExchange: !forms })
+  expect(current.snapshot.canExchangeHealthForms).toBe(!forms)
+  if (forms) expect(current.clientCreation).toBe(prior)
   expect(current.snapshot.capabilities.clientCreation).toBe(!client)
-  expect(current.snapshot.capabilities.clientAssessmentWorkflows).toBe(!client)
-  expect(current.snapshot.capabilities.packageActionWrites).toBe(client)
+  expect(current.snapshot.capabilities.clientAssessmentWorkflows).toBe(true)
+  expect(current.snapshot.capabilities.packageActionWrites).toBe(client || forms)
   const confirmed = { ...current.snapshot, serverAt: 'confirmed' }
   await act(async () => release(confirmed))
   expect(current.snapshot.serverAt).toBe('confirmed')
@@ -214,9 +223,9 @@ it.each(['offline', 'switch'])('keeps a denied assessment isolated when the gran
   expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ recheckGrants: true, passive: true, fresh: true }))
   if (scenario === 'offline') {
     await act(async () => fail(Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })))
-    expect(current.snapshot.user).toEqual(trainer.user)
-    expect(current.snapshot.capabilities.clientAssessmentWorkflows).toBe(false)
-    expect(current.clientCreation).toBeNull()
+    expect(current.snapshot.user).toEqual({ ...trainer.user, healthFormExchange: false })
+    expect(current.snapshot.capabilities.clientAssessmentWorkflows).toBe(true)
+    expect(current.clientCreation).toBe(prior)
     expect(load).toHaveBeenCalledTimes(2)
   } else {
     await act(async () => { await current.refresh() })
@@ -224,7 +233,7 @@ it.each(['offline', 'switch'])('keeps a denied assessment isolated when the gran
     expect(current.snapshot.user).toEqual(replacement.user)
     expect(current.clientCreation).not.toBe(prior)
     expect(load).toHaveBeenCalledTimes(3)
+    expect(prior.getSnapshot()).toEqual({})
   }
-  expect(prior.getSnapshot()).toEqual({})
   expect(saveAssessment).toHaveBeenCalledTimes(1)
 })

@@ -36,7 +36,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import DateFilterField from '../../components/DateFilterField.jsx'
 import { businessClock } from '../../app/clock.js'
-import { deletablePackageSessions, clientPackages, packageDisplayStatus, groupPurchases, packageForRecord } from '../../app/clientPackages.js'
+import { deletablePackageSessions, packageTrainerName, clientPackages, packageDisplayStatus, groupPurchases, packageForRecord } from '../../app/clientPackages.js'
 
 function PurchaseRow({ item, children }) {
   const highlight = useHighlightedRow(item.id)
@@ -72,7 +72,6 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
     assignmentWorkflow ? <ApiClientAssignmentButton saveDisabled={saveDisabled} key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={recordLoading || Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
       : !readOnly && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={saveDisabled || Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
   )
-  const trainerName = purchased => trainers.find(person => person.id === (purchased?.trainerId ?? client.trainerId))?.name ?? '—'
   const renderPurchase = (item, pending = false) => {
         const canManage = canManageClientPackage(user, client, trainers, item, sessions)
         const expanded = pending ? item.id === 'pending-current' : expandedPackage === item.id
@@ -87,7 +86,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
           {expanded && <div id={`purchase-${item.id}`} className="package-purchase-body">
             <div className="purchase-details">
             <dl className="package-facts">
-              <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{pending ? <LoadingIndicator label="Loading package trainer…" /> : trainerName(item)}</strong>{!pending && assignment(item)}</dd></div>
+              <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{pending ? <LoadingIndicator label="Loading package trainer…" /> : packageTrainerName(item, trainers, client.trainerId)}</strong>{!pending && assignment(item)}</dd></div>
               <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays} days</>}</dd></div>
               <div><dt>Frequency</dt><dd>{pending ? <LoadingIndicator label="Loading frequency…" /> : <>{weeklyFrequencyLabel(item.sessionsPerWeek, true)}</>}</dd></div>
               <div><dt>Start Date</dt><dd>{pending ? <LoadingIndicator label="Loading start date…" /> : <><time dateTime={item.startDate}>{formatDate(item.startDate)}</time></>}</dd></div>

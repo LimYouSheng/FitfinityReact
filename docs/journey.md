@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 24 December 2026, 16:33 SGT*
+*Last updated · 25 December 2026, 11:40 SGT*
+
+## Returning to the installed app
+
+*25 December 2026*
+
+The isolated API test expired a short-lived credential between initial verification and the locked account check. The old response ended a valid login. The corrected response allows normal renewal on a read. A revoked or replaced login still ends. An installed iPad still needs the long background, update, Add Trainer, close and Leave check. This test cannot establish the cause of an earlier device incident without a matching trace.
+
+One Reload request now waits for a safe moment in the same account and window. A lost Notes response keeps its original receipt available after the editor closes. The gate waits for confirmation and never resubmits a save. Local diagnostics distinguish an edit exit, a refresh attempt and an update.
+
+For an assigned Trainer, losing client editing leaves Health & Assessments available. Cover adds no client write rights and no longer suppresses independent rights from a separate purchase. The demo permits a rates-only Admin to save rates. The date picker shows unselected days without fill or borders in both themes.
+
+Local verification covered 599 frontend cases across 41 files, 13 backend checks, six update journeys across both app paths, nine dropdown and date-picker journeys and 12 strict visual comparisons. The tablet emergency-contact dropdown timed out on the branch and on unchanged main. It passed on the final build at the original deadline with the original interactions. The date-picker baselines came from local Linux Chromium. Hosted CI and testing on an installed iPad remain outstanding.
 
 ## Recovering interrupted exercise uploads
 

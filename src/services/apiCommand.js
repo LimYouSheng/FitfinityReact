@@ -22,10 +22,15 @@ function writeFailure(error, label) {
 /** Retain one uncertain command per login; reconcile without automatic resubmission. */
 export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], allowed = user => roles.includes(user.role), keyFor = () => crypto.randomUUID(), complete = () => true, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500 }) {
   let pending = null
+  const retireAttempt = attempt => {
+    if (pending !== attempt || !attempt) return
+    pending = null
+    attempt.release?.()
+  }
   const sessionFor = async expectedGeneration => {
     const { user, sessionGeneration } = await actionSession(expectedGeneration)
     if (!allowed(user)) throw new ApiError('forbidden', `${label} is unavailable for this account.`, 403)
-    if (pending?.generation !== sessionGeneration) pending = null
+    if (pending?.generation !== sessionGeneration) retireAttempt(pending)
     return sessionGeneration
   }
   const accept = (attempt, saved, receipt = false) => {
@@ -35,7 +40,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       http.reconcileMutation?.(path(attempt.body), attempt.generation)
       reconciled(saved, attempt.body, attempt.generation)
     }
-    if (pending === attempt) pending = null
+    retireAttempt(attempt)
     return saved
   }
   const readReceipt = async (attempt, generation) => {
@@ -44,7 +49,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       return complete(value) ? { found: true, result: accept(attempt, value, true) } : { found: false }
     }
     catch (error) {
-      if (['APPROVAL_PENDING', 'approval_closed'].includes(error.code) && pending === attempt) pending = null
+      if (['APPROVAL_PENDING', 'approval_closed'].includes(error.code)) retireAttempt(attempt)
       if (error.code !== 'not_found') throw error
       return { found: false }
     }
@@ -56,7 +61,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       if (attempt?.generation !== generation || attempt.body.sessionId !== id) return
       // An outgoing Trainer can still confirm their own successful handoff.
       // Never resubmit after revocation, even if a receipt read is in flight.
-      pending = null
+      retireAttempt(attempt)
       attempt.revoked = true
       if (attempt.body.kind === 'trainer' && !attempt.inFlight) await readReceipt(attempt, generation).catch(() => {})
     },
@@ -66,7 +71,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
     const body = structuredClone(input)
     const fingerprint = JSON.stringify(body)
     if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', `Check the previous ${label.toLowerCase()} save with its original values before making another change.`)
-    const attempt = pending ?? { fingerprint, body, key: keyFor(body), generation: sessionGeneration }
+    const attempt = pending ?? { fingerprint, body, key: keyFor(body), generation: sessionGeneration, release: http.holdUpdate?.() }
     if (pending?.inFlight) throw new ApiError('SAVE_PENDING', `${label} is still saving.`)
     const retrying = Boolean(pending)
     pending = attempt
@@ -83,7 +88,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
       try { return accept(attempt, validate(await http.post(path(attempt.body), bodyFor(attempt.body), { csrf: true, idempotencyKey: attempt.key, expectedGeneration: sessionGeneration }), attempt.body)) }
       catch (error) {
         // Only a definitive write rejection retires an uncertain command.
-        if (definitiveRejection(error) && pending === attempt) pending = null
+        if (definitiveRejection(error)) retireAttempt(attempt)
         throw writeFailure(error, label)
       }
     } finally { attempt.inFlight = false }

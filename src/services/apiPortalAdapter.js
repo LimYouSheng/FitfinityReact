@@ -389,6 +389,7 @@ export function createApiPortalAdapter(options = {}) {
       return unsubscribe
     },
     peekRecovery({ resource }, { expectedGeneration = http.generation() } = {}) {
+      if (resource === 'update') return expectedGeneration === http.generation() && http.hasUnconfirmedSave()
       if (expectedGeneration !== http.generation() || !retainedIdentity()) return null
       if (resource === 'messageUndo' && ['owner', 'admin', 'trainer'].includes(currentIdentity.user.role)) return { pendingId: messageUndo.pendingId(expectedGeneration) }
       if (!['owner', 'admin'].includes(currentIdentity.user.role)) return null
@@ -884,8 +885,10 @@ export function createApiPortalAdapter(options = {}) {
             reads.clear()
             cachedDirectory = undefined
           }
-          if (error.code === 'SESSION_EXPIRED') return snapshot
-          if (error.code === 'SESSION_RECHECK') return { ...snapshot, authNotice: error.message }
+          if (error.code === 'SESSION_EXPIRED' || error.code === 'SESSION_RECHECK') {
+            recordReturnEvent(error.code === 'SESSION_EXPIRED' ? 'session-expired' : 'session-recheck')
+            return error.code === 'SESSION_EXPIRED' ? snapshot : { ...snapshot, authNotice: error.message }
+          }
           // A failed directory read must not conceal a verified account/role change.
           // This metadata may retire recovery state, never authorize private UI.
           if (verifiedIdentity && error.code !== 'SESSION_CHANGED') error.verifiedIdentity = verifiedIdentity

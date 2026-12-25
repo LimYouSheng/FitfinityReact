@@ -20,7 +20,7 @@ import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import FixedWeeklySchedule from './FixedWeeklySchedule.jsx'
 import ClientProfileTabs from './ClientProfileTabs.jsx'
-import { adminAllows, canSchedule, canReadForms, managesOperations, canManageClientPackage, canEditClientCoachingNotes, canEditClientGeneral } from '../../app/permissions.js'
+import { adminAllows, canSchedule, canReadForms, coverOnly, managesOperations, canManageClientPackage, canEditClientCoachingNotes, canEditClientGeneral } from '../../app/permissions.js'
 
 export default function ClientProfilePage({
   user,
@@ -109,7 +109,7 @@ export default function ClientProfilePage({
 
   const assignedTrainerEditable =
     user.role === 'trainer' &&
-    user.trainerId === client.trainerId &&
+    !client.temporaryCover && user.trainerId === client.trainerId &&
     client.status !== 'inactive'
 
   const scheduleEditable =
@@ -140,7 +140,7 @@ export default function ClientProfilePage({
         </div>
         {!loading && activity.pending && <ClientPendingGuidance intake={pendingIntake(client)} couple={client.people?.length > 1}
           activePerson={activePerson} canReadForms={canAccessAssessments}
-          canCompleteForms={!client.temporaryCover && canAccessAssessments && (user.role === 'owner' || user.healthFormExchange === true)} canAddPackage={!renewalReadOnly && canManageClientPackage(user, client, trainers)}
+          canCompleteForms={!coverOnly(user, client) && canAccessAssessments && (user.role === 'owner' || user.healthFormExchange === true)} canAddPackage={!renewalReadOnly && canManageClientPackage(user, client, trainers)}
           tab={tab} onSelect={selectTab} />}
       </div>
 

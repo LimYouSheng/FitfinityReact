@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 24 December 2026, 12:39 SGT*
+*Documentation review · 25 December 2026, 11:40 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -75,7 +75,7 @@ For a second pass, create a Trainer without availability and a client without a 
 | UAT-006 | Open Create Admin and cancel. Repeat using a designated test inbox, save once, then open the actual invitation and complete sign-in. Ask Admin/Trainer to check that they cannot create Admins. | Cancel creates nothing. One Admin account and intended invitation are created. Recipient can complete real sign-in. Other roles cannot create Admins. | | |
 | UAT-007 | Open the test Trainer profile. Check that only the current address and pencil appear. Use the pencil to send a code, cancel the request and confirm the address is available again. Start another change, then enter the email-change code privately supplied by the Trainer. Keep the Trainer signed out. | One code goes to the new inbox after confirmation. Old login remains until verified. The manager stays signed in and the Trainer signs in with the new address. Never request an authenticator or password-reset code. | | |
 | UAT-008 | Correct a pending address using a second designated inbox. Check old and new notices as Trainer. Have the organiser simulate a lost response. | Old codes fail. One new delivery follows the saved correction within send limits. Notices contain no controls. Unresolved work blocks replacement and a result check sends nothing. | | |
-| UAT-009 | Open My Profile, then a test Trainer profile. Check the shared field order and which fields can be edited. | The heading label changes from Profile to Trainer. Both start with Name, Mobile Number, Email, Birthday, Gender and Role. Owner contact details use the shared Edit/Save/Cancel form and persist after reload. Login email stays read-only in that form; its separate verification flow keeps the existing identity and old email until a valid code is confirmed. Permitted Trainer details preserve identity and old signatures. | | |
+| UAT-009 | Open My Profile, then a test Trainer profile. Check the shared field order and which fields can be edited. In both themes open the birthday picker and choose a different day. Check enabled days have plain numbers, selected days stand out and keyboard focus stays visible. | The heading label changes from Profile to Trainer. Both start with Name, Mobile Number, Email, Birthday, Gender and Role. Owner contact details use the shared Edit/Save/Cancel form and persist after reload. Login email stays read-only in that form; its separate verification flow keeps the existing identity and old email until a valid code is confirmed. Permitted Trainer details preserve identity and old signatures. | | |
 
 ## Clients, Trainers and package setup
 
@@ -422,9 +422,10 @@ Compact-action check — on phone and iPad, compare the 22 reviewed groups, incl
 | --- | --- | --- | --- |
 | Open an authorized profile, session and each available tab on a slow connection | The actual headings, labels, grids and controls remain visible. Each unavailable value has one correctly positioned shimmer; unknown status has no semantic colour. Loaded values remain visible during background refresh. | | |
 | Check the avatar menu, then return to the app when an update is available and the hourly check is due | The menu has no update command. A download shows file progress in the connection slot, then Reload. The screen stays usable. | | |
-| Tap Reload during an edit or recording, then try with a second app window open | Work remains intact. Finish or cancel the task and close the other window before reloading. Reload once and verify session recovery and prepared views. | | |
+| Tap Reload during an edit or recording, then try with a second app window open | One tap preserves the draft and waits for the task to finish. With one window the update starts automatically once safe. With two windows, close the other window and tap Reload again. Verify session recovery and prepared views. | | |
 | Start with a waiting update, then start again with a newly published update | Each release applies under the loader before verification. After verification, open Clients and Messages without first-view shimmers. | | |
 | Leave a single window in the background until daily verification is due and a new release is available | On return, private content stays hidden. The update applies before the code prompt. Switch to Authenticator and back. The same prompt remains, with no second reload. | | |
+| Return to the installed iPad app after a long absence, update, enter partial Add Trainer details, then tap × and Leave | Return to the prior screen with no new Trainer. A valid login survives access renewal. Check App Diagnostics for draft discard, refresh, expiry or sign-out. | | |
 | Repeat with an unsaved edit or recording | Verify on the current version. Confirm the draft or recording is intact before finishing the task and using Reload. | | |
 | Open exercise video on phone and iPad, including errors | Record and Attach each fill half the row at the agreed action height; both remain reachable without divider clipping. | | |
 | Open Messages on phone | Timestamp and SGT stay together on the next line; status sits bottom right. | | |

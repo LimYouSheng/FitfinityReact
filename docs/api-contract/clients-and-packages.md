@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 24 December 2026, 15:57 SGT*
+*Documentation review · 25 December 2026, 11:40 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -44,7 +44,7 @@ Calendar and detail responses use the same intake rule as the directory. A sessi
 
 [Client notes](../../src/features/clients/useClientNotes.js) must match the profile and individual versions. A superseded read can repeat once. A newer version for the same client or person triggers one profile refresh. Only a matching read under current access can display those notes. A second conflict stops automatic recovery. A denial removes retained notes.
 
-A direct authorised profile read can return `scope.temporaryCover` for a Trainer with [active cover](../business-rules.md#br-015). This permits viewing the profile, coaching notes, progress and saved health forms through their scoped reads. It adds no roster member, mutation, PDF exchange, report export or unrelated booking. Check current authority on every request. A covering Trainer cannot review or submit client deactivation (403) or a package action on the covered purchase (404), including with another actor’s valid review. See the [HTTP regression](../../backend/tests/test_directory_api.py). Discard stale details on denial. Other purchases can independently grant access.
+A direct authorised profile read can return `scope.temporaryCover` for a Trainer with [active cover](../business-rules.md#br-015). This permits viewing the profile, coaching notes, progress and saved health forms through their scoped reads. It adds no roster member, mutation, PDF exchange, report export or unrelated booking. Check current authority on every request. The flag explains access to coaching notes. It does not cancel a separate qualifying purchase for this client, even one with a future start. Evaluate contact edits, health forms and own-purchase commands independently under [BR-004](../business-rules.md#br-004) and [BR-038](../business-rules.md#br-038). A covering Trainer cannot review or submit client deactivation (403) or a package action on the covered purchase (404), including with another actor’s valid review. See the [HTTP regression](../../backend/tests/test_directory_api.py). Discard stale details on denial. Other purchases can independently grant access.
 
 Trainer `/api/directory` clients follow current purchase assignments, regardless of purchase start, inactivity or credit exhaustion. This basic projection does not grant private coaching-note or write authority. Directory remarks are redacted unless an active started purchase with remaining credits grants coaching scope. Health notes remain outside the projection. The profile requests private notes only when that scope is present. Session-specific authority remains independently enforced.
 

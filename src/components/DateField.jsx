@@ -74,7 +74,7 @@ export default function DateField({ value = '', onChange, min, max, ...props }) 
         {Array.from({ length: days }, (_, index) => {
           const date = `${month}-${String(index + 1).padStart(2, '0')}`
           return <button type="button" key={date} aria-label={formatDate(date)} aria-pressed={date === value}
-            disabled={Boolean((min && date < min) || (max && date > max))} onClick={() => select(date)} className="secondary-button">{index + 1}</button>
+            disabled={Boolean((min && date < min) || (max && date > max))} onClick={() => select(date)}>{index + 1}</button>
         })}
       </div>
       <div className="date-calendar-actions"><button type="button" onClick={() => select('')} className="secondary-button">Clear</button><button type="button" onClick={() => { setOpen(false); if (openedWithKeyboard.current) ref.current?.focus({ preventScroll: true }) }} className="secondary-button">Close</button></div>

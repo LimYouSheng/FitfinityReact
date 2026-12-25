@@ -9,7 +9,7 @@ from app.api.admin_supervision import SUPERVISION_LOCK
 from app.api.schemas import SessionInfo
 from app.api.staff_authority import lock_authority
 from app.api.transaction_locks import transaction_lock
-from app.auth.errors import expired
+from app.auth.errors import AuthError, expired
 from app.auth.routes import _handle
 from app.auth.security import csrf_token
 from app.auth.service import staff_view
@@ -119,11 +119,14 @@ def authorized_transaction(
             or identity.user_id != user.id
             or current.identity_id != verified.identity_id
             or current.epoch != verified.epoch
-            or current.access_expires_at <= auth.clock()
         ):
             raise expired()
         if user.role == "trainer" and (trainer is None or trainer.status != "active"):
             raise expired()
+        # The short-lived access token can expire while waiting for the locks.
+        # Only a still-authorized session may proceed to the normal refresh flow.
+        if current.access_expires_at <= auth.clock():
+            raise AuthError("TOKEN_EXPIRED", "Refresh your session to continue.")
         principal = Principal.from_staff(user, trainer.id if trainer else None)
         session.info.update(initiator_id=user.id, auth_session_id=current.id)
         if email_change:

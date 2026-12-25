@@ -1,6 +1,6 @@
 # Identity and staff
 
-*Documentation review · 24 December 2026, 14:23 SGT*
+*Documentation review · 25 December 2026, 11:40 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -60,7 +60,7 @@ Change the route, validation and browser service together. Regenerate the snapsh
 
 ## Session and account changes
 
-The session routes establish and renew staff access. Expired but otherwise valid access tokens return `TOKEN_EXPIRED` for refresh. Refresh cannot extend the configured expiry or accept revoked sessions.
+The session routes establish and renew staff access. Expired but otherwise valid access tokens return `TOKEN_EXPIRED` for refresh, including expiry between provider verification and the locked database check. The portal may retry a read once after renewal. It never automatically resubmits a write. Refresh cannot extend the configured expiry or accept revoked sessions.
 
 ### Login preparation
 

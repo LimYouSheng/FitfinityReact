@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 24 December 2026, 15:57 SGT*
+*Documentation review · 25 December 2026, 11:40 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -111,7 +111,7 @@ On a stale review, fetch the current authorised record and retry the read once. 
 | B after handing the booking to C | Loses the booking, old assignment details and links immediately. A handoff alone never grants historical access. | Loses temporary access unless another qualifying booking remains. C now follows the covering Trainer rules. |
 | Trainer who conducted a finished session | Keeps the session as read-only history. | Completed, Late / No-show and cancelled bookings grant no temporary access. |
 
-Temporary access requires an active client and package and a scheduled or planned booking. It includes saved forms, notes and progress. It cannot authorise profile changes, form transfers, report sharing or edits to another booking. Cover alone never permits client deactivation, package activation or deactivation, purchases, reassignment, weekly schedule changes or deleting upcoming sessions, even with all Trainer permissions enabled. A future purchase for that Trainer does not end temporary coaching access early. Independent grants still apply. Recheck permissions on open, refresh, Back and write. Retire revoked details and return to Sessions without a reload prompt. Preserve unrelated drafts.
+Temporary access requires an active client and package and a scheduled or planned booking. It includes saved forms, notes and progress. It cannot authorise profile changes, form transfers, report sharing or edits to another booking. Cover alone never permits client deactivation, package activation or deactivation, purchases, reassignment, weekly schedule changes or deleting upcoming sessions, even with all Trainer permissions enabled. A future purchase for that Trainer does not end temporary coaching access early. Independent grants still apply. For example, B covers one booking on A’s package and holds a separate active purchase for the same client starting next week. B retains eligible contact, health form and own-package actions under the corresponding permissions. A’s purchase stays protected. Coaching notes that B can see only through cover remain read-only. Recheck permissions on open, refresh, Back and write. Retire revoked details and return to Sessions without a reload prompt. Preserve unrelated drafts.
 
 Check the Trainer on the **specific purchase**. A Trainer who owns another package for the same client cannot use it to share this package’s progress or correct a completed cover session. The package Trainer may review the covered session and its saved video. Only a Trainer who both conducted the session and owns that purchase may correct the finished notes, outcomes or summary. Owner and Admin rules still apply.
 

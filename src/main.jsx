@@ -1,5 +1,6 @@
 import { watchInstallPrompt } from './app/installPrompt.js'
 import { startReturnDiagnostics } from './app/returnDiagnostics.js'
+import { portalServices } from './services/defaultPortalServices.js'
 import AppUpdateGate from './components/AppUpdateGate.jsx'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -21,7 +22,7 @@ createRoot(document.getElementById('root')).render(
     <NotificationProvider>
       <ActionConfirmationProvider>
         <EditGuardProvider>
-          <AppUpdateGate><App /></AppUpdateGate>
+          <AppUpdateGate services={portalServices}><App /></AppUpdateGate>
         </EditGuardProvider>
       </ActionConfirmationProvider>
     </NotificationProvider>

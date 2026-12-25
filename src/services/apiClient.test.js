@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics } from '../app/returnDiagnostics.js'
 import { apiBaseUrl, createApiClient } from './apiClient.js'
 import { csrfToken, failure, jsonResponse, sessionInfo } from '../test/api.js'
 
@@ -34,7 +35,15 @@ describe('real API transport', () => {
   })
   it('bootstraps CSRF after reload, refreshes once, then reads the verified principal', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(failure('TOKEN_EXPIRED')).mockResolvedValueOnce(jsonResponse({ csrfToken })).mockResolvedValueOnce(jsonResponse({ refreshed: true })).mockResolvedValueOnce(jsonResponse(sessionInfo()))
-    expect((await make(fetch).session()).user.role).toBe('owner')
+    expect(enableReturnDiagnostics()).toBe(true)
+    try {
+      expect((await make(fetch).session()).user.role).toBe('owner')
+      const { rows } = readReturnDiagnostics()
+      expect(rows.filter(row => row.event.startsWith('session-refresh-')).map(row => row.event))
+        .toEqual(['session-refresh-start', 'session-refresh-complete'])
+      expect(JSON.stringify(rows)).not.toContain(csrfToken)
+      expect(JSON.stringify(rows)).not.toContain(sessionInfo().user.id)
+    } finally { clearReturnDiagnostics() }
     expect(fetch.mock.calls.map(([url]) => url.split('/staff')[1])).toEqual(['/me', '/auth/session', '/auth/refresh', '/me'])
     expect(fetch.mock.calls[2][1].headers['X-CSRF-Token']).toBe(csrfToken)
   })

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import ClientAssessments from './ClientAssessments.jsx'
 import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
+import { coverOnly } from '../../app/permissions.js'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
 export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
@@ -22,7 +23,7 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
     people: (client.people ?? []).map(({ id, version, name, birthday }) => ({ id, version, name, birthday })) })
   const reviewedClient = useMemo(() => JSON.parse(source), [source])
   const active = ['active', 'pending'].includes(client.status)
-  const editable = !client.temporaryCover && active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
+  const editable = !coverOnly(viewer, client) && active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
   // A successful import stays committed even if reading its updated cards fails.
   // Superseded reads cannot update a different client or release a newer refresh.
   const readForms = useCallback(async (afterWrite = false) => {
