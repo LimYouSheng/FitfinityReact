@@ -75,7 +75,8 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       creation.update({ errors: { save: error.message || 'We couldn’t confirm account setup.' } }, version)
       // A preparation failure never submitted an account. After dispatch, uncertain failures
       // retain the exact payload/key so retries can reconcile an already-created account.
-      if (!dispatched || (!error.commandPending && ['validation_error', 'STAFF_EMAIL_EXISTS', 'INVITATION_LIMIT'].includes(error.code))) {
+      const notSent = !submitted && error.commandPending === false && (!error.status || error.status >= 500)
+      if (!dispatched || notSent || (!error.commandPending && ['validation_error', 'STAFF_EMAIL_EXISTS', 'INVITATION_LIMIT'].includes(error.code))) {
         creation.update({ submitted: false, requestKey: null }, version)
         setReviewVersion(null)
       }

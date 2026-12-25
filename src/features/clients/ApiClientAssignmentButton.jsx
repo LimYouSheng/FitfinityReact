@@ -1,3 +1,4 @@
+import useClientReviewGuard from './useClientReviewGuard.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -15,6 +16,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
   const submittedVersion = useRef(null)
   const locked = useRef(false), finishing = useRef(false)
   const opening = useOpeningReview(disabled, `${client.id}/${client.status}`)
+  useClientReviewGuard(Boolean(draft) && !saved, onEditing)
   useEffect(() => {
     // An interrupted post-save read may be repaired by a later portal refresh.
     // Only release this guard when a newer server version proves the change.
@@ -43,7 +45,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
       try {
         const reviewed = await opening.read(() => workflow.review())
         if (!reviewed) return
-        setDraft(reviewed); onEditing(true)
+        setDraft(reviewed)
       } catch (failure) { setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
     }}>{busy ? <BusyLabel /> : <ControlIcon name="pencil" />}</button>
@@ -56,7 +58,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
           setDraft(current => ({ ...current, trainerId: value.trainerId, uncertain: failure.commandPending ?? !(failure.status >= 400 && failure.status < 500) }))
           throw failure
         }
-      }} onClose={() => { setDraft(null); onEditing(false) }} />}
+      }} onClose={() => setDraft(null)} />}
     {error && <FailureFeedback error={error} />}
   </>
 }

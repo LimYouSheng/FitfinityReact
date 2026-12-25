@@ -92,3 +92,34 @@ it('explains that individual schedule corrections also move when a weekly change
   render(<ActionConfirmationProvider><RequestReview message={{ ...message, request }} trainers={[]} sessions={[]} onResolve={vi.fn()} /></ActionConfirmationProvider>)
   expect(screen.getByText(/including individually rescheduled sessions/)).toBeVisible()
 })
+
+it.each([['Approve Request', 'approved'], ['Cancel Request', 'cancelled']])('checks only the original submission after an interrupted %s', async (label, decision) => {
+  const submitted = Object.assign(new Error('We couldn’t confirm this change.'), { commandPending: true })
+  const submit = vi.fn().mockRejectedValueOnce(submitted).mockResolvedValue({ status: decision })
+  const action = decision === 'cancelled' ? { onCancel: submit } : { onResolve: submit }
+  render(<ActionConfirmationProvider><RequestReview message={{ ...message, requestId: 'request-1', requestVersion: 1 }}
+    trainers={[]} sessions={[]} {...action} /></ActionConfirmationProvider>)
+  const button = screen.getByRole('button', { name: label })
+  fireEvent.click(button)
+  const dialog = await screen.findByRole('dialog')
+  await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' })))
+  expect(screen.getByRole('alert')).toHaveTextContent(submitted.message)
+  await act(async () => fireEvent.click(button))
+  expect(submit.mock.calls[1]).toEqual([...submit.mock.calls[0], { retryOnly: true }])
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it.each(['approve', 'cancel'])('withdraws the %s confirmation when the request closes in another view', async kind => {
+  const action = vi.fn()
+  const row = { ...message, requestVersion: 1, requestId: 'proposal' }
+  const showRow = item => <ActionConfirmationProvider><RequestReview message={item} trainers={[]} sessions={[]}
+    onResolve={kind === 'approve' ? action : undefined} onCancel={kind === 'cancel' ? action : undefined} /></ActionConfirmationProvider>
+  const view = render(showRow(row))
+  fireEvent.click(screen.getByRole('button', { name: kind === 'approve' ? 'Approve Request' : 'Cancel Request' }))
+  expect(await screen.findByRole('button', { name: 'Confirm' })).toBeVisible()
+  view.rerender(showRow({ ...row, version: 7, read: true }))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeVisible()
+  view.rerender(showRow({ ...row, requestVersion: 2, status: kind === 'approve' ? 'cancelled' : 'approved' }))
+  expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  expect(action).not.toHaveBeenCalled()
+})

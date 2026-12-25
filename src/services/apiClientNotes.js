@@ -18,7 +18,10 @@ export function withClientNotes(client, value) {
 }
 
 export function clientNoteCommands(http, actionSession) {
+  const scopeFor = ({ id, patch }) => `${id}/${Object.keys(patch).sort().join(',')}`
+  const active = new Set()
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     label: 'Client notes', roles: ['owner', 'admin', 'trainer'],
     path: input => `/api/clients/${input.id}/notes`, receiptPath: '/api/client-note-saves',
     bodyFor: ({ id: _id, ...body }) => body,
@@ -27,9 +30,25 @@ export function clientNoteCommands(http, actionSession) {
       return value
     },
   })
-  const command = ({ id, patch, reviewed }, generation) => {
+  const command = async ({ id, patch, reviewed }, generation) => {
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) || !Number.isSafeInteger(reviewed?.expectedVersion) || reviewed.expectedVersion < 1 || !patch || !Object.keys(patch).length || Object.entries(patch).some(([key, value]) => !['remarks', 'healthNotes'].includes(key) || !validClientNote(value))) throw new ApiError('INVALID_REQUEST', 'Reload and review the client notes before saving.')
-    return save({ id, expectedVersion: reviewed.expectedVersion, patch }, generation, { retryOnly: reviewed.retryOnly })
+    // The two panels share a server version, but each submits just its field.
+    // A combined patch must still respect an outstanding save of either field.
+    const input = { id, expectedVersion: reviewed.expectedVersion, patch }
+    const overlaps = previous => previous.id === id && scopeFor(previous) !== scopeFor(input)
+      && Object.keys(patch).some(field => Object.hasOwn(previous.patch, field))
+    if (save.pendingInputs(generation).some(overlaps) || [...active].some(row => row.generation === generation && overlaps(row.input))) {
+      throw Object.assign(new ApiError('SAVE_UNCERTAIN', 'Confirm the original note change first.'), { commandPending: false })
+    }
+    const entry = { generation, input }
+    active.add(entry)
+    try { return await save(input, generation, { retryOnly: reviewed.retryOnly }) }
+    finally { active.delete(entry) }
+  }
+  command.pendingInput = (generation, id, field) => {
+    if (field === undefined) return save.pendingInputs(generation).find(row => row.id === id) ?? null
+    if (!['remarks', 'healthNotes'].includes(field)) return null
+    return save.pendingInput(generation, `${id}/${field}`)
   }
   command.recovery = save
   return command

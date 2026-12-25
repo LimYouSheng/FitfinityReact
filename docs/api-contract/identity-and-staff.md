@@ -1,6 +1,6 @@
 # Identity and staff
 
-*Documentation review · 25 December 2026, 21:14 SGT*
+*Documentation review · 26 December 2026, 00:12 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -117,6 +117,8 @@ Owner profile GET/POST and actor-private save receipts use `/api/owner-profile`.
 
 The portal context includes `adminContact` only for the signed-in Admin with a contact record. It provides the current account ID, mobile number, birthday and gender for My Profile. The browser verifies the ID and role before using these fields. The Owner-only management and approval settings stay separate.
 
+If a fresh profile shows that an Admin became inactive during an edit, keep the draft visible and disable further saves. A decision still awaiting confirmation closes when its profile version or eligibility changes.
+
 An Admin starts a login email change from My Profile using the signed-in user’s `adminEmailVersion` as `expectedVersion`. The server binds the request and recovery receipt to that Admin. The request accepts no target user ID. The existing address stays active until verification succeeds. Continue with [email verification](#email-verification) for code delivery, confirmation and recovery.
 
 **Browser operations**
@@ -213,6 +215,8 @@ Creating a Trainer requires Add and Edit Trainers. A successful transaction rese
 
 ## Compatibility and permissions
 
+The Trainer profile revision covers the saved values, including the Trainer’s permissions. The authority fingerprint identifies the viewer, the selected Trainer, the account status and the viewer’s access. When a manager edits another Trainer, changing that Trainer’s permissions refreshes the revision while preserving the manager’s draft for review. When the Trainer edits their own profile, a change to their grants also changes their authority fingerprint. A change of login, subject or authority retires the previous review.
+
 Admin permissions are saved with the [Admin account](#staff-onboarding). The routes here update Trainer permissions. Both screens show a check for direct action. The stored flag depends on the kind of permission.
 
 | Screen | Checked | Unchecked | Default for new records |
@@ -264,6 +268,8 @@ For trainers awaiting their first slot, `availability_pending_approval` is true 
 
 Personal details, rates and availability each have their own save receipt. For a login address change, use [email verification](#email-verification).
 
+An interrupted save belongs to the current sign-in and the selected staff member. A pending change for one person leaves other profiles available. After a definite version conflict, the editor preserves the proposed values and reads the latest version for that person. The next confirmation compares the current values with the proposal, including each changed day for availability. A failed refresh cannot submit the rejected version again.
+
 **Browser operations**
 
 | Named operation | Source status | Permission policy | Real API evidence owners |
@@ -294,6 +300,10 @@ Personal details, rates and availability each have their own save receipt. For a
 ## Trainer deactivation
 
 Load sessions and alternatives together. [Index overlapping intervals](../../backend/app/api/trainer_deactivation.py) once per review and group notice recipients. Recheck assignment and finality after locking before moving bookings and revoking access atomically.
+
+Keep the reviewed replacement assignments with the original deactivation key. If the response is interrupted, the same Deactivate Trainer action checks that request. A positive receipt closes the existing attempt even if it arrived during a background refresh. Only a missing receipt and a deliberate retry can resend the original assignments under the same key. Another Trainer can be reviewed independently.
+
+If a connection failure or rate limit interrupts verification before submission, the replacement choices remain editable. Use the same action to try again. For reactivation, a version change during account verification requires the operator to review the updated Trainer and confirm again before the browser submits the request.
 
 **Browser operations**
 

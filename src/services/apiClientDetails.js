@@ -6,6 +6,7 @@ const identity = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]
 const version = value => Number.isSafeInteger(value) && value >= 1
 export function clientDetailCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Client information', roles: ['owner', 'admin', 'trainer'], path: input => `/api/clients/${input.id}/personal-details`, receiptPath: '/api/client-detail-saves',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {

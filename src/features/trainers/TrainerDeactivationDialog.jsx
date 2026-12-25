@@ -7,6 +7,7 @@ import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
 import { remainingTrainerSessions } from '../../app/status.js'
 import { availableReplacementTrainers } from '../../app/bookingAvailability.js'
+import { lifecycleFailure } from '../../app/lifecycleFailure.js'
 import { formatDate } from '../../utils/date.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 
@@ -17,7 +18,7 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
   const replacements = selection ?? initialReplacements
   const view = preview ?? reviewed
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
   const remaining = useMemo(
     () => view ? view.sessions.map(row => ({ ...row, from: row.startsAt, to: row.endsAt })) : remainingTrainerSessions(trainer.id, sessions, clients),
     [trainer.id, sessions, clients, view]
@@ -34,7 +35,7 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
       title={`Deactivate ${trainer.name}?`}
       busyLabel={busy && 'Checking'} confirmLabel="Deactivate Trainer"
       danger
-      confirmDisabled={saveDisabled || opening?.pending || !allAssigned || busy || Boolean(error && !uncertain)}
+      confirmDisabled={saveDisabled || opening?.pending || !allAssigned || busy || Boolean(error && !error.retryable && !uncertain)}
       onCancel={() => {
         if (opening?.pending) return opening.cancel()
         if (busy) return
@@ -44,12 +45,12 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
       }}
       onConfirm={async () => {
         if (busy || saveDisabled) return
-        setBusy(true); setError('')
+        setBusy(true); setError(null)
         try {
           await onDeactivate(replacements, view)
           setDeactivateOpen(false)
           setReplacements({})
-        } catch (failure) { if (view) setError(failure.message) }
+        } catch (failure) { if (view) setError({ message: failure.message, retryable: lifecycleFailure(failure).retryable }) }
         finally { setBusy(false) }
       }}
     >
@@ -78,11 +79,11 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
                       const next = { ...replacements }
                       if (event.target.value) next[session.id] = event.target.value
                       else delete next[session.id]
-                      setReplacements(next); setError('')
+                      setReplacements(next); setError(null)
                       if (onPreview) {
                         setBusy(true)
                         try { setView(await onPreview({ reviewed: view, replacements: next })) }
-                        catch (failure) { setError(failure.message) }
+                        catch (failure) { setError(failure) }
                         finally { setBusy(false) }
                       }
                     }}

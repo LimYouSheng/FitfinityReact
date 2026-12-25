@@ -43,6 +43,21 @@ it('freezes unknown replacement choices and checks the identical save explicitly
   expect(screen.getByLabelText('Reassign API Client')).toBeDisabled()
   fireEvent.click(retry)
   await waitFor(() => expect(workflow.saved).toHaveBeenCalledTimes(1))
+  expect(workflow.save.mock.calls[1]).toEqual([{ ...workflow.save.mock.calls[0][0], retryOnly: true }])
+})
+
+it.each([503, 429])('retains editable replacement choices after a preflight %s without entering receipt-only mode', async status => {
+  const workflow = workflowFor({ save: vi.fn().mockRejectedValueOnce({ status, commandPending: false, message: 'Try again later.' }).mockResolvedValue({}) })
+  show(workflow)
+  const dialog = await choose(workflow)
+  const confirm = within(dialog).getByRole('button', { name: 'Deactivate Trainer' })
+  fireEvent.click(confirm)
+  await screen.findByText('Try again later.')
+  expect(screen.getByLabelText('Reassign API Client')).toBeEnabled()
+  expect(screen.getByLabelText('Reassign API Client')).toHaveValue(reviewed.sessions[0].choices[0].id)
+  expect(confirm).toBeEnabled()
+  fireEvent.click(confirm)
+  await waitFor(() => expect(workflow.saved).toHaveBeenCalledOnce())
   expect(workflow.save.mock.calls[1]).toEqual(workflow.save.mock.calls[0])
 })
 it('does not submit when server batch preview reports a replacement conflict', async () => {

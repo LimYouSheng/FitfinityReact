@@ -85,7 +85,8 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
   const [errors, setErrors] = useState({})
   const [attempt, setAttempt] = useState(null)
   const { setActiveEdit, guardNavigation } = useEditGuard()
-  const confirm = useActionConfirmation()
+  const writable = !loading && record.status === 'active'
+  const confirm = useActionConfirmation(JSON.stringify([record.id, record.status, record.version, loading]))
   useEffect(() => {
     setActiveEdit(editor || attempt ? 'Admin details' : null)
     return () => setActiveEdit(null)
@@ -103,7 +104,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
     setEditor(kind)
   }
   const save = async operation => {
-    if (busy || (attempt && operation !== attempt.operation) || conflict.needsRead()) return
+    if (busy || loading || (editor && !writable) || (attempt && operation !== attempt.operation) || conflict.needsRead()) return
     const pending = !editor && pendingAdminSave()
     const original = attempt ?? (pending?.operation === operation ? pending : null)
     if (!original && operation === 'details') {
@@ -146,13 +147,13 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
       const direct = keys.filter(field => policy[field] === false).length
       return <ApprovalSetting key={key} loading={loading} label={label}
         checked={direct === keys.length}
-        disabled={!editing || busy || Boolean(attempt)}
+        disabled={!writable || !editing || busy || Boolean(attempt)}
         onChange={checked => setRequirements(value => ({ ...value, ...Object.fromEntries(keys.map(field => [field, !checked])) }))} />
     })}
   </div>
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
     {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={() => { conflict.reset(); setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
-      <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>
+      <button data-action-size="form" type="button" className="primary-button" disabled={!writable || busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>
       : (loading || record.status === 'active') && <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(editor) || busy || Boolean(attempt)} onClick={() => begin(kind)}>Edit</button>}
   </div>
   return <>
@@ -173,7 +174,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
           email={record.details.email} disabled={loading || busy || record.status !== 'active'} onReset={onReset} onStaleProfile={onEmailUpdated} />}
         {tab === 'general' && <Panel className={editor === 'details' || editor === 'email' ? 'detail-surface editing-section' : 'detail-surface'}>
           {heading('General Information', 'details')}
-          {editor === 'details' ? <fieldset className="onboarding-step-body" disabled={busy || Boolean(attempt)}><div className="onboarding-grid">
+          {editor === 'details' ? <fieldset className="onboarding-step-body" disabled={!writable || busy || Boolean(attempt)}><div className="onboarding-grid">
             <StaffPersonalFields label="Admin" draft={draft} errors={errors} emailReadOnly onChange={patch => setDraft(value => ({ ...value, ...patch }))} />
           </div><p className="helper">Login email cannot be changed through general details.</p></fieldset>
             : <ProfileInformation role="Admin" record={record.details} loading={loading}
@@ -200,7 +201,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
               <div className="approval-grid">{DANGER_ZONE.map(([key, label, description]) => <ApprovalSetting key={key} loading={loading}
                 label={label} description={description}
                 checked={(editor === 'approvals' ? grants : record.dangerZone)?.[key] === true}
-                disabled={editor !== 'approvals' || busy || Boolean(attempt)}
+                disabled={!writable || editor !== 'approvals' || busy || Boolean(attempt)}
                 onChange={checked => setGrants(value => ({ ...value, [key]: checked }))} />)}</div>
             </PermissionCategory>
           </div>

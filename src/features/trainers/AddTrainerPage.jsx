@@ -99,7 +99,8 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         return
       }
       // A rejected receipt lookup cannot establish that the original invitation failed.
-      const rejected = !original.receiptOnly && !error.commandPending && error.status >= 400 && error.status < 500
+      const notSent = !submitted && error.commandPending === false
+      const rejected = !original.receiptOnly && (notSent || (!error.commandPending && error.status >= 400 && error.status < 500))
       updateCreation({ saving: false, ...(rejected && { submitted: null }),
         errors: { save: error instanceof Error ? error.message : 'We couldn’t create the Trainer.' } }, version)
     }

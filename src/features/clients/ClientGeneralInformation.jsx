@@ -20,8 +20,8 @@ function displayEmergency(contact) {
 }
 
 export default function ClientGeneralInformation({ client, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, pendingDetails, loading = false, saveDisabled = false }) {
-  const confirmAction = useActionConfirmation()
-  const beginReview = useReviewLifetime(loading || saveDisabled || !personalEditable, client.id)
+  const confirmAction = useActionConfirmation(JSON.stringify([client.id, personalEditable]), loading || saveDisabled)
+  const beginReview = useReviewLifetime(!personalEditable, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
   const [draft, setDraft] = useState(() => clientProfileDraft(client, policy))
   const [generalErrors, setGeneralErrors] = useState({})

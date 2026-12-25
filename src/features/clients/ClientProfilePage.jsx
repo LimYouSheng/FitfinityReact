@@ -11,7 +11,7 @@ import ClientGeneralInformation from './ClientGeneralInformation.jsx'
 import ClientEditableText from './ClientEditableText.jsx'
 import ClientReactivationDialog from './ClientReactivationDialog.jsx'
 import usePageState from '../../hooks/usePageState.js'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -103,9 +103,6 @@ export default function ClientProfilePage({
   const activity = clientActivity(client, today)
   const ownerEditable = adminAllows(user, 'clientDetails') && !readOnly && managesOperations(user) && client.status !== 'inactive'
   const personalEditable = !personalReadOnly && canEditClientGeneral(user, client, trainers)
-  useEffect(() => {
-    if (!personalEditable && activeEditor === 'general') setActiveEditor(null)
-  }, [personalEditable, activeEditor])
   const notesEditable = adminAllows(user, 'clientDetails') && !notesReadOnly && canEditClientCoachingNotes(user, client)
 
   const assignedTrainerEditable =
@@ -114,13 +111,19 @@ export default function ClientProfilePage({
     client.status !== 'inactive'
 
   const pendingNote = field => {
-    const pending = pendingClientSave?.('clientNotes')
+    const pending = pendingClientSave?.('clientNotes', field)
     if (pending && Object.hasOwn(pending.patch, field)) return { draft: pending.patch[field], expectedVersion: pending.expectedVersion }
     return null
   }
-  const scheduleEditable =
-    !readOnly && canSchedule(user) && client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)
-
+  const scheduleEditable = Boolean(weeklyScheduleWorkflow || !readOnly) && canSchedule(user) &&
+    client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)
+  const lifecycleEditable = managesOperations(user) && adminAllows(user, 'clientLifecycle')
+  useLayoutEffect(() => {
+    if ((activeEditor === 'general' && !personalEditable) ||
+        (['health', 'remarks'].includes(activeEditor) && !notesEditable) ||
+        (activeEditor === 'schedule' && !scheduleEditable) ||
+        (activeEditor === 'reactivation' && !lifecycleEditable)) setActiveEditor(null)
+  }, [activeEditor, personalEditable, notesEditable, scheduleEditable, lifecycleEditable])
 
   return (
     <>
@@ -162,13 +165,13 @@ export default function ClientProfilePage({
         onSelect={selectTab}
       >
 
-          {reactivationWorkflow && managesOperations(user) && adminAllows(user, 'clientLifecycle') && client.status === 'inactive' && <ApiClientReactivationButton clientName={client.name} saveDisabled={loading || authorityPending} recordId={client.id} disabled={loading || Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
-          {onReviewDeactivation && managesOperations(user) && adminAllows(user, 'clientLifecycle') && client.status !== 'inactive' && <ClientDeactivationButton recordId={client.id} clientName={client.name} disabled={loading || Boolean(activeEditor)} saveDisabled={authorityPending} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
-          {!onReviewDeactivation && !readOnly && managesOperations(user) && adminAllows(user, 'clientLifecycle') && client.status !== 'inactive' && (
+          {reactivationWorkflow && lifecycleEditable && client.status === 'inactive' && <ApiClientReactivationButton clientName={client.name} saveDisabled={loading || authorityPending} recordId={client.id} disabled={loading || Boolean(activeEditor)} workflow={reactivationWorkflow} onEditing={editing => { setActiveEditor(editing ? 'reactivation' : null); setActiveEdit(editing ? 'Client reactivation' : null) }} />}
+          {onReviewDeactivation && lifecycleEditable && client.status !== 'inactive' && <ClientDeactivationButton recordId={client.id} clientName={client.name} disabled={loading || Boolean(activeEditor)} saveDisabled={authorityPending} onReview={onReviewDeactivation} onDeactivate={onDeactivate} />}
+          {!onReviewDeactivation && !readOnly && lifecycleEditable && client.status !== 'inactive' && (
             <DeactivateMenuItem label="Deactivate Client" disabled={loading || authorityPending || Boolean(activeEditor)} onClick={() => setDeactivateOpen(true)} />
           )}
 
-          {!readOnly && managesOperations(user) && adminAllows(user, 'clientLifecycle') && client.status === 'inactive' && (
+          {!readOnly && lifecycleEditable && client.status === 'inactive' && (
             <button
               type="button"
               className="profile-menu-reactivate"
@@ -180,7 +183,7 @@ export default function ClientProfilePage({
           )}
       </ProfileNavigation>
 
-      {activeEditor === 'reactivation' && !readOnly && managesOperations(user) && adminAllows(user, 'clientLifecycle') && client.status === 'inactive' &&
+      {activeEditor === 'reactivation' && !readOnly && lifecycleEditable && client.status === 'inactive' &&
         <ClientReactivationDialog client={client} clients={clients} trainers={trainers} sessions={sessions}
           packageCreditTransactions={packageCreditTransactions} onSave={onReactivate} onClose={() => setActiveEditor(null)} />}
 
@@ -191,13 +194,13 @@ export default function ClientProfilePage({
           pendingDetails={() => pendingClientSave?.('clientDetails')} ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
         {(client.package || loading) && (weeklyScheduleWorkflow ? <ApiFixedWeeklySchedule client={client} workflow={weeklyScheduleWorkflow} loading={loading} saveDisabled={authorityPending}
-          editable={canSchedule(user) && client.status !== 'inactive' && (managesOperations(user) || assignedTrainerEditable)}
-          editing={activeEditor === 'schedule'} disabled={loading || Boolean(activeEditor)}
+          editable={scheduleEditable}
+          editing={scheduleEditable && activeEditor === 'schedule'} disabled={loading || Boolean(activeEditor)}
           onEditing={editing => setActiveEditor(editing ? 'schedule' : null)} /> : <FixedWeeklySchedule
           slots={client.fixedWeeklySchedule}
           recordLoading={loading} saveDisabled={authorityPending}
           editable={scheduleEditable}
-          editing={activeEditor === 'schedule'}
+          editing={scheduleEditable && activeEditor === 'schedule'}
           editDisabled={Boolean(activeEditor)}
           onBeginEdit={() => setActiveEditor('schedule')}
           onEndEdit={() => setActiveEditor(null)}
@@ -216,7 +219,7 @@ export default function ClientProfilePage({
           version={client.version}
           onSaved={onNotesSaved}
           multiline
-          editing={activeEditor === 'health'}
+          editing={notesEditable && activeEditor === 'health'}
           editDisabled={Boolean(activeEditor)}
           onBeginEdit={() => setActiveEditor('health')}
           onEndEdit={() => setActiveEditor(null)}
@@ -233,7 +236,7 @@ export default function ClientProfilePage({
           version={client.version}
           onSaved={onNotesSaved}
           multiline
-          editing={activeEditor === 'remarks'}
+          editing={notesEditable && activeEditor === 'remarks'}
           editDisabled={Boolean(activeEditor)}
           onBeginEdit={() => setActiveEditor('remarks')}
           onEndEdit={() => setActiveEditor(null)}

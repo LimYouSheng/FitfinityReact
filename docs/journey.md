@@ -1,6 +1,44 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 21:14 SGT*
+*Last updated · 26 December 2026, 00:56 SGT*
+
+## Follow-up review of interrupted work
+
+*26 December 2026*
+
+[PR #259](https://github.com/LimYouSheng/FitfinityReact/pull/259) merged as [bd64250a](https://github.com/LimYouSheng/FitfinityReact/commit/bd64250a07315f5d72a7d9cee5075a1a1c468242). The repeat review used that tree and compared earlier revisions. Of the [45 prior findings](#independent-workflow-recovery-and-compatibility), 41 held and four needed broader coverage. The 18 additional findings are counted once per cause. The earliest observed version is a lower bound on age. It only identifies the introducing change when the earlier revision passed the same check.
+
+| Prior item | Additional case on #259 | Correction and verification |
+| --- | --- | --- |
+| 12 | A shared report lost its history reply and then its last measurement disappeared. The interrupted history write was visible by #257. | Keep the authorised history check available without measurements. Never repeat the device handoff. Check a second report independently. |
+| 18 | The isolated PDF reader counted quotation marks around numeric answers at the UTF-8 limit. Present by #256. | Allow for numeric widgets during parsing and enforce the exact typed registry limit. Exercise mixed answers at 65,536 bytes and one byte over. |
+| 40 | A manager lost the draft when a changed Trainer permission caused a fresh conflict read on #259. | Separate the viewer’s authority from the edited Trainer’s grants. Exercise preserved drafts and genuine manager access changes. |
+| 46 | The fresh detail check on #259 could leave the uncached pay overview on an old version. | Refresh the overview before the next review. Check changed amounts and cancellation before another approval. |
+
+| Additional finding | Earliest evidence | Change and regression check |
+| --- | --- | --- |
+| Client and note edits | #256, separate notes on the same client by #257 | Separate receipts by client and edit type. Save a second record while the first reply is missing. |
+| Client and package status | #256, changed rejection handling in #257 and #259 | Preserve the reviewed choice on temporary checks and reject stale terms. Exercise locked and unavailable responses. |
+| Prepared report | #256 | Retire a prepared PDF when the viewer loses access. Exercise both open and native share paths. |
+| Client editor | #256 | Pause Confirm while rechecking access. The same decision resumes if access is unchanged. Retire a withdrawn editor and its leave guard. Check notes, contact information, schedule and Trainer reassignment. |
+| Inbox decisions | Renewal #43, cancellation #48, resolution #65, historical Admin requests #116 | Match receipts by subject and request version. Exercise independent actions and decisions already settled elsewhere. |
+| Session summary reads | #71 | Bound JSON reads through the response body, discard late replies and check that a timed-out review cannot start a write. |
+| Report preparation | #116 | Separate authorisation by report selection. Exercise an interrupted check followed by a different report. |
+| Obsolete confirmation | #256 source, #257 rendered | Retire unsubmitted decisions when an action disappears. Check review, Undo, catalogue and staff changes while a prompt is open. |
+| Staff and catalogue edits | By #257 | Scope an interrupted edit to its original target. Check independent staff, templates, content and exercises. |
+| Trainer deactivation | By #257 | Reconcile a late receipt before finishing. Verify the first deactivation is the only write. |
+| Unsaved replacement | #257 | Keep the chosen replacement under the leave guard through daily verification. Check cancellation and return. |
+| Package template conflict | By #257 | Use current catalogue data when a template changes. Keep the proposal and review against the new version. |
+| Availability conflict | By #257 | Refresh the saved availability version. Check a second reviewed save after a concurrent edit. |
+| Package terms | #257 | Bind recovery to the originally reviewed terms. Check changed terms and a lost response together. |
+| Individual pay recovery | Earlier version logic in #198, reopened path on #259 | Bind recovery to the original pay revision. Exercise reopening after the revision changes. |
+| Individual pay amount | By #257 | Retire an obsolete amount review. Check a changed amount before approval. |
+| Interrupted preflight | Session path by #256, other paths by #257 | Distinguish a failed check before dispatch from an uncertain write. Check editable fields and fresh confirmation on the next action. |
+| Trainer reactivation | #256 source, #257 rendered | Require another decision after a changed Trainer review. Verify that a confirmation for one version cannot submit a later version. |
+
+Branch checks also reproduced a delayed weekly preview, expiry of an open Undo decision, a confirmed report whose warning stayed visible and a Trainer rate that reverted when Edit coincided with a refresh. The checks now cover discarding the late preview, expiry with and without suspended timers, clearing the warning from the matching receipt and retaining the interrupted draft across five editors.
+
+The separate interface review found no newly introduced recovery buttons across #257, #258 and #259. The follow-up keeps editor captions still behind a busy confirmation, retains a disabled package summary during off-page template checks and confirms Complete for all eleven health forms. Save as Draft keeps its direct action. See [technical behaviour](code-owners/technical-behavior.md#1-ui-state-navigation-and-review-lifetime) and the [Owner walkthrough](uat/owner.md).
 
 ## Independent workflow recovery and compatibility
 

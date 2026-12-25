@@ -264,3 +264,53 @@ it('bounds an unresponsive pay detail body at the existing read deadline without
     expect(fetch).toHaveBeenCalledOnce()
   } finally { vi.useRealTimers() }
 })
+
+it.each([
+  ['GET', 'headers'], ['GET', 'body'], ['POST', 'body'],
+])('closes %s at its deadline even when delayed %s ignore abort', async (method, stage) => {
+  vi.useFakeTimers()
+  try {
+    let finish
+    const late = new Promise(resolve => { finish = resolve })
+    const accept = vi.fn()
+    const fetch = vi.fn(() => stage === 'headers' ? late : { ...jsonResponse({}), json: () => late })
+    const http = make(fetch)
+    http.remember(sessionInfo())
+    const caller = new AbortController()
+    const options = { signal: caller.signal, accept }
+    const send = method === 'GET'
+      ? http.get('/api/sessions/1/summary-review', options)
+      : http.post('/api/sessions/1/summary', {}, { ...options, csrf: true, idempotencyKey: 'original' })
+    const rejected = expect(send).rejects.toMatchObject({ code: 'NETWORK_ERROR', requestMethod: method })
+    const signal = fetch.mock.calls[0][1].signal
+    await vi.advanceTimersByTimeAsync((method === 'GET' ? 15000 : 30000) - 1)
+    expect(signal.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(signal.aborted).toBe(true)
+    await rejected
+    finish(stage === 'headers' ? failure('SESSION_EXPIRED') : { saved: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(caller.signal.aborted).toBe(false)
+    expect(http.generation()).toBe(0)
+    expect(accept).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
+})
+
+it('keeps caller cancellation distinct from a timeout even when the transport ignores abort', async () => {
+  vi.useFakeTimers()
+  try {
+    const fetch = vi.fn(() => new Promise(() => {}))
+    const http = make(fetch)
+    const caller = new AbortController()
+    const read = () => http.get('/api/clients/1/details', { signal: caller.signal })
+    const result = read()
+    caller.abort()
+    expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    expect(vi.getTimerCount()).toBe(0)
+    await expect(read()).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetch).toHaveBeenCalledOnce()
+  } finally { vi.useRealTimers() }
+})

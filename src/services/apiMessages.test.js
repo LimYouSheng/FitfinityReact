@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { createPortalServices } from './portalService.js'
-import { createApiClient } from './apiClient.js'
+import { ApiError, createApiClient } from './apiClient.js'
 import { messageCommands, personalMessage } from './apiMessages.js'
 import { directoryData, directoryId } from '../test/directory.js'
 import { messageRequest, personalNotice } from '../test/messageApi.js'
@@ -265,4 +265,80 @@ it('retires an unavailable message after a missing receipt without blocking the 
   await messages.reconcileForSession(await auth(1))
   expect(http.get).toHaveBeenCalledTimes(2)
   expect(http.post).toHaveBeenCalledOnce()
+})
+
+function interruptedInbox(operation) {
+  const user = operation === 'cancel' ? trainer : staff
+  const identity = { ...sessionInfo(), user }
+  const http = createApiClient({ origin: 'https://api.example' })
+  http.remember(identity)
+  const auth = async () => ({ user, sessionGeneration: 0, readCaching: true })
+  const decision = operation === 'cancel' ? 'cancelled' : 'rejected'
+  const { at, by } = cancellation
+  const messageId = directoryId(90)
+  const initial = operation === 'dismiss' ? { id: messageId, expectedClientVersion: 2 }
+    : { id: directoryId(91), messageId, expectedVersion: 1, ...(operation === 'resolve' && { decision }) }
+  const other = { ...initial, id: directoryId(51), ...(operation !== 'dismiss' && { messageId: directoryId(50) }) }
+  const saved = id => operation === 'dismiss'
+    ? { id, renewalStatus: 'removed', renewalDismissal: { at, by } }
+    : { id, version: 2, status: decision, at, by }
+  const transport = { ...http,
+    get: vi.fn(async path => {
+      if (path === '/api/portal/inbox?subject=' + messageId) {
+        if (transport.state === 'offline') throw new ApiError('NETWORK_ERROR', 'Interrupted')
+        if (transport.state === 'revoked') throw new ApiError('not_found', 'Unavailable', 404)
+        const closed = transport.state === 'closed'
+        const context = { canDismissRenewal: !closed, renewalClientVersion: closed ? null : transport.state === 'new version' ? 3 : 2 }
+        const request = messageRequest({ id: initial.id, ...(closed && { version: 2, status: 'approved', resolved_at: at, resolved_by: by }) })
+        const item = personalNotice(operation === 'dismiss' ? { kind: 'renewal', renewalStatus: closed ? 'renewed' : 'active' }
+          : { request, requestId: initial.id })
+        return { identity, subject: messageId, items: [item], context }
+      }
+      if (transport.state === 'confirmed') return saved(initial.id)
+      throw new ApiError('not_found', 'Missing receipt', 404)
+    }),
+    post: vi.fn().mockRejectedValueOnce(new Error('Lost reply')).mockImplementation(async path => saved(path.includes(initial.id) ? initial.id : other.id)),
+  }
+  const commands = messageCommands(transport, auth)
+  return { transport, initial, other, submit: input => commands[operation](input, 0),
+    refresh: async state => { transport.state = state; await commands.reconcileForSession(await auth()) } }
+}
+
+it.each(['dismiss', 'resolve', 'cancel'])('isolates an interrupted %s by target and preserves its original key through an outage', async operation => {
+  const { transport, initial, other, submit, refresh } = interruptedInbox(operation)
+  await expect(submit(initial)).rejects.toThrow('Lost reply')
+  await refresh('offline')
+  expect(transport.hasUnconfirmedSave()).toBe(true)
+  await expect(submit(other)).resolves.toMatchObject({ id: other.id })
+  await refresh('open')
+  expect(transport.hasUnconfirmedSave()).toBe(true)
+  await expect(submit({ ...initial, retryOnly: true })).resolves.toMatchObject({ id: initial.id })
+  const attempts = transport.post.mock.calls
+  expect(attempts).toHaveLength(3)
+  expect(attempts[0]).toEqual(attempts[2])
+  expect(attempts[0][2].idempotencyKey).not.toBe(attempts[1][2].idempotencyKey)
+  expect(attempts[0][1]).not.toHaveProperty('messageId')
+  expect(transport.hasUnconfirmedSave()).toBe(false)
+})
+
+it.each([
+  ['dismiss', 'closed'], ['dismiss', 'new version'], ['dismiss', 'revoked'],
+  ['resolve', 'closed'], ['cancel', 'closed'],
+])('retires the interrupted %s after a missing receipt and a verified %s message', async (operation, state) => {
+  const { transport, initial, submit, refresh } = interruptedInbox(operation)
+  await expect(submit(initial)).rejects.toThrow('Lost reply')
+  await refresh(state)
+  expect(transport.hasUnconfirmedSave()).toBe(false)
+  expect(transport.get.mock.calls[1][0]).toBe('/api/portal/inbox?subject=' + (initial.messageId ?? initial.id))
+  await expect(submit({ ...initial, retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(transport.post).toHaveBeenCalledOnce()
+})
+
+it.each(['dismiss', 'resolve', 'cancel'])('hands a confirmed %s receipt to the same reopened decision without another POST', async operation => {
+  const { transport, initial, submit, refresh } = interruptedInbox(operation)
+  await expect(submit(initial)).rejects.toThrow('Lost reply')
+  await refresh('confirmed')
+  await expect(submit({ ...initial, retryOnly: true })).resolves.toMatchObject({ id: initial.id })
+  expect(transport.post).toHaveBeenCalledOnce()
+  expect(transport.hasUnconfirmedSave()).toBe(false)
 })

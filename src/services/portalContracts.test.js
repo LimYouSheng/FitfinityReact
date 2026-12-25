@@ -146,6 +146,7 @@ it('returns the approved remuneration record without exposing the entire databas
 it.each([
   ['ownerService', 'saveProfile', { id: 'owner', expectedVersion: 2, details: {}, retryOnly: true }],
   ['trainerService', 'saveAvailability', { id: 't1', blocks: [], expectedVersion: 2, retryOnly: true }],
+  ['trainerService', 'deactivate', { id: 't1', replacements: {}, reviewed: {}, retryOnly: true }],
   ['trainerService', 'reactivate', { id: 't1', reviewed: {}, retryOnly: true }],
   ['remunerationService', 'detail', { cycle: '2026-09', trainerId: 't1', fresh: true }],
   ['remunerationService', 'approve', { cycle: '2026-09', trainerId: 't1', revision: 'abc', retryOnly: true }],

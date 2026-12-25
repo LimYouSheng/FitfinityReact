@@ -11,7 +11,7 @@ import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
 export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
   useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
-  const { runAction, reload } = usePortalActions()
+  const { reload } = usePortalActions()
   const returnTo = useRef(null)
   const [result, setResult] = useState(null)
   const latestRead = useRef(null)
@@ -91,12 +91,10 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
       disabled={disabled || refreshing}
       canOpenForm={(person, definition, record) => editable && pending ? definition.id === pending.assessment.formId : Boolean(record) || (editable && Boolean(person.birthday))}
       renderForm={context => <AssessmentRecordDialog {...context} key={[context.person.id, context.definition.id, editable].join("-")}
-        businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} exchange={editable} saveDisabled={disabled || saveDisabled}
+        businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} exchange={editable} saveDisabled={disabled} verifying={saveDisabled}
         pending={editable && pending?.assessment.formId === context.definition.id ? pending.assessment : null}
         onUnconfirmedClose={() => readForms(true)}
-        onEditChange={editChanged} onRecovered={importConfirmed} onSaved={() => afterSave(context.definition.id)} onSave={(assessment, retryOnly) => runAction(
-          () => services.clientService.saveAssessment({ id: client.id, assessment, ...(retryOnly && { retryOnly: true }) }),
-          { message: assessment.event === 'draft' ? 'Assessment draft saved.' : 'Assessment saved.' },
-        )} />} />
+        onEditChange={editChanged} onRecovered={importConfirmed} onSaved={() => afterSave(context.definition.id)} onSave={(assessment, retryOnly) =>
+          services.clientService.saveAssessment({ id: client.id, assessment, ...(retryOnly && { retryOnly: true }) })} />} />
   </>
 }

@@ -6,6 +6,8 @@ import RecordLink from '../../components/RecordLink.jsx'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
+import useConflictReview from '../../hooks/useConflictReview.js'
+import ConflictReview from '../../components/ConflictReview.jsx'
 import { catalogueQuery, catalogueKey } from '../../services/apiPortalCatalogue.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
@@ -18,12 +20,14 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { packageErrors } from '../../app/packages.js'
 
-export default function PackagesPage({ retained, readOnly = false, packages, policy, readPage, revision, selectedId, onNavigate, onBack, onSave, onSaved }) {
+export default function PackagesPage({ retained, readOnly = false, packages, policy, readPage, readCurrent, revision, selectedId, onNavigate, onBack, onSave, onSaved }) {
   const arrival = useCreatedList('packages')
   const remote = useResourcePage({ created: arrival, resource: 'packages', ...(selectedId ? { subject: selectedId } : {}) }, `packages/${selectedId ?? ''}`, selectedId === 'new' ? undefined : readPage, revision, catalogueQuery, catalogueKey)
   const records = remote ? remote.items : packages
-  const current = records.find(item => item.id === selectedId)
-  const confirm = useActionConfirmation()
+  const selected = records.find(item => item.id === selectedId)
+  const conflict = useConflictReview(selected?.id, remote?.revalidateProfile ?? readCurrent)
+  const current = conflict.latest?.version > selected?.version ? conflict.latest : selected
+  const confirm = useActionConfirmation(JSON.stringify([selectedId, current?.version, current?.status, readOnly]))
   const { activeEdit, setActiveEdit } = useEditGuard()
   const [original, setInterrupted] = useState(() => retained ?? null)
   const [editing, setEditing] = useState(!readOnly && selectedId === 'new')
@@ -49,10 +53,11 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
     }
   }, [activeEdit, onNavigate, onSaved, saved, selectedId, creationReturn])
 
-  const save = async (status = current?.status ?? 'active') => {
-    if (pending.current) return
-    const values = editing ? draft : { name: current.name, total: current.total, validityDays: current.validityDays }
-    const expectedVersion = editing ? reviewedVersion : current?.version
+  const save = async nextStatus => {
+    if (pending.current || readOnly || conflict.needsRead()) return
+    const status = original?.draft.status ?? nextStatus ?? current?.status ?? 'active'
+    const values = original?.draft ?? (editing ? draft : { name: current.name, total: current.total, validityDays: current.validityDays })
+    const expectedVersion = original?.expectedVersion ?? (editing ? conflict.latest?.version ?? reviewedVersion : current?.version)
     const nextErrors = packageErrors(values, policy)
     if (values.validityDays === '') nextErrors.validityDays = 'Validity in days is required.'
     setErrors(nextErrors)
@@ -62,13 +67,22 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
     try {
       const action = current && status !== current.status ? (status === 'active' ? 'Reactivate Package' : 'Deactivate Package') : current ? 'Save Package' : 'Create Package'
       await confirm({ title: `${action}?`,
-        message: `${action} “${values.name.trim()}” with ${values.total} sessions over ${values.validityDays} days without changing existing purchases?`,
+        detail: conflict.latest && <ConflictReview fields={[
+          ['Package name', conflict.latest.name, values.name],
+          ['Session count', conflict.latest.total, Number(values.total)],
+          ['Validity in days', conflict.latest.validityDays, Number(values.validityDays)],
+          ['Status', conflict.latest.status === 'active' ? 'Active' : 'Inactive', status === 'active' ? 'Active' : 'Inactive'],
+        ]} />,
+        message: `${action} “${values.name.trim()}” with ${values.total} sessions over ${values.validityDays} days${conflict.latest && !nextStatus ? ` as ${status === 'active' ? 'Active' : 'Inactive'}` : ''} without changing existing purchases?`,
         confirmLabel: action }, async () => {
         setBusy(true)
-        const result = await onSave(original ? { ...original, retryOnly: true } : input)
-        setInterrupted(null)
-        setEditing(false)
-        setSaved(result)
+        try {
+          const result = await onSave(original ? { ...original, retryOnly: true } : input)
+          conflict.reset(); setInterrupted(null); setEditing(false); setSaved(result)
+        } catch (error) {
+          await conflict.rejected(error.code === 'STALE_DEMO_RECORD' ? { status: 409 } : error, expectedVersion)
+          throw error
+        }
       })
     } catch (error) {
       if (error.code === 'APPROVAL_PENDING') { setEditing(false); setApprovalSubmitted(true) }
@@ -89,17 +103,17 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
       : editing ? <Panel className="editing-section create-card catalogue-add">
         <div className="section-head onboarding-step-head"><h2><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 7l9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Package Details</h2></div>
         <form autoComplete="off" className="package-form" onSubmit={event => { event.preventDefault(); void save() }} noValidate>
-          <fieldset disabled={busy || Boolean(original)} className="package-fields">
+          <fieldset disabled={readOnly || busy || Boolean(original)} className="package-fields">
             <label className="package-required"><span>Package name <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package name" required value={draft.name} aria-invalid={Boolean(errors.name)} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} />{errors.name && <small>{errors.name}</small>}</label>
             <label className="package-required"><span>Session count <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package session count" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.total} aria-invalid={Boolean(errors.total)} aria-describedby={errors.total ? 'package-count-error' : undefined} onChange={event => setDraft(value => ({ ...value, total: event.target.value }))} />{errors.total && <small id="package-count-error">{errors.total}</small>}</label>
             <label className="package-required"><span>Validity (days) <span aria-hidden="true">*</span></span><input autoComplete="off" aria-label="Package validity in days" type="text" inputMode="numeric" pattern="[0-9]*" required value={draft.validityDays} aria-invalid={Boolean(errors.validityDays)} onChange={event => setDraft(value => ({ ...value, validityDays: event.target.value }))} />{errors.validityDays && <small>{errors.validityDays}</small>}</label>
           </fieldset>
-          <div className="inline-actions"><button data-action-size="creation" type="button" className="onboarding-button" disabled={busy} onClick={() => { if (current) { setEditing(false); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }) } else onBack() }}>Cancel</button><button data-action-size="creation" className="onboarding-button primary" type="submit" disabled={busy} aria-busy={busy} aria-label={current ? 'Save Package' : 'Create Package'}>{current ? busy ? <BusyLabel>Save</BusyLabel> : 'Save' : <CreateLabel busy={busy} />}</button></div>
+          <div className="inline-actions"><button data-action-size="creation" type="button" className="onboarding-button" disabled={busy} onClick={() => { if (current) { setEditing(false); setDraft({ name: current.name, total: current.total, validityDays: current.validityDays }) } else onBack() }}>Cancel</button><button data-action-size="creation" className="onboarding-button primary" type="submit" disabled={readOnly || busy} aria-busy={busy} aria-label={current ? 'Save Package' : 'Create Package'}>{current ? busy ? <BusyLabel>Save</BusyLabel> : 'Save' : <CreateLabel busy={busy} />}</button></div>
           {errors.form && <FailureFeedback error={errors.form} />}
         </form>
       </Panel> : current ? <Panel>
         <PackageDetails interrupted={original} current={current} readOnly={readOnly} busy={busy} onEdit={() => {
-          setSaved(null); setReviewedVersion(original?.expectedVersion ?? current.version)
+          conflict.reset(); setSaved(null); setErrors({}); setReviewedVersion(original?.expectedVersion ?? current.version)
           setDraft(original?.draft ?? { name: current.name, total: current.total, validityDays: current.validityDays })
           setEditing(true)
         }} onStatus={() => void save(current.status === 'active' ? 'inactive' : 'active')} />

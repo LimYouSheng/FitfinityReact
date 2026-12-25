@@ -491,6 +491,31 @@ it('checks a reopened individual approval with the submitted revision until a ba
   expect(onApprove).toHaveBeenCalledExactlyOnceWith(view.key, record.trainerId, original.revision, true)
 })
 
+it.each([true, false])('keeps a fresh individual approval available after a stale recovered approval is rejected (cached %s)', async cached => {
+  const { record, view } = payOverview()
+  const stale = { cycle: view.key, trainerId: record.trainerId, revision: 'stale-revision' }
+  const current = { ...record, revision: 'newer-revision' }
+  const readPayDetail = vi.fn().mockResolvedValue({ items: [current] })
+  const detail = vi.fn().mockResolvedValue(current)
+  const approve = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Review the new amount.' }).mockResolvedValue({})
+  const services = { readPayDetail, peekRecovery: () => stale, remunerationService: { detail, approve } }
+  const snapshot = { user: owner, policy: payFixture().settings, sessionGeneration: 0, capabilities: { readCaching: cached } }
+  render(<ActionConfirmationProvider><PortalData value={{ snapshot, services, refresh: vi.fn().mockResolvedValue(snapshot) }}>
+    <ApiRemunerationRoute cycleKey={view.key} trainerId={record.trainerId} />
+  </PortalData></ActionConfirmationProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve Remuneration' }))
+  expect(approve).toHaveBeenCalledExactlyOnceWith({ ...stale, retryOnly: true })
+  expect(screen.getByRole('button', { name: 'Approve Remuneration' })).toBeEnabled()
+  const fresh = { cycle: view.key, trainerId: record.trainerId }
+  if (cached) expect(readPayDetail).toHaveBeenLastCalledWith({ ...fresh, revalidate: true })
+  else expect(detail).toHaveBeenLastCalledWith({ ...fresh, fresh: true })
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve Remuneration' }))
+  expect(approve).toHaveBeenCalledOnce()
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  expect(approve).toHaveBeenLastCalledWith({ ...fresh, revision: current.revision })
+})
+
 it('requires a fresh confirmation for a newly eligible batch after a reopened batch settles', async () => {
   const { record, row, view } = payOverview()
   const original = { cycle: view.key, reviews: { t2: { revision: 'original-revision' } } }
@@ -507,6 +532,49 @@ it('requires a fresh confirmation for a newly eligible batch after a reopened ba
   render(node(original))
   await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
   expect(onApproveAll).toHaveBeenCalledExactlyOnceWith({ ...original, retryOnly: true })
+})
+
+it('retires an open individual confirmation when the visible revision changes before Confirm', async () => {
+  const { record, view } = payOverview()
+  const onApprove = vi.fn()
+  const node = row => pageFor({ views: [{ ...view, trainers: [row] }], trainerId: row.trainerId, onApprove })
+  const rendered = render(node(record))
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve Remuneration' }))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  const latest = { ...record, revision: 'updated', amountCents: record.amountCents + 500 }
+  rendered.rerender(node(latest))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onApprove).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Hide remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve Remuneration' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve Remuneration' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  expect(onApprove).toHaveBeenCalledExactlyOnceWith(view.key, record.trainerId, latest.revision)
+})
+
+it('refreshes the uncached batch when a fresh breakdown disagrees, then requires another explicit decision', async () => {
+  const { record, view } = payOverview()
+  const updated = { ...record, revision: 'newer-revision', amountCents: record.amountCents + 500 }
+  const list = vi.fn().mockResolvedValueOnce([{ ...view, trainers: [record] }]).mockResolvedValue([{ ...view, trainers: [updated] }])
+  const detail = vi.fn().mockResolvedValue(updated)
+  const approveAll = vi.fn().mockResolvedValue([])
+  const services = { remunerationService: { list, detail, approveAll } }
+  const snapshot = { user: owner, policy: payFixture().settings, sessionGeneration: 0, capabilities: { readCaching: false } }
+  render(<ActionConfirmationProvider><PortalData value={{ snapshot, services, refresh: vi.fn().mockResolvedValue(snapshot) }}>
+    <ApiRemunerationRoute cycleKey={view.key} />
+  </PortalData></ActionConfirmationProvider>)
+  await screen.findByRole('button', { name: 'Approve All' })
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(approveAll).not.toHaveBeenCalled()
+  expect(list).toHaveBeenCalledTimes(2)
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  expect(approveAll).toHaveBeenCalledExactlyOnceWith({ cycle: view.key, reviews: { [updated.trainerId]: { revision: updated.revision } } })
 })
 
 it('reopens Approve All before the cancelled response returns and uses only the newer reviewed revision', async () => {

@@ -3,13 +3,18 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
-import { availabilityBlockError } from '../../app/availability.js'
+import { availabilityBlockError, DAYS } from '../../app/availability.js'
 import { availabilityBlocks, validateAvailability } from '../../app/scheduleChanges.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
+import useConflictReview from '../../hooks/useConflictReview.js'
+import ConflictReview from '../../components/ConflictReview.jsx'
 
-export default function TrainerAvailabilityEditor({ policy, availability, recovery, onSave, onCancel, saveDisabled = false }) {
-  const confirm = useActionConfirmation()
+const times = ranges => ranges?.map(([start, end]) => `${start}–${end}`).join(', ') || 'Unavailable'
+
+export default function TrainerAvailabilityEditor({ trainerId, reviewedVersion, currentVersion, readCurrent, policy, availability, recovery, onSave, onCancel, saveDisabled = false }) {
+  const confirm = useActionConfirmation(JSON.stringify([trainerId, currentVersion, saveDisabled]))
   const beginReview = useReviewLifetime(saveDisabled)
+  const conflict = useConflictReview(trainerId, readCurrent)
   const [blocks, setBlocks] = useState(() => recovery?.blocks ?? availabilityBlocks(availability))
   const [days, setDays] = useState([])
   const [from, setFrom] = useState(policy.availability.from)
@@ -20,19 +25,25 @@ export default function TrainerAvailabilityEditor({ policy, availability, recove
   const locked = useRef(false)
   const reset = () => { setBlocks([]); setDays([]); setFrom(policy.availability.from); setTo(policy.availability.to); setError('') }
   const save = async () => {
-    if (locked.current || saveDisabled) return
+    if (locked.current || saveDisabled || conflict.needsRead()) return
+    const version = conflict.latest?.version ?? reviewedVersion
     const isCurrent = beginReview()
     locked.current = true
     setError('')
     try {
       if (days.length) throw new Error('Add the selected days with Add Time, or deselect them before saving.')
-      validateAvailability(blocks)
+      const proposed = validateAvailability(blocks)
       await confirm({ busyLabel: 'Saving', title: 'Save availability?',
+        detail: conflict.latest && <ConflictReview fields={DAYS.map(day => [day, times(conflict.latest.availability[day]), times(proposed[day])])} />,
         message: `${blocks.length ? 'Save these availability blocks' : 'Set every day to unavailable'} without changing existing bookings?`,
         confirmLabel: 'Save Availability' }, async () => {
         if (!isCurrent()) return
         setBusy(true)
-        await onSave(blocks, pending)
+        try { await onSave(blocks, pending, version) }
+        catch (failure) {
+          await conflict.rejected(failure, version)
+          throw failure
+        }
       })
     } catch (failure) { setPending(Boolean(failure.commandPending)); setError(failure.message) }
     finally { locked.current = false; setBusy(false) }

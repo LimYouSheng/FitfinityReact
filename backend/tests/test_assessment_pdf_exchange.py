@@ -15,7 +15,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, TextStringObject
 from sqlalchemy import func, select
 
-from app.api.assessment_pdf_exchange import export_headers, parse_files
+from app.api.assessment_pdf_exchange import export_headers, parse_files, validated_pdf_answers
 from app.api.assessment_pdf_schemas import PdfFile
 from app.api.intake import completed_form_count
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
@@ -484,6 +484,33 @@ def test_pdf_worker_accepts_the_same_64_kib_utf8_answers_as_the_registry():
     assert parse_files([file])[0][2]["answers"] == answers
     with pytest.raises(ValueError, match="too large"):
         read_pdf(health_pdf(dict.fromkeys(answers, "健" * 1100)))
+
+
+@pytest.mark.parametrize("fraction", [0, 0.5])
+def test_pdf_worker_preserves_mixed_numbers_and_utf8_at_the_exact_byte_limit(fraction):
+    form = next(item for item in FORMS if item["form_id"] == "health_history")
+    definition = form["definition"]
+    fields = definition["fields"]
+    answers = {k: "健康" * 385 for k, v in fields.items() if v["type"] == "textarea"}
+    first = next(iter(answers))
+    for key, field in fields.items():
+        if field["type"] == "number":
+            answers[key] = max(1, field["min"]) + fraction
+    answers[first] += "x" * (
+        definition["max_bytes"] - len(json.dumps(answers, ensure_ascii=False).encode())
+    )
+    assert len(json.dumps(answers, ensure_ascii=False).encode()) == 65536
+    assert validate_answers(answers, definition, completed=True) == answers
+    raw = health_pdf(answers)
+    file = PdfFile(filename=form["source_filename"], content=base64.b64encode(raw).decode())
+    decoded = parse_files([file])[0][2]["answers"]
+    assert decoded == {key: str(value) for key, value in answers.items()}
+    assert validated_pdf_answers(decoded, definition) == answers
+    # A real extra byte must still fail after the private parser hands over
+    # string values. Numeric-looking text is never coerced without a registry field.
+    with pytest.raises(ValueError, match="Invalid assessment answers"):
+        validated_pdf_answers({**decoded, first: decoded[first] + "x"}, definition)
+    assert validated_pdf_answers({first: "123"}, definition) == {first: "123"}
 
 
 @pytest.mark.parametrize("value", ["健康检查", "Annual 健康检查"])

@@ -27,7 +27,7 @@ async function openForms(page) {
   await expect(page.getByRole('heading', { name: 'Health & Assessments', exact: true })).toBeVisible()
 }
 
-test('assessment grid saves every form directly, reopens answers and persists the pending client’s forms without adding a package', async ({ page, hasTouch }) => {
+test('assessment grid confirms and saves every form, reopens answers and persists the pending client’s forms without adding a package', async ({ page, hasTouch }) => {
   await begin(page)
   await expect(page.getByRole('combobox', { name: 'Select client' })).toHaveCount(0)
   const before = await page.evaluate(() => localStorage.getItem('fitfinity-m2-demo-db-v4'))
@@ -84,6 +84,7 @@ test('assessment grid saves every form directly, reopens answers and persists th
     if (value === 'checkbox') await answer.check()
     else await answer.fill(value)
     await activate(dialog.getByRole('button', { name: 'Complete', exact: true }))
+    await activate(page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }))
     const saved = page.getByRole('button', { name: `${name} — Filled`, exact: true })
     await Promise.all([
       expect(dialog).toHaveCount(0),
@@ -139,6 +140,7 @@ test('couple assessment statuses and answers belong to the selected person', asy
   await expect(dialog.getByRole('group', { name: 'Form details', exact: true })).toContainText('Assessment Person 1')
   await dialog.getByLabel('Front view: feet — compensation observed', { exact: true }).fill('First person observation')
   await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await person.click()
   await page.getByRole('listbox').getByRole('option', { name: 'Assessment Person 2' }).click()
   await expect(person).toHaveValue('1')
@@ -222,6 +224,7 @@ test('owner fills an unfilled form from View Client and saved answers survive re
   await expect(dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveValue('')
   await dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill('0')
   await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   const filled = page.getByRole('button', { name: 'Static Balance — Filled', exact: true })
   await expect(filled).toHaveClass(/is-filled/)

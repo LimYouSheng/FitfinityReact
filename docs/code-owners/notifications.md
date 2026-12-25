@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 25 December 2026, 13:52 SGT*
+*Last updated · 26 December 2026, 00:12 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -473,6 +473,9 @@ Preserve authorized drafts after conflicts. Reconcile an interrupted save agains
 - The actor's immediate banner confirms the outcome of an action. A persistent message requires a Message and a recipient receipt. Provider email uses a separate dispatch or Cognito call. Reading a message cannot trigger provider delivery.
 - Operations includes the Owner and eligible Admins. Apply [current grants](#current-messages-audience) to existing receipts as well as new work. Personal confirmation and the recipient’s incoming banner are distinct.
 - The unread badge uses the latest account-scoped summary or inbox count. Closing an unread message marks only that recipient’s receipt unless they explicitly marked it unread. Filtering and flagging preserve read state. Read status and business completion are separate.
+- Keep [renewal dismissals, decisions and cancellations](../../src/services/apiMessages.js) independent by Message or request ID. Check the original private receipt first. A missing receipt plus an authorized current record can establish that a reminder or request has closed, changed or become unavailable. A partial page or a failed receipt check cannot settle it. Only a deliberate retry can repeat the original write.
+- Apply the same rule to [retained Admin proposals](../../src/features/messages/AdminApprovalInbox.jsx). An interrupted decision leaves another proposal available. An account check that fails before submission leaves every permitted decision available and requires a fresh confirmation.
+- Withdraw idle approval, cancellation, renewal and [Undo](../../src/features/messages/MessageUndo.jsx) confirmations when the reviewed record changes or the action expires. An unrelated change to read status preserves the confirmation. Keep one inline spinner on Confirm while a submitted action is pending.
 - The [foreground listener](../../src/hooks/useMessageAlerts.js) uses a single authenticated WebSocket per visible staff window. Incoming signals contain only `messages`. The API reads new authorized IDs using a session-bound snapshot cursor. The first snapshot suppresses old history. Reconnect catches up after interruptions. There is no 15-second inbox poll.
 - The blue “New message received.” banner offers **View message**. Signals invalidate retained reads for this login. Refresh the visible data without navigating or replacing active drafts. After editing, recheck access and refresh. An unrelated staff member receives no signal. Profile and coaching-note changes reach distinct active package Trainers with remaining credits. Temporary cover alone does not qualify.
 - A failed signal cannot undo a committed message. Manual inbox access and existing page freshness checks remain available. The delivery path is best effort and requires [separate activation](../deployment/workflows/index.md#live-inbox-and-device-alerts).
@@ -533,7 +536,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | [Admin invitation](../../src/features/staff/CreateAdminDialog.jsx) and Trainer invitation | Local invitation outcome. A Trainer creation warning can be replaced by a later refresh warning. | Preserve uncertain invitation state until resolved. |
 | [Remuneration](../../src/features/remuneration/ApiRemunerationRoute.jsx) | Approval confirmation | Keep amounts and rates private. |
 
-**Refresh feedback gap.** In [App](../../src/App.jsx), the local reload helper catches a rejected refresh and resolves with null. The surrounding catches for decision, cancellation and renewal removal cannot show their tailored warnings. Owner profile also receives this helper. The [provider](../../src/components/PortalDataProvider.jsx) can still surface the read error. Make the confirmed write and failed refresh distinguishable so staff do not repeat a successful action.
+**Refresh after a confirmed save.** [App](../../src/App.jsx) uses [refreshConfirmed](../../src/hooks/usePortalActions.js) for decisions, cancellations, renewal removal and the Owner profile. Retry only the [failed read](../../src/services/readAfterSave.js) once while the current view remains active and the failure is transient. The [provider](../../src/components/PortalDataProvider.jsx) can report a refresh failure separately. Preserve the confirmed action and do not send it again.
 
 ## Current Messages audience
 

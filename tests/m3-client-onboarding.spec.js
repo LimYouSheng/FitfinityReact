@@ -44,6 +44,7 @@ async function saveBalance(page, seconds) {
   const dialog = page.getByRole('dialog', { name: 'Static Balance', exact: true })
   await dialog.getByLabel('Eyes open — trial 1 (seconds)', { exact: true }).fill(seconds)
   await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 }
 

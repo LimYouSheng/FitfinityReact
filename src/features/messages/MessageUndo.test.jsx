@@ -43,10 +43,25 @@ it('expires at exactly 24 hours while the Message stays open', async () => {
   }
 })
 it('refuses confirmation if its 24-hour deadline passed while reviewing', async () => {
-  const { onUndo } = show(); fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
+  const { onUndo } = show()
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
+  open()
+  const decision = screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })
   await act(async () => vi.advanceTimersByTime(86400000))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByText('Undo expired')).toBeVisible()
+  fireEvent.click(decision)
+  expect(onUndo).not.toHaveBeenCalled()
+
+  // On a suspended device the clock can cross the deadline before the timer fires.
+  cleanup()
+  vi.setSystemTime(base)
+  show(onUndo)
+  open()
+  vi.setSystemTime(base + 86400000)
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
-  expect(onUndo).not.toHaveBeenCalled(); expect(screen.getByRole('alert')).toHaveTextContent('expired')
+  expect(onUndo).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('expired')
 })
 it('keeps an unavailable Undo visible with its dependency reason', () => {
   show(undefined, { ...message, undo: { ...message.undo, status: 'blocked', reason: 'The session changed again.' } })

@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { act, within, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import CreateAdminDialog from './CreateAdminDialog.jsx'
 import { createAdminCreationState } from '../../app/adminOnboarding.js'
+import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
+import { failure } from '../../test/api.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 
@@ -159,6 +161,18 @@ it('does not submit a late confirmation after the Admin workflow has been reset'
   expect(onCreate).not.toHaveBeenCalled()
   expect(creation.getSnapshot()).toMatchObject({ submitted: false, requestKey: null, draft: { email: '' } })
   expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+})
+
+it('keeps a never-submitted Admin invitation editable when verifying the sign-in fails', async () => {
+  const fetchImpl = vi.fn(async () => failure('service_unavailable', 503))
+  const adapter = createApiPortalAdapter({ fetchImpl })
+  show((body, requestKey) => adapter.invoke({ service: 'staffService', operation: 'createAdmin', input: { body, requestKey } }))
+  fill()
+  await submitAdmin()
+  await screen.findByRole('alert')
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/me$/), expect.objectContaining({ method: 'GET' }))
+  expect(screen.getByLabelText('Staff name')).toBeEnabled()
+  expect(screen.getByLabelText('Staff name')).toHaveValue('New Staff')
 })
 
 it('unlocks an intact Admin draft after a definitive invitation limit and reviews a new request', async () => {

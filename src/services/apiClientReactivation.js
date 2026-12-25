@@ -77,7 +77,7 @@ function reactivationCommands(http, actionSession, packageMode) {
     save: ({ retryOnly, ...input }, generation) => save(inputFor(input), generation, { retryOnly }),
     recovery: save,
     async recover(generation) {
-      if (save.hasPending(generation)) await save.reconcile(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation, { retireDeniedReceipt: true })
     },
   }
 }

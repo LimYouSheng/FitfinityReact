@@ -81,7 +81,13 @@ function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
     <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: `${cycleKey}/${selected}` })} user={snapshot.user} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} views={record ? [{ key: record.cycle.key, cycle: record.cycle, isCurrent: !record.closed, trainers: [record] }] : []} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={!record && !denied} loadingTotals={denied ? null : warmTotals} apiApprovalRecovery onApprove={async (cycle, trainer, revision, retryOnly) => {
       try { await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision, ...(retryOnly && { retryOnly }) }), { message: 'Remuneration approved.' }) }
-      catch (error) { if (error.code === 'state_conflict' && error.status === 409) remote.retry(); throw error }
+      catch (error) {
+        if (error.code === 'state_conflict' && error.status === 409 && !error.commandPending) {
+          try { await remote.revalidatePage() }
+          catch (failure) { if (![401, 403, 404].includes(failure.status)) remote.retry() }
+        }
+        throw error
+      }
       remote.retry()
       await reload()
     }} />
@@ -107,7 +113,7 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
     let active = true
     const load = async () => {
       if (cycleKey && selected) {
-        const row = await services.remunerationService.detail({ cycle: cycleKey, trainerId: selected })
+        const row = await services.remunerationService.detail({ cycle: cycleKey, trainerId: selected, ...(attempt > 0 && { fresh: true }) })
         return [{ key: row.cycle.key, cycle: row.cycle, isCurrent: !row.closed, trainers: [row] }]
       }
       return services.remunerationService.list({})
@@ -118,12 +124,16 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const current = state?.scope === scope ? state : null
   return <>
     {current?.error && <FailureFeedback error={current.error} onRecover={() => setAttempt(value => value + 1)} reading retained />}
-    <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: selected ? `${cycleKey}/${selected}` : cycleKey })} loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
+    <RemunerationPage onStale={() => setAttempt(value => value + 1)} recovery={services.peekRecovery?.({ resource: 'remuneration', id: selected ? `${cycleKey}/${selected}` : cycleKey })} loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
     try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
     finally { setAttempt(value => value + 1) }
     await reload()
   }} onApprove={async (cycle, trainer, revision, retryOnly) => {
-    await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision, ...(retryOnly && { retryOnly }) }), { message: 'Remuneration approved.' })
+    try { await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision, ...(retryOnly && { retryOnly }) }), { message: 'Remuneration approved.' }) }
+    catch (error) {
+      if (error.code === 'state_conflict' && error.status === 409 && !error.commandPending) setAttempt(value => value + 1)
+      throw error
+    }
     setAttempt(value => value + 1)
     await reload()
   }} />

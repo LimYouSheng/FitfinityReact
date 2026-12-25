@@ -201,7 +201,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       invalidateRequests()
       connectionLost.current = true
       void services.setReadActivity?.({ connected: false })
-      setState(current => ({ ...current, error: 'Unable to reach the staff service. Check your connection and retry.', errorCode: 'NETWORK_ERROR', loading: false }))
+      setState(current => ({ ...current, error: 'We couldn’t reach the staff service.', errorCode: 'NETWORK_ERROR', loading: false }))
     }
     const synchronize = event => {
       void services.setReadActivity?.({ visible: !document.hidden })

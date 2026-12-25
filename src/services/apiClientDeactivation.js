@@ -39,8 +39,9 @@ export function clientDeactivationCommands(http, actionSession) {
       if (!validDeactivationReview(input.reviewed) || input.reviewed.id !== input.id) throw new ApiError('INVALID_REQUEST', 'Review the client and packages before deactivating.')
       return save(input, generation, { retryOnly })
     },
+    recovery: save,
     async recover(generation) {
-      if (save.hasPending(generation)) await save.reconcile(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation, { retireDeniedReceipt: true })
     },
   }
 }

@@ -1,3 +1,4 @@
+import { lifecycleFailure } from '../../app/lifecycleFailure.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -28,7 +29,7 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
       try {
         const reviewed = await opening.read(() => workflow.review())
         if (!reviewed) return
-        setDraft(reviewed); onEditing(true)
+        setDraft(reviewed); onEditing(reviewed.reviewed.sessions.length > 0)
       } catch (failure) { setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
     }} />
@@ -37,9 +38,9 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
       onPreview={workflow.preview}
       setDeactivateOpen={() => { setDraft(null); onEditing(false) }}
       onDeactivate={async (replacements, reviewed) => {
-        try { await workflow.save({ reviewed, replacements }); setSaved(true) }
+        try { await workflow.save({ reviewed, replacements, ...(draft?.uncertain && { retryOnly: true }) }); setSaved(true) }
         catch (failure) {
-          setDraft(current => ({ ...current, reviewed, replacements, uncertain: Boolean(failure.commandPending) || !(failure.status >= 400 && failure.status < 500) }))
+          setDraft(current => ({ ...current, reviewed, replacements, uncertain: lifecycleFailure(failure).uncertain }))
           throw failure
         }
       }} />}

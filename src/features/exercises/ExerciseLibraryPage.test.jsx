@@ -9,6 +9,10 @@ import AppShell from '../../components/AppShell.jsx'
 import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 
 import { DEFAULT_EXERCISES } from '../../data/mockExercises.js'
+import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
+import { createPortalServices } from '../../services/portalService.js'
+import { authPolicy, failure, jsonResponse, sessionInfo } from '../../test/api.js'
+import { directoryData, directoryId } from '../../test/directory.js'
 import ExerciseLibraryPage from './ExerciseLibraryPage.jsx'
 
 afterEach(cleanup)
@@ -168,6 +172,74 @@ it('rejects a HEIC replacement and still saves new text with the original attach
   await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     id: exercise.id, removeMedia: false, mediaFile: null, draft: expect.objectContaining({ description: 'Keep chest up.' }),
   })))
+})
+
+it.each(['permission', 'status'])('withdraws a pending exercise decision after the %s changes', change => {
+  const first = DEFAULT_EXERCISES[0]
+  const onSave = vi.fn()
+  const node = changed => <ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage apiRecovery categories={mockPolicy.exerciseCategories} user={{ role: 'admin', approvalNeeded: { exerciseLibrary: changed && change === 'permission' } }}
+      exercises={[changed && change === 'status' ? { ...first, version: 2, status: 'inactive' } : first]} detailId={first.id} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const app = render(node(false))
+  click('Deactivate Exercise')
+  const decision = screen.getByRole('button', { name: 'Confirm' })
+  app.rerender(node(true))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Deactivate Exercise' })).toBeNull()
+  fireEvent.click(decision)
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+it('allows correction after an unsuccessful session check and isolates unresolved exercise saves by record', async () => {
+  const records = [20, 21].map((n, index) => ({ ...DEFAULT_EXERCISES[index], id: directoryId(n), version: 1 }))
+  const writes = []
+  let offline = false
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...directoryData(), personalMessages: true, exerciseLibraryWorkflows: true })
+    if (url.endsWith('/api/exercise-library')) return jsonResponse({ items: [], categories: mockPolicy.exerciseCategories })
+    if (url.endsWith('/api/messages')) return jsonResponse([])
+    if (url.endsWith('/me')) return offline ? failure('service_unavailable', 503) : jsonResponse(sessionInfo())
+    if (url.endsWith('/save-intents') && options.method === 'POST') {
+      writes.push(JSON.parse(options.body))
+      throw new Error('Lost reservation')
+    }
+    if (url.includes('/save-intents/')) return failure('not_found', 404)
+    throw new Error('Unexpected exercise request')
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl })
+  const snapshot = await adapter.load()
+  const services = createPortalServices(adapter).forSession(snapshot.sessionGeneration)
+  offline = true
+  const view = detailId => <ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage apiRecovery categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={records}
+      detailId={detailId} onSave={services.exerciseLibraryService.save} retained={services.peekRecovery({ resource: 'exerciseDraft', id: detailId })} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const app = render(view(records[0].id))
+  for (const record of records) {
+    app.rerender(view(record.id))
+    click('Edit Exercise')
+    if (offline) {
+      setName('Correctable')
+      click('Save Exercise'); await confirm('Save Exercise')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(writes).toHaveLength(0)
+      expect(nameField()).toBeEnabled()
+      offline = false
+    }
+    setName(record.name + ' edited')
+    click('Save Exercise'); await confirm('Save Exercise')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes.at(-1)?.id).toBe(record.id)
+    expect(nameField()).toBeDisabled()
+  }
+  for (const record of records) {
+    app.rerender(view(record.id))
+    expect(nameField()).toHaveValue(record.name + ' edited')
+    expect(nameField()).toBeDisabled()
+  }
+  expect(writes).toHaveLength(2)
 })
 
 it('shows the other exercise description before a deliberate save against the fresh version', async () => {

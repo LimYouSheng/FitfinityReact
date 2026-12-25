@@ -12,6 +12,7 @@ export function ActionConfirmationProvider({ children }) {
   const pending = useRef(null)
   const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [paused, setPaused] = useState(false)
 
   // A retired caller, replaced request or old abort signal cannot decide a newer action.
   const finish = useCallback((confirmed, expected = pending.current) => {
@@ -20,19 +21,23 @@ export function ActionConfirmationProvider({ children }) {
     expected.cleanup?.()
     expected.resolve(confirmed)
     setPreparing(false)
+    setPaused(false)
     setBusy(false)
     setRequest(null)
   }, [])
   const accept = expected => {
-    if (!expected || pending.current !== expected || expected.running || preparing) return
+    if (!expected || pending.current !== expected || expected.running || expected.owner.paused || preparing) return
     if (!expected.options.busyLabel) return finish(true, expected)
     expected.running = true
     setBusy(true)
     expected.resolve(() => finish(true, expected))
   }
-  const cancel = useCallback(owner => {
-    if (pending.current?.owner === owner) finish(false)
+  const cancel = useCallback((owner, onlyBeforeSubmit = false) => {
+    if (pending.current?.owner === owner && !(onlyBeforeSubmit && pending.current.running)) finish(false)
   }, [finish])
+  const syncPause = useCallback(owner => {
+    if (pending.current?.owner === owner && !pending.current.running) setPaused(owner.paused)
+  }, [])
   const confirm = useCallback((options, owner) => {
     if (pending.current?.running || options.signal?.aborted) return Promise.resolve(false)
     return new Promise((resolve, reject) => {
@@ -42,6 +47,7 @@ export function ActionConfirmationProvider({ children }) {
       next.cleanup = () => options.signal?.removeEventListener('abort', abort)
       options.signal?.addEventListener('abort', abort, { once: true })
       pending.current = next
+      setPaused(owner.paused)
       setRequest(next)
       // Isolate the page immediately. Only the current request may enable Confirm
       // or surface a failed read after Cancel, navigation or session retirement.
@@ -70,7 +76,7 @@ export function ActionConfirmationProvider({ children }) {
       previous?.resolve(false)
     }
   }, [finish])
-  const actions = useMemo(() => ({ confirm, cancel }), [confirm, cancel])
+  const actions = useMemo(() => ({ confirm, cancel, syncPause }), [confirm, cancel, syncPause])
   const options = request?.options
 
   return (
@@ -86,6 +92,7 @@ export function ActionConfirmationProvider({ children }) {
         className={options?.className}
         preparingLabel={preparing && 'Checking'}
         busyLabel={busy && options?.busyLabel}
+        confirmDisabled={paused}
         cancelDisabled={busy}
         onCancel={() => { if (!request?.running) finish(false, request) }}
         onConfirm={() => accept(request)}
@@ -98,10 +105,10 @@ export function ActionConfirmationProvider({ children }) {
 }
 
 /** Confirmations belong to the screen that requested them, including late callbacks. */
-export function useActionConfirmation() {
+export function useActionConfirmation(reviewKey, paused = false) {
   const actions = useContext(ActionConfirmationContext)
   if (!actions) throw new Error('useActionConfirmation must be used inside ActionConfirmationProvider.')
-  const { confirm, cancel } = actions
+  const { confirm, cancel, syncPause } = actions
   const refreshing = useContext(ConfirmationRefreshing)
   const [completed, setCompleted] = useState(null)
   useLayoutEffect(() => {
@@ -110,13 +117,28 @@ export function useActionConfirmation() {
     setCompleted(null)
   }, [completed, refreshing])
   const owner = useRef({}), mounted = useRef(false)
+  // A temporary access check keeps this exact prompt cancellable. It must
+  // also cover an opening review which finishes while the check is pending.
+  useLayoutEffect(() => {
+    owner.current.paused = Boolean(paused)
+    syncPause(owner.current)
+  }, [paused, syncPause])
+  // Callers can bind a decision to the exact record and authority shown.
+  // A refresh retires an old prompt before paint, never a submitted save.
+  const displayed = useRef(reviewKey)
+  useLayoutEffect(() => {
+    if (!Object.is(displayed.current, reviewKey)) {
+      displayed.current = reviewKey
+      cancel(owner.current, true)
+    }
+  }, [cancel, reviewKey])
   useLayoutEffect(() => {
     const identity = owner.current
     mounted.current = true
     return () => { mounted.current = false; cancel(identity) }
   }, [cancel])
   return useCallback(async (options, action) => {
-    if (!mounted.current) return false
+    if (!mounted.current || !Object.is(displayed.current, reviewKey)) return false
     if (!action) return confirm(options, owner.current)
     const close = await confirm({ ...options, busyLabel: options.busyLabel || 'Saving',
       description: options.confirmLabel ?? options.title, confirmLabel: 'Confirm' }, owner.current)
@@ -128,5 +150,5 @@ export function useActionConfirmation() {
       // Close after React commits the result, including any follow-up detail read.
       if (mounted.current) setCompleted({ close })
     }
-  }, [confirm])
+  }, [confirm, reviewKey])
 }

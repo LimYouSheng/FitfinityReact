@@ -5,7 +5,8 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
-import { staff } from '../../test/api.js'
+import { jsonResponse, sessionInfo, staff } from '../../test/api.js'
+import { createConfiguredPortalServices } from '../../services/defaultPortalServices.js'
 import { drawSignature } from '../../test/drawSignature.js'
 import { sessionDetailData } from '../../test/sessionReads.js'
 import { directoryId } from '../../test/directory.js'
@@ -86,18 +87,16 @@ it('keeps the reviewed postponement dialog mounted through a background detail r
 })
 
 
-it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncertain response', async kind => {
+async function beginTrainerChange(kind, setup) {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-13T06:00:00Z'))
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session = { ...value.session, date: '2026-10-20', status: 'scheduled' }
   const replacement = { id: directoryId(99), name: 'Replacement', version: 1 }
-  const reviewed = { kind, trainers: [replacement] }
-  const save = vi.fn().mockRejectedValueOnce(new Error('Lost committed response')).mockResolvedValue({ outcome: 'applied' })
-  const services = { readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionChange: vi.fn(async input => ({ reviewed: { ...reviewed, kind: input.kind }, uncertain: false })),
-    sessionService: { requestTimeChange: save, requestTrainerChange: save } }
+  const services = setup(value, replacement)
   show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionChangeWrites: true } })
-  await screen.findByText('Session Overview')
-  fireEvent.click(within(document.querySelector('.session-overview-panel')).getByRole('button', { name: 'Edit', exact: true }))
+  const edit = () => within(document.querySelector('.session-overview-panel')).getByRole('button', { name: 'Edit', exact: true })
+  await waitFor(() => expect(edit()).toBeEnabled())
+  fireEvent.click(edit())
   const panel = within(document.querySelector('.session-overview-panel'))
   expect(panel.getByLabelText('Requested replacement trainer')).toBeEnabled()
   expect(panel.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -113,6 +112,16 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   }
   fireEvent.click(panel.getByRole('button', { name: 'Save' }))
   const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true })
+  return { panel, services, confirmation }
+}
+
+it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncertain response', async kind => {
+  const save = vi.fn().mockRejectedValueOnce(new Error('Lost committed response')).mockResolvedValue({ outcome: 'applied' })
+  const { panel, services, confirmation } = await beginTrainerChange(kind, (value, replacement) => ({
+    readSessionDetails: vi.fn().mockResolvedValue(value),
+    reviewSessionChange: vi.fn(async input => ({ reviewed: { kind: input.kind, trainers: [replacement] }, uncertain: false })),
+    sessionService: { requestTimeChange: save, requestTrainerChange: save },
+  }))
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Save Changes', exact: true }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Lost committed response')
   expect(panel.getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeDisabled()
@@ -130,6 +139,38 @@ it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncer
   expect(services.reviewSessionChange).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('button', { name: 'Export Summary', exact: true })).toBeDisabled()
+})
+
+it.each(['time', 'trainer'])('keeps the %s change editable and asks again when the account check fails before any POST', async kind => {
+  let offline = false
+  const writes = []
+  const { panel, services, confirmation } = await beginTrainerChange(kind, (value, replacement) => {
+    const { id, version, date, trainerId } = value.session
+    const review = { id, version, kind, outcome: 'applied', expected: 'a'.repeat(64),
+      session: { id, version, date, trainerId, sessionNumber: 1, scheduleState: 'booked', startsAt: '10:00', endsAt: '11:00', slotId: directoryId(3) },
+      clientId: directoryId(7), clientVersion: 1, purchaseId: directoryId(4), purchaseVersion: 1,
+      trainers: [{ id: trainerId, version: 1, name: 'Trainer' }, replacement] }
+    const fetchImpl = async (url, { method }) => {
+      const path = new URL(url).pathname
+      if (path === '/me') return offline
+        ? jsonResponse({ error: { code: 'service_unavailable', message: 'Account unavailable.', requestId: 'test' } }, 503)
+        : jsonResponse({ ...sessionInfo(), user: { ...staff, role: 'trainer', trainerId } })
+      if (path.endsWith('/change-review')) return jsonResponse(review)
+      if (method === 'POST') writes.push(path)
+      throw new Error('Unexpected ' + path)
+    }
+    const api = createConfiguredPortalServices({ mode: 'api', fetchImpl }).forSession(0)
+    return { ...api, readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionChange: vi.fn(api.reviewSessionChange) }
+  })
+  offline = true
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Account unavailable.')
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
+  expect(panel.getByLabelText(kind === 'time' ? 'Requested start time' : 'Requested replacement trainer')).toBeEnabled()
+  offline = false
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?' })).toBeVisible()
+  expect(writes).toHaveLength(0)
 })
 
 it.each(['completed', 'cancelled'])('Trainer request and plan capabilities never unlock a %s session', async status => {
@@ -1144,4 +1185,69 @@ it('keeps a recovered booking tied to its original save even if another view con
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Save Changes', exact: true }))
   await waitFor(() => expect(updateDetails).toHaveBeenCalledWith({ sessionId, patch, reviewed, retryOnly: true }))
   expect(services.reviewSessionBooking).not.toHaveBeenCalled()
+})
+
+it.each(['review', 'refresh'])('releases summary confirmation after a stalled %s without a late or repeated POST', async phase => {
+  const detail = sessionDetailData()
+  const sessionId = detail.session.id
+  const draft = 'Reviewed coaching note'
+  const gate = Promise.withResolvers()
+  const submitted = []
+  const stalled = []
+  const fetchImpl = async (url, { signal, method, body }) => {
+    const path = new URL(url).pathname
+    if (path === '/me') return jsonResponse(sessionInfo())
+    const delayed = value => ({
+      ...jsonResponse(value),
+      async json() {
+        // A delayed response body may still arrive after the transport was aborted.
+        stalled.push(signal)
+        await gate.promise
+        return value
+      },
+    })
+    if (path === '/api/sessions/' + sessionId + '/summary-review') {
+      const review = { sessionId, version: 1, expected: 'a'.repeat(64), summary: detail.clientSummary }
+      return phase === 'review' ? delayed(review) : jsonResponse(review)
+    }
+    if (method === 'POST' && path === '/api/sessions/' + sessionId + '/summary') {
+      submitted.push(JSON.parse(body).summary)
+      return jsonResponse({ sessionId, version: 2, summary: draft, savedAt: '2026-10-13T06:12:00Z' })
+    }
+    if (path === '/api/sessions/' + sessionId + '/details') return submitted.length
+      ? delayed({ ...detail, session: { ...detail.session, version: 2 }, clientSummary: draft })
+      : jsonResponse(detail)
+    throw new Error('Unexpected request ' + path)
+  }
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl }).forSession(0)
+  show(services, { capabilities: { sessionSummaryWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.client-summary-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const field = panel.getByLabelText('Client-facing summary')
+  fireEvent.change(field, { target: { value: draft } })
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Save client-facing summary?' })
+  const confirm = within(dialog).getByRole('button', { name: 'Confirm' })
+  vi.useFakeTimers()
+  try {
+    await act(async () => { fireEvent.click(confirm); await vi.advanceTimersByTimeAsync(1) })
+    expect(confirm).toBeDisabled()
+    expect(confirm.querySelector('.saving-spinner')).toBeVisible()
+    expect(stalled).toHaveLength(1)
+    await act(async () => vi.advanceTimersByTimeAsync(15000))
+    if (phase === 'refresh') await act(async () => vi.advanceTimersByTimeAsync(15000))
+    expect(dialog).not.toBeInTheDocument()
+    expect(stalled).toHaveLength(phase === 'review' ? 1 : 2)
+    expect(stalled.every(signal => signal?.aborted)).toBe(true)
+    if (phase === 'review') {
+      expect(field).toHaveValue(draft)
+      expect(field).toBeEnabled()
+      expect(screen.getByRole('alert')).toBeVisible()
+    } else expect(screen.getByRole('alert')).toHaveTextContent(/changes were saved/i)
+  } finally {
+    await act(async () => { gate.resolve(); await vi.advanceTimersByTimeAsync(1) })
+    vi.useRealTimers()
+  }
+  expect(submitted).toEqual(phase === 'review' ? [] : [draft])
 })

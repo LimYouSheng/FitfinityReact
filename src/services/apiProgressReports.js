@@ -16,13 +16,15 @@ function event(value) {
 export function progressReportCommands(http, actionSession) {
   // Sharing has already happened by the time this service runs. Keep the
   // launch ID even if /me fails before the history POST can acquire its key.
-  let launch = null
+  const launches = new Map()
+  const scopeFor = input => input.id + '/' + input.action.packageId
+  const intent = ({ id, action }) => ({ id, action: { id: `report-${operationId(action)}`, packageId: action.packageId, kind: action.kind } })
   const forget = entry => {
-    if (launch === entry) launch = null
+    if (launches.get(entry.key) === entry) launches.delete(entry.key)
     entry.release?.()
   }
   const command = reconciledCommand(http, actionSession, {
-    label: 'Report history', roles: ['owner', 'admin', 'trainer'],
+    scopeFor, label: 'Report history', roles: ['owner', 'admin', 'trainer'],
     path: v => `/api/clients/${v.id}/report-actions`, receiptPath: '/api/report-actions',
     keyFor: v => operationId(v.action),
     bodyFor: v => ({ purchaseId: v.action.packageId, kind: v.action.kind }),
@@ -33,21 +35,30 @@ export function progressReportCommands(http, actionSession) {
     },
   })
   return {
+    confirmed(input, generation) {
+      return Boolean(input?.action && command.confirmed(generation, intent(input)))
+    },
     async record(input, generation) {
       if (!uuid(input?.id) || !uuid(operationId(input.action)) || !uuid(input.action.packageId) || !kinds.slice(0, 3).includes(input.action.kind)) invalid()
-      const value = { id: input.id, action: { id: `report-${operationId(input.action)}`, packageId: input.action.packageId, kind: input.action.kind } }
+      const value = intent(input)
       if (http.generation && generation !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your session changed.')
-      if (launch && launch.generation !== generation) forget(launch)
+      const scope = scopeFor(value)
+      const key = generation + '/' + scope
+      const launch = launches.get(key)
       if (launch && JSON.stringify(launch.value) !== JSON.stringify(value)) {
         throw new ApiError('SAVE_UNCERTAIN', 'Confirm the previous report share first.')
       }
       if (launch?.busy) throw new ApiError('SAVE_PENDING', 'Report history is still saving.')
-      const entry = launch ?? { value, generation }
+      // A passive receipt may already have settled an open editor. Only a
+      // launch retained before the first write needs to start a fresh command.
+      const retryOnly = Boolean(input.retryOnly && !launch)
+      if (retryOnly && !command.hasPending(generation, scope)) return command(value, generation, { retryOnly })
+      const entry = launch ?? { key, value, generation }
       if (!launch) entry.release = http.holdUpdate?.(() => forget(entry))
-      launch = entry
+      launches.set(key, entry)
       entry.busy = true
       try {
-        const saved = await command(value, generation)
+        const saved = await command(value, generation, { retryOnly })
         forget(entry)
         return saved
       } catch (error) {
@@ -55,7 +66,7 @@ export function progressReportCommands(http, actionSession) {
         // interrupt either preflight or the history write within this login.
         const terminal = error.status >= 400 && error.status < 500 &&
           error.status !== 429 && error.code !== 'DAILY_MFA_REQUIRED'
-        if (command.hasPending(generation) || terminal ||
+        if (command.hasPending(generation, scope) || terminal ||
           ['SESSION_CHANGED', 'SESSION_EXPIRED'].includes(error.code)) forget(entry)
         throw error
       } finally { entry.busy = false }
@@ -70,8 +81,18 @@ export function progressReportCommands(http, actionSession) {
       if (new Set(result.map(r => r.id)).size !== result.length || result.some(r => r.clientId !== id || (packageId !== undefined && r.packageId !== packageId))) fail()
       return result
     },
-    pendingInput(generation) {
-      return command.pendingInput(generation) ?? (launch?.generation === generation ? structuredClone(launch.value) : null)
+    pendingInput(generation, id, packageId) {
+      const matches = value => (!id || value.id === id) && (!packageId || value.action.packageId === packageId)
+      const pending = id && packageId ? command.pendingInput(generation, id + '/' + packageId)
+        : command.pendingInputs(generation).find(matches)
+      if (pending) return pending
+      for (const entry of launches.values()) {
+        if (entry.generation === generation && matches(entry.value)) return structuredClone(entry.value)
+      }
+      return null
+    },
+    reconcile(generation, receiptSession) {
+      return command.reconcile(generation, { receiptSession, retireDeniedReceipt: true })
     },
   }
 }

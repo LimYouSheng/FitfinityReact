@@ -278,16 +278,23 @@ export function MessageInbox({
     }
   }, [selected, markOnClose])
 
-  const dismissRenewal = async (id, reviewed) => {
-    const result = await onDismissRenewal(id, ...(readPage ? [reviewed] : []))
+  const decisionContext = (message, options) => options ? [message, options] : readPage ? [message] : []
+  const dismissRenewal = async (id, reviewed, options) => {
+    const result = await onDismissRenewal(id, ...decisionContext(reviewed, options))
     if (!mounted.current) return
     setRenewalStates(current => ({ ...current, [id]: result?.renewalStatus ?? 'removed' }))
     if (history.state?.fitfinityOverlay === 'message' && history.state.messageId === id) {
       setSelectedId(null); closeMessage()
     }
   }
-  const removeAction = message => onDismissRenewal && canDismissRenewal(user, message, clients.find(client => client.id === message.clientId))
-    ? <RenewalDismissal key={`${user.id}:${message.id}`} message={message} disabled={Boolean(readPage && (direct?.pending || !message.renewalClientVersion))} onDismiss={id => dismissRenewal(id, message)} /> : null
+  const removeAction = message => {
+    const client = clients.find(client => client.id === message.clientId)
+    if (!onDismissRenewal || !canDismissRenewal(user, message, client)) return null
+    return <RenewalDismissal key={`${user.id}:${message.id}`} message={message}
+      clientVersion={message.renewalClientVersion ?? client?.version}
+      disabled={Boolean(readPage && (direct?.pending || !message.renewalClientVersion))}
+      onDismiss={(id, options) => dismissRenewal(id, message, options)} />
+  }
 
   const markSelectedUnread = async () => {
     if (!selected || markingUnread.current.has(selected.id)) return
@@ -499,8 +506,8 @@ export function MessageInbox({
                 )}
                 {reviewing && (
                   <RequestReview key={selected.id} message={selected} trainers={trainers} sessions={sessions}
-                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version) => onResolveRequest(id, decision, version, ...(readPage ? [selected] : [])) : undefined}
-                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? id => onCancelRequest(id, ...(readPage ? [selected] : [])) : undefined} />
+                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version, options) => onResolveRequest(id, decision, version, ...decisionContext(selected, options)) : undefined}
+                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? (id, options) => onCancelRequest(id, ...decisionContext(selected, options)) : undefined} />
                 )}
                 {reviewing && messageError && <FailureFeedback error={messageError} />}
                 {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}

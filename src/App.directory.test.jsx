@@ -11,6 +11,7 @@ import { NotificationProvider } from './components/NotificationProvider.jsx'
 import { createConfiguredPortalServices } from './services/defaultPortalServices.js'
 import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
 import { portalContextData, directoryData, directoryId } from './test/directory.js'
+import { trainerDeactivationReview } from './test/trainerDeactivation.js'
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function show(route = 'dashboard', data = directoryData(), authentication = {}) {
@@ -24,6 +25,8 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
     if (state.outage) return state.outage()
     if (state.networkDown) throw new TypeError('Network unavailable')
     const path = new URL(url, 'https://api.example').pathname
+    if (path === '/api/messages' && state.data.personalMessages) return jsonResponse([])
+    if (path.endsWith('/deactivation-review') && state.data.trainerDeactivationWrites) return jsonResponse(trainerDeactivationReview())
     if (path === '/auth/policy') return jsonResponse(authPolicy)
     if (path === '/auth/refresh') { state.accessExpired = false; return jsonResponse({ refreshed: true }) }
     if (path === '/me' && state.accessExpired) return failure('TOKEN_EXPIRED')
@@ -152,6 +155,28 @@ it('does not replace an already-open page with the connection entry loader', asy
   expect(search).toBeVisible()
   expect(search).toHaveValue('Amanda')
   expect(document.querySelector('.account-loading,.loading-indicator')).toBeNull()
+})
+
+it('warns about unsaved replacement choices before signing out from daily MFA', async () => {
+  const record = trainerDeactivationReview()
+  const state = show(`trainers/${record.id}`, { ...directoryData(), personalMessages: true, trainerDeactivationWrites: true })
+  await waitFor(() => expect(document.querySelector('main.content .profile-identity-card h1')).toHaveTextContent(record.name))
+  const menu = document.querySelector('.profile-menu')
+  fireEvent.click(menu.querySelector('summary'))
+  fireEvent.click(within(menu).getByRole('button', { name: 'Deactivate Trainer', exact: true }))
+  const dialog = await screen.findByRole('dialog', { name: `Deactivate ${record.name}?` })
+  const choice = await within(dialog).findByLabelText('Reassign API Client')
+  fireEvent.change(choice, { target: { value: record.sessions[0].choices[0].id } })
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeEnabled())
+  state.dailyMfa = { state: 'locked', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() - 1000).toISOString() }
+  await act(async () => { window.dispatchEvent(new Event('focus')) })
+  const lock = await screen.findByRole('dialog', { name: 'Unlock your account' })
+  fireEvent.click(within(lock).getByRole('button', { name: 'Sign out' }))
+  const confirm = await screen.findByRole('dialog', { name: 'Sign out?' })
+  expect(confirm).toHaveTextContent('Signing out will discard your unsaved changes.')
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+  expect(choice).toHaveValue(record.sessions[0].choices[0].id)
+  expect(state.fetch.mock.calls.filter(([url, options]) => options.method === 'POST' && !url.endsWith('-review'))).toHaveLength(0)
 })
 
 it('locks the mounted page on daily MFA and resumes the same search without replaying writes', async () => {

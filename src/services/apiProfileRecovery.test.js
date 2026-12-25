@@ -79,12 +79,17 @@ const staffRows = [
       approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([area]) => [area, false])) }],
 ]
 
-it.each(staffRows)('scopes %s drafts to one staff member and retires retryOnly after confirmation', async (resource, _label, service, operation, input, saved) => {
+it.each([...staffRows, ['packageDraft', ...rows.find(([kind]) => kind === 'packages').slice(1)]])('keeps %s attempts independent and retires each retryOnly after confirmation', async (resource, _label, service, operation, input, saved) => {
   const identity = { ...sessionInfo(), readCaching: true }
+  const receipts = new Map()
   const fetch = vi.fn(async (url, options) => {
-    if (options.method === 'POST') throw new Error('Lost response')
+    if (options.method === 'POST') {
+      const key = options.headers['Idempotency-Key']
+      receipts.set(key, { ...saved, id: url.includes(personId) || JSON.parse(options.body).id === personId ? personId : id })
+      throw new Error('Lost response')
+    }
     if (url.endsWith('/api/staff/admins')) return jsonResponse([])
-    if (url.includes('saves/') || url.includes('changes/')) return jsonResponse(saved)
+    if (url.includes('saves/') || url.includes('changes/')) return jsonResponse(receipts.get(url.split('/').at(-1)))
     return jsonResponse(identity)
   })
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
@@ -95,13 +100,21 @@ it.each(staffRows)('scopes %s drafts to one staff member and retires retryOnly a
   expect(original).toMatchObject({ id })
   expect(adapter.peekRecovery({ resource, id: personId })).toBeNull()
   expect(adapter.peekRecovery({ resource, id }, { expectedGeneration: 999 })).toBeNull()
-  await expect(submit({ ...input, id: personId })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', message: expect.stringContaining('original staff member') })
+  const changed = service === 'staffService' ? { ...input, body: { ...input.body, expectedVersion: 3 } } : { ...input, expectedVersion: 3 }
+  await expect(submit(changed)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const other = { ...input, id: personId }
+  await expect(submit(other)).rejects.toMatchObject({ commandPending: true })
+  expect(receipts.size).toBe(2)
+  expect(adapter.peekRecovery({ resource, id: personId })).toMatchObject({ id: personId })
+  await expect(submit({ ...other, retryOnly: true })).resolves.toMatchObject({ id: personId, version: 2 })
+  expect(adapter.peekRecovery({ resource, id: personId })).toBeNull()
   expect(adapter.peekRecovery({ resource, id })).toEqual(original)
   const retry = { ...input, retryOnly: true }
-  await expect(submit(retry)).resolves.toEqual(saved)
+  const expected = resource === 'packageDraft' ? { id, version: 2, name: saved.name, total: 12, validityDays: 90, revision: 2, status: 'active' } : saved
+  await expect(submit(retry)).resolves.toEqual(expected)
   expect(adapter.peekRecovery({ resource, id })).toBeNull()
   await expect(submit(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
-  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(2)
 })
 
 it('retains the exact note in the current login even without permission to cache portal reads', async () => {
@@ -120,4 +133,37 @@ it('retains the exact note in the current login even without permission to cache
   expect(adapter.peekRecovery({ ...query, id: personId })).toBeNull()
   expect(adapter.peekRecovery(query, { expectedGeneration: 1 })).toBeNull()
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
+it('retires only the explicitly denied profile receipt and checks the other pending profiles without writing', async () => {
+  const keys = []
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'POST') {
+      keys.push(options.headers['Idempotency-Key'])
+      throw new Error('Lost response')
+    }
+    if (url.endsWith('/api/staff/admins')) return jsonResponse([])
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    const index = keys.indexOf(url.split('/').at(-1))
+    if (index === 0) return failure('forbidden', 403)
+    if (index === 1) return failure('not_found', 404)
+    if (index === 2) return jsonResponse({ id: directoryId(9), version: 2 })
+    throw new Error('Unexpected lookup')
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  await adapter.invoke({ service: 'staffService', operation: 'getAll', input: {} })
+  const [, , service, operation, input] = rows[0]
+  for (const target of [7, 8, 9]) {
+    await expect(adapter.invoke({ service, operation, input: { ...input, id: directoryId(target) } }))
+      .rejects.toMatchObject({ commandPending: true })
+  }
+  await expect(adapter.recoverProfileSaves({ kind: 'notes' })).resolves.toEqual({
+    recovered: true, pending: [{ kind: 'notes', label: 'Notes' }],
+  })
+  const pending = target => adapter.peekRecovery({ resource: 'clientNotes', id: directoryId(target) })
+  expect(pending(7)).toBeNull()
+  expect(pending(8)).toMatchObject({ id: directoryId(8) })
+  expect(pending(9)).toBeNull()
+  expect(keys).toHaveLength(3)
+  expect(new Set(keys).size).toBe(3)
 })

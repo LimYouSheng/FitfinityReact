@@ -3,7 +3,7 @@ import { useNotifications } from '../../components/NotificationProvider.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import AdminProposalReview, { reviewableOperation } from './AdminProposalReview.jsx'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import { approvalKey } from '../../services/apiPortalApprovals.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -19,22 +19,29 @@ export default function AdminApprovalInbox({ services, user, subject }) {
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
-  const confirm = useActionConfirmation()
+  const confirm = useActionConfirmation(JSON.stringify([
+    user.id, user.role, subject, selected?.version, selected?.status, attempt?.decision,
+  ]))
+  const display = useCallback(value => {
+    const row = value.items.find(item => item.id === subject)
+    if (!row) throw new Error('This request is unavailable.')
+    setReadFailed(false)
+    setSelected(row)
+    setAttempt(value.pending?.id === subject && value.pending.expectedVersion === row.version && row.status === 'pending' ? value.pending : null)
+    setError('')
+  }, [subject])
+  const unavailable = failure => {
+    setSelected(null)
+    setReadFailed(true)
+    setError(failure.message)
+  }
   const load = useEffectEvent(() => services.readAdminRequests({ subject, force: revision > 0 }))
   useEffect(() => {
     let current = true
-    load().then(value => {
-      if (!current) return
-      const row = value.items.find(item => item.id === subject)
-      if (!row) throw new Error('This request is unavailable.')
-      if (value.pending && value.pending.id !== subject) throw new Error('A previous decision is still unconfirmed.')
-      setReadFailed(false)
-      setSelected(row)
-      setAttempt(value.pending)
-      setError('')
-    }).catch(failure => { if (current) { setSelected(null); setReadFailed(true); setError(failure.message) } })
+    load().then(value => { if (current) display(value) })
+      .catch(failure => { if (current) unavailable(failure) })
     return () => { current = false }
-  }, [revision, subject])
+  }, [revision, display])
   const accept = result => {
     if (result.id !== subject) throw new Error('This decision refers to a different request.')
     setSelected(result); setAttempt(null); setError('')
@@ -44,14 +51,20 @@ export default function AdminApprovalInbox({ services, user, subject }) {
   }
   const decide = async decision => {
     if (busy || !selected || (attempt && attempt.decision !== decision)) return
-    const input = attempt ?? { id: selected.id, expectedVersion: selected.version, decision }
+    const input = attempt ? { ...attempt, retryOnly: true } : { id: selected.id, expectedVersion: selected.version, decision }
     const label = { approved: 'Approve', rejected: 'Reject', cancelled: 'Cancel Request' }[input.decision]
     const commit = async () => {
       setBusy(true); setError(''); setAttempt(input)
       try { accept(await services.decideAdminRequest(input)) }
       catch (failure) {
+        if (failure.commandPending === false || (!failure.commandPending && failure.status >= 400 && failure.status < 500)) {
+          setAttempt(null)
+          if (['state_conflict', 'SAVE_SETTLED'].includes(failure.code)) {
+            try { display(await services.readAdminRequests({ subject, force: true })) }
+            catch (readError) { unavailable(readError); return }
+          }
+        }
         setError(failure.message)
-        if (!failure.commandPending && failure.status >= 400 && failure.status < 500) setAttempt(null)
       } finally { setBusy(false) }
     }
     if (attempt) await commit()

@@ -44,7 +44,7 @@ function ContentEditor({ readCurrent, retained, loading = false, entry: loadedEn
   const [uncertain, setUncertain] = useState(retained ?? null)
   const pending = useRef(false)
   const { setActiveEdit, activeEdit } = useEditGuard()
-  const confirm = useActionConfirmation()
+  const confirm = useActionConfirmation(JSON.stringify([loadedEntry?.id, loadedEntry?.version, loading]))
   const dirty = !saved && !approvalSubmitted && JSON.stringify(draft) !== JSON.stringify(draftFor(entry))
   useEffect(() => {
     if (!dirty && !busy && !uncertain && !saved && !approvalSubmitted && loadedEntry && loadedEntry.id === entry?.id && loadedEntry.version > entry.version) {

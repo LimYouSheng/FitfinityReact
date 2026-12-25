@@ -8,11 +8,11 @@ import { authPolicy, failure, jsonResponse, sessionInfo, staff } from '../test/a
 
 const input = { id: directoryId(90), expectedClientVersion: 2 }
 const result = { id: input.id, renewalStatus: 'removed', renewalDismissal: { at: '2026-10-13T12:00:00Z', by: { id: staff.id, name: staff.name } } }
-function transport(handler) {
+function transport(handler, directory = directoryData) {
   return vi.fn(async (url, options) => {
     if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
     if (url.endsWith('/me')) return jsonResponse(sessionInfo())
-    if (url.endsWith('/api/directory')) return jsonResponse({ ...directoryData(), personalMessages: true, renewalDismissalWrites: true })
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...directory(), personalMessages: true, renewalDismissalWrites: true })
     return handler(url, options)
   })
 }
@@ -83,4 +83,68 @@ it('keeps a forbidden dismissal rejection definitive and permits a new reviewed 
   expect(await services.messageService.dismissRenewal({ ...input, expectedClientVersion: 3 })).toEqual(result)
   const attempts = fetch.mock.calls.filter(([, options]) => options.method === 'POST')
   expect(attempts[0][1].headers['Idempotency-Key']).not.toBe(attempts[1][1].headers['Idempotency-Key'])
+})
+
+it('lets the next renewal proceed when the first was renewed elsewhere during an interrupted removal', async () => {
+  const next = { ...input, id: directoryId(94) }
+  const writes = []
+  const services = servicesFor(transport((url, options) => {
+    if (options.method === 'POST') {
+      writes.push(new URL(url).pathname)
+      if (writes.length === 1) throw new Error('Interrupted')
+      return jsonResponse({ ...result, id: next.id })
+    }
+    if (url.includes('/renewal-dismissal-saves/')) return failure('not_found', 404)
+    return jsonResponse([
+      personalNotice({ id: input.id, kind: 'renewal', renewalStatus: 'renewed' }),
+      personalNotice({ id: next.id, kind: 'renewal', renewalStatus: 'active' }),
+    ])
+  }))
+  await expect(services.messageService.dismissRenewal(input)).rejects.toThrow()
+  expect((await services.load()).data.messages[0].renewalStatus).toBe('renewed')
+  await expect(services.messageService.dismissRenewal(next)).resolves.toMatchObject({ id: next.id })
+  expect(writes).toEqual([input.id, next.id].map(id => '/api/messages/' + id + '/dismiss-renewal'))
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
+})
+
+it('retires a previous client version only after a missing receipt and the matching renewal and client are both visible', async () => {
+  let version = 2, showRow = true, showClient = true, offline = false
+  const row = personalNotice({ id: input.id, kind: 'renewal', renewalStatus: 'active', clientId: directoryId(7) })
+  const directory = () => {
+    const data = directoryData()
+    data.clients[0].version = version
+    return data
+  }
+  const writes = []
+  const services = servicesFor(transport((url, options) => {
+    if (options.method === 'POST') {
+      writes.push(options)
+      if (writes.length === 1) throw new Error('Interrupted')
+      return jsonResponse(result)
+    }
+    if (url.includes('/renewal-dismissal-saves/')) return offline ? failure('unavailable', 503) : failure('not_found', 404)
+    return jsonResponse(showRow ? [{ ...row, clientId: showClient ? row.clientId : directoryId(99) }] : [])
+  }, directory))
+  await expect(services.messageService.dismissRenewal(input)).rejects.toThrow()
+  const refresh = async pending => {
+    await services.load()
+    expect(services.peekRecovery({ resource: 'update' })).toBe(pending)
+    expect(writes).toHaveLength(1)
+  }
+  await refresh(true)
+  version = 3
+  showRow = false
+  await refresh(true)
+  showRow = true
+  showClient = false
+  await refresh(true)
+  showClient = true
+  offline = true
+  await refresh(true)
+  offline = false
+  await refresh(false)
+  await expect(services.messageService.dismissRenewal({ ...input, expectedClientVersion: 3 })).resolves.toEqual(result)
+  expect(writes).toHaveLength(2)
+  expect(writes[1].headers['Idempotency-Key']).not.toBe(writes[0].headers['Idempotency-Key'])
+  expect(JSON.parse(writes[1].body)).toEqual({ expectedClientVersion: 3 })
 })

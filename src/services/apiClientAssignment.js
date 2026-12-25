@@ -53,8 +53,9 @@ export function clientAssignmentCommands(http, actionSession) {
       if (!validAssignmentReview(input?.reviewed) || input.id !== input.reviewed.id || !input.reviewed.choices.some(t => t.id === input.trainerId && t.error === null)) throw new ApiError('INVALID_REQUEST', 'Review an available replacement Trainer before saving.')
       return save(input, generation, { retryOnly })
     },
+    recovery: save,
     async reconcile(generation) {
-      if (save.hasPending(generation)) await save.reconcile(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation, { retireDeniedReceipt: true })
     },
   }
 }

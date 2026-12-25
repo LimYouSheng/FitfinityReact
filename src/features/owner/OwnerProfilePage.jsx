@@ -26,7 +26,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
-  const confirm = useActionConfirmation()
+  const confirm = useActionConfirmation(JSON.stringify([user.id, record?.version, user.status]))
   const conflict = useConflictReview(user.id, () => services.ownerService.getProfile({ fresh: true }), setRecord)
   const begin = () => {
     const pending = services.peekRecovery?.({ resource: 'ownerProfile', id: user.id })

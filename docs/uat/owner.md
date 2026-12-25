@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 21:14 SGT*
+*Documentation review · 26 December 2026, 00:12 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -108,14 +108,15 @@ With **Change Package Trainer** off, reactivate an eligible purchase and confirm
 Check **Manage Health Forms** separately from **Add and Edit Clients**. With form access on, import a PDF containing blanks, confirm the replacement and reopen the Draft. With form access off, open the same client again. Saved answers remain readable. Edit, Resume Draft, Complete, Import and Export are absent and no PDF is prepared. Try a previously open form after revocation. A stale save must fail without changing the record.
 
 
+- [ ] Try Complete with an invalid answer. Correct it, then check that the confirmation names the right form and person. Cancel and check that your entries remain. Confirm twice quickly. Only Confirm should spin, with the worksheet still behind it. Check for one saved result, one banner and focus on the updated card. Save as Draft should skip the confirmation.
 - [ ] Open all 11 forms. Check the original page layouts, current controls and DD/MM/YYYY dates on their printed lines. Pan the page on a narrow screen, reach both edges, save a draft and reopen it. Check that a completed record is read-only and the two people in a couple retain separate answers.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
 | UAT-022 | Tap the second partner’s pending reminder. Switch people in Health & Assessments and save different answers. Export and reimport a test form for one partner. Return to Overview. | The dropdown follows the selection across sections. Each person keeps 11 independent forms, counts and answers. Only the selected person receives the imported draft. | | |
-| UAT-024 | Save a partially answered form as a draft. Reopen it, finish it and select Complete. | Its progress bar reflects only this form. The draft does not count. The completed record shows Completed and clears the corresponding outstanding requirement when it is the last form. | | |
+| UAT-024 | Save a partially answered form as a draft. Reopen it, finish it and select Complete, then Confirm. | Its progress bar reflects only this form. The draft does not count. The completed record shows Completed and clears the corresponding outstanding requirement when it is the last form. | | |
 | UAT-025 | Try zero, checked/unchecked choices, invalid answers and overlong text. Try completing an empty form and the prepared all-unchecked hurdle checklist. | Zero is retained. Unchecked answers stay unchecked. Invalid answers are rejected. Empty completion is rejected except the specifically saved hurdle checklist. | | |
-| UAT-026 | Open a completed assessment, choose Edit and change an answer. Cancel once. Repeat and choose Complete. | Cancel keeps the earlier values. Completing updates the answer and assessment date together. There is no draft, history or reassessment action on a completed record. | | |
+| UAT-026 | Open a completed assessment, choose Edit and change an answer. Cancel once. Repeat and choose Complete, then Confirm. | Cancel keeps the earlier values. Completing updates the answer and assessment date together. There is no draft, history or reassessment action on a completed record. | | |
 | UAT-027 | Try editing an inactive client’s forms/notes. Inspect the organiser’s older assessment record. | Inactive records are read-only. Older answers are retained without invented questions or automatic replacement. | | |
 
 ## Sessions and schedules

@@ -31,7 +31,11 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       availabilityReadOnly={apiMode && !snapshot.capabilities?.trainerAvailabilityWrites}
       onAvailabilitySaved={reload}
       reactivationReadOnly={apiMode && !(snapshot.capabilities?.trainerReactivationWrites && services.previewTrainerReactivation)}
-      onReviewReactivation={apiMode ? () => runAction(() => reviewProfile(expectedVersion => services.previewTrainerReactivation({ id: trainer.id, expectedVersion }))) : undefined}
+      onReviewReactivation={apiMode ? () => runAction(() => reviewProfile(expectedVersion => {
+        // The Owner has already confirmed the displayed profile. A newer record needs its own decision.
+        if (expectedVersion !== trainer.version) throw new Error('Review the updated Trainer details before reactivating.')
+        return services.previewTrainerReactivation({ id: trainer.id, expectedVersion })
+      })) : undefined}
       pendingTrainerSave={resource => services.peekRecovery?.({ resource, id: trainer.id })}
       generalReadOnly={apiMode && !snapshot.capabilities?.trainerPersonalWrites}
       onGeneralSaved={reload}
@@ -50,16 +54,9 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       clients={clients}
       sessions={sessions}
       onOpenClient={openClient}
-      onSaveAvailability={async (blocks, expectedVersion, retryOnly) => {
-        try {
-          return await runAction(() => trainerService.saveAvailability({ id: trainer.id, blocks, ...(retryOnly && { retryOnly }), ...(apiMode ? { expectedVersion } : {}) }), result => scheduleNotification('Availability', result))
-        } catch (error) {
-          // The command already checked its receipt. A general refresh cannot
-          // establish which draft was saved and must not perform another poll.
-          if (apiMode && !error.commandPending && error.status === 409) await reload()
-          throw error
-        }
-      }}
+      onSaveAvailability={(blocks, expectedVersion, retryOnly) => runAction(() => trainerService.saveAvailability({
+        id: trainer.id, blocks, ...(retryOnly && { retryOnly }), ...(apiMode ? { expectedVersion } : {}),
+      }), result => scheduleNotification('Availability', result))}
       onSaveAutonomy={async (settings, expectedVersion, retryOnly) => {
         const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(retryOnly && { retryOnly: true }), ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions updated.' })
         if (apiMode && result?.id === trainer.id && result.version === expectedVersion + 1 && result.approvalNeeded) onPermissionsSaved?.(result)

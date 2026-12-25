@@ -30,6 +30,7 @@ export function scopedCommands(http, scopeFor, create, completed) {
     }
     return withEntry(entry, save => save(input, generation, flags))
   }
+  command.confirmed = completed.matches
   command.pendingInputs = generation => entries(generation).map(entry => entry.save.pendingInput(generation)).filter(Boolean)
   command.pendingInput = (generation, scope) => entries(generation, scope).map(entry => entry.save.pendingInput(generation)).find(Boolean) ?? null
   command.hasPending = (generation, scope) => entries(generation, scope).some(entry => entry.save.hasPending(generation))

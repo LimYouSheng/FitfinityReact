@@ -45,6 +45,7 @@ test('API assessment drafts resume after reload and an interrupted completion is
   await balance(page).getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }).fill('0')
   staffApi.state.assessmentUnknown = true
   await balance(page).getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(balance(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Static Balance — Filled', exact: true })).toBeVisible()
   await page.reload()
@@ -67,6 +68,7 @@ test('API Admin edits the current assessment and retains its original answers an
   await expect(answer).toHaveValue('0')
   await answer.fill('5')
   await balance(page).getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(balance(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Static Balance — Filled', exact: true }).click()
   await expect(balance(page).getByLabel('Eyes open — trial 1 (seconds)', { exact: true })).toHaveText('5')
@@ -87,6 +89,7 @@ test('API assessment save stays committed when its follow-up record read fails',
   staffApi.state.assessmentRefreshFailure = true
   const failedRead = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/assessment-records') && response.request().method() === 'GET' && response.status() === 503)
   await balance(page).getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?' }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(balance(page)).toHaveCount(0)
   await (await failedRead).finished()
   await expect(page.locator('.assessment-card')).toHaveCount(11)

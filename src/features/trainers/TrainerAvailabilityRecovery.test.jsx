@@ -15,7 +15,8 @@ const pending = { id: 'trainer', expectedVersion: 4, blocks: [{ id: 'Monday-0', 
 function editor() {
   render(<TrainerProfileRoute trainer={{ id: 'trainer' }} />)
   render(<ActionConfirmationProvider><TrainerAvailabilityEditor policy={mockPolicy}
-    availability={{ Monday: [['10:00', '11:00']] }} onSave={blocks => actions.props.onSaveAvailability(blocks, 4)} /></ActionConfirmationProvider>)
+    trainerId="trainer" reviewedVersion={4} readCurrent={actions.props.onStaleProfile}
+    availability={{ Monday: [['10:00', '11:00']] }} onSave={(blocks, retry, version) => actions.props.onSaveAvailability(blocks, version, retry)} /></ActionConfirmationProvider>)
 }
 async function submit() {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -37,6 +38,7 @@ it('coalesces submissions while checking the reviewed availability in Confirm', 
 })
 it.each([409, 503])('refreshes only a definitive rejection while preserving the reviewed availability for %i', async status => {
   actions.saveAvailability.mockRejectedValueOnce({ status, message: 'Unavailable', commandPending: status === 503 }).mockResolvedValue({ outcome: 'applied' })
+  actions.reload.mockResolvedValue({ data: { trainers: [{ id: 'trainer', version: 7, availability: { Thursday: [['14:00', '16:00']] } }] } })
   editor()
   await submit()
   expect(actions.reload).toHaveBeenCalledTimes(status === 409 ? 1 : 0)
@@ -45,8 +47,29 @@ it.each([409, 503])('refreshes only a definitive rejection while preserving the 
   expect(screen.queryByRole('button', { name: /original request|Check|Retry|Resume/ })).toBeNull()
   expect(document.querySelector('.availability-editor-fields').disabled).toBe(status === 503)
   expect(actions.saveAvailability).toHaveBeenCalledExactlyOnceWith(pending)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = screen.getByRole('dialog')
+  if (status === 409) {
+    for (const text of ['Monday', '10:00', 'Thursday', '14:00', 'Your draft', 'Saved']) expect(dialog).toHaveTextContent(text)
+  } else expect(dialog).not.toHaveTextContent('Thursday')
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })))
+  expect(actions.saveAvailability.mock.calls).toEqual([[pending], [status === 409 ? { ...pending, expectedVersion: 7 } : { ...pending, retryOnly: true }]])
+})
+
+it('uses Save only to refresh after a failed version read and keeps the proposed blocks mounted', async () => {
+  actions.saveAvailability.mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Unavailable' }).mockResolvedValue({ outcome: 'applied' })
+  actions.reload.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+    .mockResolvedValue({ data: { trainers: [{ id: 'trainer', version: 6, availability: {} }] } })
+  editor()
+  const original = screen.getByLabelText('Proposed availability')
   await submit()
-  expect(actions.saveAvailability.mock.calls).toEqual([[pending], [pending]])
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })))
+  expect(actions.reload).toHaveBeenCalledTimes(3)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(actions.saveAvailability).toHaveBeenCalledOnce()
+  expect(screen.getByLabelText('Proposed availability')).toBe(original)
+  await submit()
+  expect(actions.saveAvailability).toHaveBeenLastCalledWith({ ...pending, expectedVersion: 6 })
 })
 
 it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('keeps the original failure without starting an unrelated refresh after %s', async code => {
@@ -59,10 +82,10 @@ it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('keeps the original failure without
 
 it('restores the submitted availability block identities when the editor reopens', async () => {
   const onSave = vi.fn()
-  render(<ActionConfirmationProvider><TrainerAvailabilityEditor policy={mockPolicy} availability={{}} recovery={pending} onSave={onSave} /></ActionConfirmationProvider>)
+  render(<ActionConfirmationProvider><TrainerAvailabilityEditor policy={mockPolicy} availability={{}} reviewedVersion={pending.expectedVersion} recovery={pending} onSave={onSave} /></ActionConfirmationProvider>)
   expect(screen.getByRole('button', { name: 'Monday' })).toBeDisabled()
   expect(screen.getByLabelText('Proposed availability')).toHaveTextContent('10:00')
   expect(onSave).not.toHaveBeenCalled()
   await submit()
-  expect(onSave).toHaveBeenCalledExactlyOnceWith(pending.blocks, true)
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(pending.blocks, true, pending.expectedVersion)
 })

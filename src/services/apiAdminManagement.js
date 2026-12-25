@@ -16,6 +16,7 @@ export function adminDetails(value) {
 
 export function adminManagementCommands(http, actionSession, readSession = actionSession) {
   const update = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Admin account', roles: ['owner'], path: input => `/api/staff/admins/${input.id}`,
     receiptPath: '/api/staff/admins/changes', bodyFor: input => input.body,
     validate(value, input) {

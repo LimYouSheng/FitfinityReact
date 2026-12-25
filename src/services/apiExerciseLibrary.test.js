@@ -17,6 +17,42 @@ const input = () => ({ draft: { name: 'Original exercise', category: 'Core', des
 const saved = () => ({ id: id(1), version: 1, name: 'Original exercise', category: 'Core', description: '', status: 'active', createdAt: '2026-10-24T10:00:00Z', updatedAt: '2026-10-24T10:00:00Z', media: { id: id(2), name: 'reference.png', type: 'image/png', size: 8 } })
 const actor = async () => ({ user: { role: 'owner' }, sessionGeneration: 0 })
 
+it('keeps reservations and original attachments independent across exercise records and a new draft', async () => {
+  const original = input()
+  const existing = { id: id(20), expectedVersion: 4, draft: { ...original.draft, name: 'Existing' } }
+  const http = { ...createApiClient({ origin: 'https://example.test' }),
+    get: vi.fn(async () => { throw new ApiError('not_found', 'Not received.', 404) }),
+    post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost create'))
+      .mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost edit'))
+      .mockResolvedValueOnce({}).mockResolvedValueOnce({ ...saved(), id: existing.id, version: 5, name: 'Existing', media: null }),
+  }
+  const service = exerciseLibraryCommands(http, actor)
+  await expect(service.save(original, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR', commandPending: true })
+  await expect(service.save(existing, 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR', commandPending: true })
+  expect(service.pendingInput(0, 'new').mediaFile.name).toBe('reference.png')
+  expect(service.pendingInput(0, existing.id)).toEqual(existing)
+  expect(service.pendingInput(0, id(21))).toBeNull()
+  await expect(service.save({ ...existing, expectedVersion: 5 }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  await expect(service.save({ ...existing, retryOnly: true }, 0)).resolves.toMatchObject({ id: existing.id, version: 5 })
+  expect(service.pendingInput(0, existing.id)).toBeNull()
+  expect(service.pendingInput(0, 'new').mediaFile.size).toBe(8)
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  const keys = http.post.mock.calls.map(([, , options]) => options.idempotencyKey)
+  expect(keys[0]).not.toBe(keys[1])
+  expect(keys.slice(2)).toEqual([keys[1], keys[1]])
+  http.clear()
+  expect(service.pendingInput(0, 'new')).toBeNull()
+})
+
+it('does not freeze the exercise editor on a session check failure before reservation', async () => {
+  const http = { generation: () => 0, post: vi.fn() }
+  const check = vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Could not reach the server.'))
+  const service = exerciseLibraryCommands(http, check)
+  await expect(service.save(input(), 0)).rejects.toMatchObject({ commandPending: false })
+  expect(http.post).not.toHaveBeenCalled()
+  expect(service.pendingInput(0)).toBeNull()
+})
+
 it('keeps the library and inbox together in the authenticated snapshot', async () => {
   const fetch = async url => {
     if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)

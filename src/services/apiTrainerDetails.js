@@ -6,6 +6,7 @@ import { reconciledCommand } from './apiCommand.js'
 const fields = ['name', 'phone', 'birthday', 'gender', 'trainerType', 'qualifications', 'publicProfile']
 export function trainerDetailCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Trainer information', roles: ['owner', 'admin', 'trainer'],
     path: input => `/api/trainers/${input.id}/personal-details`, receiptPath: '/api/trainer-detail-saves',
     bodyFor: ({ id: _id, ...body }) => body,

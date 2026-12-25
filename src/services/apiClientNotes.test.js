@@ -93,3 +93,66 @@ it('checks an uncommitted save without writing and explicitly resumes its immuta
   expect(retryOptions.signal.aborted).toBe(false)
   expect(retryOptions).toEqual({ ...firstOptions, signal: retryOptions.signal })
 })
+
+it('retains both note panels by field while their version and receipt checks stay independent', async () => {
+  const keys = []
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/api/staff/admins')) return jsonResponse([])
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') {
+      keys.push(options.headers['Idempotency-Key'])
+      if (keys.length <= 2) throw new Error('Interrupted')
+      return failure('state_conflict', 409)
+    }
+    if (url.endsWith(keys[0])) return failure('not_found', 404)
+    return jsonResponse(result)
+  })
+  const adapter = make(fetch)
+  await adapter.invoke({ service: 'staffService', operation: 'getAll', input: {} })
+  const pending = field => adapter.peekRecovery({ resource: 'clientNotes', id, field })
+  const remarks = { ...input, patch: { remarks: 'Coaching goal' } }
+  await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'NETWORK_ERROR', commandPending: true })
+  expect(pending('remarks')).toBeNull()
+  await expect(adapter.invoke(request(remarks))).rejects.toMatchObject({ code: 'NETWORK_ERROR', commandPending: true })
+  expect(pending('remarks')).toMatchObject({ patch: remarks.patch })
+  expect(pending('healthNotes')).toMatchObject({ patch: input.patch })
+  await expect(adapter.invoke(request({ ...input, patch: { ...input.patch, ...remarks.patch } })))
+    .rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: false })
+  const retry = value => adapter.invoke(request({ ...value, reviewed: { ...value.reviewed, retryOnly: true } }))
+  await expect(retry(remarks)).resolves.toEqual(result)
+  expect(pending('remarks')).toBeNull()
+  expect(pending('healthNotes')).toMatchObject({ patch: input.patch })
+  await expect(retry(input)).rejects.toMatchObject({ code: 'state_conflict', status: 409 })
+  expect(pending('healthNotes')).toBeNull()
+  expect(keys).toHaveLength(3)
+  expect(keys[1]).not.toBe(keys[0])
+  expect(keys[2]).toBe(keys[0])
+  const writes = fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([, options]) => JSON.parse(options.body))
+  expect(writes).toEqual([input.patch, remarks.patch, input.patch].map(patch => ({ expectedVersion: 2, patch })))
+})
+
+it('prevents a combined patch from racing either note panel through preflight or an interrupted response', async () => {
+  const response = Promise.withResolvers()
+  const writing = Promise.withResolvers()
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/api/staff/admins')) return jsonResponse([])
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') { writing.resolve(); return response.promise }
+    return failure('not_found', 404)
+  })
+  const adapter = make(fetch)
+  await adapter.invoke({ service: 'staffService', operation: 'getAll', input: {} })
+  const combined = { ...input, patch: { healthNotes: 'Combined health', remarks: 'Combined remarks' } }
+  const saving = adapter.invoke(request(combined))
+  const tryPanel = field => expect(adapter.invoke(request({ ...input, patch: { [field]: 'Individual' } })))
+    .rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: false })
+  await tryPanel('healthNotes')
+  await writing.promise
+  await tryPanel('remarks')
+  response.reject(new Error('Interrupted'))
+  await expect(saving).rejects.toMatchObject({ commandPending: true })
+  await tryPanel('healthNotes')
+  expect(adapter.peekRecovery({ resource: 'clientNotes', id, field: 'remarks' })).toBeNull()
+  expect(adapter.peekRecovery({ resource: 'clientNotes', id })).toMatchObject({ patch: combined.patch })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})

@@ -30,7 +30,7 @@ const draftFor = (exercise, categories) => ({ name: exercise?.name ?? '', catego
 
 
 function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, categories, creating, cataloguePending, onLoadMedia, onSave, onBack, apiRecovery }) {
-  const confirm = useActionConfirmation()
+  const confirm = useActionConfirmation(JSON.stringify([exercise?.id, exercise?.version, exercise?.status, readOnly, creating]))
   const { activeEdit, setActiveEdit } = useEditGuard()
   const [editing, setEditing] = useState(creating || Boolean(retained && retained.draft.status === exercise?.status))
   const [draft, setDraft] = useState(() => retained?.draft ?? draftFor(exercise, categories))
@@ -68,7 +68,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
   const patch = update => { setDraft(current => ({ ...current, ...update })); setErrors({}); setError('') }
 
   const persist = async (nextDraft, statusOnly = false) => {
-    if (pending.current || conflict.needsRead()) return
+    if (readOnly || pending.current || conflict.needsRead()) return
     const validation = exerciseDraftErrors(nextDraft, exercises, exercise?.id, categories)
     setErrors(validation)
     // Reject the picker result without invalidating the attachment still in use.
@@ -123,13 +123,13 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
     {!readOnly && exercise && (!uncertain || original.current.draft.status !== exercise.status) && <div className="library-lifecycle">
       {exercise.status === 'active'
         ? <LifecycleAction label="Deactivate Exercise" busy={busy} onClick={() => persist({ ...draftFor(exercise, categories), status: 'inactive' }, true)} />
-        : <button data-action-size="creation" className="secondary-button" type="button" disabled={busy} aria-busy={busy} aria-label="Reactivate Exercise" onClick={() => persist({ ...draftFor(exercise, categories), status: 'active' }, true)}>{busy ? <SavingLabel /> : 'Reactivate'}</button>}
+        : <button data-action-size="creation" className="secondary-button" type="button" disabled={busy} aria-busy={busy} aria-label="Reactivate Exercise" onClick={() => persist({ ...draftFor(exercise, categories), status: 'active' }, true)}>{busy ? <SavingLabel>Reactivate</SavingLabel> : 'Reactivate'}</button>}
     </div>}
   </Panel>
 
   return <Panel>
     <form autoComplete="off" className="library-form" noValidate onSubmit={event => { event.preventDefault(); persist(draft) }}>
-      <fieldset disabled={Boolean(created) || busy || uncertain || cataloguePending || (creating && !draft.category)}>
+      <fieldset disabled={readOnly || Boolean(created) || busy || uncertain || cataloguePending || (creating && !draft.category)}>
         <div className={`library-field is-required ${errors.name ? 'is-invalid' : ''}`}><label htmlFor="library-name">Exercise name <span aria-hidden="true">*</span></label><input autoComplete="off" id="library-name" required value={draft.name} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'library-name-error' : undefined} onChange={event => patch({ name: event.target.value })} />{errors.name && <small id="library-name-error">{errors.name}</small>}</div>
         <div className={`library-field is-required ${errors.category ? 'is-invalid' : ''}`}><label htmlFor="library-category">Category <span aria-hidden="true">*</span></label><SelectField id="library-category" required value={draft.category} aria-invalid={Boolean(errors.category)} onChange={event => patch({ category: event.target.value })}>{categories.map(category => <option key={category}>{category}</option>)}</SelectField>{errors.category && <small>{errors.category}</small>}</div>
         <div className="library-field"><label htmlFor="library-description">Description</label><textarea autoComplete="off" id="library-description" rows={3} aria-invalid={Boolean(errors.description)} value={draft.description} onChange={event => patch({ description: event.target.value })} />{errors.description && <small>{errors.description}</small>}</div>
@@ -148,7 +148,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
       <div className="library-form-actions"><button data-action-size="creation" className="secondary-button" type="button" disabled={busy || Boolean(created)} onClick={() => {
           if (creating) onBack()
           else { setEditing(false); if (!uncertain) { setFile(null); setRemoveMedia(false) } setMediaError(''); setErrors({}); setError('') }
-        }}>Cancel</button><button data-action-size="creation" className="primary-button" type="submit" aria-label={creating ? "Create Exercise" : "Save Exercise"} aria-busy={busy} disabled={Boolean(created) || busy || cataloguePending || (creating ? !draft.category : !dirty && !uncertain)}>{creating ? <CreateLabel busy={busy} /> : busy ? <SavingLabel /> : 'Save Exercise'}</button></div>
+        }}>Cancel</button><button data-action-size="creation" className="primary-button" type="submit" aria-label={creating ? "Create Exercise" : "Save Exercise"} aria-busy={busy} disabled={readOnly || Boolean(created) || busy || cataloguePending || (creating ? !draft.category : !dirty && !uncertain)}>{creating ? <CreateLabel busy={busy} /> : busy ? <SavingLabel>Save Exercise</SavingLabel> : 'Save Exercise'}</button></div>
       {error && <FailureFeedback error={error} />}
     </form>
   </Panel>

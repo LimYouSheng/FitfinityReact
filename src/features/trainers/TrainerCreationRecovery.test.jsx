@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import AddTrainerPage from './AddTrainerPage.jsx'
 import { createCreationState } from '../../app/creationState.js'
+import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
+import { failure } from '../../test/api.js'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -35,6 +37,18 @@ it('explains Pending before creating a Trainer without availability', async () =
   expect(dialog).toHaveTextContent('request a login invitation')
   expect(dialog).not.toHaveTextContent('approved availability')
   expect(onCreate).not.toHaveBeenCalled()
+})
+
+it('keeps a never-submitted Trainer invitation editable when verifying the sign-in fails', async () => {
+  const fetchImpl = vi.fn(async () => failure('service_unavailable', 503))
+  const adapter = createApiPortalAdapter({ fetchImpl })
+  const recovery = workflow()
+  setup(recovery, data => adapter.invoke({ service: 'trainerService', operation: 'create', input: { draft: data } }))
+  await confirm()
+  await screen.findByRole('alert')
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/me$/), expect.objectContaining({ method: 'GET' }))
+  expect(screen.getByRole('button', { name: /^Back to / })).toBeEnabled()
+  expect(recovery.getSnapshot().form).toMatchObject({ submitted: null, draft })
 })
 
 it('retains the original uncertain submission through remount and explicitly checks it', async () => {

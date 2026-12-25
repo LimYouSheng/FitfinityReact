@@ -6,8 +6,60 @@ import { ActionConfirmationProvider } from '../../components/ActionConfirmationP
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import ApiTrainerProfileEntry from './ApiTrainerProfileEntry.jsx'
 import { seed } from '../../data/seed.js'
+import { createConfiguredPortalServices } from '../../services/defaultPortalServices.js'
+import { staff, sessionInfo, jsonResponse } from '../../test/api.js'
+import { directoryData } from '../../test/directory.js'
 
 afterEach(cleanup)
+
+it('requires a new decision if a Trainer changed before the account review ran', async () => {
+  const id = directoryData().trainers[0].id
+  const identity = { ...sessionInfo(), readCaching: true }
+  const writes = []
+  let version = 1
+  const fetchImpl = vi.fn(async (url, options) => {
+    const path = new URL(url, 'https://api.example').pathname
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/api/staff/admins') return jsonResponse([])
+    if (path === '/api/portal/directory') {
+      const value = { ...directoryData(), clients: [], packages: [] }
+      Object.assign(value.trainers[0], { version, status: 'inactive', name: version === 1 ? 'Original Trainer' : 'Updated Trainer' })
+      return jsonResponse({ identity, resource: 'trainers', subject: id, page: 1, pageCount: 1, total: 1, query: '', status: 'all', kind: '', gender: '',
+        trainer: null, trainerChoices: [], typeChoices: [], revision: String(version).repeat(64), unchanged: false, value,
+        scope: { authority: 'a'.repeat(64), coachingNotes: false, personalWrite: true, personalNameWrite: true, ownAvailability: false, rates: true } })
+    }
+    if (path === `/api/trainers/${id}/reactivation`) {
+      if (options.method === 'GET') {
+        version = 2
+        return jsonResponse({ id, version, accountId: null, accountVersion: null })
+      }
+      writes.push(JSON.parse(options.body))
+      return jsonResponse({ id, version: 3, status: 'active' })
+    }
+    throw new Error(`Unexpected request ${path}`)
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl }).forSession(0)
+  await services.staffService.getAll()
+  const snapshot = { user: staff, sessionGeneration: 0, serverAt: 'one', policy: seed.settings, data: { trainers: [], clients: [], sessions: [] },
+    capabilities: { apiBackedWorkflows: true, readCaching: true, trainerReactivationWrites: true } }
+  render(<PortalData value={{ snapshot, services, refresh: vi.fn().mockResolvedValue(snapshot) }}><ActionConfirmationProvider><EditGuardProvider>
+    <ApiTrainerProfileEntry subject={id} ownerMode />
+  </EditGuardProvider></ActionConfirmationProvider></PortalData>)
+  await screen.findByRole('heading', { name: 'Original Trainer' })
+  const reactivate = async name => {
+    const menu = document.querySelector('.profile-menu')
+    if (!menu.open) fireEvent.click(menu.querySelector('summary'))
+    fireEvent.click(within(menu).getByRole('button', { name: 'Reactivate Trainer' }))
+    const dialog = await screen.findByRole('dialog', { name: `Reactivate ${name}?` })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  await reactivate('Original Trainer')
+  expect(writes).toHaveLength(0)
+  expect(await screen.findByRole('heading', { name: 'Updated Trainer' })).toBeVisible()
+  await reactivate('Updated Trainer')
+  expect(writes).toEqual([{ expectedVersion: 2, expectedAccountId: null, expectedAccountVersion: null }])
+})
 
 it('serves the real trainer field structure before a cold direct profile resolves', async () => {
   const trainer = { ...seed.trainers[0], version: 7 }
@@ -127,7 +179,8 @@ it.each([
 it.each(['General Information', 'Training & Rates', 'Permissions'])('reads a fresh Trainer version and requires review for %s conflicts', async section => {
   const trainer = { ...seed.trainers[0], version: 7 }
   const profile = { items: [trainer], scope: { authority: 'a'.repeat(64), personalWrite: true, rates: true, ownAvailability: false } }
-  const changed = { ...trainer, version: 9, name: 'Other device', rates: { ...trainer.rates, peak: 43.99 } }
+  const changed = { ...trainer, version: 9, name: 'Other device', rates: { ...trainer.rates, peak: 43.99 },
+    approvalNeeded: { ...trainer.approvalNeeded, managePackages: !trainer.approvalNeeded.managePackages } }
   const readDirectoryPage = vi.fn().mockResolvedValueOnce(profile).mockResolvedValue({ ...profile, items: [changed] })
   const update = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Trainer changed.' })
     .mockImplementation(async input => ({ ...input, version: 10 }))
@@ -153,6 +206,7 @@ it.each(['General Information', 'Training & Rates', 'Permissions'])('reads a fre
   save()
   const dialog = screen.getByRole('dialog')
   expect(dialog).toHaveTextContent(section === 'Permissions' ? 'Manage Schedules' : section === 'Training & Rates' ? '43.99' : changed.name)
+  if (section === 'Permissions') expect(dialog).toHaveTextContent('Manage Client Packages')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
   expect(update.mock.calls[0][0].expectedVersion).toBe(7)

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import { lifecycleFailure } from '../../app/lifecycleFailure.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 
@@ -21,8 +22,8 @@ export default function ClientDeactivationButton({ clientName, recordId, disable
       else await onDeactivate(value.reviewed)
       setSaved(true)
     } catch (error) {
-      if (error.commandPending ?? !(error.status >= 400 && error.status < 500)) setDraft({ ...value, uncertain: true })
-      else setDraft(null)
+      const { uncertain, retryable } = lifecycleFailure(error)
+      setDraft(uncertain || retryable ? { ...value, uncertain } : null)
     } finally { setSaving(false); locked.current = false }
   }
   const open = async () => {

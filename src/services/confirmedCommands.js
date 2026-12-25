@@ -24,6 +24,9 @@ export function confirmedCommands(http, scopeFor = () => '') {
       results.set(id, { fingerprint: attempt.fingerprint, result: structuredClone(saved),
         timer: setTimeout(() => remove(id), 60000) })
     },
+    matches(generation, input) {
+      return results.get(key(generation, input))?.fingerprint === JSON.stringify(input)
+    },
     take(generation, input, fingerprint) {
       const id = key(generation, input)
       const entry = results.get(id)

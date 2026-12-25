@@ -479,9 +479,14 @@ it('M4 shares the prepared session PDF on retry after cancellation without claim
 it('previews the single postponed session and preserves the proposal on a retryable save error', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
   const preview = { expected: 'reviewed-schedule', changes: [{ sessionId: 's1', before: { date: '2026-09-02', from: '18:00', to: '19:00' }, next: { scheduleState: 'open', date: null, from: null, to: null } }] }
-  const props = renderDetails({ onPreviewPostponement: vi.fn().mockResolvedValue(preview), onPostpone: vi.fn().mockRejectedValueOnce(new Error('Temporary save failure')).mockResolvedValueOnce({ outcome: 'applied' }) })
+  const review = Promise.withResolvers()
+  const props = renderDetails({ onPreviewPostponement: vi.fn(() => review.promise), onPostpone: vi.fn().mockRejectedValueOnce(new Error('Temporary save failure')).mockResolvedValueOnce({ outcome: 'applied' }) })
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
+  expect(dialog.getByRole('table')).toHaveTextContent('Loading current slot…')
+  expect(dialog.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  expect(props.onPostpone).not.toHaveBeenCalled()
+  await act(async () => review.resolve(preview))
   expect(dialog.getByRole('table')).toHaveTextContent('02/09/2026')
   expect(dialog.getByRole('table')).toHaveTextContent('Open sessionDate/time not set')
   await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled())

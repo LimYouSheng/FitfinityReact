@@ -110,6 +110,7 @@ test('assessment UI drafts and completion persist as real PostgreSQL revisions',
   await dialog.getByRole('button', { name: 'Resume Draft', exact: true }).click()
   await dialog.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)', exact: true }).fill('0')
   await dialog.getByRole('button', { name: 'Complete', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Complete form?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.reload()
   await page.getByRole('button', { name: 'Static Balance — Filled', exact: true }).click()
