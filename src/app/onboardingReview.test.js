@@ -42,6 +42,7 @@ describe('onboarding review', () => {
     const draft = client(); draft.type = 'Couple'
     draft.people[1] = { ...person('Mei'), healthNotes: 'Shoulder notes', phone: { countryCode: '+44', number: '1234567' } }
     const general = clientReviewSections(draft, { name: 'Rachel' }, mockPolicy)[0]
+    expect(rows(general)['Gym membership']).toBe('No')
     expect(general.groups.slice(1).map(group => group.title)).toEqual(['Client 1', 'Client 2'])
     expect(general.groups[1].rows).toContainEqual({ label: 'Historical health notes', value: 'Knee notes' })
     expect(general.groups[2].rows).toContainEqual({ label: 'Historical health notes', value: 'Shoulder notes' })
@@ -60,7 +61,7 @@ describe('onboarding review', () => {
     const sections = clientReviewSections(draft, { name: 'Chosen Trainer' }, mockPolicy)
     expect(rows(sections[1])).toMatchObject({ 'PT Package': '24 sessions', Validity: '180 days',
       'Total sessions': '24', 'Weekly frequency': 'Twice per week' })
-    expect(rows(sections[0])['Gym membership']).toBe('Included')
+    expect(rows(sections[0])['Gym membership']).toBe('Yes')
     expect(rows(sections[0]).Remarks).toBe('Shared remark')
     expect(rows(sections[1])).not.toHaveProperty('Remarks')
     expect(rows(sections[1])['Expiry date']).toBe('05/03/2027')

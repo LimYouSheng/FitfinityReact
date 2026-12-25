@@ -143,7 +143,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />
         {generalErrors.save && <FailureFeedback error={generalErrors.save} />}
       </fieldset> : <ProfileInformation record={person} loading={loading}>
-        <div className="info-row"><span>Gym membership</span><strong>{value('Gym membership', membership ? 'Included' : 'Not included')}</strong></div>
+        <div className="info-row"><span>Gym membership</span><strong>{value('Gym membership', membership ? 'Yes' : 'No')}</strong></div>
         <div className="info-row"><span>Start date</span><strong>{value('Start date', client.startDate ? formatDate(client.startDate) : '—')}</strong></div>
         <div className="info-row emergency-contact-row"><span>Emergency contact</span><strong>{value('Emergency contact', displayEmergency(person.emergencyContact))}</strong></div>
         <div className="info-row client-trainer-row">

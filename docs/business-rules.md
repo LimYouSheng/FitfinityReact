@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 25 December 2026, 16:13 SGT*
+*Documentation review · 25 December 2026, 18:09 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -354,7 +354,7 @@ An authorized staff member may prepare the selected active person's 11 forms whe
 
 <a id="br-057"></a>
 
-**BR-057** — Business time is `Asia/Singapore`, locale `en-SG` and currency SGD. Package counts are integers 1–365; standard validity is 90 days per 12 sessions rounded up, including the explicit 12/24/36 mappings above. Weekly frequency is 1–7; gym inclusion starts at two sessions per week. Display Gym membership once in client General Information and in the client creation review. Derive current inclusion from any enabled, in-date purchase with credit left and the qualifying frequency. Future purchases qualify from their start date. Do not show a membership field in Package or its form. Renewal threshold is loaded policy, default two. Session video retention defaults to seven days from save, preserving original expiry after later configuration changes. Pay-cycle payout is the 16th. Loaded policy is authoritative for display; the server rechecks time and rules on writes. Missing records never invent an Owner, catalogue or purchased package.
+**BR-057** — Business time is `Asia/Singapore`, locale `en-SG` and currency SGD. Package counts are integers 1–365; standard validity is 90 days per 12 sessions rounded up, including the explicit 12/24/36 mappings above. Weekly frequency is 1–7; gym inclusion starts at two sessions per week. Display Gym membership as **Yes** or **No** in client General Information and the client creation review. The review reflects the proposed package. The profile shows the current entitlement, shared by both partners for a couple. No membership dates are collected or displayed. Derive current inclusion from any enabled, in-date purchase with credit left and the qualifying frequency. Future purchases qualify from their start date. Do not show a membership field in Package or its form. Renewal threshold is loaded policy, default two. Session video retention defaults to seven days from save, preserving original expiry after later configuration changes. Pay-cycle payout is the 16th. Loaded policy is authoritative for display; the server rechecks time and rules on writes. Missing records never invent an Owner, catalogue or purchased package.
 
 <a id="br-058"></a>
 

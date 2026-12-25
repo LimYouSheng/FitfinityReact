@@ -1,10 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 16:34 SGT*
+*Last updated · 25 December 2026, 18:21 SGT*
 
 ## Field validation and remaining recovery work
 
 *25 December 2026*
+
+[PR #257](https://github.com/LimYouSheng/FitfinityReact/pull/257) merged at [`3fe60103`](https://github.com/LimYouSheng/FitfinityReact/commit/3fe6010318e4dd7157da985325aa15b2dc667805) after all 32 checks passed. The [CodeQL check](https://github.com/LimYouSheng/FitfinityReact/runs/159999642447) cleared after the reviewer dismissed the alert about the video duration reader. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51767792197) runs separately. Rebasing the local follow-up onto this merge preserved its entire tracked file tree.
+
+The [membership display](business-rules.md#br-057) uses Yes and No for individual and couple clients. Package eligibility and the separate client start date are unchanged. The review and profile units passed all 15 cases. Three WebKit journeys timed out while screenshots ran concurrently. All nine desktop, phone and tablet package journeys passed in isolation with the original deadlines. Review of 27 changed reference images found differences confined to the value text, including behind the deactivation dialog. All 36 focused screenshot comparisons then passed across both themes and the general suite.
 
 The follow-up aligns data entry with the API across contact details, staff credentials, health forms, assignments, packages, training and catalogue records. Shared validation covers Unicode text, dates, search and contact details. Each feature keeps its own optional fields and domain rules. The [Owner worksheet](uat/owner.md#field-validation-and-interrupted-actions) gives device checks for all roles.
 

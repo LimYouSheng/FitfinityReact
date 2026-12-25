@@ -26,7 +26,7 @@ export function clientReviewSections(draft, trainer, policy) {
   const pack = packageForDraft(draft, draft.packageDefinition, policy.freeGymMinimumFrequency)
   return [
     { key: 'general', title: 'General Information', groups: [
-      group([row('Client type', draft.type === 'Couple' ? 'Couple' : 'Single'), row('Remarks', draft.remarks), row('Gym membership', pack.freeGym ? 'Included' : 'Not included')]),
+      group([row('Client type', draft.type === 'Couple' ? 'Couple' : 'Single'), row('Remarks', draft.remarks), row('Gym membership', pack.freeGym ? 'Yes' : 'No')]),
       ...people.map((person, index) => ({
         title: draft.type === 'Couple' ? `Client ${index + 1}` : 'Client',
         rows: [
