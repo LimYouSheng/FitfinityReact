@@ -58,15 +58,22 @@ it('snapshot recovery retains the exact unconfirmed decision without automatical
     if (path.startsWith('/api/request-resolutions/')) throw new ApiError('not_found', 'missing', 404)
     return []
   }) }
-  const commands = messageCommands(http, session('owner'))
+  const ownerSession = session('owner')
+  const commands = messageCommands(http, ownerSession)
   await expect(commands.resolve(input, 1)).rejects.toThrow('offline')
-  expect((await commands.read(1)).resolutionPending).toEqual(input)
+  expect(await commands.readForSession(await ownerSession())).toEqual({ messages: [] })
+  await expect(commands.resolve({ ...input, decision: 'rejected' }, 1)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const key = http.post.mock.calls[0][2].idempotencyKey
+  expect(http.get.mock.calls[0][0]).toBe('/api/request-resolutions/' + key)
   expect(http.post).toHaveBeenCalledTimes(1)
 })
 it('snapshot recovery clears an already committed decision using its receipt only', async () => {
   const http = { generation: () => 1, post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'offline')), get: vi.fn(async path => path.startsWith('/api/request-resolutions/') ? result : []) }
-  const commands = messageCommands(http, session('owner'))
+  const ownerSession = session('owner')
+  const commands = messageCommands(http, ownerSession)
   await expect(commands.resolve(input, 1)).rejects.toThrow('offline')
-  expect((await commands.read(1)).resolutionPending).toBeNull()
+  expect(await commands.readForSession(await ownerSession())).toEqual({ messages: [] })
+  expect(await commands.readForSession(await ownerSession())).toEqual({ messages: [] })
+  expect(http.get.mock.calls.filter(([path]) => path.startsWith('/api/request-resolutions/'))).toHaveLength(1)
   expect(http.post).toHaveBeenCalledTimes(1)
 })

@@ -51,6 +51,5 @@ export function sessionBookingCommands(http, actionSession) {
       return save(input, generation)
     },
     pendingInput: save.pendingInput,
-    reconcile: save.reconcile,
   }
 }

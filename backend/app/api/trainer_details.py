@@ -14,7 +14,9 @@ from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.client_details import Phone
 from app.api.notice_delivery import changed_labels, copy_for
 from app.api.schemas import Contract
+from app.api.staff_schemas import check_birthday, check_qualifications
 from app.api.trainer_rates import RateState
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import TrainerDetailReceipt
@@ -32,10 +34,13 @@ class TrainerProfilePatch(Contract):
     qualifications: StrictStr | None = Field(default=None, max_length=10000)
     publicProfile: Literal["Visible", "Hidden"] | None = None
 
+    _birthday = field_validator("birthday")(check_birthday)
+    _qualifications = field_validator("qualifications")(check_qualifications)
+
     @field_validator("name", "trainerType")
     @classmethod
     def nonblank(cls, value):
-        if value is None or not value.strip():
+        if not valid_text(value, 200, required=True):
             raise ValueError("A nonblank value is required")
         return value.strip()
 

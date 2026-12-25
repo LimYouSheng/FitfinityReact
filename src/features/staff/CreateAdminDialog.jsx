@@ -38,8 +38,9 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
     onCreated(created)
   }, [created, activeEdit, onCreated])
   const form = useRef(null)
-  const [review, setReview] = useState(false)
-  const reviewing = review || Boolean(submitted)
+  const [reviewVersion, setReviewVersion] = useState(null)
+  const version = creation.version()
+  const reviewing = reviewVersion === version || Boolean(submitted)
   const rows = [
     ['Admin name', draft.name], ['Email', draft.email], ['Phone', draft.phone.countryCode + ' ' + draft.phone.number],
     ['Birthday', draft.birthday.split('-').reverse().join('/')], ['Gender', draft.gender],
@@ -52,7 +53,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
     if (creation.getSnapshot().saving || created) return
     const validation = adminErrors(draft, today)
     if (Object.keys(validation).length) { creation.update({ errors: validation }); return }
-    if (!reviewing) { setReview(true); return }
+    if (!reviewing) { setReviewVersion(version); return }
     if (submitted) return commit()
     await confirm({
       title: `Create ${draft.name.trim()}?`, confirmLabel: 'Create Admin', busyLabel: 'Creating',
@@ -61,7 +62,6 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
   }
   const commit = async () => {
     if (creation.getSnapshot().saving || creation.getSnapshot().created) return
-    const version = creation.version()
     if (!creation.update({ saving: true, errors: {} }, version)) return
     let dispatched = false
     try {
@@ -77,7 +77,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       // retain the exact payload/key so retries can reconcile an already-created account.
       if (!dispatched || ['validation_error', 'STAFF_EMAIL_EXISTS'].includes(error.code)) {
         creation.update({ submitted: false, requestKey: null }, version)
-        setReview(false)
+        setReviewVersion(null)
       }
     } finally { creation.update({ saving: false }, version) }
   }
@@ -98,14 +98,14 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
       </fieldset>
       {reviewing && <>
       <fieldset className="onboarding-step-body" disabled={saving || submitted}>
-        <OnboardingReview sections={[{ key: 'general', title: 'General Information', groups: [{ rows }] }]} onEdit={() => setReview(false)} />
+        <OnboardingReview sections={[{ key: 'general', title: 'General Information', groups: [{ rows }] }]} onEdit={() => setReviewVersion(null)} />
       </fieldset>
       <p className="helper">Trainer rates, remuneration and trainer permissions start disabled.</p>
       {realAuthentication && <p className="helper">The invitation explains how to set a password and add Microsoft Authenticator.</p>}
       </>}
       {errors.save && <FailureFeedback error={errors.save} />}
       <div className="onboarding-step-actions">
-        {reviewing && (!submitted || saving) && <button type="button" data-action-size="form" className="onboarding-button" disabled={saving} onClick={() => setReview(false)}>Back</button>}
+        {reviewing && (!submitted || saving) && <button type="button" data-action-size="form" className="onboarding-button" disabled={saving} onClick={() => setReviewVersion(null)}>Back</button>}
         <button type="submit" data-action-size="creation" className="onboarding-button primary" disabled={saving}
           aria-busy={saving} aria-label={reviewing ? 'Create Admin' : undefined}>
           {!reviewing ? 'Continue' : <CreateLabel busy={saving} />}

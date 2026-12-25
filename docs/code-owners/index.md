@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 25 December 2026, 16:09 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -30,6 +30,10 @@ App["Fitfinity staff portal"]
 Navigation: [UI](#2-staff-experience-and-navigation) · [Services](#3-browser-contracts-and-recovery) · [Server/auth](#4-server-entry-and-identity) · [People/packages](#5-clients-trainers-and-packages) · [Sessions](#6-session-workflows) · [Operations](#7-messages-requests-and-remuneration) · [Records/media](#8-assessments-reports-and-media) · [Storage](#9-persistence-and-diagnostics) · [Delivery](#10-verification-and-delivery) · [Rule index](#11-business-rule-to-owner-index).
 
 ## 2. Staff experience and navigation
+
+The [profile route](../../src/app/permissions.js) maps existing account bookmarks to the same screen as the profile menu. [Automatic update checks](../../src/app/appUpdates.js) run on startup, return and reconnection. [The update gate](../../src/components/AppUpdateGate.jsx) coordinates safe activation.
+
+[Field validation](../../src/utils/validation.js) and [contact rules](../../src/app/contact.js) handle shared browser checks. The [API text checks](../../backend/app/api/validation.py) and domain request models validate direct submissions. See [BR-037](../business-rules.md#br-037) for the required fields.
 
 ```mermaid
 flowchart TB
@@ -310,7 +314,7 @@ Records["Client records and exercise library"]
   Records --> Media["8.1 · Protected library and session media"]
 ```
 
-Source owners: [assessment workspace](../../src/features/clients/ClientAssessmentWorkspace.jsx), [assessment form definitions](../../src/app/assessmentForms.js), [assessment PDF exchange](../../src/features/clients/AssessmentPdfExchange.jsx), [general notes](../../src/features/clients/useClientNotes.js), [progress PDF](../../src/features/clients/progressReportPdf.jsx), [session summary](../../src/features/sessions/sessionExport.jsx), [shared PDF layout](../../src/utils/reportPage.jsx), [report history commands](../../src/services/apiProgressReports.js).
+Source owners: [assessment workspace](../../src/features/clients/ClientAssessmentWorkspace.jsx), [per-person commands](../../src/services/assessmentPersonCommands.js), [assessment form definitions](../../src/app/assessmentForms.js), [assessment PDF exchange](../../src/features/clients/AssessmentPdfExchange.jsx), [general notes](../../src/features/clients/useClientNotes.js), [progress PDF](../../src/features/clients/progressReportPdf.jsx), [session summary](../../src/features/sessions/sessionExport.jsx), [shared PDF layout](../../src/utils/reportPage.jsx), [report history commands](../../src/services/apiProgressReports.js).
 
 Source owners: [assessment operations](../../backend/app/api/assessments.py), [answer validation](../../backend/app/assessment_validation.py), [revision persistence](../../backend/app/assessment_persistence.py), [notes authorization](../../backend/app/api/client_notes.py), [report actions](../../backend/app/api/session_reports.py).
 

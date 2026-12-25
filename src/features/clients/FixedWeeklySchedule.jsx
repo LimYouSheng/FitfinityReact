@@ -1,10 +1,11 @@
+import { availabilityBlockError } from '../../app/availability.js'
 import SelectField from '../../components/SelectField.jsx'
 import { DAYS } from '../../app/constants.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
 function cloneSlots(slots) {
@@ -30,10 +31,6 @@ export default function FixedWeeklySchedule({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    if (!editing) setDraft(cloneSlots(slots))
-  }, [slots, editing])
-
   const begin = () => {
     setError('')
     setDraft(cloneSlots(onBeginEdit() ?? slots))
@@ -52,7 +49,7 @@ export default function FixedWeeklySchedule({
   const save = async () => {
     if (saving || recordLoading || saveDisabled || !editable) return
     if (new Set(draft.map(slot => slot.day)).size !== draft.length) return setError('Choose a different day for each session.')
-    if (draft.some(slot => !slot.from || !slot.to || slot.from >= slot.to)) return setError('Choose an end time after the start time.')
+    if (!draft.length || draft.some(slot => availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }))) return setError('Choose an end time after the start time.')
     const isCurrent = beginReview()
     setError('')
     setSaving(Boolean(!uncertain && onReviewSave))
@@ -84,7 +81,8 @@ export default function FixedWeeklySchedule({
     }
   }
 
-  const visibleSlots = recordLoading && draft.length === 0 ? [{ id: 'loading', day: 'Day' }] : draft
+  const currentSlots = editing ? draft : slots ?? []
+  const visibleSlots = recordLoading && currentSlots.length === 0 ? [{ id: 'loading', day: 'Day' }] : currentSlots
 
   return (
     <section className={`panel profile-section schedule-panel ${editing ? 'editing-section' : ''}`}>

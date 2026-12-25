@@ -24,6 +24,9 @@ describe('managed exercise catalog', () => {
   it('validates compulsory fields, lengths and lifecycle state', () => {
     expect(exerciseDraftErrors({ name: '', category: 'Unknown', description: 'x'.repeat(2001), status: 'deleted' }, [])).toEqual({ name: expect.any(String), category: expect.any(String), description: expect.any(String), status: expect.any(String) })
     expect(exerciseDraftErrors({ ...draft, name: 'x'.repeat(181) }, []).name).toMatch(/180/)
+    expect(exerciseDraftErrors({ ...draft, name: '\u200b' }, []).name).toBeTruthy()
+    expect(exerciseDraftErrors({ ...draft, name: '🌟'.repeat(180) }, DEFAULT_EXERCISES).name).toBeUndefined()
+    expect(exerciseMediaError({ type: 'image/png', size: 100, name: 'x'.repeat(256) })).toMatch(/255/)
   })
   it('combines filters and includes only active managed names in the session picker', () => {
     const added = { ...draft, id: 'new', createdAt: '2026-09-06T00:00:00Z' }

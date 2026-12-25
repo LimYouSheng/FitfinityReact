@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 25 December 2026, 15:29 SGT*
+*Documentation review · 25 December 2026, 18:09 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -225,6 +225,10 @@ Only an exercise name is required for each item. Weight, reps, rounds, rest inte
 
 **BR-037** — **Identity and personal fields.** Staff passwords are 15–128 characters without whitespace; long passphrases are allowed without a mandatory character-class mix or routine forced rotation. Staff MFA remains required. New-client onboarding requires type and each person's name, phone country code/number, birthday, gender and complete emergency contact; email is optional, with a General Details warning about unavailable future notices and no historical backfill; both members of a couple retain their own identity. Health/limitation notes and shared remarks are optional. New Trainers require name, email, phone, birthday, gender and type; qualifications are optional and Public profile defaults Visible. Trim names and reject blanks; display-name corrections preserve stable IDs, signatures and audit names. A couple display name never overwrites either person's name.
 
+**Field validation.** Reject empty required names, including invisible-only entries. Count Unicode characters against the field limit and keep optional blanks where the operation allows them. Names allow 200 characters per person and 400 for the combined client name including the separator. Contact email allows 320 characters. A local phone number allows 32 characters including formatting, at least six digits and at most 15 digits with the country code. A supplied birthday must exist and cannot be later than the Singapore business date. Apply the new password rules when choosing a password. A returning user can still sign in with a valid older password.
+
+**Schedules and results.** A preference has distinct weekdays and a start earlier than its end. Use 24-hour times with two digits each for hours and minutes. Trainer windows may touch but cannot overlap. A client can give overlapping preferences. Keep free text in the exercise plan. When recording measured results, accept loads with at most four decimal places and whole counts for reps and rounds. Strength Progress uses measured results from signed, completed sessions belonging to the purchase.
+
 <a id="br-038"></a>
 
 **BR-038** — **Onboarding and purchases.** Check each action independently. The same control has the same effect for both roles on records they can access.
@@ -350,7 +354,7 @@ An authorized staff member may prepare the selected active person's 11 forms whe
 
 <a id="br-057"></a>
 
-**BR-057** — Business time is `Asia/Singapore`, locale `en-SG` and currency SGD. Package counts are integers 1–365; standard validity is 90 days per 12 sessions rounded up, including the explicit 12/24/36 mappings above. Weekly frequency is 1–7; gym inclusion starts at two sessions per week. Display Gym membership once in client General Information and in the client creation review. Derive current inclusion from any enabled, in-date purchase with credit left and the qualifying frequency. Future purchases qualify from their start date. Do not show a membership field in Package or its form. Renewal threshold is loaded policy, default two. Session video retention defaults to seven days from save, preserving original expiry after later configuration changes. Pay-cycle payout is the 16th. Loaded policy is authoritative for display; the server rechecks time and rules on writes. Missing records never invent an Owner, catalogue or purchased package.
+**BR-057** — Business time is `Asia/Singapore`, locale `en-SG` and currency SGD. Package counts are integers 1–365; standard validity is 90 days per 12 sessions rounded up, including the explicit 12/24/36 mappings above. Weekly frequency is 1–7; gym inclusion starts at two sessions per week. Display Gym membership as **Yes** or **No** in client General Information and the client creation review. The review reflects the proposed package. The profile shows the current entitlement, shared by both partners for a couple. No membership dates are collected or displayed. Derive current inclusion from any enabled, in-date purchase with credit left and the qualifying frequency. Future purchases qualify from their start date. Do not show a membership field in Package or its form. Renewal threshold is loaded policy, default two. Session video retention defaults to seven days from save, preserving original expiry after later configuration changes. Pay-cycle payout is the 16th. Loaded policy is authoritative for display; the server rechecks time and rules on writes. Missing records never invent an Owner, catalogue or purchased package.
 
 <a id="br-058"></a>
 

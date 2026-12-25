@@ -6,6 +6,7 @@ import { createPortalServices } from './portalService.js'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } from '../test/api.js'
 
+const adminBody = { name: 'New Admin', email: 'new@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' }
 afterEach(() => vi.restoreAllMocks())
 const make = fetchImpl => createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
 
@@ -75,14 +76,14 @@ it('uses the backend challenge, recovery and password contracts without caller a
   await adapter.session({ operation: 'challenge', input: { newPassword: 'long-separator-passphrase' } })
   await adapter.session({ operation: 'challenge', input: { code: '123456' } })
   await adapter.session({ operation: 'forgotPassword', input: { identifier: 'owner@example.test' } })
-  await adapter.session({ operation: 'resetPassword', input: { code: '123456', newPassword: 'new-separator-passphrase', confirmation: 'ignored' } })
+  await adapter.session({ operation: 'resetPassword', input: { code: '123456', newPassword: 'new-separator-passphrase', confirmation: 'new-separator-passphrase' } })
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: 'owner@example.test', password: 'unchanged:Test password!' })
   expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({ code: '123456', newPassword: 'new-separator-passphrase' })
   expect(fetch.mock.calls.every(([, options]) => options.credentials === 'include')).toBe(true)
 })
 it('changes a password with CSRF and clears the session after the server signs out', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(jsonResponse(sessionInfo())).mockResolvedValueOnce(jsonResponse({ passwordChanged: true, signedOut: true })), adapter = make(fetch)
-  const result = await adapter.session({ operation: 'changePassword', input: { currentPassword: 'old', newPassword: 'new-separator-password', confirmation: 'not-sent' } })
+  const result = await adapter.session({ operation: 'changePassword', input: { currentPassword: 'old', newPassword: 'new-separator-password', confirmation: 'new-separator-password' } })
   expect(result.signedOut).toBe(true)
   expect(fetch.mock.calls[1][1].headers['X-CSRF-Token']).toBe(csrfToken)
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ currentPassword: 'old', newPassword: 'new-separator-password' })
@@ -129,7 +130,7 @@ it.each(['createAdmin', 'changePassword', 'signOut'])('binds %s to its rendered 
   })
   const services = createPortalServices(make(fetch))
   const before = await services.load(), old = services.forSession(before.sessionGeneration)
-  const action = scoped => operation === 'createAdmin' ? scoped.staffService.createAdmin({ body: { name: 'New Admin' }, requestKey: 'stable-key' })
+  const action = scoped => operation === 'createAdmin' ? scoped.staffService.createAdmin({ body: adminBody, requestKey: 'stable-key' })
     : operation === 'changePassword' ? scoped.auth.changePassword({ currentPassword: 'old', newPassword: 'replacement-passphrase' }) : scoped.auth.signOut()
   token = 'b'.repeat(64)
   await expect(action(old)).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
@@ -168,7 +169,7 @@ it.each(['signOut', 'changePassword', 'resetPassword', 'challenge', 'signIn', 'f
   const current = await services.load()
   const result = operation === 'challenge' ? sessionInfo() : operation === 'signIn' ? challenge() : operation === 'forgotPassword' ? { message: 'Check your email.' } : { signedOut: true }
   finish(jsonResponse(result)); await rejected
-  await services.forSession(current.sessionGeneration).staffService.createAdmin({ body: { name: 'Current' }, requestKey: 'current-key' })
+  await services.forSession(current.sessionGeneration).staffService.createAdmin({ body: { ...adminBody, name: 'Current', email: 'current@example.test' }, requestKey: 'current-key' })
   expect(fetch.mock.calls.at(-1)[1].headers['X-CSRF-Token']).toBe(token)
   expect(fetch.mock.calls.filter(([url]) => new URL(url).pathname === paths[operation])).toHaveLength(1)
 })
@@ -194,7 +195,7 @@ it('does not let a pending anonymous account read erase completed MFA', async ()
   const current = await adapter.load()
   release(failure('SESSION_EXPIRED')); await rejected
   expect(current.user.role).toBe('owner')
-  await createPortalServices(adapter).forSession(current.sessionGeneration).staffService.createAdmin({ body: { name: 'Current' }, requestKey: 'current-key' })
+  await createPortalServices(adapter).forSession(current.sessionGeneration).staffService.createAdmin({ body: { ...adminBody, name: 'Current', email: 'current@example.test' }, requestKey: 'current-key' })
   expect(fetch.mock.calls.filter(([url]) => url.endsWith('/auth/challenge'))).toHaveLength(1)
 })
 
@@ -683,4 +684,34 @@ it.each([true, false])('checks the same daily verification session without repla
     expect(checks).toBe(ready ? 2 : 3)
     expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
   } finally { vi.useRealTimers() }
+})
+
+it('rejects malformed account inputs before contacting the authentication service', async () => {
+  const fetch = vi.fn()
+  const adapter = make(fetch)
+  for (const [operation, input] of [
+    ['signIn', { identifier: 'a@example.test', password: 'x'.repeat(257) }],
+    ['forgotPassword', { identifier: 'a'.repeat(321) + '@x' }],
+    ['resetPassword', { code: '   ', newPassword: 'replacement-password' }],
+    ['challenge', { code: '1234567' }],
+    ['resetPassword', { code: '123456', newPassword: 'replacement-password', confirmation: 'other' }],
+    ['changePassword', { currentPassword: 'previous', newPassword: 'replacement-password', confirmation: 'other' }],
+    ['challenge', { newPassword: '14'.repeat(7) }],
+    ['changePassword', { currentPassword: 'previous', newPassword: 'password with spaces' }],
+  ]) await expect(adapter.session({ operation, input })).rejects.toMatchObject({ status: 422 })
+  await expect(adapter.session({ operation: 'challenge', input: { code: '123456', newPassword: 'replacement-password' } })).rejects.toThrow('Provide one challenge answer.')
+  expect(fetch).not.toHaveBeenCalled()
+})
+it('blocks invalid staff contacts and mixed permissions before a profile write', async () => {
+  const fetch = vi.fn()
+  const adapter = make(fetch), id = sessionInfo().user.id
+  const details = { ...adminBody, phone_number: '123456' + '-'.repeat(27) }
+  for (const [service, operation, input] of [
+    ['ownerService', 'saveProfile', { id, expectedVersion: 1, details }],
+    ['staffService', 'createAdmin', { body: details, requestKey: crypto.randomUUID() }],
+    ['staffService', 'update', { id, body: { operation: 'details', expectedVersion: 1, details } }],
+    ['staffService', 'update', { id, body: { operation: 'deactivate', expectedVersion: 1, approvalNeeded: {} } }],
+    ['staffService', 'update', { id, body: { operation: 'approvals', expectedVersion: 1, approvalNeeded: { clientCreation: 1 } } }],
+  ]) await expect(adapter.invoke({ service, operation, input })).rejects.toMatchObject({ status: 422 })
+  expect(fetch).not.toHaveBeenCalled()
 })

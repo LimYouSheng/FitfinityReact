@@ -5,9 +5,20 @@ import { expect, test as demoTest, selectDemoIdentity, waitForPortal, expandSide
 import { test as apiTest, passwordSignIn, verifyAuthenticator } from './auth-api-fixture.js'
 import { directoryData } from '../src/test/directory.js'
 
+async function openSidebarItem(page, label) {
+  await expandSidebarSection(page, label, { keepOpen: true })
+  await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('button', { name: label, exact: true }).click()
+}
+
+async function openAdminProfileMenu(page) {
+  await expect(page.getByRole('navigation', { name: 'Portal navigation', includeHidden: true })
+    .getByRole('button', { name: 'Admin', exact: true, includeHidden: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open profile menu' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Create Admin' })).toHaveCount(0)
+}
+
 async function openCreate(page) {
-  await expandSidebarSection(page, 'Admin', { keepOpen: true })
-  await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('button', { name: 'Admin', exact: true }).click()
+  await openSidebarItem(page, 'Admin')
   await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
   await page.locator('.record-create').getByRole('button', { name: 'Create Admin', exact: true }).click()
   await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toBeVisible()
@@ -52,8 +63,7 @@ demoTest('Owner creates Admin through System and the Admin cannot open rates or 
   await expect(page.getByRole('heading', { name: 'Marcus Tan', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Training & Rates' })).toHaveCount(0)
   await expect(page.getByText('$80 / session', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Open profile menu' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Create Admin' })).toHaveCount(0)
+  await openAdminProfileMenu(page)
   await page.goto('/#/remuneration')
   await expect(page.getByText('Remuneration is unavailable for this account.')).toBeVisible()
   await page.goto('/#/trainers/new')
@@ -131,8 +141,7 @@ demoTest('A created demo Admin can open My Profile, reload it and go Back to the
   await selectDemoIdentity(page, id)
   await page.goto('/#/trainers/t1')
   await expect(page.getByRole('heading', { name: 'Marcus Tan', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Open profile menu' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Create Admin' })).toHaveCount(0)
+  await openAdminProfileMenu(page)
   await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Operations Staff', exact: true })).toBeVisible()
   await expect(page.getByText('admin@example.test', { exact: true })).toBeVisible()
@@ -243,15 +252,16 @@ apiTest('Live Admin opens trainer and package directories with rates absent and 
   delete data.trainers[0].peak_rate_cents; delete data.trainers[0].off_peak_rate_cents
   staffApi.state.directory = data
   await apiSignIn(page, staffApi)
-  await page.getByRole('button', { name: 'View Trainers', exact: true }).click()
+  await openSidebarItem(page, 'Trainers')
   await page.getByRole('button', { name: 'View API Trainer', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Training & Rates' })).toHaveCount(0)
   await expect(page.getByText('$80 / session', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Open profile menu' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Create Admin' })).toHaveCount(0)
+  await openAdminProfileMenu(page)
   await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Operations Admin', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Home', exact: true }).click()
-  await page.getByRole('button', { name: 'View Packages', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
+  await openSidebarItem(page, 'Packages')
   await expect(page.getByRole('button', { name: 'View package Current Template', exact: true })).toBeVisible()
 })
 

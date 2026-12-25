@@ -1,6 +1,28 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 16:30 SGT*
+*Last updated · 25 December 2026, 19:45 SGT*
+
+## Field validation and remaining recovery work
+
+*25 December 2026*
+
+[PR #257](https://github.com/LimYouSheng/FitfinityReact/pull/257) merged at [`3fe60103`](https://github.com/LimYouSheng/FitfinityReact/commit/3fe6010318e4dd7157da985325aa15b2dc667805) after all 32 checks passed. The [CodeQL check](https://github.com/LimYouSheng/FitfinityReact/runs/159999642447) cleared after the reviewer dismissed the alert about the video duration reader. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51767792197) runs separately. Rebasing the local follow-up onto this merge preserved its entire tracked file tree.
+
+The [membership display](business-rules.md#br-057) uses Yes and No for individual and couple clients. Package eligibility and the separate client start date are unchanged. The review and profile units passed all 15 cases. Three WebKit journeys timed out while screenshots ran concurrently. All nine desktop, phone and tablet package journeys passed in isolation with the original deadlines. Review of 27 changed reference images found differences confined to the value text, including behind the deactivation dialog. All 36 focused screenshot comparisons then passed across both themes and the general suite.
+
+The follow-up aligns data entry with the API across contact details, staff credentials, health forms, assignments, packages, training and catalogue records. Shared validation covers Unicode text, dates, search and contact details. Each feature keeps its own optional fields and domain rules. The [Owner worksheet](uat/owner.md#field-validation-and-interrupted-actions) gives device checks for all roles.
+
+The review found that partners could share an unresolved form command, a permission change could alter a pending invitation, and a lost Undo could block a later eligible one. Separate person receipts, retained invitation identity and a fresh eligibility review now cover those cases. The [technical map](code-owners/technical-behavior.md#recovery-checks-by-feature) describes their lifetimes. Older Account links open the same role profile as the avatar. The former account screen, manual update check, redundant command fields and unused styles were removed.
+
+Progress uses results from signed completed sessions. Postponement resolves the booking’s actual active package, including a later purchase. Message search includes the wording shown when a booking is postponed without a replacement date. Recording cleanup selects expired uploads for the intended bucket before applying its batch limit.
+
+Focused checks covered each feature and 37 desktop journeys. Eight integration cases passed against isolated PostgreSQL and S3-compatible storage, covering media expiry, abandoned uploads, Undo and inbox paging. The container returned zero. The first cleanup returned an error after removal. A second check found no remaining test containers or network. Test discovery counted 2,363 frontend cases in 208 files and 1,762 backend cases. Full verification runs separately for this follow-up.
+
+The [first PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51776649969) exposed a timing error when Edit opened before the previous read finished. Tests reproduced it in client details, remarks and the weekly schedule. Each editor now takes its draft when Edit opens. The Admin cache test submits a complete edit and the Trainer rate test checks the decimal text passed to the adapter. A time outside client availability now receives its own explanation.
+
+The [CodeQL check](https://github.com/LimYouSheng/FitfinityReact/runs/160066892372) traced all 23 reports to the demo rules migration or its test fixture. The default policy now comes from the build. Stored custom rules retain only typed limits and a space flag. No alerts were dismissed. The [visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51776649904) exposed outdated references for the Account route, recording size warning and the membership label behind the schedule editor.
+
+The editor timing checks failed for all three immediate openings before the fix and passed alongside the delayed controls afterwards. The focused runs passed 73 editor, booking, onboarding and Admin cases and 10 account or storage cases. Fifteen visual cases then passed across desktop, iPad and phone. The diagnostics dialog was unchanged, with the profile behind it updated on desktop and iPad. Full GitHub verification and the independent code-scanning result remain separate checks.
 
 ## One action for interrupted saves
 

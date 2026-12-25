@@ -42,6 +42,7 @@ describe('onboarding review', () => {
     const draft = client(); draft.type = 'Couple'
     draft.people[1] = { ...person('Mei'), healthNotes: 'Shoulder notes', phone: { countryCode: '+44', number: '1234567' } }
     const general = clientReviewSections(draft, { name: 'Rachel' }, mockPolicy)[0]
+    expect(rows(general)['Gym membership']).toBe('No')
     expect(general.groups.slice(1).map(group => group.title)).toEqual(['Client 1', 'Client 2'])
     expect(general.groups[1].rows).toContainEqual({ label: 'Historical health notes', value: 'Knee notes' })
     expect(general.groups[2].rows).toContainEqual({ label: 'Historical health notes', value: 'Shoulder notes' })
@@ -50,9 +51,7 @@ describe('onboarding review', () => {
     draft.people[1].assessments = { balance }
     const snapshot = JSON.stringify(draft)
     const assessment = clientReviewSections(draft, { name: 'Rachel' }, mockPolicy).find(section => section.key === 'assessments')
-    expect(assessment.groups[0].rows.every(row => !row.open)).toBe(true)
-    expect(assessment.groups[1].rows.find(row => row.label === 'Static Balance').open).toEqual({ personIndex: 1, formId: 'balance' })
-    expect(assessment.groups[1].rows.filter(row => row.open)).toHaveLength(1)
+    expect(assessment).toBeUndefined()
     expect(JSON.stringify(draft)).toBe(snapshot)
   })
   it('derives package totals, all availability blocks and the selected fixed schedule from current inputs', () => {
@@ -60,20 +59,20 @@ describe('onboarding review', () => {
     draft.clientPreferences.push({ days: ['Wednesday'], from: '19:00', to: '20:00' })
     draft.fixedWeeklySchedule.push({ day: 'Wednesday', from: '19:00', to: '20:00' })
     const sections = clientReviewSections(draft, { name: 'Chosen Trainer' }, mockPolicy)
-    expect(rows(sections[2])).toMatchObject({ 'PT Package': '24 sessions', Validity: '180 days',
+    expect(rows(sections[1])).toMatchObject({ 'PT Package': '24 sessions', Validity: '180 days',
       'Total sessions': '24', 'Weekly frequency': 'Twice per week' })
-    expect(rows(sections[0])['Gym membership']).toBe('Included')
+    expect(rows(sections[0])['Gym membership']).toBe('Yes')
     expect(rows(sections[0]).Remarks).toBe('Shared remark')
-    expect(rows(sections[2])).not.toHaveProperty('Remarks')
-    expect(rows(sections[2])['Expiry date']).toBe('05/03/2027')
+    expect(rows(sections[1])).not.toHaveProperty('Remarks')
+    expect(rows(sections[1])['Expiry date']).toBe('05/03/2027')
     // Tuesday availability falls between the Monday and Wednesday slots.
     const edited = { ...draft, startDate: '2026-09-08' }
     const revised = clientReviewSections(edited, { name: 'Chosen Trainer' }, mockPolicy)
-    expect(rows(revised[2])).toMatchObject({ 'Start date': '09/09/2026', 'Expiry date': '07/03/2027' })
+    expect(rows(revised[1])).toMatchObject({ 'Start date': '09/09/2026', 'Expiry date': '07/03/2027' })
     expect(edited.startDate).toBe('2026-09-08')
-    expect(sections[3].groups[0].rows).toHaveLength(2)
-    expect(rows(sections[4])['Assigned trainer']).toBe('Chosen Trainer')
-    expect(rows(sections[4])['Fixed Weekly Schedule']).toBe('Monday · 18:00–19:00\nWednesday · 19:00–20:00')
+    expect(sections[2].groups[0].rows).toHaveLength(2)
+    expect(rows(sections[3])['Assigned trainer']).toBe('Chosen Trainer')
+    expect(rows(sections[3])['Fixed Weekly Schedule']).toBe('Monday · 18:00–19:00\nWednesday · 19:00–20:00')
   })
   it('shows trainer rates including zero, all profile fields and the meaning of every approval control', () => {
     const draft = trainer(); draft.rates = { peak: '85.50', offPeak: '0' }; draft.approvalNeeded.availability = true; draft.approvalNeeded.addClient = false
@@ -95,17 +94,17 @@ describe('onboarding review', () => {
     expect(firstIncompleteSection(draft, CLIENT_ONBOARDING_STEPS, clientStepErrors)).toMatchObject({ index: 0, errors: { 'people.0.name': 'Client name is required.' } })
     expect(JSON.stringify(draft)).toBe(snapshot)
     draft.people[0].name = 'Ready'
-    expect(firstIncompleteSection(draft, CLIENT_ONBOARDING_STEPS, clientStepErrors).index).toBe(2)
+    expect(firstIncompleteSection(draft, CLIENT_ONBOARDING_STEPS, clientStepErrors).index).toBe(1)
   })
   it('does not let unadded availability bypass review validation for either form', () => {
-    expect(firstIncompleteSection(client(), CLIENT_ONBOARDING_STEPS, clientStepErrors, true)).toMatchObject({ index: 3 })
+    expect(firstIncompleteSection(client(), CLIENT_ONBOARDING_STEPS, clientStepErrors, true)).toMatchObject({ index: 2 })
     expect(firstIncompleteSection(trainer(), TRAINER_ONBOARDING_STEPS, trainerStepErrors, true)).toMatchObject({ index: 2 })
     expect(firstIncompleteSection(client(), CLIENT_ONBOARDING_STEPS, clientStepErrors)).toBeNull()
     expect(firstIncompleteSection(trainer(), TRAINER_ONBOARDING_STEPS, trainerStepErrors)).toBeNull()
   })
   it('requires matching again after dependent client edits and blocks invalid trainer rates', () => {
     const draft = client(); draft.trainerId = ''; draft.fixedWeeklySchedule = []
-    expect(firstIncompleteSection(draft, CLIENT_ONBOARDING_STEPS, clientStepErrors).index).toBe(4)
+    expect(firstIncompleteSection(draft, CLIENT_ONBOARDING_STEPS, clientStepErrors).index).toBe(3)
     const changedTrainer = trainer(); changedTrainer.rates.peak = '-1'
     expect(firstIncompleteSection(changedTrainer, TRAINER_ONBOARDING_STEPS, trainerStepErrors).index).toBe(1)
   })

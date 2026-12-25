@@ -49,3 +49,14 @@ it('rejects wrong approval receipts and malformed review identities', async () =
   await expect(commands.approve(input(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   await expect(commands.detail({ ...input(), cycle: '../other' }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
 })
+
+it('rejects invalid pay periods and mixed approval fields before sending either approval form', async () => {
+  const http = { post: vi.fn() }
+  const commands = remunerationCommands(http, actor('owner'))
+  for (const cycle of ['0000-02', '0001-01', '2026-00', '2026-13', '2026-02 ']) {
+    await expect(commands.approve({ ...input(), cycle }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+    await expect(commands.approveAll({ cycle, reviews: { [id(1)]: { revision: input().revision } } }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
+  await expect(commands.approveAll({ cycle: cycle.key, reviews: { [id(1)]: { revision: input().revision, extra: true } } }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(http.post).not.toHaveBeenCalled()
+})

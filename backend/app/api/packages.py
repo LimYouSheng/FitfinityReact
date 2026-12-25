@@ -11,6 +11,7 @@ from sqlalchemy import func, select, text
 from app.api.admin_supervision import proposal_outcome, supervised
 from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract, DirectoryPackage
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import PackageSaveReceipt
@@ -28,10 +29,9 @@ class PackageDraft(Contract):
     @field_validator("name")
     @classmethod
     def name_required(cls, value):
-        value = value.strip()
-        if not value:
+        if not valid_text(value, 80, required=True):
             raise ValueError("Package name is required")
-        return value
+        return value.strip()
 
 
 class SavePackage(Contract):

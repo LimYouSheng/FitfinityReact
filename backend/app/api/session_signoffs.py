@@ -10,6 +10,7 @@ from pydantic import Field, StrictStr, model_validator
 from sqlalchemy import select
 
 from app.api.schemas import Contract
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_record, unavailable
 from app.models.session_signoffs import SessionSignoff
@@ -24,9 +25,9 @@ class SaveSignoff(Contract):
 
     @model_validator(mode="after")
     def validate_signature(self):
-        self.signerName = self.signerName.strip()
-        if not self.signerName:
+        if not valid_text(self.signerName, 200, required=True):
             raise ValueError("Enter the signer name")
+        self.signerName = self.signerName.strip()
         signature_evidence(self.signature)
         return self
 

@@ -39,7 +39,9 @@ async function submit(page, panel, kind) {
 async function freshTrainer(browser, page, info, purpose, replacement = false) {
   const context = await freshContext(browser, page), next = await context.newPage()
   await signIn(next, 'trainer', `${info.project.name}-${purpose}${replacement ? '-replacement' : ''}@example.test`, '/#/account')
-  await expect(next.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+  // A Trainer's profile name can differ from the name on their sign-in account.
+  const profileName = `${info.project.name} ${purpose} ${replacement ? 'Replacement' : 'Trainer'}`
+  await expect(next.getByRole('heading', { name: profileName, exact: true })).toBeVisible()
   return { context, page: next }
 }
 

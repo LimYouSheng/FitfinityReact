@@ -11,6 +11,8 @@ import { readPendingMfa, rememberPendingMfa } from '../app/pendingMfa.js'
 import { businessClock } from '../app/clock.js'
 import { PortalData, PORTAL_SESSION_ENDED, PORTAL_NAVIGATION } from '../hooks/usePortalData.js'
 import { createAdminCreationState } from '../app/adminOnboarding.js'
+import { canEditTrainerRates } from '../app/permissions.js'
+import { trainerCreationForRates } from '../app/trainerOnboarding.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
 import { useAccessNotice, PORTAL_ACTION_FAILED, PORTAL_CONNECTION_RESTORED, PORTAL_FAILURE_REPORTED } from './NotificationProvider.jsx'
 import { createCreationState } from '../app/creationState.js'
@@ -126,6 +128,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
           const trainerOwner = ['owner', 'admin'].includes(snapshot.user?.role) && snapshot.capabilities?.trainerCreation ? snapshot.user.id : null
           if (trainerRecovery.current?.ownerId !== trainerOwner) retireTrainerCreation()
           if (trainerOwner && !trainerRecovery.current) trainerRecovery.current = createCreationState(trainerOwner)
+          if (trainerOwner && !canEditTrainerRates(snapshot.user)) {
+            const current = trainerRecovery.current.getSnapshot().form
+            const form = trainerCreationForRates(current, false)
+            if (form !== current) trainerRecovery.current.update({ form })
+          }
           if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
           setState(current => ({ inboxCount: sameScope ? current.inboxCount : undefined, snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false }))
           // Wait for this cycle's page reads, not cached readiness or unrelated notifications.

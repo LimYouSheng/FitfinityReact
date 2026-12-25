@@ -119,7 +119,11 @@ it('accepts permitted trainer creation and matching without clinical fields', as
 
 it('refuses malformed creation inputs before transport', async () => {
   const fetch = vi.fn(), adapter = createApiPortalAdapter({ fetchImpl: fetch })
-  await expect(adapter.invoke(request({}))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  const value = draft()
+  for (const invalid of [{}, { ...value, people: [{ ...value.people[0], birthday: '9999-01-01' }] },
+    { ...value, remarks: '\u0000' }, { ...value, fixedWeeklySchedule: [{ ...value.fixedWeeklySchedule[0], day: 'Sunday' }] }]) {
+    await expect(adapter.invoke(request(invalid))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
   expect(fetch).not.toHaveBeenCalled()
 })
 
@@ -140,4 +144,31 @@ it('rejects malformed saved IDs and retains the uncertain operation for reconcil
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   await expect(adapter.invoke(request(draft()))).rejects.toMatchObject({ code: 'API_RESPONSE' })
   await expect(adapter.invoke(request({ ...draft(), remarks: 'new' }))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+})
+
+it.each(['preflight', 'write'])('preserves a lost creation and its original key through an MFA lock at %s', async stage => {
+  const writes = [], receipts = []
+  let verified = false
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) {
+      if (stage === 'preflight' && writes.length && !verified) return failure('DAILY_MFA_REQUIRED', 423)
+      return jsonResponse(sessionInfo())
+    }
+    if (options.method === 'GET') {
+      receipts.push(url.split('/').at(-1))
+      return verified ? jsonResponse(created) : failure('not_found', 404)
+    }
+    writes.push(options.headers['Idempotency-Key'])
+    if (writes.length === 1) throw new Error('Response lost')
+    return failure('DAILY_MFA_REQUIRED', 423)
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl })
+  await expect(adapter.invoke(request(draft()))).rejects.toMatchObject({ commandPending: true })
+  await expect(adapter.invoke(request(draft()))).rejects.toMatchObject({ code: 'DAILY_MFA_REQUIRED', commandPending: true })
+  verified = true
+  await expect(adapter.invoke(request({ ...draft(), remarks: 'Changed after verification' }))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  await expect(adapter.invoke(request(draft()))).resolves.toEqual(created)
+  expect(writes).toHaveLength(stage === 'preflight' ? 1 : 2)
+  expect(receipts).toHaveLength(writes.length)
+  expect(new Set([...writes, ...receipts]).size).toBe(1)
 })

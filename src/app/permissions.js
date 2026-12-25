@@ -15,6 +15,7 @@ export const canResetAuthenticator = (user, targetRole) =>
 export const canManageRemuneration = user => manages(user, 'remuneration')
 export const canViewTrainerRates = user => user?.role === 'trainer' || canEditTrainerRates(user)
 export const canViewRemuneration = user => user?.role === 'trainer' || canManageRemuneration(user)
+export const staffProfileRoute = user => user.role === 'owner' ? 'owner-profile' : user.role === 'trainer' ? 'my-profile' : 'account'
 export const staffRoleLabel = user => ({ owner: 'Owner', admin: 'Admin', trainer: 'Trainer' })[user?.role] ?? 'Staff'
 
 export function directChangeAllowed(approvalNeeded) {

@@ -213,3 +213,39 @@ it('reuses one manifest after response loss and starts a different request after
   await screen.findByRole('button', { name: 'Download All as ZIP' })
   expect(calls[2][0].requestId).not.toBe(calls[0][0].requestId)
 })
+
+it('opens only the active partner’s pending PDFs and ignores another person’s late receipt', async () => {
+  const services = service()
+  const firstRead = Promise.withResolvers()
+  const second = { ...person, id: 'partner', name: 'Partner' }
+  const pending = { personId: second.id, expected: preview.expected, files: [{ filename: original.name, content: btoa('%PDF-second') }] }
+  services.recoverAssessmentPdfImport.mockReturnValueOnce(firstRead.promise).mockResolvedValueOnce({ pending })
+  const onSaved = vi.fn(), onRecovered = vi.fn()
+  const exchange = selected => <AssessmentPdfExchange key={selected.id} person={selected} services={services} onSaved={onSaved} onRecovered={onRecovered} />
+  const view = render(exchange(person))
+  view.rerender(exchange(second))
+  await screen.findByText(/Open Import to check/)
+  await act(async () => firstRead.resolve({ recovered: { input: { personId: person.id }, result: { importId: 'first' } } }))
+  expect(onRecovered).not.toHaveBeenCalled()
+  expect(services.recoverAssessmentPdfImport.mock.calls).toEqual([[{ personId: person.id }], [{ personId: second.id }]])
+  fireEvent.click(screen.getByRole('button', { name: 'Import Forms' }))
+  expect(screen.getByRole('dialog', { name: 'Import forms · Partner' })).toHaveTextContent(original.name)
+  expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+  await waitFor(() => expect(onSaved).toHaveBeenCalledOnce())
+  expect(services.importAssessmentPdfs).toHaveBeenCalledExactlyOnceWith({ ...pending, retryOnly: true })
+})
+
+it('keeps duplicate, renamed and non-PDF files out of review and import', async () => {
+  const services = service()
+  show(services)
+  const pick = files => fireEvent.change(screen.getByLabelText('Import returned assessment PDFs'), { target: { files } })
+  pick([original, original])
+  expect(await screen.findByRole('alert')).toHaveTextContent('once')
+  pick([new NodeFile(['not a PDF'], original.name)])
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('valid PDF content'))
+  pick([new NodeFile(['%PDF-1.7'], 'wrong.pdf')])
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('original filename'))
+  expect(services.reviewAssessmentPdfs).not.toHaveBeenCalled()
+  expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+})

@@ -23,7 +23,7 @@ it('loads personal messages into the scoped API snapshot and enables its existin
   const snapshot = await services.load()
   expect(snapshot.capabilities.personalMessages).toBe(true)
   expect(snapshot.data.messages).toEqual([personalNotice()])
-  expect(snapshot.messageReadPending).toBeNull()
+  expect(snapshot).not.toHaveProperty('messageReadPending')
 })
 
 it('uses a reviewed personal version for read and unread commands', async () => {
@@ -46,8 +46,9 @@ it('a snapshot read reconciles a committed unknown command without repeating it'
   const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
   await expect(services.messageService.markRead(input)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   const snapshot = await services.load()
-  expect(snapshot.messageReadPending).toBeNull()
+  expect(snapshot).not.toHaveProperty('messageReadPending')
   expect(snapshot.data.messages[0].read).toBe(true)
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
   expect(writes).toBe(1)
 })
 
@@ -60,9 +61,10 @@ it('missing receipts retain the original intent across snapshot recovery and pre
   const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
   await expect(services.messageService.markRead(input)).rejects.toThrow()
   const snapshot = await services.load()
-  expect(snapshot.messageReadPending).toEqual({ ...input, read: true })
+  expect(snapshot).not.toHaveProperty('messageReadPending')
+  expect(services.peekRecovery({ resource: 'update' })).toBe(true)
   await expect(services.messageService.markUnread(input)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  await services.messageService.markRead({ id: snapshot.messageReadPending.id, expectedVersion: snapshot.messageReadPending.expectedVersion })
+  await services.messageService.markRead(input)
   const posts = fetch.mock.calls.filter(([, options]) => options.method === 'POST').map(([, options]) => options)
   expect(posts).toHaveLength(2)
   expect(posts[1].body).toBe(posts[0].body)
@@ -156,7 +158,8 @@ it('an absent cancellation receipt preserves original input and key until explic
   const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
   await expect(services.requestService.cancel(cancellationInput)).rejects.toThrow()
   const snapshot = await services.load()
-  expect(snapshot.requestCancellationPending).toEqual(cancellationInput)
+  expect(snapshot).not.toHaveProperty('requestCancellationPending')
+  expect(services.peekRecovery({ resource: 'update' })).toBe(true)
   expect(snapshot.capabilities.requestCancellationWrites).toBe(true)
   await expect(services.requestService.cancel({ ...cancellationInput, expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   await services.requestService.cancel(cancellationInput)
@@ -200,8 +203,9 @@ it('a background snapshot does not replace the inbox while its read command is s
   await active
   try {
     const snapshot = await services.load()
-    expect(snapshot.messageReadPending).toBeNull()
+    expect(snapshot).not.toHaveProperty('messageReadPending')
     expect(fetch.mock.calls.some(([url]) => url.includes('/message-read-saves/'))).toBe(false)
   } finally { finish(); await saving }
-  expect((await services.load()).messageReadPending).toBeNull()
+  expect(await services.load()).not.toHaveProperty('messageReadPending')
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
 })

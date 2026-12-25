@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 25 December 2026, 15:03 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -32,7 +32,7 @@ Calendar and detail responses use the same intake rule as the directory. A sessi
 | Method, path and operation | Parameters | Body | Success responses | Transport security |
 | --- | --- | --- | --- | --- |
 | [`GET /api/directory`](../../backend/contracts/openapi.json#L41287) · `staffDirectory` | — | — | 200 [DirectorySnapshot](../../backend/contracts/openapi.json#L4268) | StaffSession |
-| [`GET /api/portal/directory`](../../backend/contracts/openapi.json#L59959) · `readPortalDirectoryPage` | query `resource`*, query `page`, query `locate`, query `subject`, query `revision`, query `query`, query `status`, query `kind`, query `gender`, query `trainer`, query `assigned`, query `frequency`, query `prepare` | — | 200 [DirectoryResponse](../../backend/contracts/openapi.json#L4011) | SessionCSRF + StaffSession |
+| [`GET /api/portal/directory`](../../backend/contracts/openapi.json#L59964) · `readPortalDirectoryPage` | query `resource`*, query `page`, query `locate`, query `subject`, query `revision`, query `query`, query `status`, query `kind`, query `gender`, query `trainer`, query `assigned`, query `frequency`, query `prepare` | — | 200 [DirectoryResponse](../../backend/contracts/openapi.json#L4011) | SessionCSRF + StaffSession |
 | [`GET /api/clients`](../../backend/contracts/openapi.json#L25797) · `listClients` | query `limit`, query `offset` | — | 200 [Page_ClientSummary_](../../backend/contracts/openapi.json#L7668) | StaffSession |
 | [`POST /api/clients`](../../backend/contracts/openapi.json#L26265) · `createClient` | header `Idempotency-Key`*, header `Origin`* | [CreateClient](../../backend/contracts/openapi.json#L2955) | 200 [CreatedClient](../../backend/contracts/openapi.json#L3084)<br>202 [ApprovalPending](../../backend/contracts/openapi.json#L620) | SessionCSRF + StaffSession |
 | [`GET /api/clients/{client_id}`](../../backend/contracts/openapi.json#L26768) · `getClient` | path `client_id`* | — | 200 [ClientDetail](../../backend/contracts/openapi.json#L2087) | StaffSession |
@@ -111,6 +111,8 @@ Use the reviewed package’s `templateId` for renewal even if the catalogue page
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Assessment exchange
+
+The person, form version and occasion identify the answers. Short text accepts up to 500 characters and multiline text up to 4,000. Validate dates, numeric bounds and allowed options before saving. Keep zero values distinct from blank answers. The answer payload must fit 65,536 bytes. A couple shares a profile, while each person has independent pending saves and imports.
 
 An interrupted save belongs to one login, client and person. Check the original receipt only for that pair. A temporary failure keeps the attempt available. A definitive denial on the receipt retires that attempt and the separate saved-form read still checks current assignment. Opening another client must never offer the previous client’s draft. Retrying the same PDF preparation for the same person and revision reuses the original request ID while the toolbar remains mounted and eligible.
 
@@ -209,6 +211,8 @@ Package drafts accept an explicit `validityDays` from 1 to 3650. Omitting it pre
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Package changes and Undo
+
+If an Undo reply is lost, check its receipt first. A deliberate retry must still match the original review. A missing receipt alone cannot establish that an Undo expired. Once the server confirms ineligibility, release that action so another eligible message can be used.
 
 [Package actions](../../backend/app/api/package_action_review.py) check ownership of every remaining booking. Review and commit enforce the same scope. The purchase field `has_unfinished_cover` considers every outstanding session, including bookings outside the loaded calendar. After an interrupted deactivation or deletion, the app reads the receipt automatically. If still unresolved, pressing the original action again checks the receipt first. Only confirmed absence permits submitting the same details and key again. A failed receipt read keeps the details locked. A definitive rejection of the write releases the request.
 
@@ -334,7 +338,7 @@ Read progress and prior actions for the selected client. Recover a report action
 | [`GET /api/clients/{client_id}/progress`](../../backend/contracts/openapi.json#L32127) · `read_client_progress_api_clients__client_id__progress_get` | path `client_id`*, query `include_counts` | — | 200 [ClientProgress](../../backend/contracts/openapi.json#L2252) | StaffSession |
 | [`GET /api/clients/{client_id}/report-history`](../../backend/contracts/openapi.json#L36495) · `read_progress_report_history_api_clients__client_id__report_history_get` | path `client_id`*, query `purchase_id` | — | 200 List of [ReportEvent](../../backend/contracts/openapi.json#L11284) | StaffSession |
 | [`POST /api/clients/{client_id}/report-actions`](../../backend/contracts/openapi.json#L36006) · `record_progress_report_api_clients__client_id__report_actions_post` | path `client_id`*, header `Idempotency-Key`*, header `Origin`* | [ReportAction](../../backend/contracts/openapi.json#L11239) | 200 [ReportEvent](../../backend/contracts/openapi.json#L11284) | SessionCSRF + StaffSession |
-| [`GET /api/report-actions/{request_key}`](../../backend/contracts/openapi.json#L67870) · `recover_progress_report_api_report_actions__request_key__get` | path `request_key`* | — | 200 [ReportEvent](../../backend/contracts/openapi.json#L11284) | StaffSession |
+| [`GET /api/report-actions/{request_key}`](../../backend/contracts/openapi.json#L67880) · `recover_progress_report_api_report_actions__request_key__get` | path `request_key`* | — | 200 [ReportEvent](../../backend/contracts/openapi.json#L11284) | StaffSession |
 <!-- /operations progress-and-report-history -->
 
 [API menu](index.md) · [Category workflows](#http-operations)

@@ -15,6 +15,7 @@ from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
 from app.api.session_reads import calendar_rows, project_calendar, project_details, trainer_label
+from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.authorization import client_view_scope, package_session_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
@@ -137,7 +138,7 @@ def latest_no_show(booking_id):
 def read_page(
     request: Request,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=100, pattern=SEARCH_PATTERN)] = "",
     period: Literal["upcoming", "history", "all"] = "upcoming",
     status: SessionStatusFilter = "",
     start: date | None = None,

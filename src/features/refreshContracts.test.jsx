@@ -1,5 +1,9 @@
 import ClientEditableText from './clients/ClientEditableText.jsx'
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import ApiFixedWeeklySchedule from './clients/ApiFixedWeeklySchedule.jsx'
+import { clientProfileDraft } from '../app/clientOnboarding.js'
+import { weeklyInput, weeklyReview } from '../test/clientWeeklySchedule.js'
+import { weeklySlots } from '../services/apiClientWeeklySchedule.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { seed } from '../data/seed.js'
@@ -15,6 +19,43 @@ const Wrapper = ({ children }) => <ActionConfirmationProvider><EditGuardProvider
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const general = () => within(screen.getByRole('heading', { name: 'General Information' }).closest('.panel'))
+
+// An Edit click can arrive after the refreshed record renders but before passive effects run.
+function ReopenEditor({ section, refreshed, immediate, workflow }) {
+  const [editor, setEditor] = useState(null)
+  useLayoutEffect(() => {
+    if (refreshed && immediate) screen.getByRole('button', { name: 'Edit' }).click()
+  }, [refreshed, immediate])
+  if (section === 'Remarks') return <ClientEditableText title="Remarks" value={refreshed ? 'Stored' : ''} editable multiline
+    editing={!!editor} onBeginEdit={() => setEditor('notes')} pendingNote={() => ({ draft: 'Retained', expectedVersion: 1 })} />
+  if (section === 'Monday from') return <ApiFixedWeeklySchedule editable workflow={workflow} editing={!!editor} onEditing={setEditor}
+    client={{ id: weeklyInput().id, version: 1, fixedWeeklySchedule: weeklySlots(weeklyReview()) }} />
+  const client = { ...seed.clients[0], version: 1, email: 'saved@example.test' }
+  const person = { ...clientProfileDraft(client, seed.settings).people[0], id: 'one', version: 1 }
+  return <ClientGeneralInformation client={{ ...client, people: [person], notesAvailable: true }} policy={seed.settings} ownerEditable
+    activeEditor={editor} setActiveEditor={setEditor} pendingDetails={() => ({
+      people: [{ ...person, email: 'retained@example.test', expectedVersion: 1 }], remarks: '', expectedVersion: 1,
+    })} />
+}
+
+for (const immediate of [true, false]) {
+  it.each([['Client email', 'retained@example.test'], ['Remarks', 'Retained'], ['Monday from', '12:00']])(
+    'reopens the pending %s ' + (immediate ? 'during refresh' : 'after refresh'), async (section, expected) => {
+      const workflow = { pending: () => weeklyInput(), save: vi.fn().mockResolvedValue({}), saved: vi.fn().mockResolvedValue({}) }
+      const props = { section, immediate, workflow }
+      const { rerender } = render(<ReopenEditor {...props} />, { wrapper: Wrapper })
+      rerender(<ReopenEditor {...props} refreshed />)
+      if (!immediate) fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+      const input = screen.getByLabelText(section)
+      expect(input).toBeDisabled()
+      expect(input).toHaveValue(expected)
+      if (section === 'Monday from') {
+        fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+        await waitFor(() => expect(workflow.save).toHaveBeenCalledTimes(1))
+        expect(workflow.save.mock.calls[0][0].slots).toEqual(weeklyInput().slots)
+      }
+    })
+}
 
 it('personal client edits retain client/person versions and close before refresh without enabling assignment', async () => {
   const save = vi.fn().mockResolvedValue({ version: 3 })
@@ -160,6 +201,6 @@ it('rate edits retain the reviewed version and close before reload while general
   rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9 }} />)
   fireEvent.click(panel.getByRole('button', { name: 'Save', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Rates', exact: true }))
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ rates: { ...props.trainer.rates, peak: 65.43 } }, 1))
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ rates: { offPeak: String(props.trainer.rates.offPeak), peak: '65.43' } }, 1))
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
 })

@@ -201,3 +201,30 @@ it('caches each original-PDF history page and refreshes it after a confirmed imp
   await adapter.importAssessmentPdfs(input)
   expect((await adapter.readOriginalAssessmentPdfs({ personId })).items[0].id).toBe(directoryId(50))
 })
+
+it('scopes interrupted PDF imports, file selections and late receipts to each partner', async () => {
+  const partner = { ...input, personId: directoryId(17), files: [{ ...files[0], content: btoa('%PDF-other') }] }
+  const writes = [], reads = []
+  let ready = false
+  const adapter = createApiPortalAdapter({ fetchImpl: async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') {
+      writes.push({ url, key: options.headers['Idempotency-Key'], body: options.body })
+      throw new Error('Lost')
+    }
+    reads.push(url.split('/').at(-1))
+    return ready ? jsonResponse(saved) : failure('not_found', 404)
+  } })
+  for (const entry of [input, partner]) await expect(adapter.importAssessmentPdfs(entry)).rejects.toMatchObject({ assessmentImportPending: true })
+  expect(writes[0].key).not.toBe(writes[1].key)
+  expect((await adapter.recoverAssessmentPdfImport({ personId: partner.personId })).pending).toEqual(partner)
+  expect((await adapter.recoverAssessmentPdfImport({ personId })).pending).toEqual(input)
+  expect((await adapter.recoverAssessmentPdfImport({ personId: directoryId(88) })).pending).toBeNull()
+  expect(reads).toEqual([writes[1].key, writes[0].key])
+  ready = true
+  await expect(adapter.importAssessmentPdfs({ ...partner, retryOnly: true })).resolves.toEqual(saved)
+  await expect(adapter.importAssessmentPdfs({ ...partner, retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect((await adapter.recoverAssessmentPdfImport({ personId })).recovered).toEqual({ input, result: saved })
+  expect(reads).toEqual([writes[1].key, writes[0].key, writes[1].key, writes[0].key])
+  expect(writes).toHaveLength(2)
+})

@@ -1,9 +1,10 @@
+import { validText } from '../utils/validation.js'
 import { canCoachBooking, canSeeBooking } from '../app/sessionCover.js'
 import { mutateSessionRecords, requireMutationActor } from './sessionMutation.js'
 import { sessionPostponement, applySessionPostponement } from '../app/sessionPostponement.js'
 import { managesOperations } from '../app/permissions.js'
 import { ensureClientPackageReferences, packageForRecord, requireActiveSessionClient } from '../app/clientPackages.js'
-import { exerciseVideoExpired, exerciseVideoExpiresAt, exerciseVideoFileValidation, exerciseVideoValidation } from '../app/video.js'
+import { recordingMetadataError, exerciseVideoExpired, exerciseVideoExpiresAt, exerciseVideoFileValidation, exerciseVideoValidation } from '../app/video.js'
 import { validSignature } from '../app/signature.js'
 import { currentSessionSignoffs, sessionSigningContent } from '../app/sessionSignoffs.js'
 import { validateExerciseResults, updateClientProgress, exerciseResultsFor } from '../app/progress.js'
@@ -241,6 +242,8 @@ export const sessionService = {
       ? exerciseVideoFileValidation(file)
       : exerciseVideoValidation(file, metadata?.duration)
     if (error) throw new Error(error)
+    const metadataError = recordingMetadataError({ ...metadata, name: metadata?.name || file.name || 'Training video' })
+    if (metadataError) throw new Error(metadataError)
     if (!deferredProcessing && typeof metadata?.audioIncluded !== 'boolean') throw new Error('Confirm the recording audio setting before saving.')
     const attachedAt = new Date().toISOString()
     const expiresAt = exerciseVideoExpiresAt({ attachedAt }, snapshot.settings.videoRetentionDays)
@@ -451,6 +454,7 @@ export const sessionService = {
       const session = requireSession(db, sessionId)
       requireSessionActor(db, session, actor)
       requireActiveSessionClient(db.clients.find(item => item.id === session.clientId), session)
+      if (!validText(outcome.trainerComments ?? '', 20000, { multiline: true })) throw new Error('Enter personal notes of up to 20,000 characters.')
       session.outcome = {
         durationMinutes: sessionDurationMinutes(session),
         trainerComments: outcome.trainerComments?.trim() ?? '',
@@ -469,6 +473,7 @@ export const sessionService = {
       const session = requireSession(db, sessionId)
       requireSessionActor(db, session, actor)
       requireActiveSessionClient(db.clients.find(item => item.id === session.clientId), session)
+      if (!validText(summary, 20000, { required: true, multiline: true })) throw new Error('Enter a client-facing summary of up to 20,000 characters.')
       session.clientSummary = summary.trim()
     })
 
@@ -492,7 +497,7 @@ export const sessionService = {
 
   async signoff(sessionId, signoff, actor) {
     await delay()
-    if (!['client', 'trainer'].includes(signoff?.kind) || !signoff.signerName?.trim() || !validSignature(signoff.signature)) throw new Error('Enter the signer name and draw the signature.')
+    if (!['client', 'trainer'].includes(signoff?.kind) || !validText(signoff.signerName, 200, { required: true }) || !validSignature(signoff.signature)) throw new Error('Enter the signer name and draw the signature.')
     let result
     mutateSessionRecords(actor, 'session.signoff', db => {
       const session = requireSession(db, sessionId)
@@ -518,12 +523,13 @@ export const sessionService = {
     if (!['signature', 'late_no_show'].includes(acknowledgement.method)) {
       throw new Error('Choose a valid acknowledgement method.')
     }
-    if (acknowledgement.method === 'signature' && !acknowledgement.signerName?.trim()) {
+    if (acknowledgement.method === 'signature' && !validText(acknowledgement.signerName, 200, { required: true })) {
       throw new Error('Enter the client or representative name.')
     }
 
     if (acknowledgement.method === 'signature' && !validSignature(acknowledgement.signature)) throw new Error('Draw the client signature before completing the session.')
 
+    if (!validText(acknowledgement.note ?? '', 10000, { multiline: true })) throw new Error('Enter a note of up to 10,000 characters.')
     const input = acknowledgementInput(acknowledgement)
     const current = mockDb.read()
     const existing = requireSession(current, sessionId)

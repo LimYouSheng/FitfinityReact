@@ -119,10 +119,6 @@ export function requireActiveSessionClient(client, session) {
   return client
 }
 
-export function pastClientPackages(client) {
-  return clientPackages(client).filter(item => item.status === 'inactive' || (client.packageHistory ?? []).some(past => past.id === item.id))
-}
-
 export function deletablePackageSessions(client, packageId, sessions, transactions, clock) {
   return sessions.filter(session => session.clientId === client.id && packageForRecord(client, session)?.id === packageId &&
     !['completed', 'cancelled'].includes(session.status) && !session.acknowledgement && !session.acknowledgementHistory?.length &&

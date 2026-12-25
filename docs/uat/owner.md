@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 15:29 SGT*
+*Documentation review · 25 December 2026, 18:15 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -129,7 +129,7 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-033 | Open a future session as a Trainer with Manage Schedules off. Have the Owner enable it and reopen the same session. Change its time and save. | Edit and Postpone are absent while blocked. Once allowed, the booking changes once and no approval request appears. | | |
 | UAT-034 | Change a future booking to a different Trainer. Try an overlapping booking and a valid replacement. | A conflict leaves the original booking unchanged. A valid change saves directly and updates both Trainers’ views. | | |
 | UAT-036 | Work with the designated test Trainer. Cancel A’s pending request as A. Try as B and after a decision. In two browsers, cancel and decide at nearly the same time. | Only the requesting Trainer can cancel a pending request. Only one competing action succeeds; the change and notices are not duplicated. | | |
-| UAT-037 | In Client A’s General Information, check the first five fields match My Profile. Check membership, start date, emergency contact and trainers, with each trainer on a separate line. In Package, use Reassign Trainer to the right of the chosen package’s Trainer name and reassign it to C. Try an unavailable replacement first. Compare every other package and past sessions. | Invalid replacement changes nothing. Only the selected package and its eligible future sessions change Trainer. Other packages, times, terms and completed/started/cancelled history stay unchanged. General Details lists the associated Trainers. | | |
+| UAT-037 | In Client A’s General Information, check the first five fields match My Profile. Check Gym membership, client start date, emergency contact and trainers, with each trainer on a separate line. Switch between partners on a couple profile. In Package, use Reassign Trainer to the right of the chosen package’s Trainer name and reassign it to C. Try an unavailable replacement first. Compare every other package and past sessions. | Gym membership shows only Yes or No. Both partners share that value. Invalid replacement changes nothing. Only the selected package and its eligible future sessions change Trainer. Other packages, times, terms and completed/started/cancelled history stay unchanged. General Details lists the associated Trainers. | | |
 | UAT-038 | Work with the designated test Trainer. Manually move a future booking. Change its fixed weekday and times on the client profile. Check Cancel and Save on phone, tablet browser in both orientations and desktop. Verify the enabled and disabled schedule controls. Inspect a separately scheduled additional purchase. | Every eligible upcoming booking follows the new weekday and times, including the manually moved booking. IDs and Trainers stay the same. Separate purchase schedules remain unchanged. Blocked staff have no schedule editor. | | |
 | UAT-039 | With assistance: Use the prepared older schedules: one with a clear weekly match and one with an unclear match. Inspect the booking’s start/end times. | Clear matches work. Unclear matches or conflicts reject the entire change. Duration follows the displayed start/end times. | | |
 | UAT-040 | After reassignment, compare the original Trainer, current Trainer and Trainer who completed the session. Check the booking alert has no Undo. | Changing assignment does not rewrite who originally owned or performed the session. Unknown historical attribution stays unknown; the manager recording completion is not made the performer. | | |
@@ -352,6 +352,17 @@ Record the iPad model, iPadOS version, test accounts and deployed revision above
 | Open the first icon and sign in as Owner. Open the second and sign in as Trainer. Switch between them, close both and relaunch in reverse order within the session lifetime. | Check the account and avatar every time. The Owner can manage staff. The Trainer sees assigned clients and can sign only assigned sessions. Neither copy inherits the other account's access. | |
 | With device alerts configured, trigger a message private to each test account. Open each notification from the lock screen. | Each alert opens the correct inbox after any required verification. Check for crossed banners, messages or cached records. Mark blocked if alerts are unavailable. | |
 | Sign out of the Trainer copy. Reopen both, then repeat in the other direction after signing back in. | Only the selected copy signs out. If iPadOS shares sessions or combines the icons, record the result and use Safari for one account and an installed copy for the other. | |
+
+### Field validation and interrupted actions
+
+Use synthetic records and repeat the relevant steps on phone, iPad and desktop. Record the device, input, expected result and observed result for each check.
+
+- [ ] Paste a blank name, an invalid email, a malformed phone number, a future birthday and 29 February in a non-leap year. Correct the field without losing the other entries. Accept an optional blank client email.
+- [ ] Enter a couple whose names fit individually but exceed 400 characters together. Shorten one name and continue. Interrupt one partner’s form save, switch people and confirm that the other person has a separate draft and PDF history.
+- [ ] Reject overlapping Trainer windows, an end before the start, invalid times and non-numeric measurements. Accept adjacent shifts, zero where permitted, and free-text plan targets.
+- [ ] Paste a tab between words in a search field. Verify both words remain searchable. Reverse a date range, then correct it and check the result list.
+- [ ] Interrupt the reply after a submitted change. Confirm only the original button spins, the background stays still and a single short banner appears if checks time out. Reopen the record and confirm a single saved change.
+- [ ] Return through an older Account bookmark. Verify the same Profile opens as from the avatar. Check that an ordinary update check leaves the current view in place.
 
 ### Shared mobile controls — pending device acceptance
 

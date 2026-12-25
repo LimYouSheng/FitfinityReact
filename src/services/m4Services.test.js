@@ -26,11 +26,36 @@ describe('M4 account and service contract', () => {
     await authService.signOut(); expect(authService.current()).toBeNull()
     await expect(mockPortalAdapter.invoke({ service: 'contentService', operation: 'save', input: {draft:content} })).rejects.toMatchObject({code:'SESSION_EXPIRED'})
   })
+  it.each([
+    [{ minimumLength: 12, maximumLength: 128 }, undefined],
+    [{ minimumLength: 15, maximumLength: 128, spacesAllowed: false }, undefined],
+    [{ minimumLength: 12, maximumLength: 128, spacesAllowed: true }, { minimumLength: 12, maximumLength: 128, spacesAllowed: true }],
+    [{ minimumLength: 16, maximumLength: 20, unrelated: 'discard' }, { minimumLength: 16, maximumLength: 20, spacesAllowed: false }],
+  ])('loads legacy demo requirements %j without persisting default rules or arbitrary fields', async (rules, override) => {
+    const key = 'fitfinity-m2-demo-db-v4'
+    const legacy = JSON.parse(localStorage.getItem(key))
+    legacy.settings = { ...legacy.settings, password: rules }
+    localStorage.setItem(key, JSON.stringify(legacy))
+    mockDb.reload()
+    const expected = override ?? { minimumLength: 15, maximumLength: 128, spacesAllowed: false }
+    expect((await mockPortalAdapter.load()).policy.password).toEqual(expected)
+    await authService.signIn({ identifier: owner().id, password: mockAccountPassword })
+    expect(authService.current().id).toBe(owner().id)
+    mockDb.mutate(db => { db.unrelatedUpdate = true })
+    const stored = JSON.parse(localStorage.getItem(key)).settings
+    expect(stored).not.toHaveProperty('password')
+    expect(stored.credentialRules).toEqual(override)
+    expect(mockDb.reload().settings).toEqual(stored)
+    expect((await mockPortalAdapter.load()).policy.password).toEqual(expected)
+  })
   it('changes passwords with current-password verification and never persists plaintext', async () => {
     const id=owner().id
     await authService.signIn({identifier:id,password:mockAccountPassword})
     const values={currentPassword:'wrong',newPassword:'ChangedDemoPassword42!',confirmation:'ChangedDemoPassword42!'}
     await expect(authService.changePassword(values)).rejects.toThrow('current password')
+    for (const newPassword of ['x'.repeat(14), 'x'.repeat(129), 'x'.repeat(15) + ' ']) {
+      await expect(authService.changePassword({currentPassword:mockAccountPassword,newPassword,confirmation:newPassword})).rejects.toThrow('15–128')
+    }
     await authService.changePassword({...values,currentPassword:mockAccountPassword})
     expect(localStorage.getItem('fitfinity-demo-credentials-v1')).not.toContain(values.newPassword)
     await authService.signOut()

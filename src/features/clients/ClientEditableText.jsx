@@ -1,7 +1,8 @@
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { validClientNote } from '../../app/clientOnboarding.js'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -12,11 +13,12 @@ export default function ClientEditableText({ title, value, editable, loading = f
   const beginReview = useReviewLifetime(loading || saveDisabled || !editable, recoveryKey)
   const [draft, setDraft] = useState(value)
 
+  const errorId = useId()
+  const invalid = editing && !validClientNote(draft)
   const reviewed = useRef(null)
   const [uncertain, setUncertain] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
-  useEffect(() => { if (!editing) setDraft(value) }, [value, editing])
   useEffect(() => {
     if (!saved || editing) return
     setSaved(false)
@@ -37,7 +39,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
     onBeginEdit()
   }
   const save = async () => {
-    if (busy || loading || saveDisabled || !editable) return
+    if (invalid || busy || loading || saveDisabled || !editable) return
     const isCurrent = beginReview()
     await confirmAction({
       title: `Save ${title.toLowerCase()}?`,
@@ -82,7 +84,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
             >
               Cancel
             </button>
-            <button data-action-size="form" type="button" className="text-action" disabled={busy || loading || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
+            <button data-action-size="form" type="button" className="text-action" disabled={invalid || busy || loading || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
           </div>
         ))}
       </div>
@@ -91,10 +93,11 @@ export default function ClientEditableText({ title, value, editable, loading = f
       {editing
         ? (
           multiline
-            ? <textarea autoComplete="off" aria-label={title} disabled={busy || uncertain} value={draft} onChange={changeDraft} />
-            : <input autoComplete="off" aria-label={title} disabled={busy || uncertain} value={draft} onChange={changeDraft} />
+            ? <textarea autoComplete="off" aria-label={title} aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined} disabled={busy || uncertain} value={draft} onChange={changeDraft} />
+            : <input autoComplete="off" aria-label={title} aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined} disabled={busy || uncertain} value={draft} onChange={changeDraft} />
         )
         : <div className="notice">{loading ? <LoadingIndicator label={`Loading ${title.toLowerCase()}…`} /> : value}</div>}
+      {invalid && <p id={errorId} role="alert" className="onboarding-error">Enter up to 10,000 characters without unsupported control characters.</p>}
     </Panel>
   )
 }

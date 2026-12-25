@@ -77,3 +77,56 @@ it('keeps a confirmed approval proposal separate from a created Trainer and prev
   expect(onCreate).toHaveBeenCalledTimes(1)
   expect(onCreated).not.toHaveBeenCalled()
 })
+
+it('does not submit a late confirmation after the Trainer workflow has been reset', async () => {
+  const recovery = workflow(), onCreate = vi.fn()
+  setup(recovery, onCreate)
+  fireEvent.click(screen.getByRole('button', { name: 'Create Trainer' }))
+  const accept = await screen.findByRole('button', { name: 'Confirm', description: 'Create Trainer' })
+  await act(async () => recovery.reset())
+  await act(async () => fireEvent.click(accept))
+  expect(onCreate).not.toHaveBeenCalled()
+  expect(recovery.getSnapshot()).toEqual({})
+})
+
+it.each([false, true])('removes withdrawn rates across regrant while preserving contacts (submitted: %s)', async submitted => {
+  const original = { ...draft, rates: { peak: '495', offPeak: '352' } }
+  const recovery = workflow(original), onCreate = vi.fn().mockRejectedValue(new Error('Interrupted'))
+  const state = () => recovery.getSnapshot().form
+  recovery.update({ form: { ...state(), initialDraft: original, submitted: submitted ? original : null } })
+  const form = rateAccess => <ActionConfirmationProvider><EditGuardProvider>
+    <AddTrainerPage viewer={{ role: 'admin', dangerZone: { trainerRates: rateAccess } }} trainers={[]} policy={mockPolicy}
+      realAuthentication recovery={recovery} onCreate={onCreate} onCancel={() => {}} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const view = render(form(true))
+  expect(screen.getByRole('button', { name: 'Create Trainer' })).toBeEnabled()
+  if (!submitted) {
+    fireEvent.click(screen.getByRole('button', { name: 'Create Trainer' }))
+    expect(await screen.findByRole('dialog')).toBeVisible()
+  }
+  view.rerender(form(false))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(state().draft).not.toHaveProperty('rates')
+  expect(state().initialDraft).not.toHaveProperty('rates')
+  expect(state().draft.email).toBe(original.email)
+  expect(JSON.stringify(state())).not.toContain('495')
+  view.rerender(form(true))
+  expect(JSON.stringify(state())).not.toContain('495')
+  expect(onCreate).not.toHaveBeenCalled()
+  if (submitted) {
+    const receipt = { requestId: original.requestId, receiptOnly: true }
+    expect(state().submitted).toEqual(receipt)
+    onCreate.mockRejectedValueOnce(Object.assign(new Error('Verify your account.'), { status: 423, code: 'DAILY_MFA_REQUIRED' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create Trainer' })))
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith(receipt)
+    expect(state().submitted).toEqual(receipt)
+    expect(screen.getByRole('button', { name: 'Edit General Information' })).toBeDisabled()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create Trainer' })))
+    expect(onCreate.mock.calls).toEqual([[receipt], [receipt]])
+    expect(state().draft).not.toHaveProperty('rates')
+  } else {
+    expect(state().draft.rates).toEqual(draft.rates)
+    expect(screen.getByLabelText('Trainer email')).toHaveValue(original.email)
+    expect(screen.queryByRole('button', { name: 'Create Trainer' })).toBeNull()
+  }
+})

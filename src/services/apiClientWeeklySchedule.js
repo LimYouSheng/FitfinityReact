@@ -60,9 +60,7 @@ export function clientWeeklyScheduleCommands(http, actionSession) {
     },
     pendingInput: save.pendingInput,
     async reconcile(generation) {
-      if (!save.pendingInput(generation)) return null
-      await save.reconcile(generation)
-      return save.pendingInput(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation)
     },
   }
 }

@@ -1,5 +1,6 @@
+import { validBirthday, validText } from '../utils/validation.js'
 import { APPROVAL_FIELDS, isTrainerGrant } from './constants.js'
-import { COUNTRY_CODES, GENDERS, phoneDraft, phoneText, validPhoneNumber } from './contact.js'
+import { COUNTRY_CODES, GENDERS, phoneDraft, phoneText, validContactEmail, validPhoneNumber } from './contact.js'
 import { availabilityBlockError, availabilityByDay } from './availability.js'
 
 export const TRAINER_ONBOARDING_STEPS = [
@@ -19,41 +20,59 @@ export function createTrainerDraft(policy, { includeRates = true, owner = includ
   }
 }
 
+// Restart a changed review from the contact fields. Already dispatched
+// invitations can only be checked by their original key once access changes.
+export function trainerCreationForRates(form, includeRates, policy) {
+  if (!form || includeRates === Object.hasOwn(form.draft, 'rates') || (includeRates && form.submitted)) return form
+  const adjust = draft => {
+    const { rates: _previousRates, ...details } = draft
+    if (includeRates) details.rates = createTrainerDraft(policy).rates
+    return details
+  }
+  const submitted = form.submitted ? { requestId: form.submitted.requestId, receiptOnly: true } : null
+  return { ...form, initialDraft: adjust(form.initialDraft), draft: adjust(form.draft), submitted,
+    stepIndex: submitted ? TRAINER_ONBOARDING_STEPS.length - 1 : 0, returningToReview: false,
+    errors: { save: submitted ? 'Rate access changed while the original invitation was pending.'
+      : 'Please review the Trainer details again because your rate access changed.' } }
+}
+
 const text = value => typeof value === 'string' ? value.trim() : ''
 export const normalizeTrainerEmail = value => text(value).toLowerCase()
 
-function validDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const date = new Date(`${value}T00:00:00Z`)
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
-}
-
-function validRate(value) {
-  const input = String(value ?? '').trim()
-  return /^\d+(?:\.\d{1,2})?$/.test(input) && Number.isFinite(Number(input))
+// Parse the decimal parts before converting to cents to avoid float rounding.
+export function trainerRateCents(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null
+  const amount = String(value).trim()
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return null
+  const [whole, fraction = ''] = amount.split('.')
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+  return Number.isSafeInteger(cents) ? cents : null
 }
 
 /** Continue and the service write enforce the same fields, without writing mid-flow. */
-export function trainerStepErrors(draft, step, { requireComplete = true } = {}) {
+export function trainerStepErrors(draft, step, { requireComplete = true, today } = {}) {
   const errors = {}
   if (step === 'general') {
     if (!text(draft.name)) errors.name = 'Trainer name is required.'
+    else if (!validText(draft.name, 200, { required: true })) errors.name = 'Enter a Trainer name of up to 200 characters.'
     const email = normalizeTrainerEmail(draft.email)
     if (!email) errors.email = 'Email is required.'
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Enter a valid email address.'
+    else if (!validContactEmail(draft.email)) errors.email = 'Enter a valid email address.'
     if (!GENDERS.includes(draft.gender)) errors.gender = 'Choose a gender.'
     if (!text(draft.trainerType)) errors.trainerType = 'Trainer type is required.'
+    else if (!validText(draft.trainerType, 120, { required: true })) errors.trainerType = 'Enter a Trainer type of up to 120 characters.'
+    if (!validText(draft.qualifications ?? '', 10000, { multiline: true })) errors.qualifications = 'Enter qualifications of up to 10,000 characters in total.'
     if (!COUNTRY_CODES.includes(draft.phone?.countryCode)) errors.phoneCountryCode = 'Choose a phone country code.'
     const number = text(draft.phone?.number)
     if (requireComplete && !number) errors.phoneNumber = 'Phone number is required.'
-    else if (number && !validPhoneNumber(draft.phone)) errors.phoneNumber = 'Enter a valid phone number.'
+    else if (draft.phone?.number !== '' && !validPhoneNumber(draft.phone)) errors.phoneNumber = 'Enter a valid phone number.'
     if (requireComplete && !draft.birthday) errors.birthday = 'Birthday is required.'
-    else if (draft.birthday && !validDate(draft.birthday)) errors.birthday = 'Choose a valid birthday.'
+    else if (draft.birthday != null && draft.birthday !== '' && !validBirthday(draft.birthday, today)) errors.birthday = 'Choose a valid birthday that is not in the future.'
     if (!['Visible', 'Hidden'].includes(draft.publicProfile)) errors.publicProfile = 'Choose the public profile visibility.'
   }
   if (step === 'rates') {
-    if (!validRate(draft.rates?.peak)) errors.peak = 'Enter a non-negative peak rate with at most two decimal places.'
-    if (!validRate(draft.rates?.offPeak)) errors.offPeak = 'Enter a non-negative off-peak rate with at most two decimal places.'
+    if (trainerRateCents(draft.rates?.peak) === null) errors.peak = 'Enter a non-negative peak rate with at most two decimal places.'
+    if (trainerRateCents(draft.rates?.offPeak) === null) errors.offPeak = 'Enter a non-negative off-peak rate with at most two decimal places.'
   }
   if (step === 'availability') {
     const blocks = draft.availabilityBlocks
@@ -65,14 +84,15 @@ export function trainerStepErrors(draft, step, { requireComplete = true } = {}) 
       }
     }
   }
-  if (step === 'autonomy' && APPROVAL_FIELDS.some(([field]) => typeof draft.approvalNeeded?.[field] !== 'boolean')) {
+  if (step === 'autonomy' && (Object.keys(draft.approvalNeeded ?? {}).length !== APPROVAL_FIELDS.length ||
+    APPROVAL_FIELDS.some(([field]) => typeof draft.approvalNeeded?.[field] !== 'boolean'))) {
     errors.approvalNeeded = 'Set all Trainer permissions.'
   }
   return errors
 }
 
-export function validateTrainerDraft(draft) {
-  return TRAINER_ONBOARDING_STEPS.flatMap(step => Object.values(trainerStepErrors(draft, step.key)))
+export function validateTrainerDraft(draft, { includeRates = true } = {}) {
+  return TRAINER_ONBOARDING_STEPS.filter(step => includeRates || step.key !== 'rates').flatMap(step => Object.values(trainerStepErrors(draft, step.key)))
 }
 
 export function nextTrainerId(trainers, users = []) {

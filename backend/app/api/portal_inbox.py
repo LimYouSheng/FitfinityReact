@@ -16,6 +16,7 @@ from app.api.message_schemas import PersonalMessage
 from app.api.portal_message_context import MessageContext, context
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
+from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.models.communications import Message, MessageReceipt
 
@@ -76,7 +77,7 @@ def read_inbox(
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     subject: UUID | None = None,
     category: Category = "all",
-    query: Annotated[str, Query(max_length=100)] = "",
+    query: Annotated[str, Query(max_length=100, pattern=SEARCH_PATTERN)] = "",
     start: date | None = None,
     end: date | None = None,
     read: bool | None = None,
@@ -125,7 +126,19 @@ def booking_search_text(principal):
     heading = case((previous == "Open", "Session scheduled"), else_="Session updated")
     actor = case((Message.actor_id == principal.user_id, "You"), else_=Message.actor_name)
     client = func.substr(Message.title, len("Session details saved: ") + 1)
+    postponed_prefix = "Session postponed · "
     return case(
+        (
+            (Message.kind == "session_update")
+            & Message.title.startswith(postponed_prefix)
+            & (following == "Open"),
+            func.concat(
+                actor,
+                " postponed ",
+                func.substr(Message.title, len(postponed_prefix) + 1),
+                "’s session without setting a new date.",
+            ),
+        ),
         (
             (Message.kind == "session_update")
             & Message.title.startswith("Session details saved: "),

@@ -80,6 +80,14 @@ function base64(bytes) {
   return btoa(text)
 }
 
+// Validate the decoded byte count and header without copying the entire selected file.
+export function validPdfContent(content) {
+  if (typeof content !== 'string' || content.length < 8 || content.length > 2796204 || content.length % 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(content)) return false
+  const padding = content.endsWith('==') ? 2 : content.endsWith('=') ? 1 : 0
+  return content.length / 4 * 3 - padding <= 2 * 1024 * 1024 && atob(content.slice(0, 8)).startsWith('%PDF-')
+}
+
 export async function encodeFormFiles(files) {
   if (!files.length || files.length > 11 || files.some(file => file.size > 2 * 1024 * 1024 || !file.size)) throw new Error('Choose up to 11 PDF forms, no larger than 2 MB each.')
   // The API limits the combined encoded length, including padding for each PDF.

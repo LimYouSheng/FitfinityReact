@@ -3,22 +3,26 @@ import { sessionIsInactive } from './clientPackages.js'
 import { sessionDurationMinutes } from './sessionRules.js'
 import { businessNow } from './scheduleChanges.js'
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+// The review period begins in the previous month, which must also be representable.
+export const validPayCycle = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value >= '0001-02'
 const iso = date => date.toISOString().slice(0, 10)
 const remunerationBands = { peak: 'Peak', offPeak: 'Off-peak' }
 export const formatMoney = (cents, policy) => new Intl.NumberFormat(policy.locale, { style: 'currency', currency: policy.currency }).format(cents / 100)
 
 export function payCycle(key, policy) {
-  if (!MONTH.test(key ?? '')) throw new Error('Choose a valid pay cycle.')
-  const [year, month] = key.split('-').map(Number)
-  return { key, start: iso(new Date(Date.UTC(year, month - 2, policy.cycleEndDay + 1))), end: `${key}-${String(policy.cycleEndDay).padStart(2, '0')}`, payout: `${key}-${String(policy.payoutDay).padStart(2, '0')}` }
+  if (!validPayCycle(key)) throw new Error('Choose a valid pay cycle.')
+  const start = new Date(`${key}-01T00:00:00Z`)
+  start.setUTCMonth(start.getUTCMonth() - 1, policy.cycleEndDay + 1)
+  return { key, start: iso(start), end: `${key}-${String(policy.cycleEndDay).padStart(2, '0')}`, payout: `${key}-${String(policy.payoutDay).padStart(2, '0')}` }
 }
 
 export function cycleForDate(date, policy) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return null
   const value = new Date(`${date}T00:00:00Z`)
   if (!Number.isFinite(value.getTime()) || iso(value) !== date) return null
-  return iso(new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth() + (value.getUTCDate() > policy.cycleEndDay ? 1 : 0), 1))).slice(0, 7)
+  value.setUTCMonth(value.getUTCMonth() + (value.getUTCDate() > policy.cycleEndDay ? 1 : 0), 1)
+  const key = iso(value).slice(0, 7)
+  return validPayCycle(key) ? key : null
 }
 
 // Dates and times are the stored Singapore calendar date and local start time.
@@ -102,7 +106,7 @@ export function remunerationCycles(db, user, now = new Date()) {
     if (canManageRemuneration(user) || record.trainerId === user.trainerId) keys.add(record.cycle.key)
   }
   // Future bookings remain scheduled, but their pay cycles are not open yet.
-  return [...keys].filter(key => MONTH.test(key ?? '') && key <= current).sort().reverse()
+  return [...keys].filter(key => validPayCycle(key) && key <= current).sort().reverse()
 }
 
 export function cycleTrainers(db, key, user, now = new Date()) {

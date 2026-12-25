@@ -51,3 +51,22 @@ it('opens the original unconfirmed note on Edit without reusing a newer version 
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith('Original remarks', { expectedVersion: 2, retryOnly: true }))
 })
+
+it('retains overlong pasted remarks for correction and permits the exact Unicode limit or a cleared note', () => {
+  const onSave = vi.fn()
+  render(<ActionConfirmationProvider><ClientEditableText title="Remarks" value="" editable multiline editing onSave={onSave} /></ActionConfirmationProvider>)
+  const field = screen.getByRole('textbox', { name: 'Remarks' })
+  const save = screen.getByRole('button', { name: 'Save' })
+  const limit = '🙂'.repeat(10000)
+  fireEvent.change(field, { target: { value: limit + 'x' } })
+  expect(field).toHaveValue(limit + 'x')
+  expect(field).toHaveAccessibleDescription(/10,000/)
+  expect(save).toBeDisabled()
+  fireEvent.click(save)
+  expect(onSave).not.toHaveBeenCalled()
+  for (const value of [limit, '']) {
+    fireEvent.change(field, { target: { value } })
+    expect(save).toBeEnabled()
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+})

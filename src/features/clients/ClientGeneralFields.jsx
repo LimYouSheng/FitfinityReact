@@ -24,7 +24,7 @@ export default function ClientGeneralFields({ draft, errors = {}, activePerson, 
         </div>
       )}
       <ClientPersonFields showLegacyNotes={editing && !contactOnly && Boolean(draft.people[activePerson].healthNotes)} person={draft.people[activePerson]} labelPrefix={personLabel} requireComplete={!editing} errors={Object.fromEntries(Object.entries(errors).filter(([key]) => key.startsWith(`people.${activePerson}.`)).map(([key, value]) => [key.split('.').slice(2).join('.'), value]))} onChange={updatePerson} />
-      {!contactOnly && <Field label="Remarks"><textarea autoComplete="off" aria-label="Remarks" placeholder="Add remarks" value={draft.remarks} onChange={event => update({ remarks: event.target.value })} /></Field>}
+      {!contactOnly && <Field label="Remarks" error={errors.remarks}><textarea autoComplete="off" aria-label="Remarks" placeholder="Add remarks" value={draft.remarks} onChange={event => update({ remarks: event.target.value })} /></Field>}
     </div>
   )
 }

@@ -19,7 +19,7 @@ from app.models.people import Client, Trainer
 from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
 from app.persistence import occupied_booking_clause
 
-CLOCK = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
+CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
 
 class BookingPosition(Contract):
@@ -54,7 +54,7 @@ class SessionBookingReview(Contract):
 
 class SaveSessionBooking(Contract):
     expected: StrictStr = Field(pattern=r"^[0-9a-f]{64}$")
-    date: StrictStr = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    date: StrictStr = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
     startsAt: StrictStr = Field(pattern=CLOCK)
     endsAt: StrictStr = Field(pattern=CLOCK)
     trainerId: UUID

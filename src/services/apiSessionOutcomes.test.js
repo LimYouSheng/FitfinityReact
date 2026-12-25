@@ -87,3 +87,16 @@ it('rejects missing, invalid or foreign-shaped progress count projections', asyn
       { id: id(5), includeCounts: true }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
   }
 })
+
+it('blocks oversized notes and malformed or excessive measurements before submitting', async () => {
+  const post = vi.fn(), service = sessionOutcomeCommands({ post }, actor)
+  const oversized = input()
+  oversized.outcome.trainerComments = 'x'.repeat(20001)
+  await expect(service.save(oversized, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  for (const patch of [{ loadKg: ' ' }, { loadKg: '2e2' }, { loadKg: 0.12345 }, { loadKg: 2001 }, { reps: true }, { sets: '0x10' }]) {
+    const value = input()
+    Object.assign(value.outcome.exerciseResults[0], patch)
+    await expect(service.save(value, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
+  expect(post).not.toHaveBeenCalled()
+})

@@ -281,6 +281,57 @@ def test_original_expiry_is_immutable_and_read_denies_expired_bytes(
     assert api.get(path(graph, item) + "/check", params=binding).status_code == 409
 
 
+@pytest.mark.parametrize("blocker", ["another_bucket", "removal_only"])
+def test_abandoned_upload_reached_past_a_full_batch_without_deletable_bytes(
+    api, graph, domain_db, recording, monkeypatch, blocker
+):
+    store, item, _ = recording
+    key, _, response = reserve(api, graph, item)
+    assert response.status_code == 200
+    upload(api, key)
+    with domain_db.transaction() as session:
+        intent = session.scalar(select(SessionMediaIntent))
+        asset = session.get(MediaAsset, intent.upload_id)
+        original_id, original = asset.id, evidence(asset)
+        deadline = intent.upload_until
+        # Sort a full page of unrelated or byte-free intents ahead of the real upload.
+        asset_values = {
+            column.name: getattr(asset, column.name) for column in MediaAsset.__table__.c
+        }
+        intent_values = {
+            column.name: getattr(intent, column.name) for column in SessionMediaIntent.__table__.c
+        }
+        others = []
+        for n in range(1, 101):
+            other_id = None
+            if blocker == "another_bucket":
+                other_id = uuid4()
+                asset_values.update(id=other_id, bucket="other-test-bucket", object_key=f"held/{n}")
+                session.add(MediaAsset(**asset_values))
+            intent_values.update(
+                id=UUID(int=n),
+                request_key=uuid4(),
+                upload_id=other_id,
+                remove_media=other_id is None,
+            )
+            others.append(SessionMediaIntent(**intent_values))
+        session.flush()
+        session.add_all(others)
+    monkeypatch.setattr(session_media_cleanup, "clock", lambda _: deadline + timedelta(seconds=1))
+    assert session_media_cleanup.run_once(domain_db, store, original.bucket) is True
+    assert store.head(original) is None
+    assert session_media_cleanup.run_once(domain_db, store, original.bucket) is False
+    with domain_db.transaction() as session:
+        assert session.get(MediaAsset, original_id).status == "deleted"
+        others = session.scalars(
+            select(SessionMediaIntent).where(SessionMediaIntent.request_key != key)
+        ).all()
+        assert len(others) == 100
+        assert {row.state for row in others} == (
+            {"pending"} if blocker == "another_bucket" else {"expired"}
+        )
+
+
 def test_abandoned_upload_is_durably_deleted_after_lease_expiry(
     api, graph, domain_db, recording, monkeypatch
 ):

@@ -1,3 +1,5 @@
+import { validText } from '../utils/validation.js'
+
 // Owner-supplied paper fields and retained v1 answers. Never infer clinical clearance.
 const notes = (id, label) => ({ id, label, type: 'textarea' })
 export const ASSESSMENT_FORMS = [
@@ -624,8 +626,8 @@ export const ASSESSMENT_FORMS = [
 
 export const assessmentFields = definition => [...definition.sections.flatMap(item => item.fields), notes('notes', 'Additional observations / items not assessed')]
 export const assessmentForm = id => ASSESSMENT_FORMS.find(item => item.id === id)
-const hasValue = value => value !== undefined && value !== null && String(value).trim() !== ''
-const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+const hasValue = value => value != null && (typeof value !== 'string' || value.trim() !== '')
+const validDate = value => typeof value === 'string' && !value.startsWith('0000') && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
 
 export function assessmentErrors(id, draft, { completed = true } = {}) {
@@ -634,31 +636,52 @@ export function assessmentErrors(id, draft, { completed = true } = {}) {
   const errors = {}
   if (!validDate(draft.date)) errors.date = 'Enter a valid assessment date.'
   if (typeof draft.assessor !== 'string' || !draft.assessor.trim()) errors.assessor = 'Enter the assessor’s name.'
+  return { ...errors, ...assessmentAnswerErrors(definition, draft.answers, completed) }
+}
+
+const numericAnswer = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
+
+export function assessmentAnswerErrors(definition, answers, completed) {
+  const errors = {}
   const fields = assessmentFields(definition)
-  const answers = draft.answers
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return { ...errors, answers: 'Record at least one answer or observation.' }
   if (Object.keys(answers).some(key => !fields.some(field => field.id === key))) errors.answers = 'This form contains an unsupported field.'
   // This paper checklist has no free-answer slots; an explicitly saved unchecked checklist is valid.
-  if (completed && id !== 'hurdle_step' && !fields.some(field => field.id !== 'side' && hasValue(answers[field.id]))) errors.answers = 'Record at least one answer or observation.'
+  if (completed && definition.id !== 'hurdle_step' && !fields.some(field => field.id !== 'side' && hasValue(answers[field.id]))) errors.answers = 'Record at least one answer or observation.'
   for (const field of fields) {
     const value = answers[field.id]
     if (!hasValue(value)) continue
-    if (typeof value !== 'string' && typeof value !== 'number') errors[field.id] = 'Enter a text or numeric answer.'
+    if (typeof value !== 'string' && !(field.type === 'number' && typeof value === 'number')) errors[field.id] = 'Enter a text or numeric answer.'
     else if (field.type === 'checkbox' && value !== 'Yes') errors[field.id] = 'Select the condition or leave it unselected.'
     else if (field.type === 'select' && !field.options.includes(value)) errors[field.id] = 'Choose a listed option.'
-    else if (field.type === 'number' && (!Number.isFinite(Number(value)) || Number(value) < field.min || (field.max !== undefined && Number(value) > field.max))) {
+    else if (field.type === 'number' && (!numericAnswer.test(String(value).trim()) || !Number.isFinite(Number(value)) || Number(value) < field.min || (field.max !== undefined && Number(value) > field.max))) {
       errors[field.id] = field.max === undefined ? `Enter a number of ${field.min} or more.` : `Enter a number from ${field.min} to ${field.max}.`
+    } else if (field.type === 'text' || field.type === 'textarea') {
+      const multiline = field.type === 'textarea'
+      const limit = multiline ? 4000 : 500
+      if (!validText(value, limit, { multiline, required: true })) errors[field.id] = `Enter up to ${limit} characters without unsupported control characters.`
     }
   }
+  if (!Object.keys(errors).length) {
+    // The API counts UTF-8 bytes with a space after each colon and comma.
+    const normalized = normalizedAnswers(definition, answers)
+    const count = Object.keys(normalized).length
+    const size = new TextEncoder().encode(JSON.stringify(normalized)).length + Math.max(0, count * 2 - 1)
+    if (size > 65536) errors.answers = 'Shorten the answers to fit the 64 KiB form limit.'
+  }
   return errors
+}
+
+export function normalizedAnswers(definition, answers) {
+  return Object.fromEntries(assessmentFields(definition).filter(field => hasValue(answers[field.id])).map(field =>
+    [field.id, field.type === 'number' ? Number(answers[field.id]) : answers[field.id].trim()]))
 }
 
 export function saveAssessment(id, draft, savedAt = new Date().toISOString(), { completed = true } = {}) {
   const errors = assessmentErrors(id, draft, { completed })
   if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
   const definition = assessmentForm(id)
-  const answers = Object.fromEntries(assessmentFields(definition).filter(field => hasValue(draft.answers[field.id])).map(field =>
-    [field.id, field.type === 'number' ? Number(draft.answers[field.id]) : String(draft.answers[field.id]).trim()]))
+  const answers = normalizedAnswers(definition, draft.answers)
   return { formId: id, version: definition.version, status: completed ? 'filled' : 'draft', date: draft.date, assessor: draft.assessor.trim(), savedAt, answers }
 }
 

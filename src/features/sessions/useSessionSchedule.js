@@ -1,7 +1,7 @@
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import { useEffect, useRef, useState } from 'react'
 import { businessClock } from '../../app/clock.js'
-import { sessionScheduleError } from '../../app/sessionRules.js'
+import { isOpenSession, sessionScheduleError } from '../../app/sessionRules.js'
 import { sessionTimeChangeError } from '../../app/scheduleChanges.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { createUuid } from '../../utils/uuid.js'
@@ -72,7 +72,6 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
     if (error) setDetailsError(error)
     return !error
   }
-  const validSchedule = draft => !sessionScheduleError(draft)
 
   const choices = useOpeningReview(false, session.id)
   const [trainerReview, setTrainerReview] = useState(null)
@@ -98,10 +97,12 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
   }
 
   const saveDetails = async () => {
-    if (!validSchedule(detailsDraft) || !detailsDraft.trainerId) {
+    if (sessionScheduleError(detailsDraft) || !detailsDraft.trainerId) {
       setDetailsError('Choose a valid date, start time, end time and trainer.')
       return
     }
+
+    if (!bookingRecovery && isOpenSession(session) && !checkTimeRequest(timeRequestDraft)) return
 
     await confirmAction({
       title: 'Save session details?',
@@ -115,7 +116,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
         else await onSaveDetails(detailsDraft)
         setActiveEditor(null)
       } catch (failure) {
-        setDetailsError(failure.message || 'Could not complete this action. Try again.')
+        setDetailsError(failure.message || 'Could not complete this action.')
       } finally {
         setSaving(false)
       }
@@ -173,7 +174,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
           uncertainRequest.current = Boolean(onBeginRequest) && (Boolean(failure.commandPending) || !(failure.status >= 400 && failure.status < 500))
           if (mounted.current) {
             setRequestUncertain(uncertainRequest.current)
-            setDetailsError(failure.message || 'Could not complete this action. Try again.')
+            setDetailsError(failure.message || 'Could not complete this action.')
           }
         }
       }

@@ -190,6 +190,30 @@ it('keeps duration in the client summary and only the saved text in Personal Not
   expect(notes).not.toHaveTextContent(/duration|minutes/i)
 })
 
+it('requires a future, valid interval for an owner scheduling an open session', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
+  const props = renderDetails({
+    user: { id: 'owner', role: 'owner', name: 'Owner' },
+    session: { ...session, date: null, from: null, to: null, scheduleState: 'open' },
+  })
+  const panel = within(document.querySelector('.session-overview-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const save = panel.getByRole('button', { name: 'Save' })
+  expect(save).toBeDisabled()
+  const date = panel.getByLabelText('Session date')
+  expect(date).toHaveAttribute('min', '2026-09-02')
+  fireEvent.change(date, { target: { value: '2026-09-02' } })
+  fireEvent.change(panel.getByLabelText('Session end time'), { target: { value: '13:00' } })
+  const start = panel.getByLabelText('Session start time')
+  fireEvent.change(start, { target: { value: '12:00' } })
+  expect(panel.getByRole('alert')).toHaveTextContent('in the future')
+  expect(save).toBeDisabled()
+  fireEvent.change(start, { target: { value: '12:01' } })
+  expect(save).toBeEnabled()
+  expect(props.onSaveDetails).not.toHaveBeenCalled()
+})
+
 describe('session detail confirmations', () => {
   it('opens the API confirmation after reviewing a time change', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -517,9 +541,19 @@ it('postponement retains the reviewed open-state proposal when commit rejects st
   expect(dialog.getByRole('table')).toHaveTextContent('Open sessionDate/time not set')
   expect(props.onPostpone).toHaveBeenCalledTimes(1)
 })
-it('postponement is disabled for sessions outside the current package', () => {
+it('postponement uses the active queued purchase even when there is no current package in the detail', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
-  renderDetails({ session: { ...session, packageId: 'additional' }, client: { ...client, additionalPackages: [{ ...client.package, id: 'additional' }] } })
+  const props = renderDetails({ session: { ...session, packageId: 'additional' }, client: { ...client, package: null,
+    additionalPackages: [{ ...client.package, id: 'additional', stage: 'queued', status: 'active' }] },
+    onPreviewPostponement: vi.fn().mockResolvedValue(postponementPreview()), onPostpone: vi.fn() })
+  fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
+  expect(await screen.findByRole('dialog', { name: 'Postpone this session?' })).toBeVisible()
+  expect(props.onPreviewPostponement).toHaveBeenCalledOnce()
+  expect(props.onPostpone).not.toHaveBeenCalled()
+})
+it('disables postponement for an unresolved package identity', () => {
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
+  renderDetails({ session: { ...session, packageId: 'unknown' } })
   expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeDisabled()
 })
 
@@ -557,4 +591,45 @@ it('passes the Admin recording loader through the session page and shares the fi
   fireEvent.click(confirm)
   await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
   expect(share.mock.calls[0][0].map(file => file.type)).toEqual(['application/pdf', 'video/mp4'])
+})
+
+it('keeps overlong notes and summaries editable and prevents an invisible client summary', () => {
+  const props = renderDetails()
+  for (const selector of ['.session-outcome-panel', '.client-summary-panel']) {
+    const panel = within(document.querySelector(selector))
+    fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+    const input = panel.getByRole('textbox')
+    const save = panel.getByRole('button', { name: 'Save' })
+    fireEvent.change(input, { target: { value: 'n'.repeat(20001) } })
+    expect(panel.getByRole('alert')).toHaveTextContent('20,000')
+    expect(save).toBeDisabled()
+    fireEvent.change(input, { target: { value: '\u200b' } })
+    expect(save.disabled).toBe(selector === '.client-summary-panel')
+    fireEvent.change(input, { target: { value: '🌟'.repeat(20000) } })
+    expect(save).toBeEnabled()
+    fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
+  }
+  expect(props.onSaveOutcome).not.toHaveBeenCalled()
+  expect(props.onSaveClientSummary).not.toHaveBeenCalled()
+})
+
+it('prevents invalid signers and long acknowledgement notes before completion', async () => {
+  const props = renderDetails()
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
+  await signWhenReady('Draw client signature')
+  const signer = screen.getByLabelText('Client name')
+  for (const value of [' \u200b ', 'x'.repeat(201)]) {
+    fireEvent.change(signer, { target: { value } })
+    expect(screen.getByRole('button', { name: 'Save Signature' })).toBeDisabled()
+  }
+  fireEvent.change(signer, { target: { value: client.name } })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save Signature' })))
+  fireEvent.click(screen.getByRole('button', { name: 'Trainer Sign' }))
+  await signWhenReady('Draw trainer signature')
+  const note = screen.getByLabelText('Acknowledgement note')
+  fireEvent.change(note, { target: { value: 'x'.repeat(10001) } })
+  expect(screen.getByRole('button', { name: 'Complete Session' })).toBeDisabled()
+  fireEvent.change(note, { target: { value: 'x'.repeat(10000) } })
+  expect(screen.getByRole('button', { name: 'Complete Session' })).toBeEnabled()
+  expect(props.onAcknowledge).not.toHaveBeenCalled()
 })

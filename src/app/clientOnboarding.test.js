@@ -118,9 +118,9 @@ describe('M3 sequential client validation', () => {
     fixedWeeklySchedule: buildFixedWeeklySchedule(trainers[0], preferences, 1),
   })
 
-  it('uses the five named sections in the correct order', () => {
+  it('uses the four current sections in the correct order', () => {
     expect(CLIENT_ONBOARDING_STEPS.map(step => step.title)).toEqual([
-      'General Information', 'Health & Assessments', 'Package Details', 'Client Availability', 'Trainer Matching',
+      'General Information', 'Package Details', 'Client Availability', 'Trainer Matching',
     ])
   })
 
@@ -170,6 +170,33 @@ describe('M3 sequential client validation', () => {
     expect(clientStepErrors({ ...draft(), clientPreferences: [] }, 'availability').availability).toBeTruthy()
     expect(clientStepErrors({ ...draft(), clientPreferences: [{ days: ['Monday'], from: '19:00', to: '18:00' }] }, 'availability').availability).toBeTruthy()
     expect(clientStepErrors(draft(), 'availability')).toEqual({})
+  })
+
+  it('checks the supplied client fields in Unicode characters while allowing optional fields to be cleared', () => {
+    const valid = person('🙂'.repeat(200))
+    valid.email = 'a'.repeat(313) + '@a.test'
+    valid.healthNotes = '🙂'.repeat(10000)
+    valid.emergencyContact.name = '🙂'.repeat(200)
+    const check = (patch, options) => clientStepErrors({ ...draft(), people: [{ ...valid, ...patch }] }, 'general', options)
+    expect(check({})).toEqual({})
+    expect(check({ email: '', birthday: '', gender: '', emergencyContact: {}, phone: {} }, { requireComplete: false })).toEqual({})
+    for (const [field, value] of Object.entries({ email: 'b' + valid.email, healthNotes: valid.healthNotes + 'x',
+      name: 'invisible\u0000', birthday: '2027-01-01' })) {
+      expect(check({ [field]: value }, { today: '2026-12-31' })[`people.0.${field}`]).toBeTruthy()
+    }
+    expect(check({ emergencyContact: { ...valid.emergencyContact, name: valid.emergencyContact.name + 'x' } })['people.0.emergencyName']).toBeTruthy()
+    expect(clientStepErrors({ ...draft(), remarks: 'x'.repeat(10001) }, 'general').remarks).toBeTruthy()
+  })
+
+  it('requires a bounded preference list and one valid time inside each chosen weekday', () => {
+    const block = preferences[0]
+    const availability = blocks => clientStepErrors({ ...draft(), clientPreferences: blocks }, 'availability')
+    expect(availability(Array(101).fill(block)).availability).toMatch(/100/)
+    expect(availability([{ ...block, days: ['Monday', 'Monday'] }]).availability).toBeTruthy()
+    const slot = draft().fixedWeeklySchedule[0]
+    for (const slots of [[slot, slot], [{ ...slot, day: 'Tuesday' }], [{ ...slot, to: '19:01' }], [{ ...slot, from: 'bad' }]]) {
+      expect(clientStepErrors({ ...draft(), fixedWeeklySchedule: slots }, 'matching').fixedWeeklySchedule).toBeTruthy()
+    }
   })
 
   it('requires two distinct possible days for twice-weekly training', () => {

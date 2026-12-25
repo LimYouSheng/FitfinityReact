@@ -13,19 +13,26 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import TrainerGeneralFields from './TrainerGeneralFields.jsx'
 import { DAYS, availabilityBlockError } from '../../app/availability.js'
-import { TRAINER_ONBOARDING_STEPS, createTrainerDraft, trainerStepErrors } from '../../app/trainerOnboarding.js'
+import { TRAINER_ONBOARDING_STEPS, createTrainerDraft, trainerCreationForRates, trainerStepErrors } from '../../app/trainerOnboarding.js'
 
 export default function AddTrainerPage({ onName, viewer, policy, trainers, onCancel, onCreate, onCreated, recovery, realAuthentication = false }) {
-  const includeRates = canEditTrainerRates(viewer)
-  const creationSteps = TRAINER_ONBOARDING_STEPS.filter(step => step.key !== 'rates' || includeRates)
-  const formSteps = [...creationSteps, ONBOARDING_REVIEW_STEP]
+  const rateAccess = canEditTrainerRates(viewer)
+  const confirmation = useRef(null)
+  useLayoutEffect(() => () => confirmation.current?.abort(), [rateAccess])
   const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
-  const { form: creation, update: updateCreation, setter } = useCreationForm(recovery, () => {
-    const initialDraft = { ...createTrainerDraft(policy, { includeRates, owner: viewer.role === 'owner' }), ...(realAuthentication ? { requestId: crypto.randomUUID() } : {}) }
+  const { form, update: updateCreation, setter } = useCreationForm(recovery, () => {
+    const initialDraft = { ...createTrainerDraft(policy, { includeRates: rateAccess, owner: viewer.role === 'owner' }), ...(realAuthentication ? { requestId: crypto.randomUUID() } : {}) }
     return { initialDraft, draft: initialDraft, stepIndex: 0, returningToReview: false, selectedDays: [],
       from: policy.availability.from, to: policy.availability.to, errors: {}, saving: false, created: null, submitted: null, approvalSubmitted: false }
   })
+  const creation = trainerCreationForRates(form, rateAccess, policy)
+  useLayoutEffect(() => {
+    if (creation !== form) updateCreation(creation)
+  }, [creation, form, updateCreation])
+  const includeRates = Object.hasOwn(creation.draft, 'rates')
+  const creationSteps = TRAINER_ONBOARDING_STEPS.filter(step => step.key !== 'rates' || includeRates)
+  const formSteps = [...creationSteps, ONBOARDING_REVIEW_STEP]
   const { initialDraft, draft, stepIndex, returningToReview, selectedDays, from, to, errors, saving, created, submitted, approvalSubmitted } = creation
   useEffect(()=>onName?.(draft.name.trim()),[onName,draft.name])
   const setDraft = setter('draft'), setStepIndex = setter('stepIndex'), setReturningToReview = setter('returningToReview')
@@ -80,8 +87,8 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     update({ availabilityBlocks: [] })
   }
 
+  const version = recovery?.version()
   const save = async original => {
-    const version = recovery?.version()
     if (!updateCreation({ saving: true, submitted: realAuthentication ? original : null, errors: {} }, version)) return
     try {
       const result = await onCreate(original)
@@ -91,8 +98,10 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         updateCreation({ saving: false, submitted: null, approvalSubmitted: true, errors: {} }, version)
         return
       }
-      updateCreation({ saving: false, ...(!error.commandPending && error.status >= 400 && error.status < 500 ? { submitted: null } : {}),
-        errors: { save: error instanceof Error ? error.message : 'Trainer creation failed. Please try again.' } }, version)
+      // A rejected receipt lookup cannot establish that the original invitation failed.
+      const rejected = !original.receiptOnly && !error.commandPending && error.status >= 400 && error.status < 500
+      updateCreation({ saving: false, ...(rejected && { submitted: null }),
+        errors: { save: error instanceof Error ? error.message : 'We couldn’t create the Trainer.' } }, version)
     }
   }
   const submit = async event => {
@@ -118,7 +127,8 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     }
     submissionPending.current = true
     try {
-      await confirmAction({ busyLabel: 'Creating',
+      confirmation.current = new AbortController()
+      await confirmAction({ busyLabel: 'Creating', signal: confirmation.current.signal,
         title: `Create ${draft.name.trim()}?`,
         message: `Create this ${realAuthentication ? 'Trainer' : 'demo Trainer'}${includeRates ? '' : ' with default rates'}${realAuthentication ? ' and request a login invitation' : ' without sending an email'}?`,
         confirmLabel: 'Create Trainer',
@@ -126,7 +136,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
         await save(structuredClone(draft))
       })
     } catch (error) {
-      setErrors({ save: error instanceof Error ? error.message : 'Trainer creation failed. Please try again.' })
+      setErrors({ save: error instanceof Error ? error.message : 'We couldn’t create the Trainer.' })
     } finally {
       submissionPending.current = false
     }

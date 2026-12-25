@@ -14,6 +14,7 @@ from app.api.admin_requests import project as project_request
 from app.api.dependencies import authorized_transaction
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
+from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.admin_management import AdminApprovalRequirement
@@ -41,9 +42,9 @@ def read_admins(
     request: Request,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     locate: UUID | None = None,
-    query: Annotated[str, Query(max_length=200)] = "",
+    query: Annotated[str, Query(max_length=200, pattern=SEARCH_PATTERN)] = "",
     status: Literal["all", "active", "inactive"] = "all",
-    gender: Annotated[str, Query(max_length=40)] = "",
+    gender: Annotated[str, Query(max_length=40, pattern=SEARCH_PATTERN)] = "",
 ):
     with authorized_transaction(
         request, include_identity=True, require_binding=True, consistent_read=True

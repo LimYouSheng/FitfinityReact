@@ -6,9 +6,31 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, StrictStr, field_validator, model_validator
+from pydantic import Field, StrictStr, ValidationInfo, field_validator, model_validator
 
 from app.api.schemas import Contract
+from app.api.validation import valid_text
+
+
+def check_birthday(value):
+    if value is not None and value > datetime.now(ZoneInfo("Asia/Singapore")).date():
+        raise ValueError("Birthday cannot be in the future")
+    return value
+
+
+def check_qualifications(value):
+    if not valid_text(value, 10000, multiline=True):
+        raise ValueError("Invalid qualifications")
+    return value
+
+
+def staff_email(value):
+    if not valid_text(value, 320, required=True):
+        raise ValueError("Invalid email address")
+    email = value.strip().lower()
+    if not valid_text(email, 320) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise ValueError("Invalid email address")
+    return email
 
 
 class NewAdmin(Contract):
@@ -19,19 +41,14 @@ class NewAdmin(Contract):
     birthday: date
     gender: Literal["Female", "Male", "Other", "Prefer not to say"]
 
-    @field_validator("name", "email", "phone_number", mode="before")
+    @field_validator("name", "phone_number", mode="before")
     @classmethod
-    def clean(cls, value):
-        if not isinstance(value, str) or any(ord(char) < 32 for char in value):
+    def clean(cls, value, info: ValidationInfo):
+        if not valid_text(value, 200 if info.field_name == "name" else 32, required=True):
             raise ValueError("Invalid contact value")
         return value.strip()
 
-    @field_validator("email")
-    @classmethod
-    def email_address(cls, value):
-        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
-            raise ValueError("Invalid email address")
-        return value.lower()
+    _email = field_validator("email", mode="before")(staff_email)
 
     @field_validator("birthday", mode="before")
     @classmethod
@@ -49,8 +66,7 @@ class NewAdmin(Contract):
             or len(self.phone_country_code[1:] + number) > 15
         ):
             raise ValueError("Invalid phone number")
-        if self.birthday > datetime.now(ZoneInfo("Asia/Singapore")).date():
-            raise ValueError("Birthday cannot be in the future")
+        check_birthday(self.birthday)
         return self
 
 

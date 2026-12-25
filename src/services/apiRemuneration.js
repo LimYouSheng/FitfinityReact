@@ -1,10 +1,10 @@
+import { validPayCycle } from '../app/remuneration.js'
 import { canViewRemuneration, canManageRemuneration } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-const month = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 const hash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 const integer = value => Number.isSafeInteger(value) && value >= 0
 const fail = () => { throw new ApiError('API_RESPONSE', 'Remuneration could not be verified.') }
@@ -13,7 +13,7 @@ const timestamp = value => typeof value === 'string' && Number.isFinite(Date.par
 const text = value => typeof value === 'string' && Boolean(value.trim())
 const time = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 export function payPeriod(value) {
-  if (!value || !month(value.key) || ![value.start, value.end, value.payout].every(validSessionDate) || value.start >= value.end || value.end >= value.payout || value.end !== `${value.key}-15` || value.payout !== `${value.key}-16`) fail()
+  if (!value || !validPayCycle(value.key) || ![value.start, value.end, value.payout].every(validSessionDate) || value.start >= value.end || value.end >= value.payout || value.end !== `${value.key}-15` || value.payout !== `${value.key}-16`) fail()
 }
 function record(value, user, current = false) {
   if (!value || !uuid(value.trainerId) || !text(value.trainerName) || !hash(value.revision) || !Array.isArray(value.rows) || value.rows.length > 2000 || ![value.sessions, value.totalSessions, value.minutes, value.amountCents, value.reviewCount].every(integer) || typeof value.closed !== 'boolean' || typeof value.changed !== 'boolean' || !['In progress', 'No sessions', 'Pending review', 'Pending approval', 'Approved'].includes(value.status)) fail()
@@ -70,7 +70,7 @@ export function remunerationCommands(http, actionSession, reconciled = () => {})
       return views
     },
     async detail(input, generation) {
-      if (!month(input?.cycle) || !uuid(input.trainerId)) invalid()
+      if (!validPayCycle(input?.cycle) || !uuid(input.trainerId)) invalid()
       const { user, sessionGeneration } = await actor(generation)
       if (user.role === 'trainer' && user.trainerId !== input.trainerId) throw new ApiError('not_found', 'This remuneration is unavailable.', 404)
       const result = record(await http.get(`/api/remuneration/${input.cycle}/${input.trainerId}`, { expectedGeneration: sessionGeneration }), user)
@@ -79,11 +79,11 @@ export function remunerationCommands(http, actionSession, reconciled = () => {})
     },
     async approveAll(input, generation) {
       const reviews = Object.entries(input?.reviews ?? {})
-      if (!month(input?.cycle) || !reviews.length || reviews.length > 2000 || !reviews.every(([id, row]) => uuid(id) && hash(row?.revision))) invalid()
+      if (!validPayCycle(input?.cycle) || !reviews.length || reviews.length > 2000 || !reviews.every(([id, row]) => uuid(id) && hash(row?.revision) && Object.keys(row).length === 1)) invalid()
       return approve({ cycle: input.cycle, reviews: input.reviews }, generation)
     },
     async approve(input, generation) {
-      if (!month(input?.cycle) || !uuid(input.trainerId) || !hash(input.revision)) invalid()
+      if (!validPayCycle(input?.cycle) || !uuid(input.trainerId) || !hash(input.revision)) invalid()
       return approve({ cycle: input.cycle, trainerId: input.trainerId, revision: input.revision }, generation)
     },
     pendingInput: approve.pendingInput,

@@ -1,13 +1,11 @@
+import { trainerRateCents } from '../app/trainerOnboarding.js'
 import { canEditTrainerRates } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
 function cents(value) {
-  const text = String(value ?? '').trim()
-  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) throw new ApiError('INVALID_REQUEST', 'Enter non-negative rates with at most two decimal places.')
-  const [whole, fraction = ''] = text.split('.')
-  const result = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
-  if (!Number.isSafeInteger(result)) throw new ApiError('INVALID_REQUEST', 'The rate is too large to save accurately.')
+  const result = trainerRateCents(value)
+  if (result === null) throw new ApiError('INVALID_REQUEST', 'Enter non-negative rates with at most two decimal places.')
   return result
 }
 
@@ -17,7 +15,7 @@ export function trainerRateCommands(http, actionSession) {
     path: input => `/api/trainers/${input.id}/rates`, receiptPath: '/api/trainer-rate-saves',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
-      if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version'].includes(key))) throw new ApiError('API_RESPONSE', 'The trainer rate save could not be verified. Check the same save again.')
+      if (value?.id !== input.id || value.version !== input.expectedVersion + 1 || Object.keys(value).some(key => !['id', 'version'].includes(key))) throw new ApiError('API_RESPONSE', 'The trainer rate save could not be verified.')
       return value
     },
   })

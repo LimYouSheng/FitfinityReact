@@ -45,7 +45,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
     const invalid = adminErrors(draft, today)
     setErrors(invalid)
     if (Object.keys(invalid).length) {
-      setError(`Profile not saved. ${Object.values(invalid)[0]}`)
+      setError(Object.values(invalid)[0])
       return
     }
     const input = attempt ?? { id: user.id, expectedVersion: draft.version, details: adminPayload(draft) }

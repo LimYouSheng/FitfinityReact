@@ -19,10 +19,11 @@ it('reviews the linked account and submits only its reviewed versions', async ()
 })
 
 it('retains the original review after an unknown save and reads its receipt without resending', async () => {
-  let writes = 0
+  let writes = 0, receipts = 0
   const fetch = vi.fn(async (url, options) => {
     if (url.endsWith('/me')) return jsonResponse(sessionInfo())
     if (options.method === 'POST') { writes++; throw new Error('offline') }
+    if (++receipts === 1) return failure('DAILY_MFA_REQUIRED', 423)
     return jsonResponse(state)
   })
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
@@ -31,6 +32,8 @@ it('retains the original review after an unknown save and reads its receipt with
   expect(recovery).toEqual({ reviewed, uncertain: true })
   expect(fetch.mock.calls.filter(([url, options]) => url.endsWith('/reactivation') && options.method === 'GET')).toHaveLength(0)
   await expect(adapter.previewTrainerReactivation({ id: directoryId(4), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  await expect(adapter.invoke(request)).rejects.toMatchObject({ code: 'DAILY_MFA_REQUIRED', commandPending: true })
+  expect(await adapter.previewTrainerReactivation({ id: reviewed.id, expectedVersion: 3 })).toEqual({ reviewed, uncertain: true })
   expect(await adapter.invoke(request)).toEqual(state)
   expect(writes).toBe(1)
 })

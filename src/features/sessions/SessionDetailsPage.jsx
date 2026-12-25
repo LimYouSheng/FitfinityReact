@@ -1,3 +1,4 @@
+import { validText } from '../../utils/validation.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -193,6 +194,8 @@ export default function SessionDetailsPage({
     } catch (error) { setDetailsError(error.message) }
   }
 
+  const invalidSigner = !acknowledgementUncertain && !validText(signerName, 200, { required: true })
+  const invalidNote = !acknowledgementUncertain && !validText(note, 10000, { multiline: true })
   const confirmAcknowledgement = async () => {
     if (!acknowledgementUncertain && (recordInactive || !checkSigningTime())) return
     const method = acknowledgementMethod
@@ -224,7 +227,7 @@ export default function SessionDetailsPage({
       setAcknowledgementMethod(null)
       setNote('')
     } catch (failure) {
-      setDetailsError(failure.message || 'Could not complete this action. Try again.')
+      setDetailsError(failure.message || 'Could not complete this action.')
     } finally {
       completing.current = false
       setSaving(false)
@@ -293,7 +296,7 @@ export default function SessionDetailsPage({
         open={signing.pending || Boolean(acknowledgementMethod)}
         title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'}
         busyLabel={saving && 'Saving'} confirmLabel={completionReview ? 'Complete Session' : 'Save Signature'}
-        confirmDisabled={signing.pending || saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || (!signerName.trim() || !validSignature(signature))}
+        confirmDisabled={signing.pending || saving || (completionReview && acknowledgementMethod === 'signature' && !currentSignoffs.some(row => row.kind === 'client')) || invalidSigner || invalidNote || !validSignature(signature)}
         onCancel={() => {
           if (signing.pending) return signing.cancel()
           if (!saving) { setDetailsError(''); setAcknowledgementMethod(null) }
@@ -312,12 +315,14 @@ export default function SessionDetailsPage({
         </>}
         <label className="acknowledgement-field">
           {signingKind === 'trainer' ? 'Trainer name' : 'Client name'}
-          <input autoComplete="off" disabled={signing.pending || saving || acknowledgementUncertain || signingKind === 'trainer'} aria-label={signingKind === 'trainer' ? 'Trainer name' : 'Client name'} value={signerName} onChange={event => setSignerName(event.target.value)} />
+          <input autoComplete="off" disabled={signing.pending || saving || acknowledgementUncertain || signingKind === 'trainer'} aria-label={signingKind === 'trainer' ? 'Trainer name' : 'Client name'} aria-invalid={invalidSigner} value={signerName} onChange={event => setSignerName(event.target.value)} />
+          {invalidSigner && <small className="validation-copy" role="alert">Enter a signer name of up to 200 characters.</small>}
         </label>
         <SignaturePad title={signingKind === 'trainer' ? 'Trainer signature' : 'Client signature'} label={signingKind === 'trainer' ? 'Draw trainer signature' : 'Draw client signature'} strokes={signature} onChange={setSignature} disabled={signing.pending || saving || acknowledgementUncertain} />
         {completionReview && <label className="acknowledgement-field">
           Note (optional)
-          <textarea autoComplete="off" disabled={signing.pending || saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" value={note} onChange={event => setNote(event.target.value)} />
+          <textarea autoComplete="off" disabled={signing.pending || saving || acknowledgementUncertain} aria-label="Acknowledgement note" rows="3" aria-invalid={invalidNote} value={note} onChange={event => setNote(event.target.value)} />
+          {invalidNote && <small className="validation-copy" role="alert">Enter a note of up to 10,000 characters.</small>}
         </label>}
         {detailsError && <FailureFeedback error={detailsError} />}
       </ConfirmDialog>

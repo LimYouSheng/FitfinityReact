@@ -23,7 +23,7 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
     return () => { mounted.current = false; clearTimeout(timer); window.removeEventListener('focus', update) }
   }, [expiresAt])
   const portal = useContext(PortalData)
-  const receiptOnly = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo' })?.pendingId === message.id
+  const pending = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo' })?.pendingId === message.id
   const undone = done || undo.status === 'undone'
   const expired = undo.status === 'expired' || !Number.isFinite(expiresAt) || now >= expiresAt
   // A refreshed, settled message has no Undo action. Only its own unresolved
@@ -32,37 +32,32 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
     if (!onUndo || locked.current) return
     locked.current = true
     try {
-      await onUndo(message.id, true)
+      await onUndo(message.id, { receiptOnly: true })
       if (mounted.current) setDone(true)
     } catch (failure) {
       if (mounted.current) setError(failure.message || 'We couldn’t confirm the Undo.')
     } finally { locked.current = false }
   })
   useEffect(() => {
-    if (receiptOnly && (undone || expired)) void reconcile()
-  }, [receiptOnly, undone, expired, message.id])
+    if (pending && (undone || expired || undo.status === 'blocked')) void reconcile()
+  }, [pending, undone, expired, undo.status, message.id])
   const perform = async event => {
     event.stopPropagation()
-    if (locked.current || submitted || undone || expired) return
-    locked.current = true; setBusy(receiptOnly); setError('')
+    if (locked.current || submitted || undone || expired || undo.status === 'blocked') return
+    locked.current = true; setError('')
     try {
-      if (receiptOnly) {
-        await onUndo(message.id, true)
-        if (mounted.current) setDone(true)
-        return
-      }
       await confirm({ busyLabel: 'Undoing', title: 'Undo session change?', confirmLabel: 'Undo Change',
         message: `Undo “${message.title}”${undo.count > 1 ? ` for all ${undo.count} affected sessions` : ''}? The original history will remain.${undo.notice ? ` ${undo.notice}` : ''}` }, async () => {
         if (!mounted.current) return
-        if (Date.now() >= expiresAt) { setNow(Date.now()); throw new Error('Undo expired. The 24-hour window has ended.') }
+        if (Date.now() >= expiresAt) { setNow(Date.now()); throw new Error('Undo expired after 24 hours.') }
         setBusy(true)
-        await onUndo(message.id)
+        await onUndo(message.id, ...(pending ? [{ retryOnly: true }] : []))
         if (mounted.current) setDone(true)
       })
     } catch (failure) {
       if (mounted.current) {
         if (failure.code === 'APPROVAL_PENDING') setSubmitted(true)
-        else setError(failure.message || 'Could not undo the change. Try again.')
+        else setError(failure.message || 'We couldn’t undo this change.')
       }
     }
     finally { locked.current = false; if (mounted.current) setBusy(false) }
@@ -71,7 +66,7 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
   return <div className="message-undo-action">
     {undone ? <strong role="status">Undone</strong> : submitted ? <span role="status">Undo submitted for Owner approval. The original change remains.</span> : expired ? <span>Undo expired</span> : <>
       <span>Until {formatTimestamp(undo.expiresAt, timeZone)}</span>
-      <button data-action-size="message" type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || (!receiptOnly && undo.status === 'blocked') || !onUndo} onClick={perform}>{busy ? <BusyLabel>Undo</BusyLabel> : 'Undo'}</button>
+      <button data-action-size="message" type="button" className="primary-button small" aria-label={`Undo ${message.title}`} disabled={busy || undo.status === 'blocked' || !onUndo} onClick={perform}>{busy ? <BusyLabel>Undo</BusyLabel> : 'Undo'}</button>
       {undo.reason && <span>{undo.reason}</span>}
     </>}
     {error && <FailureFeedback error={error} />}

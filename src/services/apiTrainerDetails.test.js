@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
-import { jsonResponse, sessionInfo } from '../test/api.js'
-import { directoryId } from '../test/directory.js'
+import { authPolicy, jsonResponse, sessionInfo } from '../test/api.js'
+import { directoryId, portalContextData } from '../test/directory.js'
 
 const input = { id: directoryId(1), expectedVersion: 2, patch: { name: 'Changed', birthday: '', phone: { countryCode: '+60', number: '' } } }
 const update = input => ({ service: 'trainerService', operation: 'update', input })
@@ -40,4 +40,41 @@ it('rejects a profile receipt with an unrelated ID or version', async () => {
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { id: input.id, version: 2 }))
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   await expect(adapter.invoke(update(input))).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})
+
+it('retires the original trainer profile draft on verified access loss even after a regrant', async () => {
+  let blockedActions = []
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'admin' } }
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/api/portal/context')) return jsonResponse({ ...portalContextData(identity), blockedActions })
+    if (url.endsWith('/api/portal/summary')) return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (options.method === 'POST') throw new Error('Interrupted')
+    if (url.endsWith('/me')) return jsonResponse(identity)
+    throw new Error('Unexpected request')
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  const refresh = () => adapter.load({ resources: ['directory'], path: 'account', passive: true, recheckGrants: true })
+  const peek = () => adapter.peekRecovery({ resource: 'trainerDetails', id: input.id })
+  await refresh()
+  await expect(adapter.invoke(update(input))).rejects.toMatchObject({ commandPending: true })
+  expect(peek()).toMatchObject({ id: input.id, expectedVersion: input.expectedVersion })
+  blockedActions = ['trainerDetails']
+  await refresh()
+  expect(peek()).toBeNull()
+  blockedActions = []
+  await refresh()
+  expect(peek()).toBeNull()
+  await expect(adapter.invoke(update({ ...input, retryOnly: true }))).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
+it('checks only the supplied Trainer profile fields and rejects malformed optional contacts before HTTP', async () => {
+  const fetch = vi.fn()
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  for (const patch of [
+    { birthday: '2999-03-12' }, { birthday: false }, { name: ' ' }, { trainerType: 'Coach\x7f' }, { qualifications: 'a'.repeat(10001) },
+    { phone: { countryCode: '+65', number: '123\n456' } }, { phone: null },
+  ]) await expect(adapter.invoke(update({ ...input, patch }))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(fetch).not.toHaveBeenCalled()
 })

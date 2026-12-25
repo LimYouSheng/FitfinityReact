@@ -72,3 +72,15 @@ it('requires explicit server capability before enabling personal edits', async (
   directory.clientPersonalWrites = 'true'
   await expect(adapter.load()).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
+
+it('rejects malformed contact edits for either person before any request', async () => {
+  const fetch = vi.fn()
+  const adapter = make(fetch)
+  const reviewed = { ...input.reviewed, people: [...input.reviewed.people, { id: directoryId(12), expectedVersion: 1 }] }
+  for (const patch of [{ email: 'a'.repeat(320) + '@a.com' }, { birthday: '9999-01-01' },
+    { emergencyContact: { ...person.emergencyContact, name: 'a'.repeat(201) } }]) {
+    const update = { ...input.patch, people: [person, { ...person, ...patch }] }
+    await expect(adapter.invoke(request({ ...input, patch: update, reviewed }))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
+  expect(fetch).not.toHaveBeenCalled()
+})

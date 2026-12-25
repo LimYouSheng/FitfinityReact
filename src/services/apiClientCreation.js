@@ -1,3 +1,4 @@
+import { clientStepErrors, validateClientDraft } from '../app/clientOnboarding.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { DEFAULT_SESSION_MINUTES, preferenceContains } from '../app/availability.js'
@@ -7,6 +8,17 @@ import { normaliseAssessments } from '../app/assessmentForms.js'
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const interval = s => s && days.includes(s.day) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.from) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.to) && s.from < s.to
+
+export function checkPurchaseDraft(draft, { matching = false } = {}) {
+  if (!uuid(draft?.packageId) || !Number.isSafeInteger(draft.packageVersion) || draft.packageVersion < 1 ||
+      (matching && (!uuid(draft.trainerId) || !Number.isSafeInteger(draft.trainerVersion) || draft.trainerVersion < 1))) {
+    throw new ApiError('INVALID_REQUEST', 'Review the selected package and trainer.')
+  }
+  for (const step of matching ? ['package', 'availability', 'matching'] : ['package', 'availability']) {
+    const [error] = Object.values(clientStepErrors(draft, step))
+    if (error) throw new ApiError('INVALID_REQUEST', error)
+  }
+}
 
 export function purchaseTermsBody(draft) {
   return { packageId: draft.packageId, packageVersion: draft.packageVersion, startDate: draft.startDate,
@@ -53,6 +65,7 @@ export function decodeClientMatches(value, query) {
 
 export function clientCreationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    definitiveRejection: error => error.status >= 400 && error.status < 500 && error.code !== 'DAILY_MFA_REQUIRED',
     label: 'Client creation', roles: ['owner', 'admin', 'trainer'], path: () => '/api/clients', receiptPath: '/api/client-creations',
     validate(value) {
       if (!uuid(value?.id) || !((value.purchaseId === null && value.version === 1) || (uuid(value.purchaseId) && value.version === 2)) || Object.keys(value).some(key => !['id', 'version', 'purchaseId'].includes(key))) throw new ApiError('API_RESPONSE', 'Client creation could not be verified.')
@@ -63,12 +76,16 @@ export function clientCreationCommands(http, actionSession) {
     async preview(draft, generation) {
       const { user, sessionGeneration } = await actionSession(generation)
       if (!['owner', 'admin', 'trainer'].includes(user.role)) throw new ApiError('forbidden', 'Client matching is unavailable for this account.', 403)
+      checkPurchaseDraft(draft)
       const query = clientMatchBody(draft)
       const value = await http.post('/api/client-onboarding/matches?include_trainer_names=true', query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
       return decodeClientMatches(value, query)
     },
     create({ draft }, generation) {
       if (!draft || !Array.isArray(draft.people) || !Array.isArray(draft.clientPreferences) || !Array.isArray(draft.fixedWeeklySchedule)) throw new ApiError('INVALID_REQUEST', 'Review the complete client creation form.')
+      const [issue] = validateClientDraft(draft)
+      if (issue) throw new ApiError('INVALID_REQUEST', issue)
+      if (!draft.pendingOnly) checkPurchaseDraft(draft, { matching: true })
       const people = draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).map(person => {
         const { name, email, birthday, gender, phone, emergencyContact, healthNotes } = person
         return { name, email, birthday, gender, phone, emergencyContact, healthNotes,

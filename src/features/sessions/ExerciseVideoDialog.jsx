@@ -3,7 +3,7 @@ import ControlIcon from '../../components/ControlIcon.jsx'
 import ExerciseCamera from './ExerciseCamera.jsx'
 import ExerciseVideoPreview from './ExerciseVideoPreview.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
+import { MAX_EXERCISE_VIDEO_SECONDS, recordingCaptionError, recordingMetadataError, exerciseVideoDurationValidation, exerciseVideoSourceValidation } from '../../app/video.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { useEffect, useLayoutEffect, useEffectEvent, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -27,7 +27,7 @@ const browserCanProcessVideo = () => Boolean(
 )
 
 export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onLoad, onCancel, onSaved, onRemoved }) {
-  const originalSelection = useRef(null)
+  const unpreparedFile = useRef(null)
   const processing = useRef(null)
   const savedPreviewLoad = useRef(null)
   const committing = useRef(false)
@@ -52,7 +52,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   // Initialize before file selection can synchronously accept a deferred preview.
   useLayoutEffect(() => {
     // Closing the dialog also releases the unsaved File and its recovery controls.
-    originalSelection.current = null
+    unpreparedFile.current = null
     setCandidate(null)
     setPreviewUrl('')
     if (loading || !open || !exercise) return undefined
@@ -120,6 +120,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   const readFailure = previewUnavailable && mode === 'choose'
   const caption = exerciseVideoCaption(exercise)
   const captionLines = exerciseVideoCaptionLines(exercise)
+  const captionError = recordingCaptionError(caption)
 
   const acceptCandidate = async prepared => {
     savedPreviewLoad.current?.abort()
@@ -133,10 +134,11 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
 
   const openCamera = () => {
     if (!editable || uncertain || committing.current) return
+    if (captionError) return setError(captionError)
     setError('')
     processing.current?.abort()
     processing.current = null
-    originalSelection.current = null
+    unpreparedFile.current = null
     setMode('camera')
   }
 
@@ -144,12 +146,11 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || !editable || uncertain || committing.current) return
-    const source = 'attached'
-    originalSelection.current = { file, source }
-    await prepareSelection(file, source)
+    await prepareSelection(file)
   }
 
-  const prepareSelection = async (file, source) => {
+  const prepareSelection = async file => {
+    unpreparedFile.current = null
     setError('')
     setCandidate(null)
     setMode('metadata')
@@ -157,7 +158,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     const operation = new AbortController()
     processing.current = operation
 
-    const fileError = exerciseVideoSourceValidation(file)
+    const fileError = captionError || exerciseVideoSourceValidation(file)
     if (fileError) {
       setMode('choose')
       setError(fileError)
@@ -165,16 +166,18 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     }
 
     const offerOriginal = duration => {
-      if (exerciseVideoFileValidation(file)) {
+      const originalError = exerciseVideoFileValidation(file)
+      if (originalError) {
+        unpreparedFile.current = file
         setMode('preparation-error')
-        setError('The video exceeds 10 MB, so choose a smaller recording.')
+        setError(originalError)
         return
       }
 
       acceptCandidate({
         blob: file,
         duration: Number.isFinite(duration) ? duration : null,
-        source,
+        source: 'attached',
         name: file.name || `${exercise.name}.video`,
         processed: false,
       })
@@ -187,6 +190,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
     } catch {
       if (operation.signal.aborted) return
 
+      unpreparedFile.current = file
       setMode('preparation-error')
       setError('Tap Save Video to retry reading this unsaved recording.')
       return
@@ -218,7 +222,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       await acceptCandidate({
         blob: compressed.blob,
         duration: compressed.duration,
-        source,
+        source: 'attached',
         name: `${(file.name || exercise.name).replace(/\.[^.]+$/, '')}.${compressed.blob.type === 'video/mp4' ? 'mp4' : 'webm'}`,
         processed: true,
         audioIncluded: compressed.audioIncluded,
@@ -231,9 +235,8 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
 
   const saveVideo = async () => {
     if (!editable || uncertain || committing.current) return
-    if (!candidate && originalSelection.current && mode === 'preparation-error') {
-      const { file, source } = originalSelection.current
-      await prepareSelection(file, source)
+    if (!candidate && unpreparedFile.current && mode === 'preparation-error') {
+      await prepareSelection(unpreparedFile.current)
       return
     }
     if (candidate) await commitVideo(candidate)
@@ -252,7 +255,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
         setCandidate(prepared)
         setPreviewUrl(URL.createObjectURL(prepared.blob))
       }
-      await onSaved(prepared.blob, {
+      const metadata = {
         name: prepared.name,
         type: prepared.blob.type,
         size: prepared.blob.size,
@@ -261,8 +264,10 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
         caption,
         audioIncluded: prepared.processed ? prepared.audioIncluded : null,
         processingStatus: prepared.processed ? 'complete' : 'deferred',
-      })
-
+      }
+      const issue = recordingMetadataError(metadata)
+      if (issue) return setError(issue)
+      await onSaved(prepared.blob, metadata)
       onCancel()
     } catch (saveError) {
       const rejected = saveError.status >= 400 && saveError.status < 500 && saveError.status !== 408

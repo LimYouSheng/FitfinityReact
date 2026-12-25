@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 15:29 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -225,6 +225,8 @@ Live SES and physical-device acceptance remain unexecuted. Restricted staff acti
 
 
 ## Additional device and configuration checks
+
+Repeat the [field validation and interrupted action checks](owner.md#field-validation-and-interrupted-actions) for the records and actions this account can access. Check that losing permission closes the affected action without resending it or revealing another person’s draft.
 
 These blank cases cover the [product requirements](../business-rules.md#product-requirements). Do not treat them as passed or available in the current deployment.
 

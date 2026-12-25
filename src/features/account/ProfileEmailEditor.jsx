@@ -1,3 +1,4 @@
+import { validContactEmail } from '../../app/contact.js'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -59,6 +60,7 @@ export default function ProfileEmailEditor({
     event.preventDefault()
     if (active.current || saveDisabled || recordLoading) return
     if (uncertain) return submit()
+    if (!validContactEmail(email)) { setError(new Error('Enter a valid email address.')); return }
     if (review.current.needsReview) {
       review.current = { version: trainer.version, supersedes: correcting ? pending?.id : undefined, isCurrent: beginReview() }
     }
@@ -130,7 +132,7 @@ export default function ProfileEmailEditor({
   return <>
     <form autoComplete="off" className="email-change-form" onSubmit={reviewAddress}>
       <div><span>Current email</span><strong>{trainer.email}</strong></div>
-      <div><div className="mail-label"><span>New email</span>{cancelButton}</div><EmailChangeFields label={accountRole ? `New ${accountRole} login email` : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => setEmail(event.target.value)} action={
+      <div><div className="mail-label"><span>New email</span>{cancelButton}</div><EmailChangeFields label={accountRole ? `New ${accountRole} login email` : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => { setEmail(event.target.value); setError(null) }} action={
         <button className="secondary-button email-verify-arrow" aria-label={requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy && !confirming ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>
       } /></div>
       {error && <FailureFeedback error={error} />}

@@ -49,10 +49,8 @@ it.each([409, 503])('refreshes only a definitive rejection while preserving the 
   expect(actions.saveAvailability.mock.calls).toEqual([[pending], [pending]])
 })
 
-it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('never binds a background receipt for another draft after %s', async code => {
-  const result = { outcome: 'requested', trainer: { id: 'trainer', version: 4 }, requestId: 'proposal' }
+it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('keeps the original failure without starting an unrelated refresh after %s', async code => {
   actions.saveAvailability.mockRejectedValue({ code })
-  actions.reload.mockResolvedValue({ trainerAvailabilityRecovered: result })
   render(<TrainerProfileRoute trainer={{ id: 'trainer' }} />)
   await expect(actions.props.onSaveAvailability(pending.blocks, 4)).rejects.toMatchObject({ code })
   expect(actions.runAction).toHaveBeenCalledTimes(1)

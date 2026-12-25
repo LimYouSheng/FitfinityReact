@@ -1,5 +1,5 @@
 import { expandFilters } from './expand-filters.js'
-import { recoverPortalOnReturn } from './fixtures.js'
+import { expandSidebarSection, recoverPortalOnReturn } from './fixtures.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
 test('completed MFA loads independently of a pending anonymous account read', async ({ page, staffApi }) => {
@@ -30,10 +30,10 @@ test('completed MFA loads independently of a pending anonymous account read', as
     held.release()
     await stale
     await expect.poll(() => held.sent).toBe(true)
-    await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
     expect(staffApi.state.mutations.filter(row => row.path === '/auth/challenge')).toHaveLength(1)
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
     expect(staffApi.state.refreshes).toBe(0)
   } finally { held.release() }
 })
@@ -54,16 +54,21 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
   await expect(page.getByRole('alert')).toHaveText('Incorrect verification code. Try again.')
   await verifyAuthenticator(page)
+  await page.getByRole('button', { name: 'Open profile menu' }).click()
+  await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
   await expect(page.getByText('owner@example.test', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
   await expect(page).toHaveTitle('OneFitfinity Owner')
   await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-owner' + suffix)
   await expect(page.getByText('Reset Demo', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Authenticator setup key')).toHaveCount(0)
   expect(await page.evaluate(() => document.cookie)).not.toContain('staff-session')
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
   const logout = page.waitForResponse(response => response.url().endsWith('/auth/sign-out') && response.status() === 200)
-  await page.getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('button', { name: 'Open profile menu' }).click()
+  await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
   await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
   expect((await logout).headers()['set-cookie']).toBeUndefined()
   expect((await context.cookies(staffApi.origin)).some(cookie => cookie.name === 'staff-session' && cookie.httpOnly)).toBe(true)
@@ -97,7 +102,8 @@ test('verified-email recovery and authenticated password change return to sign-i
   await verifyAuthenticator(page)
   expect(staffApi.state.mutations.filter(row => row.path === '/auth/sign-in')).toHaveLength(1)
   expect(staffApi.state.mutations.filter(row => row.path === '/auth/challenge')).toHaveLength(1)
-  await page.getByRole('button', { name: 'Change Password', exact: true }).click()
+  await page.getByRole('button', { name: 'Open profile menu' }).click()
+  await page.getByRole('menuitem', { name: 'Change Password', exact: true }).click()
   const password = page.getByLabel('New password', { exact: true })
   const info = page.getByRole('button', { name: 'Password requirements', exact: true })
   await expect(info).toBeVisible()
@@ -112,7 +118,7 @@ test('verified-email recovery and authenticated password change return to sign-i
   const writesBeforeHelp = staffApi.state.mutations.length
   await info.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('characters for the new password')
+  await expect(page.getByRole('status')).toHaveText('The new password must contain 15–128 characters without whitespace, differ from your current password and match the confirmation.')
   expect(staffApi.state.mutations).toHaveLength(writesBeforeHelp)
   await expect(password).toHaveValue('')
   await page.getByLabel('Current password').fill('recovered-passphrase')
@@ -139,7 +145,7 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   await verifyAuthenticator(page)
   staffApi.state.accessExpired = true
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
   expect(staffApi.state.refreshes).toBe(1)
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   const persisted = await page.evaluate(async () => ({
@@ -162,7 +168,7 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   await expect(page.getByText('Demo password:', { exact: false })).toHaveCount(0)
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
-  await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
 })
 
 // Measure the form's content edges, so a rendered but compact submit fails.
@@ -184,7 +190,8 @@ test('selecting an already-open healthy directory preserves its search without r
   await passwordSignIn(page)
   await verifyAuthenticator(page)
   const initialDirectory = page.waitForResponse(response => response.url().endsWith('/api/directory') && response.ok())
-  await page.getByRole('button', { name: 'View Clients', exact: true }).click()
+  await expandSidebarSection(page, 'Clients', { keepOpen: true })
+  await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('button', { name: 'Clients', exact: true }).click()
   await initialDirectory
   await expandFilters(page)
   const search = page.getByRole('textbox', { name: /search client/i })

@@ -1,3 +1,4 @@
+import { validVerificationCode } from '../../app/staffAuthentication.js'
 import { authFeedback } from './authFeedback.js'
 import { VerificationCode, VerificationHeading, VerificationHelp } from './Verification.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -25,6 +26,7 @@ export default function DailyMfaScreen({ name, services, onUnlocked, hasWorkspac
   const submit = async event => {
     event.preventDefault()
     if (pending.current || busy) return
+    if (!confirmed && !uncertain && !validVerificationCode(code)) { setError('Enter the six-digit authenticator code.'); return }
     pending.current = true; setOperation('Verifying'); setError('')
     try {
       if (!confirmed) {

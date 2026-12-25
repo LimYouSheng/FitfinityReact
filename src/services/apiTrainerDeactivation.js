@@ -38,7 +38,7 @@ export function trainerDeactivationCommands(http, actionSession) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the Trainer before deactivating.')
       const current = await sessionFor(generation), pending = save.pendingInput(current)
       if (pending) {
-        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous deactivation first.')
+        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'The previous Trainer deactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, replacements: pending.replacements, uncertain: true }
       }
       const reviewed = await http.get(`/api/trainers/${id}/deactivation-review`, { expectedGeneration: current })
@@ -49,7 +49,7 @@ export function trainerDeactivationCommands(http, actionSession) {
     async preview({ id, reviewed, replacements }, generation) {
       if (!validTrainerDeactivation(reviewed) || reviewed.id !== id || !validSelection(reviewed, replacements)) throw new ApiError('INVALID_REQUEST', 'Review the replacement batch before continuing.')
       const current = await sessionFor(generation)
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'Check the previous deactivation first.')
+      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous Trainer deactivation is still unconfirmed.')
       const result = await http.post(`/api/trainers/${id}/deactivation-review`, { expected: reviewed.expected, replacements }, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current })
       if (!validTrainerDeactivation(result) || result.id !== id || result.expected !== reviewed.expected) fail()
       return result
@@ -60,9 +60,7 @@ export function trainerDeactivationCommands(http, actionSession) {
       return save(input, generation)
     },
     async reconcile(generation) {
-      if (!save.pendingInput(generation)) return null
-      await save.reconcile(generation)
-      return save.pendingInput(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation)
     },
   }
 }

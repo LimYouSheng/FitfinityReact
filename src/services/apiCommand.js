@@ -23,7 +23,7 @@ function writeFailure(error, label) {
 }
 
 /** Retain one uncertain command per login; reconcile without automatic resubmission. */
-export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], allowed = user => roles.includes(user.role), keyFor = () => crypto.randomUUID(), complete = () => true, resumeProvisioning = false, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500, definitiveReceiptRejection = () => false }) {
+export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], allowed = user => roles.includes(user.role), keyFor = () => crypto.randomUUID(), complete = () => true, resumeProvisioning = false, beforeRetry, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500, definitiveReceiptRejection = () => false }) {
   let pending = null
   const retireAttempt = attempt => {
     if (pending !== attempt || !attempt) return
@@ -116,6 +116,13 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
         if (attempt.grantLost) throw new ApiError('forbidden', `${label} is unavailable for this account.`, 403)
         if (receipt.found) return receipt.result
         if (receipt.processing && !resumeProvisioning) throw new ApiError('SAVE_PENDING', `${label} is still processing.`)
+        if (beforeRetry) {
+          try { await beforeRetry(attempt.body, sessionGeneration) }
+          catch (error) {
+            if (['state_conflict', 'not_found', 'forbidden'].includes(error.code)) retireAttempt(attempt)
+            throw error
+          }
+        }
         if (attempt.body.sessionId && !attempt.revoked) await http.verifySessionAccess?.(attempt.body.sessionId, sessionGeneration)
         if (attempt.revoked) throw new ApiError('not_found', 'This session is no longer available.', 404)
         if (pending !== attempt) throw settledRequest()

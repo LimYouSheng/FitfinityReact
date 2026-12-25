@@ -16,17 +16,22 @@ def claim(database, bucket):
     with database.transaction() as session:
         session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": DECISION_LOCK})
         now = clock(session)
-        abandoned = session.scalars(
-            select(SessionMediaIntent)
-            .where(SessionMediaIntent.state == "pending", SessionMediaIntent.upload_until <= now)
-            .order_by(SessionMediaIntent.id)
+        # Filter before paging. A full page of other buckets or removal-only
+        # intents must not make a sweep stop while this bucket still has work.
+        abandoned = session.execute(
+            select(SessionMediaIntent, MediaAsset)
+            .outerjoin(MediaAsset, SessionMediaIntent.upload_id == MediaAsset.id)
+            .where(
+                SessionMediaIntent.state == "pending",
+                SessionMediaIntent.upload_until <= now,
+                SessionMediaIntent.upload_id.is_(None)
+                | ((MediaAsset.bucket == bucket) & (MediaAsset.purpose == "session_video")),
+            )
+            .order_by((MediaAsset.status == "pending").desc().nulls_last(), SessionMediaIntent.id)
             .limit(100)
-            .with_for_update()
+            .with_for_update(of=SessionMediaIntent)
         ).all()
-        for intent in abandoned:
-            asset = session.get(MediaAsset, intent.upload_id) if intent.upload_id else None
-            if asset is not None and asset.bucket != bucket:
-                continue
+        for intent, asset in abandoned:
             intent.state = "expired"
             if asset is not None and asset.status == "pending":
                 asset.status, asset.session_id = "delete_pending", None

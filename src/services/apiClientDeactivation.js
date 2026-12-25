@@ -39,8 +39,7 @@ export function clientDeactivationCommands(http, actionSession) {
       return save(input, generation, { retryOnly })
     },
     async recover(generation) {
-      if (save.pendingInput(generation)) await save.reconcile(generation)
-      return save.pendingInput(generation)
+      if (save.hasPending(generation)) await save.reconcile(generation)
     },
   }
 }

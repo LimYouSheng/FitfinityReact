@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest'
 import { useEffect, useState } from 'react'
 import AppUpdateGate, { BeforeVerification } from './AppUpdateGate.jsx'
-import { CHECK_APP_UPDATE } from '../app/appUpdates.js'
 import { reconciledCommand } from '../services/apiCommand.js'
 import { createApiClient } from '../services/apiClient.js'
 import ConnectionIndicator from './ConnectionIndicator.jsx'
@@ -225,22 +224,30 @@ it('retains the current app on a blocked update without reloading after a late c
   message('FITFINITY_UPDATE_BLOCKED')
   await screen.findByText('Dashboard')
   expect(reloadButton()).toBeEnabled()
+  expect(screen.queryByText(/Close the other OneFitfinity windows/)).toBeNull()
+  fireEvent.click(reloadButton())
+  message('FITFINITY_UPDATE_BLOCKED')
+  expect(await screen.findByText('Close the other OneFitfinity windows, then tap Reload.')).toBeVisible()
   control()
   expect(reload).not.toHaveBeenCalled()
 })
 
-it('answers a manual check during an automatic check with one request and an inline spinner', async () => {
+it('coalesces reconnect and foreground checks without disturbing the current page', async () => {
   let finish
   const { reg } = setup()
   await screen.findByText('Dashboard')
   reg.update.mockClear().mockImplementation(() => new Promise(resolve => { finish = resolve }))
   const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 3600001)
+  const page = screen.getByText('Dashboard')
+  fireEvent(window, new Event('online'))
+  expect(reg.update).toHaveBeenCalledOnce()
+  clock.mockReturnValue(performance.now() + 3600001)
   resume()
   clock.mockRestore()
-  fireEvent(window, new Event(CHECK_APP_UPDATE))
-  expect(screen.getByText('Checking').querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelector('.saving-spinner')).toBeNull()
   await act(async () => finish())
-  expect(screen.getByText('You’re using the latest version of OneFitfinity.')).toBeVisible()
+  expect(screen.getByText('Dashboard')).toBe(page)
+  expect(screen.queryByRole('status')).toBeNull()
   expect(reg.update).toHaveBeenCalledOnce()
 })
 

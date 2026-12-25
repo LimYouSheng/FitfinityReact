@@ -1,3 +1,5 @@
+import { validText } from '../utils/validation.js'
+
 export const COUNTRY_CODES = ['+65', '+60', '+62', '+63', '+66', '+84', '+86', '+91', '+44', '+61']
 export const RELATIONSHIPS = ['Spouse', 'Parent', 'Sibling', 'Child', 'Partner', 'Friend', 'Guardian', 'Other']
 export const GENDERS = ['Female', 'Male', 'Other', 'Prefer not to say']
@@ -9,10 +11,16 @@ export function phoneDraft(value, defaultCountryCode) {
   return { countryCode: code ?? defaultCountryCode, number: code ? phone.slice(code.length).trim() : phone }
 }
 
+export function validContactEmail(value) {
+  if (!validText(value, 320, { required: true })) return false
+  const email = value.trim().toLowerCase()
+  return validText(email, 320) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
 export function validPhoneNumber(phone) {
-  const number = typeof phone?.number === 'string' ? phone.number.trim() : ''
-  return /^[\d\s()-]+$/.test(number) && number.replace(/\D/g, '').length >= 6 &&
-    (String(phone?.countryCode ?? '').replace(/\D/g, '') + number.replace(/\D/g, '')).length <= 15
+  if (!COUNTRY_CODES.includes(phone?.countryCode) || !validText(phone.number, 32)) return false
+  const digits = phone.number.replace(/\D/g, '').length
+  return /^[\d ()-]+$/.test(phone.number) && digits >= 6 && digits + phone.countryCode.length - 1 <= 15
 }
 
 export function phoneText(phone) {

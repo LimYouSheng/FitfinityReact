@@ -18,10 +18,11 @@ from app.api.notice_delivery import copy_for
 from app.api.schemas import Contract
 from app.api.staff_authority import lock_trainer_pair
 from app.api.staff_provisioning import locked, provision, reserve_invitation, staff_transaction
-from app.api.staff_schemas import NewAdmin
+from app.api.staff_schemas import NewAdmin, check_qualifications
 from app.api.trainer_approvals import FIELDS, ApprovalControls
 from app.api.trainer_availability import AvailabilityWindow, SaveAvailability
 from app.api.trainer_rates import RateValues
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.communications import Message
@@ -39,10 +40,12 @@ class NewTrainer(NewAdmin):
     slots: list[AvailabilityWindow] = Field(max_length=10080)
     approvalNeeded: ApprovalControls
 
+    _qualifications = field_validator("qualifications")(check_qualifications)
+
     @field_validator("trainerType")
     @classmethod
     def nonblank_type(cls, value):
-        if not value.strip():
+        if not valid_text(value, 120, required=True):
             raise ValueError("Trainer type is required")
         return value.strip()
 

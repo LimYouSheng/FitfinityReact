@@ -25,16 +25,21 @@ it('recovers an interrupted completion without a second write or changed signatu
   const service = sessionAcknowledgementCommands(http, actor)
   await expect(service.save(input(), 0)).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(service.save({ ...input(), acknowledgement: { method: 'late_no_show', note: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect((await service.review({ id: id(1), expectedVersion: 3 }, 0)).draft).toEqual(input().acknowledgement)
-  expect(await service.save(service.pendingInput(0), 0)).toEqual(saved())
+  const restored = await service.review({ id: id(1), expectedVersion: 3 }, 0)
+  expect(restored).toMatchObject({ uncertain: true, draft: input().acknowledgement })
+  expect(await service.save({ sessionId: id(1), reviewed: restored.reviewed, acknowledgement: restored.draft }, 0)).toEqual(saved())
   expect(http.post).toHaveBeenCalledTimes(1)
-  expect(service.pendingInput(0)).toBeNull()
+  http.get.mockResolvedValueOnce(reviewed())
+  expect((await service.review({ id: id(1), expectedVersion: 2 }, 0)).uncertain).toBe(false)
 })
 
 it('rejects stale reviews, invalid signatures and incorrect credit effects', async () => {
   const service = sessionAcknowledgementCommands({ get: async () => reviewed(), post: async () => ({ ...saved(), used: 2 }) }, actor)
   await expect(service.review({ id: id(1), expectedVersion: 1 }, 0)).rejects.toMatchObject({ code: 'VERSION_CONFLICT' })
   await expect(service.save({ ...input(), acknowledgement: { method: 'signature', signerName: 'Client', signature: [], note: '' } }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  for (const signerName of ['\u200b', 'a'.repeat(201)]) {
+    await expect(service.sign({ sessionId: id(1), reviewed: reviewed(), signoff: { kind: 'client', signerName, signature: signatureFixture } }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
   await expect(service.save(input(), 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
 
@@ -48,12 +53,14 @@ it('recovers a lost signature response with its original receipt and never compl
   await expect(service.sign({ ...original, signoff: { ...original.signoff, signerName: 'Changed' } }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   const restored = await service.review({ id: id(1), expectedVersion: 2 }, 0)
   expect(restored).toMatchObject({ uncertain: true, draft: original.signoff })
-  expect(await service.sign(service.pendingSignoff(0), 0)).toEqual(value)
+  expect(await service.sign({ sessionId: id(1), reviewed: restored.reviewed, signoff: restored.draft }, 0)).toEqual(value)
   expect(http.post).toHaveBeenCalledTimes(1)
   expect(http.post.mock.calls[0][0]).toBe(`/api/sessions/${id(1)}/sign-offs`)
   expect(http.get.mock.calls[0][0]).toMatch(/^\/api\/session-sign-offs\//)
-  expect(service.pendingSignoff(0)).toBeNull()
-  expect(service.pendingInput(0)).toBeNull()
+  http.get.mockResolvedValueOnce({ ...reviewed(), signoffs: [value] })
+  const next = await service.review({ id: id(1), expectedVersion: 2 }, 0)
+  expect(next.uncertain).toBe(false)
+  expect(next.reviewed.signoffs).toEqual([value])
 })
 
 it('refuses duplicate or malformed current signatures in completion review', async () => {

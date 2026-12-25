@@ -1,3 +1,4 @@
+import { searchText } from '../../utils/validation.js'
 import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
@@ -51,9 +52,9 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, wee
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls assigned-client-controls">
         <input autoComplete="off"
-          aria-label="Search assigned clients"
+          aria-label="Search assigned clients" maxLength={400}
           value={assignedQuery}
-          onChange={event => setAssignedQuery(event.target.value)}
+          onChange={event => setAssignedQuery(searchText(event.target.value))}
           placeholder="Search name or email"
         />
         <SelectField aria-label="Filter assigned clients by type" value={assignedType} onChange={event => setAssignedType(event.target.value)}>

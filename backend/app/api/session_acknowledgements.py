@@ -18,6 +18,7 @@ from app.api.renewal_policy import renewal_alternative
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.transaction_locks import transaction_lock
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.email_events import session_completed
@@ -39,11 +40,13 @@ class SaveAcknowledgement(Contract):
 
     @model_validator(mode="after")
     def evidence(self):
+        if not valid_text(self.note, 10000, multiline=True):
+            raise ValueError("Enter a valid acknowledgement note")
         self.note = self.note.strip()
         if self.trainerSignature is not None:
             signature_evidence(self.trainerSignature)
         if self.method == "signature":
-            if not self.signerName or not self.signerName.strip():
+            if not valid_text(self.signerName, 200, required=True):
                 raise ValueError("Enter the signer name")
             self.signerName = self.signerName.strip()
             signature_evidence(self.signature)

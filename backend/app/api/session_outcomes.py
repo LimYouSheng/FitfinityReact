@@ -7,7 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import Field, StrictInt, StrictStr, model_validator
+from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
 from sqlalchemy import func, select
 
 from app.api.admin_supervision import supervised, supervised_recovery
@@ -16,6 +16,7 @@ from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
 from app.api.session_receipts import session_receipt
 from app.api.transaction_locks import transaction_lock
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, session_aggregate, unavailable
 from app.models.api import SessionOutcomeReceipt
@@ -33,6 +34,13 @@ class Measurement(Contract):
     reps: StrictInt = Field(ge=1, le=1000)
     sets: StrictInt = Field(ge=1, le=100)
 
+    @field_validator("loadKg", mode="before")
+    @classmethod
+    def numeric_load(cls, value):
+        if isinstance(value, str) and not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,4})?", value):
+            raise ValueError("Enter a weight with up to four decimal places")
+        return value
+
 
 class SaveOutcome(Contract):
     expected: StrictStr = Field(pattern=r"^[0-9a-f]{64}$")
@@ -41,6 +49,8 @@ class SaveOutcome(Contract):
 
     @model_validator(mode="after")
     def unique_measurements(self):
+        if not valid_text(self.trainerComments, 20000, multiline=True):
+            raise ValueError("Enter valid personal notes")
         if len({r.id for r in self.measurements}) != len(self.measurements):
             raise ValueError("Measurement identities must be distinct")
         return self
@@ -135,11 +145,15 @@ def inspect(session, principal, identity):
         for row in drafts:
             item = prescriptions.get(row.planItemId)
             match = (
-                re.fullmatch(r"(\d+(?:\.\d{1,4})?)\s*(?:kg)?", item.weight.strip(), re.I)
+                re.fullmatch(r"([0-9]+(?:\.[0-9]{1,4})?)\s*(?:kg)?", item.weight.strip(), re.I)
                 if item
                 else None
             )
-            if match and item.reps.strip().isdigit() and item.rounds.strip().isdigit():
+            if (
+                match
+                and re.fullmatch(r"[0-9]+", item.reps.strip())
+                and re.fullmatch(r"[0-9]+", item.rounds.strip())
+            ):
                 weight, reps, sets = float(match[1]), int(item.reps), int(item.rounds)
                 if 0 <= weight <= 2000 and 1 <= reps <= 1000 and 1 <= sets <= 100:
                     row.loadKg, row.reps, row.sets = weight, reps, sets

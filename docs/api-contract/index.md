@@ -1,6 +1,6 @@
 # Fitfinity API contracts
 
-*Documentation review · 24 December 2026, 13:09 SGT*
+*Documentation review · 25 December 2026, 16:13 SGT*
 
 Choose a workflow to see its rules, permissions, tests and HTTP routes. Each request and response links to its schema.
 
@@ -66,6 +66,8 @@ Choose a workflow to see its rules, permissions, tests and HTTP routes. Each req
 [Browser services](../../src/services/portalContracts.js) · [Reading the evidence](identity-and-staff.md#reading-the-evidence) · [Notification coverage](../code-owners/notifications.md#operation-inventory)
 
 ## Shared rules
+
+The [input checks](../../backend/app/api/validation.py) reject control characters in single-line values. Fields explicitly supporting multiline text allow tabs and line breaks. Search limits are 400 characters for the shared directory, 200 for Admins, 180 for content and exercises, and 100 for sessions and messages. Search boxes replace pasted control characters with a space before querying. Invalid direct requests fail validation. Schedule times use ASCII digits in `HH:MM` format.
 
 [Authentication and recovery](identity-and-staff.md#transport-authority-and-recovery) · [Read caching](identity-and-staff.md#negotiated-reads-and-selector-projections) · [Query measurements](identity-and-staff.md#query-structure-and-local-timings) · [Updating a contract](identity-and-staff.md#updating-a-contract) · [Business rules](../business-rules.md)
 

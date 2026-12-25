@@ -156,25 +156,20 @@ export function messageCommands(http, actionSession) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the message before changing its read state.')
       return save({ id, expectedVersion, read }, generation)
     },
-    async read(generation) {
-      return commands.readForSession(await actionSession(generation))
-    },
     // Reuse only the current aggregate's identity; HTTP reads still enforce its generation.
     async reconcileForSession(session) {
       if (session.sessionGeneration !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      if (save.pendingInput(session.sessionGeneration)) await save.reconcile(session.sessionGeneration)
-      if (dismiss.pendingInput(session.sessionGeneration)) await dismiss.reconcile(session.sessionGeneration)
-      if (resolve.pendingInput(session.sessionGeneration)) await resolve.reconcile(session.sessionGeneration)
-      if (cancel.pendingInput(session.sessionGeneration)) await cancel.reconcile(session.sessionGeneration)
-      return { resolutionPending: resolve.pendingInput(session.sessionGeneration), cancellationPending: cancel.pendingInput(session.sessionGeneration), pending: save.pendingInput(session.sessionGeneration), dismissalPending: dismiss.pendingInput(session.sessionGeneration) }
+      for (const command of [save, dismiss, resolve, cancel]) {
+        if (command.hasPending(session.sessionGeneration)) await command.reconcile(session.sessionGeneration)
+      }
     },
     async readForSession(session) {
-      const recovery = await commands.reconcileForSession(session)
+      await commands.reconcileForSession(session)
       const value = await http.get('/api/messages', { expectedGeneration: session.sessionGeneration })
       if (!Array.isArray(value) || value.length > 2000) fail()
       const messages = value.map(row => personalMessage(row, session.user))
       if (new Set(messages.map(row => row.id)).size !== messages.length) fail()
-      return { messages, ...recovery }
+      return { messages }
     },
   }
   return commands

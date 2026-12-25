@@ -2,14 +2,6 @@ import { useState } from 'react'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { clearReturnDiagnostics, enableReturnDiagnostics, readReturnDiagnostics } from '../app/returnDiagnostics.js'
 
-export default function ReturnDiagnostics() {
-  const [open, setOpen] = useState(false)
-  return <>
-    <button data-action-size="creation" className="secondary-button" onClick={() => setOpen(true)}>App diagnostics</button>
-    {open && <ReturnDiagnosticsDialog onClose={() => setOpen(false)} />}
-  </>
-}
-
 export function ReturnDiagnosticsDialog({ onClose }) {
   const [report, setReport] = useState(readReturnDiagnostics)
   const [notice, setNotice] = useState('')

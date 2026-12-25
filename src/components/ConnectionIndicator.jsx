@@ -2,7 +2,6 @@ import { useContext, useEffect, useId, useState } from 'react'
 import { RELOAD_APP } from '../app/appUpdates.js'
 import { UpdateStatus } from './AppUpdateGate.jsx'
 import ControlIcon from './ControlIcon.jsx'
-import BusyLabel from './BusyLabel.jsx'
 
 function UpdateIndicator() {
   const status = useContext(UpdateStatus)
@@ -11,7 +10,6 @@ function UpdateIndicator() {
     <ControlIcon name="refresh" />
     <span className="update-copy"><strong>Update ready</strong><span className="update-tap">Tap to reload</span><span className="update-click">Click to reload</span></span>
   </button>
-  if (status === 'checking') return <span role="status" className="update-check"><BusyLabel>Checking</BusyLabel></span>
   if (typeof status !== 'object') return null
   const { completed, total } = status
   return <span className="update-progress">

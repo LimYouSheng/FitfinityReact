@@ -1,4 +1,4 @@
-import { MAX_EXERCISE_VIDEO_BYTES } from '../app/video.js'
+import { MAX_EXERCISE_VIDEO_BYTES, recordingMetadataError, exerciseVideoFileValidation } from '../app/video.js'
 import { interruptedWrite } from './confirmReceipt.js'
 import { ApiError } from './apiClient.js'
 import { fileDigest, getProtectedMedia, putLibraryMedia } from './apiLibraryMedia.js'
@@ -49,7 +49,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
   const accept = (attempt, value, recovered = false) => {
     assertCurrent(attempt.generation)
     requireAccess(attempt)
-    if (!value || value.sessionId !== attempt.body.sessionId || value.exerciseId !== attempt.body.exerciseId || !positive(value.version) || value.version <= attempt.input.reviewed.version || !stamp(value.savedAt) || !mediaValid(value.media)) fail()
+    if (!value || value.sessionId !== attempt.body.sessionId || value.exerciseId !== attempt.body.exerciseId || !positive(value.version) || value.version <= attempt.reviewed.version || !stamp(value.savedAt) || !mediaValid(value.media)) fail()
     if (attempt.body.remove ? value.media !== null : !value.media || value.media.name !== attempt.body.upload.name || value.media.type !== attempt.body.upload.type || value.media.size !== attempt.body.upload.size) fail()
 
     if (recovered) http.reconcileMutation?.(base, attempt.generation)
@@ -111,7 +111,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       await current(generation)
       if (pending) {
         if (pending.body.sessionId !== input.sessionId || pending.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_UNCERTAIN', 'Reopen the original exercise to check the pending recording.')
-        return { reviewed: pending.input.reviewed, uncertain: true, remove: pending.body.remove,
+        return { reviewed: pending.reviewed, uncertain: true, remove: pending.body.remove,
           candidate: pending.file && { blob: pending.file, name: pending.body.upload.name, duration: pending.body.duration,
             source: pending.body.source, processed: pending.body.processingStatus === 'complete' } }
       }
@@ -136,15 +136,18 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         // while preserving the exact bytes for independent server verification.
         const type = supplied instanceof Blob ? supplied.type.split(';', 1)[0].trim() : ''
         const file = supplied instanceof Blob ? supplied.slice(0, supplied.size, type) : supplied
-        if (!remove && (!(file instanceof Blob) || !file.size || file.size > MAX_EXERCISE_VIDEO_BYTES || !['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type))) throw new ApiError('INVALID_REQUEST', 'Choose a supported non-empty video up to 10 MB.', 422)
+        if (!remove && (!(file instanceof Blob) || exerciseVideoFileValidation(file))) throw new ApiError('INVALID_REQUEST', 'Choose a supported non-empty video up to 10 MB.', 422)
         const metadata = input.metadata ?? {}
+        const name = metadata.name || supplied?.name || 'Training video'
+        const issue = !remove && recordingMetadataError({ ...metadata, name })
+        if (issue) throw new ApiError('INVALID_REQUEST', issue, 422)
         const body = { sessionId: input.sessionId, exerciseId: input.exerciseId, expected: input.reviewed.expected, remove,
-          upload: file ? { name: metadata.name || supplied.name || 'Training video', type: file.type, size: file.size, sha256: await fileDigest(file) } : null,
+          upload: file ? { name, type: file.type, size: file.size, sha256: await fileDigest(file) } : null,
           duration: metadata.duration ?? null, source: metadata.source ?? 'attached', caption: metadata.caption ?? '',
           processingStatus: metadata.processingStatus ?? 'deferred', audioIncluded: metadata.audioIncluded ?? null }
         assertCurrent(generation)
         requireAccess(starting)
-        attempt = { key: crypto.randomUUID(), body, file, input: { sessionId: input.sessionId, exerciseId: input.exerciseId, reviewed: structuredClone(input.reviewed) }, generation, inFlight: true }
+        attempt = { key: crypto.randomUUID(), body, file, reviewed: structuredClone(input.reviewed), generation, inFlight: true }
         if (!pending) attempt.release = http.holdUpdate?.(() => retire(attempt))
         pending = attempt
         return await write(attempt)
@@ -152,12 +155,6 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         if (attempt && pending === attempt && error instanceof Error) error.commandPending = true
         throw error
       } finally { starting = null; if (attempt) attempt.inFlight = false }
-    },
-    async recover(input, generation) {
-      await current(generation)
-      if (!pending || pending.body.sessionId !== input.sessionId || pending.body.exerciseId !== input.exerciseId) return null
-      if (pending.inFlight) throw new ApiError('SAVE_PENDING', 'The original recording save is still running.')
-      return inspect(pending)
     },
     async resume(input, generation) {
       await current(generation)

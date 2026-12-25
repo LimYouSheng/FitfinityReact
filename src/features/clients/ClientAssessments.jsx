@@ -170,6 +170,13 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   const save = (completed = true) => {
     if (pendingSave.current || blocked || (uncertain && submitted.current.completed !== completed)) return
     const validation = uncertain ? {} : assessmentErrors(definition.id, draft, { completed })
+    // A partial number can appear empty to JavaScript while the browser still displays it.
+    const invalidNumber = body.current?.querySelector('input[type="number"]:invalid')
+    if (invalidNumber?.validity.badInput) {
+      setErrors({ answers: 'Enter a valid number or clear the unfinished answer.' })
+      invalidNumber.focus()
+      return
+    }
     setErrors(validation)
     if (Object.keys(validation).length) {
       // The alert remains visible even when the missing answer has no input.

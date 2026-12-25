@@ -1,6 +1,7 @@
+import { validCurrentPassword, validNewPassword } from '../app/staffAuthentication.js'
 import { MOCK_SESSION_KEY } from '../app/demoStorage.js'
 import { mockDb, delay } from './mockDb.js'
-import { mockAccountPassword, mockPolicy } from '../data/mockPolicy.js'
+import { demoPasswordRules, mockAccountPassword } from '../data/mockPolicy.js'
 import { createUuid } from '../utils/uuid.js'
 
 export { MOCK_SESSION_KEY } from '../app/demoStorage.js'
@@ -47,7 +48,7 @@ export const authService = {
   async signIn({ identifier, password }) {
     await delay()
     const user = mockDb.read().users.find(item => item.id === identifier || item.email?.toLowerCase() === identifier.trim().toLowerCase())
-    if (!active(user) || !await matches(user.id, password)) throw new Error('The account or password is incorrect, or the account is inactive.')
+    if (!active(user) || !validCurrentPassword(password) || !await matches(user.id, password)) throw new Error('The account or password is incorrect, or the account is inactive.')
     startSession(user)
     return user
   },
@@ -61,11 +62,11 @@ export const authService = {
   },
   async changePassword({ currentPassword, newPassword, confirmation }) {
     const user = this.requireCurrent()
-    const policy = mockDb.read().settings?.password ?? mockPolicy.password
-    if (newPassword.length < policy.minimumLength || newPassword.length > policy.maximumLength) throw new Error(`Use ${policy.minimumLength}–${policy.maximumLength} characters for the new password.`)
+    const policy = demoPasswordRules(mockDb.read().settings)
+    if (!validNewPassword(newPassword, policy)) throw new Error(`Use ${policy.minimumLength}–${policy.maximumLength} characters for the new password.`)
     if (newPassword !== confirmation) throw new Error('The new passwords do not match.')
     if (newPassword === currentPassword) throw new Error('Choose a different new password.')
-    if (!await matches(user.id, currentPassword)) throw new Error('The current password is incorrect.')
+    if (!validCurrentPassword(currentPassword) || !await matches(user.id, currentPassword)) throw new Error('The current password is incorrect.')
     const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
     const record = { salt, hash: await digest(newPassword, salt) }
     if (this.requireCurrent().id !== user.id) throw denied()

@@ -1,3 +1,5 @@
+import { validVerificationCode } from '../app/staffAuthentication.js'
+import { validContactEmail } from '../app/contact.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { interruptedWrite } from './confirmReceipt.js'
@@ -26,8 +28,15 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     // Each command retains one key across deliberate retries.
     let key
     const accepted = (change, _input, generation) => remember(change, generation, config.receiptPath + '/' + key, true)
-    return reconciledCommand(http, actionSession, { ...config, keyFor: () => (key = crypto.randomUUID()),
+    const save = reconciledCommand(http, actionSession, { ...config, keyFor: () => (key = crypto.randomUUID()),
       committed: accepted, reconciled: accepted })
+    return async (input, generation) => {
+      if (!validContactEmail(input.email)) throw new ApiError('INVALID_REQUEST', 'Enter a valid email address.')
+      if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the current profile before changing the email address.')
+      if (input.supersedes !== undefined) checkedId(input.supersedes)
+      if (input.id !== undefined) checkedId(input.id)
+      return save({ ...input, email: input.email.trim().toLowerCase() }, generation)
+    }
   }
   const request = reserve({
     label: 'Trainer email', roles: ['owner', 'admin', 'trainer'], path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
@@ -68,7 +77,7 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
   }
   const act = async (action, input, generation) => {
     const id = checkedId(input.id)
-    if (action === 'verify' && !/^[0-9]{6}$/.test(input.code)) throw new ApiError('INVALID_CODE', 'Enter the six-digit verification code.')
+    if (action === 'verify' && !validVerificationCode(input.code)) throw new ApiError('INVALID_CODE', 'Enter the six-digit verification code.')
     const { sessionGeneration } = await actionSession(generation)
     const original = reservationGeneration === sessionGeneration && reservations.get(id)
     let value
@@ -121,10 +130,8 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     requestAdminEmailChange: personalEmail('admin', 'Admin email'),
     request({ id, patch, expectedVersion }, generation) {
       if (!patch || !Object.keys(patch).every(key => ['email', 'supersedes'].includes(key)) || typeof patch.email !== 'string' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the new email and reload the trainer before saving.')
-      const email = patch.email.trim().toLowerCase()
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('INVALID_REQUEST', 'Enter a valid email address.')
       const correction = patch.supersedes === undefined ? {} : { supersedes: checkedId(patch.supersedes) }
-      return request({ id: checkedId(id), email, expectedVersion, ...correction }, generation)
+      return request({ id: checkedId(id), email: patch.email, expectedVersion, ...correction }, generation)
     },
     pendingEmailForSession: (session, readPriority) => pendingForSession({}, session, false, readPriority),
     pendingEmailChange: async (input, generation) => pendingForSession(input, await readSession(generation)),

@@ -19,13 +19,13 @@ export default function TrainerGeneralFields({ draft, errors = {}, policy, train
           <option>Visible</option><option>Hidden</option>
         </SelectField>
       </Field>
-      <QualificationFields initial={draft.qualifications} onChange={qualifications => update({qualifications})} />
+      <QualificationFields initial={draft.qualifications} error={errors.qualifications} onChange={qualifications => update({qualifications})} />
       {emailReadOnly && <p className="helper onboarding-span-2">Use Change Login Email after closing this edit to verify a new address.</p>}
     </div>
   )
 }
 
-function QualificationFields({initial, onChange}) {
+function QualificationFields({initial, onChange, error}) {
   const serial = useRef(0)
   const [rows,setRows] = useState(() => (initial || '').split('\n').filter(Boolean).map((text,id) => ({id,text})))
   function write(next) {
@@ -46,11 +46,13 @@ function QualificationFields({initial, onChange}) {
         <label className="onboarding-label" htmlFor={'qual-'+id}>Qualification {i+1}</label>
         <div className="qualification-input">
           <input id={'qual-'+id} autoFocus={added} autoComplete="off" placeholder="Enter qualification" value={text}
+            aria-invalid={Boolean(error)} aria-describedby={error ? 'qualification-error' : undefined}
             onChange={e=>write(rows.map(row=>row.id===id?{id,text:e.target.value}:row))}/>
           <button type="button" className="qualification-remove" aria-label={'Remove qualification '+(i+1)}
             onClick={()=>write(rows.filter(row=>row.id!==id))}><ControlIcon name="close"/></button>
         </div>
       </div>)}
     </div>}
+    {error && <span id="qualification-error" className="onboarding-field-error">{error}</span>}
   </>
 }

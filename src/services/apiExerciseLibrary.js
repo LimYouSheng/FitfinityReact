@@ -1,7 +1,7 @@
 import { settledRequest } from './apiCommand.js'
 import { interruptedWrite } from './confirmReceipt.js'
 import { ApiError } from './apiClient.js'
-import { exerciseMediaError } from '../app/exerciseCatalog.js'
+import { exerciseDraftErrors, exerciseMediaError } from '../app/exerciseCatalog.js'
 import { fileDigest, getLibraryMedia, putLibraryMedia } from './apiLibraryMedia.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
@@ -82,6 +82,9 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
         const { user, sessionGeneration } = await sessionFor(generation)
         if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Operational access is required.', 403)
         const file = input.mediaFile ?? null
+        const draftError = Object.values(exerciseDraftErrors(input.draft ?? {}, [], input.id, null))[0]
+        if (draftError) throw new ApiError('INVALID_REQUEST', draftError, 422)
+        if (file && input.removeMedia) throw new ApiError('INVALID_REQUEST', 'Choose either a replacement or removal.', 422)
         if (file && (!(file instanceof Blob) || exerciseMediaError(file))) throw new ApiError('INVALID_REQUEST', 'Choose a supported non-empty attachment up to 50 MB.')
         const body = { id: input.id ?? null, expectedVersion: input.expectedVersion ?? null,
           name: normalized(input.draft?.name), category: input.draft?.category, description: String(input.draft?.description ?? '').trim(), status: input.draft?.status,

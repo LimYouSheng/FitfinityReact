@@ -3,9 +3,10 @@
 import hashlib
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
 from sqlalchemy import func, or_, select, text
@@ -13,6 +14,7 @@ from sqlalchemy import func, or_, select, text
 from app.api.admin_supervision import supervised, supervised_recovery
 from app.api.notice_delivery import changed_labels, copy_for
 from app.api.schemas import Contract
+from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import client_write, conflict, require_client_management, unavailable
 from app.models.api import ClientDetailReceipt
@@ -23,16 +25,42 @@ from app.models.training import CreditDebit, PackagePurchase
 Country = Literal["+65", "+60", "+62", "+63", "+66", "+84", "+86", "+91", "+44", "+61"]
 
 
+def client_birthday(value: date | None):
+    if value is not None and value > datetime.now(ZoneInfo("Asia/Singapore")).date():
+        raise ValueError("Choose a birthday on or before today")
+    return value
+
+
+def client_email(value: str):
+    if not valid_text(value, 320):
+        raise ValueError("Enter a valid email address")
+    email = value.strip().lower()
+    if email and (
+        not valid_text(email, 320, required=True)
+        or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email)
+    ):
+        raise ValueError("Enter a valid email address")
+    return email
+
+
+def client_note(value: str):
+    if not valid_text(value, 10000, multiline=True):
+        raise ValueError("Enter valid notes of up to 10000 characters")
+    return value
+
+
 class Phone(Contract):
     countryCode: Country
     number: StrictStr = Field(max_length=32)
 
     @model_validator(mode="after")
     def valid_phone(self):
+        if not valid_text(self.number, 32):
+            raise ValueError("Enter a valid phone number")
         self.number = self.number.strip()
         digits = re.sub(r"\D", "", self.number)
         if self.number and (
-            not re.fullmatch(r"[\d\s()-]+", self.number)
+            not re.fullmatch(r"[0-9 ()-]+", self.number)
             or len(digits) < 6
             or len(self.countryCode) - 1 + len(digits) > 15
         ):
@@ -45,6 +73,13 @@ class Emergency(Phone):
     relationship: Literal[
         "", "Spouse", "Parent", "Sibling", "Child", "Partner", "Friend", "Guardian", "Other"
     ]
+
+    @field_validator("name")
+    @classmethod
+    def valid_name(cls, value):
+        if not valid_text(value, 200):
+            raise ValueError("Enter a valid emergency contact name")
+        return value.strip()
 
 
 class PersonDetails(Contract):
@@ -61,24 +96,31 @@ class PersonDetails(Contract):
     @field_validator("name")
     @classmethod
     def nonblank(cls, value):
-        if not value.strip():
+        if not valid_text(value, 200, required=True):
             raise ValueError("A name is required")
         return value.strip()
 
     @field_validator("email")
     @classmethod
     def valid_email(cls, value):
-        value = value.strip().lower()
-        if value and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
-            raise ValueError("Enter a valid email address")
-        return value
+        return client_email(value)
+
+    @field_validator("healthNotes")
+    @classmethod
+    def valid_health_notes(cls, value):
+        return None if value is None else client_note(value)
+
+    @field_validator("birthday")
+    @classmethod
+    def valid_birthday(cls, value):
+        return client_birthday(value)
 
     @field_validator("birthday", mode="before")
     @classmethod
     def exact_date(cls, value):
         if value is None or value == "":
             return None
-        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
             raise ValueError("A calendar date is required")
         return value
 
@@ -90,6 +132,11 @@ class SaveClientDetails(Contract):
     genderPreference: Literal[
         "No gender preference", "Female trainer preferred", "Male trainer preferred"
     ]
+
+    @field_validator("remarks")
+    @classmethod
+    def valid_remarks(cls, value):
+        return client_note(value)
 
 
 class PersonVersion(Contract):

@@ -35,6 +35,9 @@ it('propagates server assignment rejection without pretending to save', async ()
 it('rejects missing review and forbidden assessment fields before any mutation', async () => {
   const fetch = vi.fn()
   const adapter = make(fetch)
+  for (const healthNotes of ['a'.repeat(10001), 'bad\u0000note']) {
+    await expect(adapter.invoke(request({ ...input, patch: { healthNotes } }))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
   await expect(adapter.invoke(request({ ...input, reviewed: {} }))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   await expect(adapter.invoke(request({ ...input, patch: { ...input.patch, assessments: {} } }))).rejects.toMatchObject({ code: 'OPERATION_UNAVAILABLE' })
   expect(fetch).not.toHaveBeenCalled()

@@ -57,3 +57,25 @@ it('places explicit open sessions first deterministically without treating inval
   expect(sessionActionError(records[0], '2026-10-03')).toContain('Schedule this open session')
   expect(sessionScheduleError({ date: null, from: null, to: null })).toBeTruthy()
 })
+
+it('respects plan, exercise and detail limits without treating prescriptions as measured values', () => {
+  const item = { name: '🏋'.repeat(200), weight: 'Bodyweight', reps: '8–10', rounds: 'As needed', rest: 'Until ready' }
+  expect(validateExercisePlan([{ ...item, customDetails: ['x'.repeat(10000)] }])).toBeNull()
+  for (const name of ['\u200b', item.name + 'x']) expect(validateExercisePlan([{ ...item, name }])).toMatch(/name/)
+  for (const key of ['weight', 'reps', 'rounds', 'rest']) {
+    expect(validateExercisePlan([{ ...item, [key]: 'x'.repeat(101) }])).toContain(key)
+  }
+  for (const detail of ['x'.repeat(10001), null, { value: 5 }]) {
+    expect(validateExercisePlan([{ ...item, customDetails: [detail] }])).toMatch(/detail 1/)
+  }
+  expect(validateExercisePlan([{ ...item, customDetails: Array(101).fill('a') }])).toMatch(/100 details/)
+  expect(validateExercisePlan(Array(2001).fill(item))).toMatch(/2,000/)
+})
+
+it('rejects impossible dates and missing, reversed or invalid clock values', () => {
+  const booking = { date: '2028-02-29', from: '00:00', to: '23:59' }
+  expect(sessionScheduleError(booking)).toBeNull()
+  for (const invalid of [{ date: '2027-02-29' }, { date: '0000-01-01' }, { to: '24:00' }, { from: '' }, { from: '23:59' }, { from: '12:00', to: '11:30' }]) {
+    expect(sessionScheduleError({ ...booking, ...invalid })).toBeTruthy()
+  }
+})

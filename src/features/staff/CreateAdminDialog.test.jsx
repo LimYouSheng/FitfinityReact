@@ -15,6 +15,23 @@ function show(onCreate, onClose = vi.fn()) {
 function fill() {
   for (const [label, value] of [['Staff name', 'New Staff'], ['Staff email', ' STAFF@EXAMPLE.TEST '], ['Staff phone number', '91234567'], ['Staff birthday', '1990-01-02'], ['Staff gender', 'Female']]) fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } })
 }
+it('checks the full pasted staff name in Unicode characters before review', () => {
+  const create = vi.fn()
+  show(create)
+  fill()
+  const name = screen.getByLabelText('Staff name')
+  const review = () => fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  fireEvent.change(name, { target: { value: '🌱'.repeat(201) } })
+  review()
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(name).toHaveValue('🌱'.repeat(201))
+  expect(screen.getByText('Enter a staff name of up to 200 characters.')).toBeVisible()
+  fireEvent.change(name, { target: { value: '🌱'.repeat(200) } })
+  review()
+  expect(screen.getByRole('button', { name: 'Create Admin' })).toBeEnabled()
+  expect(create).not.toHaveBeenCalled()
+})
+
 it('protects the draft as soon as the edited field is committed, before deferred effects can run', async () => {
   function GuardStatus() {
     const { activeEdit } = useEditGuard()
@@ -128,3 +145,18 @@ async function submitAdmin() {
     if (dialog) await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Create Admin' })) })
   }
 }
+
+it('does not submit a late confirmation after the Admin workflow has been reset', async () => {
+  const creation = createAdminCreationState('owner')
+  const onCreate = vi.fn()
+  render(<ActionConfirmationProvider><EditGuardProvider><CreateAdminDialog creation={creation} today="2026-09-24" realAuthentication onCreate={onCreate} /></EditGuardProvider></ActionConfirmationProvider>)
+  fill()
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create Admin' }))
+  const confirm = await screen.findByRole('button', { name: 'Confirm', description: 'Create Admin' })
+  await act(async () => creation.reset())
+  await act(async () => fireEvent.click(confirm))
+  expect(onCreate).not.toHaveBeenCalled()
+  expect(creation.getSnapshot()).toMatchObject({ submitted: false, requestKey: null, draft: { email: '' } })
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+})

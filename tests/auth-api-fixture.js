@@ -29,7 +29,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve } from 'node:path'
 import { test as base, expect } from './fixtures.js'
-import { authPolicy, challenge, csrfToken, sessionInfo } from '../src/test/api.js'
+import { authPolicy, challenge, csrfToken, ownerProfile, sessionInfo } from '../src/test/api.js'
 
 export { expect }
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' }
@@ -132,6 +132,11 @@ export const test = base.extend({
               if (state.user.role !== 'owner') error('forbidden', 403)
               else if (state.adminAccounts.has(key) && !state.adminReceiptUnavailable) json(state.adminAccounts.get(key))
               else error('not_found', 404)
+              return
+            }
+            if (path === '/api/owner-profile') {
+              if (state.user.role !== 'owner') error('forbidden', 403)
+              else json({ ...ownerProfile, id: state.user.id, name: state.user.name, email: state.user.email })
               return
             }
             if (path === '/api/staff/admins') {
@@ -264,5 +269,5 @@ export async function passwordSignIn(page) {
 export async function verifyAuthenticator(page) {
   await page.getByLabel('Authenticator code').fill('123456')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Your account', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
 }

@@ -1,3 +1,4 @@
+import { clientProgressExercises, progressSessionSummary } from '../app/progress.js'
 import { historicalSchedule } from '../test/historicalSchedule.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
@@ -578,15 +579,41 @@ it.each(['s3', 'only'])('postponement permits the last or only current-package s
   await postpone(id === 'only' ? 's1' : id)
   expect(session(id === 'only' ? 's1' : id)).toMatchObject({ scheduleState: 'open', date: null })
 })
-it('postponement rejects an additional purchase even when it is active', async () => {
+it('postpones a queued active purchase without touching the primary package bookings or credits', async () => {
   mockDb.mutate(db => {
     const person = db.clients.find(item => item.id === 'c1')
-    person.additionalPackages = [{ ...person.package, id: 'additional' }]
+    person.additionalPackages = [{ ...person.package, id: 'additional', stage: 'queued' }]
     db.sessions[0].packageId = 'additional'
   })
   const before = mockDb.read()
-  await expect(postpone()).rejects.toThrow('current package')
+  expect((await postpone()).outcome).toBe('applied')
+  const saved = mockDb.reload()
+  expect(saved.sessions[0]).toMatchObject({ packageId: 'additional', scheduleState: 'open', date: null, from: null, to: null })
+  expect(saved.sessions.slice(1)).toEqual(before.sessions.slice(1))
+  expect(saved.clients).toEqual(before.clients)
+  expect(saved.packageCreditTransactions).toEqual(before.packageCreditTransactions)
+})
+it.each(['inactive', 'missing'])('postponement rejects an %s queued purchase without writing', async status => {
+  mockDb.mutate(db => {
+    const person = db.clients.find(item => item.id === 'c1')
+    person.additionalPackages = status === 'missing' ? [] : [{ ...person.package, id: 'additional', status }]
+    db.sessions[0].packageId = 'additional'
+  })
+  const before = mockDb.read()
+  await expect(postpone()).rejects.toThrow(/package/i)
   expect(mockDb.read()).toEqual(before)
+})
+it('counts only signed results as measured progress, even with stale cached points', () => {
+  const person = client()
+  const completed = [null, { method: 'late_no_show' }, signed].map((acknowledgement, index) => ({
+    ...session(), id: 'session-' + index, status: 'completed', acknowledgement,
+    exerciseResults: [{ id: 'row', name: 'Row', loadKg: 20 + index, reps: 10, sets: 3 }],
+  }))
+  person.strengthProgress = [{ name: 'Row', points: completed.map(row => ({ sessionId: row.id, packageId: row.packageId })) }]
+  const report = clientProgressExercises(person, completed)
+  expect(report).toHaveLength(1)
+  expect(report[0].points).toEqual([expect.objectContaining({ sessionId: 'session-2', load: 22 })])
+  expect(progressSessionSummary(person, completed, person.package.id)).toEqual({ completed: 3, recorded: 1 })
 })
 it('schedules an open session without Undo for either action', async () => {
   await postpone()

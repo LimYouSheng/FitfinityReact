@@ -13,7 +13,6 @@ import { progressForPackage } from '../app/clientPackages.js'
 import { updateClientProgress } from '../app/progress.js'
 import { remunerationDraft } from '../app/remuneration.js'
 import { signatureFixture } from '../test/fixtures/signature.js'
-import { pastClientPackages } from '../app/clientPackages.js'
 import { packageDraftForClient } from '../app/packageRenewal.js'
 import { requestService } from './requestService.js'
 import { clientReactivationSnapshot } from '../app/clientReactivation.js'
@@ -262,7 +261,7 @@ it('deactivates a package once with owner evidence, retains sessions by default 
   expect(after.sessions).toEqual(before.sessions)
   expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
   expect(inactive).toMatchObject({ status: 'inactive', deactivatedAt: '2027-05-01T04:00:00.000Z', deactivatedBy: { id: owner().id, name: owner().name } })
-  expect(pastClientPackages(client())[0]).toEqual(inactive)
+  expect(clientPackages(client()).find(item => item.id === newId)).toEqual(inactive)
   await clientService.deactivatePackage('c1', { packageId: newId }, owner())
   expect(mockDb.read()).toEqual(after)
   const frozen = before.sessions.find(item => item.packageId === newId)
@@ -455,7 +454,7 @@ it('automatically freezes every package with the client and allows owner-only ti
   const before = mockDb.read()
   await clientService.deactivate('c1', owner())
   expect(mockDb.read().sessions).toEqual(before.sessions)
-  expect(pastClientPackages(client()).every(item => item.status === 'inactive')).toBe(true)
+  expect(clientPackages(client()).every(item => item.status === 'inactive')).toBe(true)
   const inactive = mockDb.read(), packageId = client().package.id
   const trainer = inactive.users.find(item => item.role === 'trainer')
   await expect(clientService.deletePackageSessions('c1', { packageId }, trainer)).rejects.toThrow('owner')

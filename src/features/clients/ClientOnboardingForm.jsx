@@ -28,6 +28,7 @@ import {
   addDays,
   DAYS,
   clientStepErrors,
+  MAX_CLIENT_PREFERENCES,
   defaultMatchingTrainer,
   matchTrainers,
 } from '../../app/clientOnboarding.js'
@@ -43,6 +44,10 @@ const emptyPerson = policy => ({
   assessments: {},
 })
 
+// Re-verification interrupts the request, including preflight before the first POST.
+const releaseSubmission = error => !error.commandPending && error.code !== 'DAILY_MFA_REQUIRED' &&
+  error.status >= 400 && error.status < 500 ? { submitted: null } : {}
+
 const emptyDraft = policy => ({
   type: 'Individual',
   people: [emptyPerson(policy), emptyPerson(policy)],
@@ -56,7 +61,7 @@ const emptyDraft = policy => ({
 export default function ClientOnboardingForm({ onName, packageAllowed, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, packageDraft, submittedPackage = null, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
   const trainerCreation = user?.role === 'trainer'
-  const steps = CLIENT_ONBOARDING_STEPS.filter(step=>step.key!=='assessments' && (!addingPackage || step.key!=='general'))
+  const steps = CLIENT_ONBOARDING_STEPS.filter(step => !addingPackage || step.key !== 'general')
   const formSteps = [...steps, ONBOARDING_REVIEW_STEP]
   const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
@@ -93,6 +98,12 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   const setFrom = setter('from'), setTo = setter('to'), setErrors = setter('errors')
   const submissionPending = useRef(false)
   const pendingConfirmation = useRef(null)
+  const confirmReview = async (options, commit) => {
+    const controller = new AbortController()
+    pendingConfirmation.current = controller
+    try { return await confirmAction({ ...options, signal: controller.signal }, commit) }
+    finally { if (pendingConfirmation.current === controller) pendingConfirmation.current = null }
+  }
   const navigationCompleted = useRef(false)
   const stepHeading = useRef(null)
   const previousStepIndex = useRef(0)
@@ -101,7 +112,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
 
   const currentMinimum = today ? addDays(today, 1) : draft.minimumStartDate || addDays(businessClock(new Date(), policy.timeZone).date, 1)
   const minimumStartDate = draft.minimumStartDate && draft.minimumStartDate > currentMinimum ? draft.minimumStartDate : currentMinimum
-  const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate }, key),
+  const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate }, key, { today }),
     ...(key === 'package' && !packages.some(item => item.id === value.packageId && item.status === 'active') ? { packageId: 'Choose an active PT package.' } : {}) })
   const step = formSteps[stepIndex]
   const reviewing = step.key === 'review'
@@ -111,9 +122,6 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   const packageErrors = pastPackageStep ? validateStep(draft, 'package') : {}
   const checkingPackage = pastPackageStep && choices.pending && !choices.remote?.error
   const correction = packageErrors.startDate ? 'Edit date' : !checkingPackage && packageErrors.packageId ? 'Edit package' : ''
-  useLayoutEffect(() => {
-    if (checkingPackage || correction) pendingConfirmation.current?.abort()
-  }, [checkingPackage, correction])
   const previousStep = formSteps[stepIndex - 1]
   const nextStep = formSteps[stepIndex + 1]
   const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft) || selectedDays.length > 0 || from !== policy.availability.from || to !== policy.availability.to
@@ -165,6 +173,15 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   const fixedWeeklySchedule = submitted?.fixedWeeklySchedule ?? choice.schedule
   const completeDraft = submitted ?? { ...draft, packageVersion: selectedPack?.version, packageName: selectedPack?.name, packageDefinition: selectedPack, trainerId: selectedTrainer?.id ?? '', trainerName: selectedTrainer?.name, trainerVersion: selectedMatch?.trainerVersion ?? selectedTrainer?.version, fixedWeeklySchedule }
 
+  // An open confirmation is valid only for the displayed client, package,
+  // trainer and schedule. Never cancel an already submitted request here.
+  const reviewScope = JSON.stringify([user?.id, user?.trainerId, packageDraft?.clientId, draft, step.key,
+    selectedPack?.id, selectedPack?.version, selectedPack?.total, selectedPack?.validityDays,
+    completeDraft.trainerId, completeDraft.trainerVersion, completeDraft.trainerName, fixedWeeklySchedule])
+  useLayoutEffect(() => {
+    if (!saving && !submitted && !created) pendingConfirmation.current?.abort()
+  }, [reviewScope, stepBlocked, correction, removedPackage, saving, submitted, created])
+
   useEffect(() => {
     if (!previewMatches || remoteMatches.loading || remoteMatches.error || submitted || !['matching', 'review'].includes(step.key)) return
     if (visibleMatches.length && !visibleMatches.some(match => match.trainer.id === draft.trainerId)) {
@@ -197,7 +214,8 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
 
   const addPreference = () => {
     const days = DAYS.filter(day => selectedDays.includes(day))
-    const error = availabilityBlockError({ days, from, to }, draft.clientPreferences)
+    const error = draft.clientPreferences.length >= MAX_CLIENT_PREFERENCES ? 'Add up to 100 availability blocks.'
+      : availabilityBlockError({ days, from, to }, draft.clientPreferences)
     if (error) {
       setErrors({ availability: error })
       return
@@ -226,7 +244,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
         const result = addingPackage ? await onCreate(submitted, true) : await onCreate(submitted)
         updateCreation({ created: result, submitted: null, saving: false }, version)
       } catch (error) {
-        updateCreation({ saving: false, errors: { save: error.message }, ...((!error.commandPending && error.status >= 400 && error.status < 500) ? { submitted: null } : {}) }, version)
+        updateCreation({ saving: false, errors: { save: error.message }, ...releaseSubmission(error) }, version)
       } finally { submissionPending.current = false }
       return
     }
@@ -250,7 +268,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
       return
     }
     if (!pendingOnly && step.key === 'general' && draft.people.slice(0, draft.type === 'Couple' ? 2 : 1).some(person => !person.email?.trim())) {
-      const accepted = await confirmAction({ title: 'Continue without email?', message: 'Clients without an email will not receive a welcome email or package-credit updates until an email is provided. Past emails will not be sent.', confirmLabel: 'Continue' })
+      const accepted = await confirmReview({ title: 'Continue without email?', message: 'Clients without an email will not receive a welcome email or package-credit updates until an email is provided. Past emails will not be sent.', confirmLabel: 'Continue' })
       if (!accepted || !isCurrent()) return
     }
     if (pendingOnly) {
@@ -260,7 +278,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
       try {
         const people = draft.people.slice(0, draft.type === 'Couple' ? 2 : 1)
         const missingEmail = people.some(person => !person.email?.trim())
-        await confirmAction({
+        await confirmReview({
           title: `Create ${people.map(person => person.name.trim()).join(' & ')}?`,
           message: missingEmail ? 'Create without a package and skip welcome and package-credit emails for anyone without an email address?' : 'Create this client without a package?',
           confirmLabel: 'Create Client', busyLabel: 'Creating',
@@ -270,7 +288,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
           updateCreation({ created: result, submitted: null, saving: false }, version)
         })
       } catch (error) {
-        updateCreation({ saving: false, errors: { save: error.message }, ...((!error.commandPending && error.status >= 400 && error.status < 500) ? { submitted: null } : {}) }, version)
+        updateCreation({ saving: false, errors: { save: error.message }, ...releaseSubmission(error) }, version)
       } finally { submissionPending.current = false }
       return
     }
@@ -296,10 +314,9 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
 
     submissionPending.current = true
     const creationVersion = recovery?.version()
-    pendingConfirmation.current = new AbortController()
     try {
       const displayName = (draft.type === 'Couple' ? draft.people : draft.people.slice(0, 1)).map(person => person.name.trim()).join(' & ')
-      await confirmAction({ busyLabel: addingPackage ? 'Adding' : 'Creating', signal: pendingConfirmation.current.signal,
+      await confirmReview({ busyLabel: addingPackage ? 'Adding' : 'Creating',
         title: addingPackage ? `Add package for ${packageDraft.clientName}?` : `Create ${displayName}?`,
         message: `Assign ${selectedTrainer.name} and create ${selectedPack.total} sessions with ${selectedPack.validityDays}-day validity${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? ' and gym membership' : ''}?`,
         confirmLabel: addingPackage ? 'Add Package' : 'Create Client',
@@ -310,9 +327,8 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
         updateCreation({ created: result, submitted: null, saving: false }, creationVersion)
       })
     } catch (error) {
-      updateCreation({ saving: false, errors: { save: error instanceof Error ? error.message : 'We couldn’t create the client.' }, ...((!error.commandPending && error.status >= 400 && error.status < 500) ? { submitted: null } : {}) }, creationVersion)
+      updateCreation({ saving: false, errors: { save: error instanceof Error ? error.message : 'We couldn’t create the client.' }, ...releaseSubmission(error) }, creationVersion)
     } finally {
-      pendingConfirmation.current = null
       submissionPending.current = false
     }
   }

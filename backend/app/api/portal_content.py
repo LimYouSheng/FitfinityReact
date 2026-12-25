@@ -12,6 +12,7 @@ from app.api.content import ContentState
 from app.api.dependencies import authorized_transaction
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
+from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.models.media import ContentEntry
 
@@ -46,7 +47,7 @@ def read_content(
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     locate: UUID | None = None,
     subject: UUID | None = None,
-    query: Annotated[str, Query(max_length=180)] = "",
+    query: Annotated[str, Query(max_length=180, pattern=SEARCH_PATTERN)] = "",
     status: Literal["", "draft", "ready", "archived"] = "",
 ):
     if subject and (page != 1 or query or status or locate):

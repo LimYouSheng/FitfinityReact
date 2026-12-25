@@ -345,3 +345,78 @@ def test_invitation_infrastructure_keeps_immutable_marker_and_narrow_test_pool_p
     assert statement[0]["Resource"] == (
         "arn:aws:cognito-idp:ap-southeast-1:418638389566:userpool/ap-southeast-1_La0Y3MXCj"
     )
+
+
+def test_staff_edits_reject_control_characters_and_future_dates_before_writes():
+    from app.api.email_changes import EmailRequest
+    from app.api.trainer_details import TrainerProfilePatch
+
+    for model in (NewAdmin, TrainerProfilePatch):
+        base = BODY if model is NewAdmin else {}
+        for patch in ({"name": "\u200b"}, {"name": "A\x7fB"}, {"birthday": "2999-01-01"}):
+            with pytest.raises(ValidationError):
+                model.model_validate({**base, **patch})
+    for value in ("a\x7fb@example.test", "a@b", " " * 311 + "a@example.test"):
+        with pytest.raises(ValidationError):
+            EmailRequest(email=value, expectedVersion=1)
+    assert TrainerProfilePatch(birthday=None).birthday is None
+    assert TrainerProfilePatch(name="🌱" * 200).name == "🌱" * 200
+
+
+def test_trainer_profile_limits_apply_to_creation_and_edits():
+    from app.api.trainer_creation import NewTrainer
+    from app.api.trainer_details import TrainerProfilePatch
+
+    controls = {
+        "availability": True,
+        "sessionTime": True,
+        "trainerReassignment": True,
+        "fixedWeeklySchedule": True,
+        "addClient": False,
+    }
+    details = {
+        "trainerType": "Coach",
+        "qualifications": "First\nSecond",
+        "publicProfile": "Visible",
+    }
+    for model in (NewTrainer, TrainerProfilePatch):
+        base = {**BODY, "slots": [], "approvalNeeded": controls} if model is NewTrainer else {}
+        assert model.model_validate({**base, **details}).qualifications == "First\nSecond"
+        for patch in (
+            {"trainerType": "X" * 121},
+            {"trainerType": "Coach\x00"},
+            {"qualifications": "V" * 10001},
+            {"qualifications": "First\x00Second"},
+        ):
+            with pytest.raises(ValidationError):
+                model.model_validate({**base, **details, **patch})
+
+
+def test_trainer_availability_uses_ascii_clock_digits_and_nonoverlapping_windows():
+    from app.api.trainer_availability import SaveAvailability
+
+    slot = {"weekday": 1, "startsAt": "09:00", "endsAt": "10:00"}
+    for invalid in ("0９:00", "09:0０", "24:00", "10:00"):
+        with pytest.raises(ValidationError):
+            SaveAvailability(expectedVersion=1, slots=[{**slot, "startsAt": invalid}])
+    with pytest.raises(ValidationError):
+        SaveAvailability(expectedVersion=1, slots=[slot, slot])
+    adjacent = {**slot, "startsAt": "10:00", "endsAt": "11:00"}
+    assert len(SaveAvailability(expectedVersion=1, slots=[slot, adjacent]).slots) == 2
+
+
+def test_staff_authentication_preserves_legacy_credentials_and_rejects_malformed_input():
+    from app.auth.routes import ForgotPassword, ResetPassword, SignIn
+
+    password = " Old password "
+    assert (
+        SignIn(email="existing@legacy", password=password).password.get_secret_value() == password
+    )
+    for email in ("   ", "broken@@example.test", "staff\t@example.test", "a" * 321):
+        with pytest.raises(ValidationError):
+            SignIn(email=email, password=password)
+        with pytest.raises(ValidationError):
+            ForgotPassword(email=email)
+    for code in ("    ", "a\x00b", "x" * 65):
+        with pytest.raises(ValidationError):
+            ResetPassword(code=code, newPassword="replacement-password")

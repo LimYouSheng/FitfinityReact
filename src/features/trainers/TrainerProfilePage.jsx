@@ -29,6 +29,12 @@ import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
 import AuthenticatorSecurity from '../staff/AuthenticatorSecurity.jsx'
 
+function rateFromCents(value) {
+  const digits = String(value).padStart(3, '0')
+  const fraction = digits.slice(-2).replace(/0+$/, '')
+  return digits.slice(0, -2) + (fraction ? '.' + fraction : '')
+}
+
 export default function TrainerProfilePage({
   demo,
   onResetAuthenticator, onStaleProfile, readAuthenticatorStatus,
@@ -115,7 +121,7 @@ export default function TrainerProfilePage({
       setGeneralErrors({})
     } else if (editor === 'rates') {
       rateVersion.current = version
-      setRatesDraft(pending ? { peak: pending.rates.peak / 100, offPeak: pending.rates.offPeak / 100 } : trainer.rates)
+      setRatesDraft(pending ? { peak: rateFromCents(pending.rates.peak), offPeak: rateFromCents(pending.rates.offPeak) } : trainer.rates)
       setRatesErrors({})
     } else {
       reviewedVersion.current = version
@@ -169,7 +175,7 @@ export default function TrainerProfilePage({
     if (generalReadOnly || !isManager || generalBusy || loading || authorityPending) return
     const isCurrent = beginReview()
     const errors = trainerStepErrors(generalDraft, 'general', { requireComplete: false })
-    if (Object.keys(errors).length) { setGeneralErrors({ ...errors, save: `Trainer information not saved. ${Object.values(errors)[0]}` }); return }
+    if (Object.keys(errors).length) { setGeneralErrors({ ...errors, save: Object.values(errors)[0] }); return }
     await confirmAction({
       title: 'Save trainer information?',
       message: 'This will update the trainer’s contact, profile and qualification details.',
@@ -218,8 +224,8 @@ export default function TrainerProfilePage({
         setRatesBusy(true)
         await onUpdate({
           rates: {
-            peak: Number(ratesDraft.peak),
-            offPeak: Number(ratesDraft.offPeak),
+            peak: readOnly ? String(ratesDraft.peak) : Number(ratesDraft.peak),
+            offPeak: readOnly ? String(ratesDraft.offPeak) : Number(ratesDraft.offPeak),
           },
         }, rateVersion.current, ...(uncertain ? [true] : []))
         setActiveEditor(null)

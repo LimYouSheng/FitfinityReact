@@ -1,4 +1,4 @@
-import { fetchRoute, profileAction, test, expect, preparedDashboard, signIn, read, account, freshContext } from './fixtures.js'
+import { fetchRoute, profileAction, test, expect, preparedDashboard, signIn, signOut, read, account, freshContext } from './fixtures.js'
 
 /** The overview owns Remarks. Wait for the active client’s notes before editing. */
 async function openNotesEditor(page, panel) {
@@ -70,10 +70,8 @@ test('an outage draft cannot cross a verified account change', async ({ page, co
   await expect(page.locator('.account-loading,.page-loading-overlay')).toHaveCount(0)
   await context.setOffline(false)
   const another = await context.newPage()
-  await another.goto('/#/account')
-  await another.getByRole('button', { name: 'Sign Out', exact: true }).click()
-  await another.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign Out' }).click()
-  await expect(another.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await another.goto('/')
+  await signOut(another)
   await signIn(another, 'admin')
   await another.close()
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fitfinity:navigation', { detail: { path: location.hash } })))

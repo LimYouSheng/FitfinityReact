@@ -177,7 +177,7 @@ export default function ExercisePlanEditor({
     onEndEdit()
   }
 
-  const validation = !uncertain && validateExercisePlan(draft, items)
+  const validation = editing && !uncertain && validateExercisePlan(draft, items)
   const save = async () => {
     if (validation) {
       setError(validation)
@@ -210,7 +210,7 @@ export default function ExercisePlanEditor({
 
   const headerActions = loading ? <button data-action-size="edit" type="button" className="text-action" disabled>Edit</button> : editing ? (
     <>
-      <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName} onClick={addExercise} title="Add Exercise"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg></button>
+      <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName || draft.length >= 2000} onClick={addExercise} title="Add Exercise"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg></button>
       <button data-action-size="form" type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>
       <button data-action-size="form" type="button" className="primary-button" disabled={saving || Boolean(validation)} onClick={save} aria-label={saving ? 'Saving' : 'Save'}>{saving ? <SavingLabel /> : 'Save'}</button>
     </>
@@ -334,7 +334,7 @@ export default function ExercisePlanEditor({
                         />
                       </label>
                     ))}
-                    <button type="button" className="exercise-add-detail-field" aria-label={`Add details for exercise ${index + 1}`} onClick={() => addDetail(item.id)}>
+                    <button type="button" className="exercise-add-detail-field" disabled={item.customDetails.length >= 100} aria-label={`Add details for exercise ${index + 1}`} onClick={() => addDetail(item.id)}>
                       <span aria-hidden="true">+</span>
                       Details
                     </button>
@@ -346,6 +346,7 @@ export default function ExercisePlanEditor({
         </div>
       )}
 
+      {validation && (!hasBlankName || draft.some(item => item.name && !item.name.trim())) && draft.length > 0 && <p className="validation-copy" role="alert">{validation}</p>}
       {error && <FailureFeedback error={error} />}
       <ExerciseVideoDialog
         open={Boolean(videoExercise && (mediaEditable || canViewVideo))}

@@ -1,6 +1,6 @@
 import { sortActiveFirst } from '../app/status.js'
-import { DANGER_ZONE, ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone, validDangerZone } from '../app/adminApprovals.js'
-import { adminErrors } from '../app/adminOnboarding.js'
+import { DANGER_ZONE, ADMIN_APPROVAL_FIELDS, defaultAdminApprovals, emptyDangerZone } from '../app/adminApprovals.js'
+import { adminErrors, validAdminUpdate } from '../app/adminOnboarding.js'
 import { businessClock } from '../app/clock.js'
 import { requireActiveActor } from '../app/scheduleChanges.js'
 import { delay, mockDb, staleRecord, requireDemoAuthenticatorSetup } from './mockDb.js'
@@ -41,26 +41,22 @@ export const staffService = {
     mockDb.mutate(db => {
       ownerOnly(db, actor)
       const user = db.users.find(item => item.id === id && item.role === 'admin')
+      if (!validAdminUpdate(body, businessClock(new Date(), db.settings.timeZone).date)) throw new Error('Review the Admin changes.')
       if (!user || (user.version ?? 1) !== body.expectedVersion) throw staleRecord('Admin details changed.')
       const before = adminRecord(user)
       if (body.operation === 'details') {
         if (user.status === 'inactive' || body.details.email !== user.email) throw new Error('This account or login email cannot be changed here.')
         const draft = { ...body.details, phone: { countryCode: body.details.phone_country_code, number: body.details.phone_number } }
-        const errors = adminErrors(draft, businessClock(new Date(), db.settings.timeZone).date)
-        if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
         Object.assign(user, { name: draft.name.trim(), phone: draft.phone, birthday: draft.birthday, gender: draft.gender })
       } else if (body.operation === 'approvals') {
-        if (user.status === 'inactive' || !body.approvalNeeded || Object.keys(body.approvalNeeded).length !== ADMIN_APPROVAL_FIELDS.length || ADMIN_APPROVAL_FIELDS.some(([key]) => typeof body.approvalNeeded[key] !== 'boolean')) throw new Error('Review the complete approval requirements.')
-        if (Object.hasOwn(body, 'dangerZone')) {
-          if (!validDangerZone(body.dangerZone)) throw new Error('Review all four Danger Zone permissions.')
-          user.dangerZone = structuredClone(body.dangerZone)
-        }
+        if (user.status === 'inactive') throw new Error('This account cannot be changed here.')
+        if (Object.hasOwn(body, 'dangerZone')) user.dangerZone = structuredClone(body.dangerZone)
         user.approvalNeeded = structuredClone(body.approvalNeeded)
-      } else if (['deactivate', 'reactivate'].includes(body.operation)) {
+      } else {
         const expected = body.operation === 'deactivate' ? 'active' : 'inactive'
         if ((user.status ?? 'active') !== expected) throw staleRecord('Admin status changed.')
         user.status = body.operation === 'deactivate' ? 'inactive' : 'active'
-      } else throw new Error('Choose an Admin action.')
+      }
       user.version = before.version + 1
       result = adminRecord(user)
       if (body.operation === 'approvals' && (ADMIN_APPROVAL_FIELDS.some(([key]) => before.approvalNeeded[key] !== result.approvalNeeded[key])

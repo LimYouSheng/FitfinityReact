@@ -73,7 +73,7 @@ it('keeps a private receipt check after the refreshed inbox reports Undone', asy
   expect(onUndo).not.toHaveBeenCalled()
   await act(async () => view.rerender(panel(message.id)))
   expect(screen.queryByRole('button')).toBeNull()
-  expect(onUndo).toHaveBeenCalledExactlyOnceWith(message.id, true)
+  expect(onUndo).toHaveBeenCalledExactlyOnceWith(message.id, { receiptOnly: true })
   expect(screen.getByRole('status')).toHaveTextContent('Undone')
 })
 it('does not submit a confirmation after its owning Message unmounts', async () => {
@@ -94,4 +94,20 @@ it('marks a supervised Undo as pending without claiming compensation or offering
   expect(screen.queryByText('Undone')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Undo Upcoming sessions deleted' })).not.toBeInTheDocument()
   expect(onUndo).toHaveBeenCalledExactlyOnceWith('message')
+})
+
+it('requires an explicit second confirmation for a pending available Undo', async () => {
+  const onUndo = vi.fn().mockResolvedValue({ status: 'undone' })
+  render(<PortalData.Provider value={{ services: { peekRecovery: () => ({ pendingId: message.id }) } }}>
+    <ActionConfirmationProvider><MessageUndo message={message} onUndo={onUndo} /></ActionConfirmationProvider>
+  </PortalData.Provider>)
+  const undo = screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' })
+  expect(onUndo).not.toHaveBeenCalled()
+  fireEvent.click(undo)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })))
+  expect(onUndo).not.toHaveBeenCalled()
+  fireEvent.click(undo)
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
+  expect(onUndo).toHaveBeenCalledExactlyOnceWith(message.id, { retryOnly: true })
+  expect(screen.getByRole('status')).toHaveTextContent('Undone')
 })
