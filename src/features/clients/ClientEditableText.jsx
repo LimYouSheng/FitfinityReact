@@ -19,7 +19,6 @@ export default function ClientEditableText({ title, value, editable, loading = f
   const [uncertain, setUncertain] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
-  useEffect(() => { if (!editing) setDraft(value) }, [value, editing])
   useEffect(() => {
     if (!saved || editing) return
     setSaved(false)

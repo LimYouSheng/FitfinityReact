@@ -60,6 +60,6 @@ it('reuses an on-demand Admin detail and identity until a write invalidates it',
   const afterPreview = fetch.mock.calls.length
   expect(await adapter.invoke(query)).toEqual(record)
   expect(fetch).toHaveBeenCalledTimes(afterPreview)
-  await adapter.invoke({ service: 'staffService', operation: 'update', input: { id: record.id, body: { expectedVersion: 1 } } })
+  await adapter.invoke({ service: 'staffService', operation: 'update', input: { id: record.id, body: { operation: 'details', expectedVersion: 1, details: { ...record.details, name: 'New Admin' } } } })
   expect(await adapter.invoke(query)).toEqual({ ...record, version: 2 })
 })

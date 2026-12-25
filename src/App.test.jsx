@@ -427,7 +427,7 @@ it('resets the route on sign-out before unmounting and returns to Dashboard afte
 })
 
 it('password notifications reflect loaded requirements and block invalid drafts before saving', async () => {
-  mockDb.mutate(db => { db.settings.password = { minimumLength: 16, maximumLength: 20 } })
+  mockDb.mutate(db => { db.settings.credentialRules = { minimumLength: 16, maximumLength: 20 } })
   const changePassword = vi.fn()
   show('change-password', true, { ...portalServices, auth: { ...portalServices.auth, changePassword } })
   await screen.findByLabelText('New password')

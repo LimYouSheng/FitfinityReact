@@ -26,20 +26,27 @@ describe('M4 account and service contract', () => {
     await authService.signOut(); expect(authService.current()).toBeNull()
     await expect(mockPortalAdapter.invoke({ service: 'contentService', operation: 'save', input: {draft:content} })).rejects.toMatchObject({code:'SESSION_EXPIRED'})
   })
-  it('migrates only the former default password policy and keeps existing passwords valid', async () => {
+  it.each([
+    [{ minimumLength: 12, maximumLength: 128 }, undefined],
+    [{ minimumLength: 15, maximumLength: 128, spacesAllowed: false }, undefined],
+    [{ minimumLength: 12, maximumLength: 128, spacesAllowed: true }, { minimumLength: 12, maximumLength: 128, spacesAllowed: true }],
+    [{ minimumLength: 16, maximumLength: 20, unrelated: 'discard' }, { minimumLength: 16, maximumLength: 20, spacesAllowed: false }],
+  ])('loads legacy demo requirements %j without persisting default rules or arbitrary fields', async (rules, override) => {
     const key = 'fitfinity-m2-demo-db-v4'
     const legacy = JSON.parse(localStorage.getItem(key))
-    for (const custom of [true, false]) {
-      const password = { minimumLength: 12, maximumLength: 128, ...(custom ? { spacesAllowed: true } : {}) }
-      legacy.settings.password = password
-      localStorage.setItem(key, JSON.stringify(legacy))
-      mockDb.reload()
-      const expected = custom ? password : { minimumLength: 15, maximumLength: 128, spacesAllowed: false }
-      expect(mockDb.read().settings.password).toEqual(expected)
-      expect(JSON.parse(localStorage.getItem(key)).settings.password).toEqual(expected)
-    }
+    legacy.settings = { ...legacy.settings, password: rules }
+    localStorage.setItem(key, JSON.stringify(legacy))
+    mockDb.reload()
+    const expected = override ?? { minimumLength: 15, maximumLength: 128, spacesAllowed: false }
+    expect((await mockPortalAdapter.load()).policy.password).toEqual(expected)
     await authService.signIn({ identifier: owner().id, password: mockAccountPassword })
     expect(authService.current().id).toBe(owner().id)
+    mockDb.mutate(db => { db.unrelatedUpdate = true })
+    const stored = JSON.parse(localStorage.getItem(key)).settings
+    expect(stored).not.toHaveProperty('password')
+    expect(stored.credentialRules).toEqual(override)
+    expect(mockDb.reload().settings).toEqual(stored)
+    expect((await mockPortalAdapter.load()).policy.password).toEqual(expected)
   })
   it('changes passwords with current-password verification and never persists plaintext', async () => {
     const id=owner().id

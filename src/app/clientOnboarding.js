@@ -261,9 +261,11 @@ export function clientStepErrors(draft, step, { requireComplete = true, today } 
     if (!draft.trainerId) errors.trainerId = 'Choose a matched trainer.'
     const schedule = draft.fixedWeeklySchedule
     if (!Array.isArray(schedule) || schedule.length !== requiredSlots || new Set(schedule.map(slot => slot?.day)).size !== schedule.length ||
-        schedule.some(slot => !slot || availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }) ||
-          !Array.isArray(draft.clientPreferences) || !draft.clientPreferences.some(block => !availabilityBlockError(block) && preferenceContains(block, slot)))) {
+        schedule.some(slot => !slot || availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }))) {
       errors.fixedWeeklySchedule = `The selected trainer needs ${requiredSlots} matching fixed weekly ${requiredSlots === 1 ? 'day' : 'days'}.`
+    } else if (!Array.isArray(draft.clientPreferences) || schedule.some(slot =>
+      !draft.clientPreferences.some(block => !availabilityBlockError(block) && preferenceContains(block, slot)))) {
+      errors.fixedWeeklySchedule = 'Choose a time within the client’s availability.'
     }
   }
   return errors

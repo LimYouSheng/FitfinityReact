@@ -123,7 +123,8 @@ it('allows adjacent bookings, cancelled bookings and unfinished bookings in inac
   const before = mockDb.read()
   const invalid = draft('Outside preference')
   invalid.fixedWeeklySchedule[0].to = '19:30'
-  await expect(api.clientService.create({ draft: invalid })).rejects.toThrow('availability')
+  await expect(api.clientService.create({ draft: invalid })).rejects.toThrow('Choose a time within the client’s availability.')
+  unchanged(before)
   invalid.clientPreferences[0].to = '22:00'
   invalid.fixedWeeklySchedule[0].to = '21:15'
   await expect(api.clientService.create({ draft: invalid })).rejects.toThrow('availability')

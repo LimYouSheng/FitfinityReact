@@ -14,9 +14,29 @@ export const mockPolicy = {
   trainerRates: { peak: 80, offPeak: 55 },
   approvalDefaults: { healthFormExchange: true, availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true, addClient: false, managePackages: false },
   exerciseCategories: Object.keys(EXERCISE_LIBRARY),
-  password: { minimumLength: 15, maximumLength: 128, spacesAllowed: false },
   sessionHours: 24,
   remuneration: { cycleEndDay: 15, payoutDay: 16, weekendDays: [0, 6], peakWindows: [[390, 510], [1080, 1230]] },
+}
+
+const defaultRules = { minimumLength: 15, maximumLength: 128, spacesAllowed: false }
+
+// Defaults follow the installed build. Only explicit, typed overrides belong in demo storage.
+export function normalizeDemoRules(settings) {
+  const rules = settings.credentialRules ?? settings.password
+  delete settings.password
+  delete settings.credentialRules
+  if (!rules) return
+  const { minimumLength, maximumLength, spacesAllowed } = rules
+  if (!Number.isSafeInteger(minimumLength) || minimumLength < 1 ||
+      !Number.isSafeInteger(maximumLength) || maximumLength < minimumLength) return
+  if (minimumLength === 12 && maximumLength === 128 && spacesAllowed === undefined) return
+  if (minimumLength === defaultRules.minimumLength && maximumLength === defaultRules.maximumLength &&
+      spacesAllowed === defaultRules.spacesAllowed) return
+  settings.credentialRules = { minimumLength, maximumLength, spacesAllowed: spacesAllowed === true }
+}
+
+export function demoPasswordRules(settings) {
+  return { ...(settings.credentialRules ?? defaultRules) }
 }
 
 export const mockAccountPassword = 'FitfinityDemo1!'

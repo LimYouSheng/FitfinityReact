@@ -1,3 +1,4 @@
+import { normalizeDemoRules } from '../data/mockPolicy.js'
 import { groupedRestrictions } from '../app/adminApprovals.js'
 import { SCHEDULE_FIELDS } from '../app/constants.js'
 import { MOCK_DATABASE_KEY } from '../app/demoStorage.js'
@@ -78,10 +79,7 @@ function load() {
   const before = JSON.stringify(loaded)
   // Only newly issued demo sessions use the current lifetime. Preserve stored handle expiries.
   if ([8, 180 * 24].includes(loaded.settings?.sessionHours)) normalized.settings.sessionHours = seed.settings.sessionHours
-  const password = loaded.settings?.password
-  if (password?.minimumLength === 12 && password.maximumLength === 128 && Object.keys(password).length === 2) {
-    normalized.settings.password = clone(seed.settings.password)
-  }
+  normalizeDemoRules(normalized.settings)
   normalizePermissions(normalized)
   for (const client of normalized.clients) normalizeClientRecords(normalized, client)
   const renewalChanged = migrateRenewalMessages(normalized)
@@ -100,6 +98,7 @@ function commit(next, afterNormalize) {
   for (const client of next.clients) normalizeClientRecords(next, client)
   normalizeMessageReceipts(next)
   afterNormalize?.(next)
+  normalizeDemoRules(next.settings)
   // Publish to memory only after storage succeeds, so failures can be retried safely.
   const serialized = JSON.stringify(next)
   localStorage.setItem(KEY, serialized)

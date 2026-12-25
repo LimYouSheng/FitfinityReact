@@ -6,7 +6,7 @@ import { payCycle } from '../app/remuneration.js'
 import { authService, MOCK_SESSION_KEY } from './authService.js'
 import { bindSessionMutationActor, mutationForMessage } from './sessionMutation.js'
 import { mockDb, delay, requireDemoAuthenticatorSetup } from './mockDb.js'
-import { mockPolicy, mockAccountPassword } from '../data/mockPolicy.js'
+import { demoPasswordRules, mockPolicy, mockAccountPassword } from '../data/mockPolicy.js'
 import { exerciseLibraryService } from './exerciseLibraryService.js'
 import { remunerationService } from './remunerationService.js'
 import { pruneExpiredExerciseVideos } from './exerciseVideoRetention.js'
@@ -67,6 +67,8 @@ export const mockPortalAdapter = {
     const db = mockDb.read()
     const user = authService.current()
     const policy = structuredClone(db.settings ?? mockPolicy)
+    policy.password = demoPasswordRules(policy)
+    delete policy.credentialRules
     if (user?.role === 'admin') {
       if (!canViewTrainerRates(user)) delete policy.trainerRates
       if (!canViewRemuneration(user)) delete policy.remuneration

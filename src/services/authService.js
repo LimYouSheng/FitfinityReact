@@ -1,7 +1,7 @@
 import { validCurrentPassword, validNewPassword } from '../app/staffAuthentication.js'
 import { MOCK_SESSION_KEY } from '../app/demoStorage.js'
 import { mockDb, delay } from './mockDb.js'
-import { mockAccountPassword, mockPolicy } from '../data/mockPolicy.js'
+import { demoPasswordRules, mockAccountPassword } from '../data/mockPolicy.js'
 import { createUuid } from '../utils/uuid.js'
 
 export { MOCK_SESSION_KEY } from '../app/demoStorage.js'
@@ -62,7 +62,7 @@ export const authService = {
   },
   async changePassword({ currentPassword, newPassword, confirmation }) {
     const user = this.requireCurrent()
-    const policy = mockDb.read().settings?.password ?? mockPolicy.password
+    const policy = demoPasswordRules(mockDb.read().settings)
     if (!validNewPassword(newPassword, policy)) throw new Error(`Use ${policy.minimumLength}–${policy.maximumLength} characters for the new password.`)
     if (newPassword !== confirmation) throw new Error('The new passwords do not match.')
     if (newPassword === currentPassword) throw new Error('Choose a different new password.')

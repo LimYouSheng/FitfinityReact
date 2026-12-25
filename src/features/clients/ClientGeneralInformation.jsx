@@ -31,14 +31,6 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const draftIdentity = useRef({ id: client.id, status: client.status })
-  useEffect(() => {
-    const changed = draftIdentity.current.id !== client.id || draftIdentity.current.status !== client.status
-    // Refresh read-only values; an ordinary snapshot refresh must preserve edits.
-    if (changed || !activeEditor) setDraft(clientProfileDraft(client, policy))
-    draftIdentity.current = { id: client.id, status: client.status }
-  }, [activeEditor, client, policy])
-
   useEffect(() => {
     if (!saved || activeEditor) return
     setSaved(false)
@@ -56,7 +48,9 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
       expectedVersion: resume ? pending.expectedVersion : client.version,
       people: (original.people ?? []).map(person => ({ id: person.id, expectedVersion: resume ? person.expectedVersion : person.version })),
     }
-    if (resume) setDraft({ ...clientProfileDraft(client, policy), people: pending.people, remarks: pending.remarks })
+    // Capture the record and version together. A late read must never reset a resumed edit.
+    const current = clientProfileDraft(client, policy)
+    setDraft(resume ? { ...current, people: pending.people, remarks: pending.remarks } : current)
     setUncertain(resume)
     setGeneralErrors({})
     setActiveEditor('general')

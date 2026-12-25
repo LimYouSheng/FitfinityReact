@@ -5,7 +5,7 @@ import SavingLabel from '../../components/SavingLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
 function cloneSlots(slots) {
@@ -30,10 +30,6 @@ export default function FixedWeeklySchedule({
   const [draft, setDraft] = useState(() => cloneSlots(slots))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (!editing) setDraft(cloneSlots(slots))
-  }, [slots, editing])
 
   const begin = () => {
     setError('')
@@ -85,7 +81,8 @@ export default function FixedWeeklySchedule({
     }
   }
 
-  const visibleSlots = recordLoading && draft.length === 0 ? [{ id: 'loading', day: 'Day' }] : draft
+  const currentSlots = editing ? draft : slots ?? []
+  const visibleSlots = recordLoading && currentSlots.length === 0 ? [{ id: 'loading', day: 'Day' }] : currentSlots
 
   return (
     <section className={`panel profile-section schedule-panel ${editing ? 'editing-section' : ''}`}>
