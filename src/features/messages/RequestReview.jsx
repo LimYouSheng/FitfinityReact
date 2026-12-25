@@ -26,6 +26,7 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
   const decide = async decision => {
     if (locked.current || (uncertain && uncertain !== decision)) return
     locked.current = true
+    setBusy('confirming')
     setError('')
     try {
       const approved = decision === 'approved'

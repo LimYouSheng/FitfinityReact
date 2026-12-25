@@ -90,7 +90,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
         return
       }
       setUncertain(Boolean(apiRecovery && failure.code !== 'SAVE_SETTLED' && (failure.commandPending || !failure.status || failure.status >= 500)))
-      setError(failure.message || 'Could not save the exercise. Try again.')
+      setError(failure.message || 'The exercise couldn’t be saved.')
     }
     finally { pending.current = false; setBusy(false) }
   }

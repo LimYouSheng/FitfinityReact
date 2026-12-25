@@ -19,7 +19,10 @@ export function clientCreationApiFixture({ state, path, request, body, json, err
   if (!['/api/client-onboarding/matches', '/api/clients'].includes(path) && !path.startsWith('/api/client-creations/')) return false
   if (!['owner', 'admin'].includes(state.user.role)) { error('forbidden', 403); return true }
   if (request.method === 'GET') {
-    const saved = state.clientCreationReceipts?.get(path.split('/').at(-1))
+    const key = path.split('/').at(-1)
+    state.clientCreationReads?.push(key)
+    if (state.clientCreationUnavailable) { error('service_unavailable', 503); return true }
+    const saved = state.clientCreationReceipts?.get(key)
     if (saved) json(saved); else error('not_found', 404)
     return true
   }

@@ -7,7 +7,7 @@ import { sessionSummaryPages } from '../sessions/sessionExport.jsx'
 import { progressReportPages } from './progressReportPdf.jsx'
 import { renderReportPdf, reportPdfDocument } from '../../utils/reportPdf.js'
 import StrengthProgressChart from './StrengthProgressChart.jsx'
-import { progressChange } from './progressChart.js'
+import { progressChange, progressSummary } from './progressChart.js'
 
 const client = {
   name: 'Amanda Lim',
@@ -146,6 +146,8 @@ describe('progress report export', () => {
       expect(Array.from(app.querySelectorAll('g > title'), node => node.textContent)).toEqual(points.map(point => `${point.date === '2026-07-10' ? '10' : '20'}/07/2026: ${point.load} kg`))
       expect(app.querySelectorAll('polygon, polyline')).toHaveLength(points.length === 1 ? 0 : 2)
     }
+    expect(progressSummary({ points: [{ load: 10 }, { load: 12 }] }).sessions).toBe(2)
+    expect(progressSummary({ points: [{ sessionId: 'a', load: 10 }, { sessionId: 'a', load: 12 }] }).sessions).toBe(1)
     expect(progressChange(-5)).toBe('-5')
   })
 

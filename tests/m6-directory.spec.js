@@ -60,29 +60,35 @@ test('API client creation retries matching and recovers the original save throug
   await expect(page.getByLabel('Fixed Weekly Schedule')).toContainText('10:00–10:45')
   await page.getByRole('button', { name: 'Continue to Review & Confirm', exact: true }).click()
   staffApi.state.clientCreateUnknown = true
-  let receiptReads = 0
-  await page.route('**/api/client-creations/*', route => {
-    receiptReads++
-    return receiptReads <= 3 ? route.abort('failed') : route.continue()
-  })
+  staffApi.state.clientCreationReads = []
+  staffApi.state.clientCreationUnavailable = true
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
+  // Wait for the actual receipt requests before checking the resulting banner.
+  const interrupted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/clients'))
   await page.getByRole('dialog', { name: 'Create Created API Client?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert').first()).toContainText('couldn’t confirm')
-  expect(receiptReads).toBe(3)
+  const response = await interrupted
+  expect(response.status()).toBe(503)
+  const key = await response.request().headerValue('Idempotency-Key')
+  expect(key).toBeTruthy()
+  await expect.poll(() => staffApi.state.clientCreationReads).toEqual([key, key, key])
+  await expect(page.getByRole('alert')).toHaveText('We couldn’t confirm the change.')
+  staffApi.state.clientCreationUnavailable = false
   expect(staffApi.state.mutations.filter(m => m.path === '/api/clients')).toHaveLength(1)
   await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeEnabled()
   await page.getByRole('button', { name: 'Close dialog', exact: true }).focus()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeFocused()
   staffApi.state.unavailable = true
+  const outage = page.waitForResponse(r => r.request().method() === 'GET' && r.status() === 503 && !r.url().includes('/api/client-creations/'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await outage
   await expectBackgroundReadFailure(page)
   await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeVisible()
   staffApi.state.unavailable = false
   await recoverPortalOnReturn(page)
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
   await page.locator('[data-created-row]').click()
-  expect(receiptReads).toBe(4)
+  expect(staffApi.state.clientCreationReads).toEqual([key, key, key, key])
   await expect(page).toHaveURL(new RegExp(`#/clients/${directoryId(100)}$`))
   await expect(page.getByRole('heading', { name: 'Created API Client', exact: true })).toBeVisible()
   await page.reload()

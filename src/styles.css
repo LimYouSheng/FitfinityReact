@@ -377,6 +377,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   display:block;
   flex:0 0 auto;
 }
+.message-count[data-wide]{padding-inline:2px}
 .message-count{
   position:absolute;
   left:-5px;
@@ -384,7 +385,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   min-width:17px;
   width:auto;
   height:17px;
-  padding:0 2px;
+  padding:0;
   margin:0;
   display:inline-flex;
   align-items:center;
@@ -2750,7 +2751,7 @@ body :is(.session-controls,.message-search-controls,.session-date-filters):has(.
 .library-field input,.library-field select,.library-field textarea{width:100%;min-width:0;box-sizing:border-box}
 .library-field small{font-size:var(--size-compact);color:light-dark(#202838,#aab2c3);line-height:1.5}
 .library-form-actions,.library-attachment{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.library-form-actions{justify-content:flex-end}
+.library-form-actions{justify-content:flex-end;margin-top:16px}
 .library-attachment{font-size:var(--size-label);overflow-wrap:anywhere}
 .library-media-preview{margin:12px 0;min-width:0}
 .library-media-preview img,.library-media-preview video{display:block;width:100%;max-height:320px;object-fit:contain;border-radius:8px;background:light-dark(#ffffff,#080a0f)}

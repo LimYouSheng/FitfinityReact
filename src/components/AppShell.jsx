@@ -354,7 +354,7 @@ export default function AppShell({
                   strokeLinejoin="round"
                 />
               </svg>
-              {unread > 0 && <span className="message-count">{unread}</span>}
+              {unread > 0 && <span className="message-count" data-wide={unread > 99 || undefined}>{unread}</span>}
             </button>}
 
             <div className="profile-menu-wrap" ref={profileRef}>

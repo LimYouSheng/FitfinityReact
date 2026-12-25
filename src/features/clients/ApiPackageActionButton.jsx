@@ -4,11 +4,13 @@ import LifecycleAction from '../../components/LifecycleAction.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useRef, useState } from 'react'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { formatDate } from '../../utils/date.js'
 
 // Freeze the original review on response loss; recovery reads its receipt without a new write.
 export default function ApiPackageActionButton({ workflow, operation, disabled, saveDisabled = false, recordId, purchase }) {
+  const { runAction } = useNotifications()
   const opening = useOpeningReview(disabled, `${recordId}/${operation}`)
   const locked = useRef(false)
   const [draft, setDraft] = useState(null)
@@ -31,12 +33,22 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     locked.current = true; setBusy(true); setError('')
     try {
       const { reviewed, deleteUpcomingSessions } = draft
-      await workflow.save({ reviewed, deleteUpcomingSessions, ...(draft.uncertain && { retryOnly: true }) })
+      // A conflicting write refreshes the directory and may immediately remove this action.
+      await runAction(async () => {
+        try { await workflow.save({ reviewed, deleteUpcomingSessions, ...(draft.uncertain && { retryOnly: true }) }) }
+        catch (failure) {
+          if (!failure.packageActionPending) throw failure
+          throw Object.assign(new Error('We couldn’t confirm this change.', { cause: failure }), { packageActionPending: true })
+        }
+      })
       close()
       try { await workflow.saved() }
-      catch { setError('Package updated. Reopen the client to see the latest details. Do not repeat the change.') }
+      catch { setError('The package was updated, but its latest details couldn’t load.') }
     } catch (failure) {
-      setError(failure.packageActionPending ? 'We couldn’t confirm this change.' : failure.message)
+      if (failure.code === 'state_conflict' && !failure.packageActionPending) {
+        close()
+        return
+      }
       setDraft(current => ({
         ...current,
         uncertain: failure.packageActionPending ?? (current.uncertain || !(failure.status >= 400 && failure.status < 500)),

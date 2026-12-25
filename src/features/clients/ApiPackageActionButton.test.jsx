@@ -114,6 +114,27 @@ it.each(['still missing', 'late receipt', 'check failed', 'write rejected'])('re
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it('retains the rejected review warning when a refresh removes the stale package action', async () => {
+  const reviewed = { name: 'Purchased', eligible: [{ id: 'session' }] }
+  const message = 'Package action wasn’t saved because the record changed or is read-only.'
+  const workflow = { review: async () => ({ reviewed, deleteUpcomingSessions: false }),
+    save: vi.fn().mockRejectedValue(new ApiError('state_conflict', message, 409)), saved: vi.fn() }
+  const view = render(<ActionConfirmationProvider><EditGuardProvider>
+    <ApiPackageActionButton recordId="package" operation="deactivate" workflow={workflow} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Deactivate Package' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.click(await dialog.findByRole('checkbox'))
+  await user.click(dialog.getByRole('button', { name: 'Deactivate Package' }))
+  expect(workflow.save).toHaveBeenCalledExactlyOnceWith({ reviewed, deleteUpcomingSessions: true })
+  expect(workflow.saved).not.toHaveBeenCalled()
+  // Another device's deactivation can remove this button as soon as the 409 invalidates the directory.
+  view.rerender(null)
+  expect(screen.getByRole('alert')).toHaveTextContent(message)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it('keeps a committed package change separate from a failed follow-up read', async () => {
   const workflow = { review: async () => ({ reviewed: { name: 'Purchased', eligible: [] } }),
     save: vi.fn().mockResolvedValue({}), saved: vi.fn().mockRejectedValue(new Error('offline')) }
@@ -123,7 +144,7 @@ it('keeps a committed package change separate from a failed follow-up read', asy
   await within(dialog).findByText(/Purchased/)
   expect(screen.getByRole('dialog')).toBe(dialog)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Package' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Package updated. Reopen the client')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The package was updated, but its latest details couldn’t load.')
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(workflow.save).toHaveBeenCalledTimes(1)
 })

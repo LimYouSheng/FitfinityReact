@@ -78,6 +78,10 @@ for (const state of ['client', 'trainer', 'clients', 'trainers', 'session', 'mes
         if (state === 'progress-packages') await assertProgressReady(page)
         if (state === 'package-form') expect(await page.locator('.onboarding-field').evaluateAll(fields => fields.map(field => ({ width: field.getBoundingClientRect().width, height: field.getBoundingClientRect().height })))).toEqual(pendingFieldSizes)
       }
+      if (state === 'strength' && phase === 'loaded') {
+        await expect(page.getByText('2 / 12 sessions completed')).toBeVisible()
+        await expect(page.locator('.strength-progress-row > span').last()).toHaveText('2')
+      }
       await expect(page).toHaveScreenshot(`${state}-${phase}.png`, { fullPage: true })
     }
     if (assessmentRead) {

@@ -9,7 +9,7 @@ export function progressSummary(exercise) {
   const first = exercise.points[0]?.load ?? 0
   const latest = exercise.points.at(-1)?.load ?? 0
   // A workout may record an exercise more than once. Older chart points lack session IDs.
-  const sessions = new Set(exercise.points.map(point => point.sessionId ?? point.id)).size
+  const sessions = new Set(exercise.points.map(point => point.sessionId ?? point.id ?? point)).size
   // Measurements are recorded to four decimal places in kilograms.
   return { first, latest, change: Number((latest - first).toFixed(4)), sessions }
 }

@@ -1,4 +1,4 @@
-import { test, expect, signIn, read, post, account } from './fixtures.js'
+import { test, expect, signIn, read, post, account, fetchRoute } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
   await signIn(page, role, role === 'trainer' ? `${info.project.name}-${purpose}@example.test` : account(purpose), '/#/sessions')
@@ -74,26 +74,38 @@ test('a blocked Trainer can read bookings without postponing them', async ({ pag
 })
 
 test('reopening an interrupted postponement reconciles its original key without another write', async ({ page }, info) => {
-  await page.addInitScript(() => {
-    const original = window.fetch.bind(window)
-    window.postponementWrites = 0
-    window.fetch = async (url, options) => {
-      const response = await original(url, options)
-      if (options?.method === 'POST' && /\/api\/sessions\/[^/]+\/postponement$/.test(String(url))) {
-        window.postponementWrites += 1
-        if (window.postponementWrites === 1 && response.ok) { await response.clone().text(); throw new TypeError('Lost committed postponement response') }
-      }
-      return response
-    }
+  const writes = [], receipts = []
+  await page.route('**/api/sessions/*/postponement', async route => {
+    expect(route.request().method()).toBe('POST')
+    writes.push(route.request().headers()['idempotency-key'])
+    const response = await fetchRoute(route)
+    expect(response.status()).toBe(200)
+    await route.abort('failed')
+  })
+  // Losing the committed reply alone would let the first automatic check succeed.
+  await page.route('**/api/session-postponements/*', async route => {
+    const request = route.request()
+    expect(request.method()).toBe('GET')
+    receipts.push(new URL(request.url()).pathname)
+    if (receipts.length <= 3) await route.abort('failed')
+    else await route.continue()
   })
   const { client, sessions } = await open(page, info, 'postponeloss')
-  let dialog = await preview(page)
+  const dialog = await preview(page)
   await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('We couldn’t confirm the change.')
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toBeTruthy()
+  const receipt = `/api/session-postponements/${writes[0]}`
+  expect(receipts).toEqual([receipt, receipt, receipt])
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-  dialog = await preview(page)
-  await confirm(page, dialog)
+  await expect(dialog).toHaveCount(0)
+  const reopened = await preview(page)
+  await expect(reopened.getByRole('table')).toContainText(`${sessions[0].startsAt}–${sessions[0].endsAt}`)
+  expect(receipts).toHaveLength(3)
+  await confirm(page, reopened)
   await expect(page.getByText('Session postponed.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => window.postponementWrites)).toBe(1)
+  expect(receipts).toEqual([receipt, receipt, receipt, receipt])
+  expect(writes).toHaveLength(1)
   await assertOpen(page, client, sessions)
 })

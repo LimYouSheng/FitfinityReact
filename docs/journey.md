@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 15:29 SGT*
+*Last updated · 25 December 2026, 16:00 SGT*
 
 ## One action for interrupted saves
 
@@ -9,6 +9,8 @@
 An interrupted request could replace the original action with a Check or Resume control, add a second button, or replace the entire page. The [shared command](../src/services/apiCommand.js) retains the original key, input and account. The [receipt checker](../src/services/confirmReceipt.js) checks for completion up to three times within ten seconds. The existing action stays disabled and busy. A missing response gives one banner and leaves the original action available. Only the person using the app can request another submission. A committed response never requires another save.
 
 [Admin creation](../backend/app/api/staff.py) has a read-only Owner receipt. [Recording dialogs](../src/features/sessions/ExerciseVideoDialog.jsx) keep the clip when a reply is lost and warn about audio before any unchanged original upload. [UAT-080](uat/owner.md) covers dropped replies. [Focused tests](../src/services/confirmReceipt.test.js) cover a stalled read, denial, a late reply, and a returning editor sharing an ongoing read. The [profile journeys](../tests-api/profile-recovery.spec.js) check the original inputs and request key. A failed form page retries automatically without losing answers. Recovery banners and the original recording warning use one short sentence each.
+
+The first [branch run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51748238846) exposed an alert that disappeared when a stale package action unmounted. The notification now survives the action being removed while remaining scoped to the current workspace. The tests exercise the real rejection and observe the original receipt before asserting success after an interruption. Interrupted postponement covers failed automatic reads followed by a successful read on reopening. Remuneration holds the response while checking the disabled action. The API contract asserts that Admin creation receipts use a read-only staff route. The Progress fixture supplies completion totals and distinct session identities, with a unit check for older data without identifiers.
 
 ## Cross-checking app updates, access and daily workflows
 
