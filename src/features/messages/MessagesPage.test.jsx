@@ -529,3 +529,47 @@ it('marks a second message read on close while Mark as Unread is pending on the 
   await act(async () => unread.resolve())
   expect(markRead).toHaveBeenCalledExactlyOnceWith(other.id)
 })
+
+it.each([false, true])('ties an interrupted renewal to its version when the client changes before retry is %s', async changed => {
+  const submit = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Response interrupted.'), { commandPending: true }))
+    .mockResolvedValue({ renewalStatus: 'removed' })
+  const { rerender, props } = showRenewals({ clients: [{ ...renewalClient, version: 2 }], onDismissRenewal: submit })
+  fireEvent.click(screen.getByRole('button', { name: 'Open ' + renewal.title }))
+  const remove = await screen.findByRole('button', { name: 'Delete ' + renewal.title + ' from renewals' })
+  const confirm = async () => {
+    fireEvent.click(remove)
+    const dialog = await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' })))
+  }
+  await confirm()
+  expect(screen.getByRole('alert')).toHaveTextContent('Response interrupted.')
+  if (changed) rerender(<ActionConfirmationProvider><MessageInbox {...props} clients={[{ ...renewalClient, version: 3 }]} /></ActionConfirmationProvider>)
+  await confirm()
+  expect(submit.mock.calls[0]).toEqual([renewal.id])
+  expect(submit.mock.calls[1]).toEqual(changed ? [renewal.id] : [renewal.id, expect.objectContaining({ id: renewal.id }), { retryOnly: true }])
+})
+
+it('withdraws the Undo confirmation after a refreshed message shows the batch was restored', async () => {
+  const onUndo = vi.fn()
+  const row = { ...message, kind: 'saved_edit', undo: { id: 'undo', status: 'available', kind: 'package_deletion', count: 1, expiresAt: new Date(Date.now() + 60000).toISOString() } }
+  const showRow = item => <ActionConfirmationProvider><MessageInbox messages={[item]} user={{ id: 'owner', role: 'owner' }} onUndo={onUndo} /></ActionConfirmationProvider>
+  const view = render(showRow(row))
+  fireEvent.click(screen.getByRole('button', { name: 'Open ' + row.title }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo ' + row.title }))
+  expect(await screen.findByRole('button', { name: 'Confirm' })).toBeVisible()
+  view.rerender(showRow({ ...row, undo: { ...row.undo, status: 'undone' } }))
+  expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  expect(screen.getByRole('dialog', { name: row.title })).toHaveTextContent('Undone')
+  expect(onUndo).not.toHaveBeenCalled()
+})
+
+it('withdraws a renewal confirmation when the reviewed client version changes', async () => {
+  const { props, rerender } = showRenewals({ clients: [{ ...renewalClient, version: 2 }] })
+  fireEvent.click(screen.getByRole('button', { name: 'Open ' + renewal.title }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete ' + renewal.title + ' from renewals' }))
+  expect(await screen.findByRole('button', { name: 'Confirm' })).toBeVisible()
+  rerender(<ActionConfirmationProvider><MessageInbox {...props} clients={[{ ...renewalClient, version: 3 }]} /></ActionConfirmationProvider>)
+  expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Delete ' + renewal.title + ' from renewals' })).toBeEnabled()
+  expect(props.onDismissRenewal).not.toHaveBeenCalled()
+})

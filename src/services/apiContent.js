@@ -32,6 +32,7 @@ function commandInput({ id, expectedVersion, draft }) {
 
 export function contentCommands(http, actionSession, reconciled = () => {}) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id ?? 'new',
     label: 'Content', reconciled: (saved, input, generation) => reconciled({ result: saved, input }, generation), path: () => '/api/content', receiptPath: '/api/content-saves',
     validate(value, input) {
       const record = contentRecord(value)
@@ -40,19 +41,19 @@ export function contentCommands(http, actionSession, reconciled = () => {}) {
       return record
     },
   })
-  async function recover(generation, verifiedSession) {
+  async function recover(generation, verifiedSession, scope) {
     if (generation !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
     const session = verifiedSession ?? await actionSession(generation)
     if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Only the Owner or Admin can manage content.', 403)
-    if (save.pendingInput(session.sessionGeneration)) await save.reconcile(session.sessionGeneration)
-    return { session, pending: save.pendingInput(session.sessionGeneration) }
+    if (save.hasPending(session.sessionGeneration, scope)) await save.reconcile(session.sessionGeneration, { scope, retireDeniedReceipt: true })
+    return { session, pending: save.pendingInput(session.sessionGeneration, scope) }
   }
   return {
     save: (input, generation) => save(commandInput(input), generation, { retryOnly: input.retryOnly }),
     recover,
-    pending: generation => save.pendingInput(generation),
-    async read(generation) {
-      const { session, pending } = await recover(generation)
+    pending: save.pendingInput,
+    async read(generation, scope) {
+      const { session, pending } = await recover(generation, undefined, scope)
       const value = await http.get('/api/content', { expectedGeneration: session.sessionGeneration })
       if (!Array.isArray(value) || value.length > 2000) invalid()
       const entries = value.map(contentRecord)

@@ -27,7 +27,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
     saveAssessment: contract({ 'id': 'string', 'assessment': 'object', 'retryOnly?': 'boolean' }, 'clientForm', 'AssessmentRecord', true),
     saveFixedWeeklySchedule: contract({ 'id': 'string', 'slots': 'array', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'assignedClient', 'ScheduleResult<Client> | ClientWeeklyState', true),
     reassignTrainer: contract({ 'id': 'string', 'draft': 'object' }, 'operations', 'Client | AssignmentState', true),
-    recordProgressReportAction: contract({ 'id': 'string', 'action': 'object' }, 'reportClient', 'ProgressReportEvent', true),
+    recordProgressReportAction: contract({ 'id': 'string', 'action': 'object', 'retryOnly?': 'boolean' }, 'reportClient', 'ProgressReportEvent', true),
     progressReportHistory: contract({ 'id': 'string', 'packageId?': 'string' }, 'operations', 'ProgressReportEvent[]', true),
     deactivate: contract({ 'id': 'string', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operations', 'Client | ClientDeactivationState', true),
     reactivate: contract({ 'id': 'string', 'dates?': 'object', 'expected?': 'object', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operations', 'Client | ClientReactivationState', true),
@@ -41,7 +41,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
     isSelectableForAvailability: contract({ 'trainer': 'object' }, 'authenticated', 'boolean', true),
     update: contract({ 'id': 'string', 'patch': 'object', 'expectedVersion?': 'number', 'retryOnly?': 'boolean' }, 'trainerEdit', 'TrainerEditState', true),
     updateAutonomy: contract({ 'id': 'string', 'approvalNeeded': 'object', 'expectedVersion?': 'number', 'retryOnly?': 'boolean' }, 'trainerPermissions', 'TrainerApprovalState', true),
-    deactivate: contract({ 'id': 'string', 'replacements?': 'object', 'reviewed?': 'object' }, 'operations', 'Trainer | TrainerDeactivationState', true),
+    deactivate: contract({ 'id': 'string', 'replacements?': 'object', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operations', 'Trainer | TrainerDeactivationState', true),
     reactivate: contract({ 'id': 'string', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operations', 'TrainerReactivationState', true),
   }),
   sessionService: Object.freeze({
@@ -71,14 +71,14 @@ export const PORTAL_CONTRACTS = Object.freeze({
     save: contract({ 'id?': 'string', 'expectedVersion?': 'number', 'retryOnly?': 'boolean', 'draft': 'object', 'mediaFile?': 'blob', 'removeMedia?': 'boolean' }, 'operations', 'LibraryExercise', true),
   }),
   messageService: Object.freeze({
-    dismissRenewal: contract({ 'id': 'string', 'expectedClientVersion?': 'number' }, 'message', 'PersonalMessage | RenewalState', true),
+    dismissRenewal: contract({ 'id': 'string', 'expectedClientVersion?': 'number', 'retryOnly?': 'boolean' }, 'message', 'PersonalMessage | RenewalState', true),
     undo: contract({ 'id': 'string', 'receiptOnly?': 'boolean', 'retryOnly?': 'boolean' }, 'message', 'SessionUndoResult', true),
     markRead: contract({ 'id': 'string', 'expectedVersion?': 'number' }, 'message', 'PersonalMessage | MessageReadState', true),
     markUnread: contract({ 'id': 'string', 'expectedVersion?': 'number' }, 'message', 'PersonalMessage | MessageReadState', true),
   }),
   requestService: Object.freeze({
-    resolve: contract({ 'id': 'string', 'decision': 'string', 'expectedVersion?': 'number' }, 'operations', 'Message | RequestResolutionState', true),
-    cancel: contract({ 'id': 'string', 'expectedVersion?': 'number' }, 'authenticated', 'Message | CancellationState', true),
+    resolve: contract({ 'id': 'string', 'decision': 'string', 'expectedVersion?': 'number', 'messageId?': 'string', 'retryOnly?': 'boolean' }, 'operations', 'Message | RequestResolutionState', true),
+    cancel: contract({ 'id': 'string', 'expectedVersion?': 'number', 'messageId?': 'string', 'retryOnly?': 'boolean' }, 'authenticated', 'Message | CancellationState', true),
   }),
   remunerationService: Object.freeze({
     list: contract({}, 'remuneration', 'RemunerationCycle[]', true),

@@ -112,7 +112,14 @@ export async function readMessageSubject(http, id, session) {
   const identity = http.acceptSession(value?.identity, { adopt: false })
   if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
   if (value?.subject !== id || !Array.isArray(value.items) || value.items.length !== 1 || value.items[0]?.id !== id) fail()
-  return personalMessage(value.items[0], identity.user)
+  const item = personalMessage(value.items[0], identity.user)
+  if (item.kind === 'renewal' && value.context != null) {
+    const { canDismissRenewal, renewalClientVersion } = value.context
+    if (canDismissRenewal !== (renewalClientVersion !== null) ||
+        (canDismissRenewal && (!version(renewalClientVersion) || !renewalClientVersion))) fail()
+    return { ...item, canDismissRenewal, renewalClientVersion }
+  }
+  return item
 }
 
 export function messageCommands(http, actionSession) {
@@ -128,18 +135,21 @@ export function messageCommands(http, actionSession) {
     },
   })
   const dismiss = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Renewal dismissal', roles: ['owner', 'admin', 'trainer'],
     path: input => `/api/messages/${input.id}/dismiss-renewal`, receiptPath: '/api/renewal-dismissal-saves',
     bodyFor: ({ expectedClientVersion }) => ({ expectedClientVersion }),
     validate(value, input) { const result = renewalState(value); if (result.id !== input.id) fail(); return result },
   })
   const cancel = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Request cancellation', roles: ['trainer'],
     path: input => `/api/requests/${input.id}/cancel`, receiptPath: '/api/request-cancellations',
     bodyFor: ({ expectedVersion }) => ({ expectedVersion }),
     validate(value, input) { const result = cancellationState(value); if (result.id !== input.id || ![input.expectedVersion, input.expectedVersion + 1].includes(result.version)) fail(); return result },
   })
   const resolve = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Request decision', roles: ['owner', 'admin'],
     path: input => `/api/requests/${input.id}/resolve`, receiptPath: '/api/request-resolutions',
     bodyFor: ({ expectedVersion, decision }) => ({ expectedVersion, decision }),
@@ -149,73 +159,95 @@ export function messageCommands(http, actionSession) {
       return result
     },
   })
-  // A missing private receipt is inconclusive until this recipient's
-  // authoritative version proves the original request can no longer apply.
-  const reconcileRead = async (session, pending, passive = false) => {
-    const generation = session.sessionGeneration
-    const scope = pending.id
-    const result = await save.reconcile(generation, { scope, receiptSession: async () => session })
-    if (result || !save.hasPending(generation, scope)) return
-    const retireOriginal = () => {
-      if (save.pendingInput(generation, scope)?.expectedVersion === pending.expectedVersion) save.retireForGrantLoss(generation, scope)
+  // A private receipt can be absent when a different operator has already
+  // settled the message. Retire only the specific attempt we just checked.
+  const subject = (command, pending) => command === save || command === dismiss ? pending.id : pending.messageId
+  const superseded = (command, pending, item) => {
+    if (command === save) return item.id === pending.id && item.version > pending.expectedVersion
+    if (command === dismiss) return item.id === pending.id && item.kind === 'renewal' &&
+      (item.renewalStatus !== 'active' || item.canDismissRenewal === false || item.renewalClientVersion > pending.expectedClientVersion)
+    return item.requestId === pending.id && (item.status !== 'pending' || item.requestVersion > pending.expectedVersion)
+  }
+  const retireOriginal = (command, pending, generation) => {
+    if (JSON.stringify(command.pendingInput(generation, pending.id)) === JSON.stringify(pending)) {
+      command.retireForGrantLoss(generation, pending.id)
     }
-    // Only the recipient's subject read can confirm that the row disappeared.
-    // A missing private receipt alone says nothing about current visibility.
+  }
+  const reconcile = async (session, command, pending, passive = false) => {
+    const generation = session.sessionGeneration
+    const result = await command.reconcile(generation, { scope: pending.id, receiptSession: async () => session })
+    if (result || !command.hasPending(generation, pending.id)) return
+    const id = subject(command, pending)
+    if (!id) return
     let current
-    try { current = await readMessageSubject(http, scope, session) }
+    try { current = await readMessageSubject(http, id, session) }
     catch (error) {
       if (error.status !== 404 || error.code !== 'not_found') throw error
-      retireOriginal()
+      retireOriginal(command, pending, generation)
       if (!passive) throw error
       return
     }
-    if (current.version > pending.expectedVersion) retireOriginal()
+    if (superseded(command, pending, current)) retireOriginal(command, pending, generation)
+  }
+  const submit = async (command, { retryOnly, ...input }, generation) => {
+    const pending = command.pendingInput(generation, input.id)
+    if (pending && !retryOnly && input.expectedClientVersion > pending.expectedClientVersion) {
+      const session = await actionSession(generation)
+      if (session.readCaching) await reconcile(session, command, pending)
+    }
+    return command(input, generation, { retryOnly })
   }
   const commands = {
     resolve(input, generation) {
-      if (!uuid(input.id) || !version(input.expectedVersion) || !input.expectedVersion || !['approved', 'rejected'].includes(input.decision)) throw new ApiError('INVALID_REQUEST', 'Reload the request before deciding it.')
-      return resolve(input, generation)
+      if (!uuid(input.id) || (input.messageId !== undefined && !uuid(input.messageId)) || !version(input.expectedVersion) || !input.expectedVersion || !['approved', 'rejected'].includes(input.decision)) throw new ApiError('INVALID_REQUEST', 'Reload the request before deciding it.')
+      return submit(resolve, input, generation)
     },
     cancel(input, generation) {
-      if (!uuid(input.id) || !version(input.expectedVersion) || !input.expectedVersion) throw new ApiError('INVALID_REQUEST', 'Reload the request before cancelling it.')
-      return cancel(input, generation)
+      if (!uuid(input.id) || (input.messageId !== undefined && !uuid(input.messageId)) || !version(input.expectedVersion) || !input.expectedVersion) throw new ApiError('INVALID_REQUEST', 'Reload the request before cancelling it.')
+      return submit(cancel, input, generation)
     },
     dismiss(input, generation) {
       if (!uuid(input.id) || !version(input.expectedClientVersion) || !input.expectedClientVersion) throw new ApiError('INVALID_REQUEST', 'Reload the client before removing this renewal follow-up.')
-      return dismiss(input, generation)
+      return submit(dismiss, input, generation)
     },
     async save({ id, expectedVersion }, read, generation) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the message before changing its read state.')
       const pending = save.pendingInput(generation, id)
-      if (pending && pending.expectedVersion < expectedVersion) await reconcileRead(await actionSession(generation), pending)
+      if (pending && pending.expectedVersion < expectedVersion) await reconcile(await actionSession(generation), save, pending)
       return save({ id, expectedVersion, read }, generation)
     },
     // Reuse only the current aggregate's identity; HTTP reads still enforce its generation.
     async reconcileForSession(session) {
       if (session.sessionGeneration !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      for (const pending of save.pendingInputs(session.sessionGeneration)) {
-        try {
-          if (session.readCaching) await reconcileRead(session, pending, true)
-          else await save.reconcile(session.sessionGeneration, { scope: pending.id })
-        } catch (error) {
-          // An outage for one private receipt or subject cannot settle its
-          // original write, and must not stop the rest of the inbox loading.
-          if (!['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code) && error.status !== 429 && !(error.status >= 500)) throw error
+      const unresolved = []
+      for (const command of [save, dismiss, resolve, cancel]) {
+        for (const pending of command.pendingInputs(session.sessionGeneration)) {
+          try {
+            if (session.readCaching) await reconcile(session, command, pending, true)
+            else if (!await command.reconcile(session.sessionGeneration, { scope: pending.id, receiptSession: async () => session })) {
+              unresolved.push({ command, pending })
+            }
+          } catch (error) {
+            // A receipt outage must not settle a write or block other messages.
+            if (!['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code) && error.status !== 429 && !(error.status >= 500)) throw error
+          }
         }
       }
-      for (const command of [dismiss, resolve, cancel]) {
-        if (command.hasPending(session.sessionGeneration)) await command.reconcile(session.sessionGeneration)
-      }
+      return unresolved
     },
     async readForSession(session) {
-      await commands.reconcileForSession(session)
+      const unresolved = await commands.reconcileForSession(session)
       const value = await http.get('/api/messages', { expectedGeneration: session.sessionGeneration })
       if (!Array.isArray(value) || value.length > 2000) fail()
       const messages = value.map(row => personalMessage(row, session.user))
       if (new Set(messages.map(row => row.id)).size !== messages.length) fail()
-      for (const pending of save.pendingInputs(session.sessionGeneration)) {
-        const current = messages.find(row => row.id === pending.id)
-        if (current?.version > pending.expectedVersion) save.retireForGrantLoss(session.sessionGeneration, pending.id)
+      for (const { command, pending } of unresolved) {
+        const current = messages.find(row => row.id === subject(command, pending))
+        if (!current) continue
+        const item = command === dismiss ? { ...current,
+          renewalClientVersion: session.clients?.find(client => client.id === current.clientId)?.version,
+        } : current
+        if (superseded(command, pending, item)) retireOriginal(command, pending, session.sessionGeneration)
       }
       return { messages }
     },

@@ -439,9 +439,9 @@ export function createApiPortalAdapter(options = {}) {
       if (retained) onChange(retainedEvent(retained))
       return unsubscribe
     },
-    peekRecovery({ resource, id, sessionId }, { expectedGeneration = http.generation() } = {}) {
+    peekRecovery({ resource, id, sessionId, packageId, field }, { expectedGeneration = http.generation() } = {}) {
       if (resource === 'update') return expectedGeneration === http.generation() && http.hasUnconfirmedSave()
-      if (resource === 'progressReportPending') return expectedGeneration === http.generation() && Boolean(progressReports.pendingInput(expectedGeneration))
+      if (resource === 'progressReportPending') return expectedGeneration === http.generation() && Boolean(progressReports.pendingInput(expectedGeneration, id, packageId))
       if (expectedGeneration !== http.generation() || !retainedIdentity(true)) return null
       const actor = currentIdentity.user
       if (Object.hasOwn(additionalRecovery, resource)) {
@@ -461,7 +461,7 @@ export function createApiPortalAdapter(options = {}) {
       if (id && managesOperations(currentIdentity.user)) {
         const user = currentIdentity.user
         const retained = command => {
-          const input = command.pendingInput(expectedGeneration)
+          const input = command.pendingInput(expectedGeneration, id)
           return input?.id === id ? input : null
         }
         if (resource === 'admins' && user.role === 'owner') return retained(adminManagement.update)
@@ -469,18 +469,14 @@ export function createApiPortalAdapter(options = {}) {
         if (resource === 'trainerRates' && canEditTrainerRates(user)) return retained(saveTrainerRates.recovery)
         if (resource === 'trainerApprovals' && canManageTrainerGrants(user)) return retained(saveTrainerApprovals.recovery)
       }
-      if (id && (resource === 'clientNotes' || resource === 'clientDetails')) {
-        const command = resource === 'clientNotes' ? saveClientNotes : saveClientDetails
-        const pending = command.recovery.pendingInput(expectedGeneration)
-        return pending?.id === id ? pending : null
-      }
+      if (id && resource === 'clientNotes') return saveClientNotes.pendingInput(expectedGeneration, id, field)
+      if (id && resource === 'clientDetails') return saveClientDetails.recovery.pendingInput(expectedGeneration, id)
       if (resource === 'weeklySchedule' && id) {
         const pending = clientWeeklySchedule.pendingInput(expectedGeneration, id)
         return pending?.id === id ? pending : null
       }
       if (resource === 'progressReport' && id) {
-        const pending = progressReports.pendingInput(expectedGeneration)
-        return pending?.id === id ? pending.action : null
+        return progressReports.pendingInput(expectedGeneration, id, packageId)?.action ?? null
       }
       if (resource === 'session' && sessionId) {
         const retained = command => {
@@ -496,12 +492,12 @@ export function createApiPortalAdapter(options = {}) {
       if (!['owner', 'admin'].includes(currentIdentity.user.role)) return null
       if (resource === 'booking') return sessionBooking.pendingInput(expectedGeneration, sessionId)
       if (resource === 'exerciseDraft' || resource === 'packageDraft') {
-        const draft = (resource === 'exerciseDraft' ? exerciseLibrary : savePackage).pendingInput(expectedGeneration)
+        const draft = (resource === 'exerciseDraft' ? exerciseLibrary : savePackage).pendingInput(expectedGeneration, id)
         return draft && (draft.id ?? 'new') === id ? draft : null
       }
       if (resource === 'exercises') return { pending: exerciseLibrary.hasPending(expectedGeneration) }
-      if (resource === 'content') return { pending: content.pending(expectedGeneration) }
-      if (resource === 'approvals') return { pending: adminRequests.pending(expectedGeneration) }
+      if (resource === 'content') return { pending: content.pending(expectedGeneration, id) }
+      if (resource === 'approvals') return { pending: adminRequests.pending(expectedGeneration, id) }
       return null
     },
     peekRead({ key }, { expectedGeneration = http.generation() } = {}) {
@@ -598,7 +594,11 @@ export function createApiPortalAdapter(options = {}) {
       return result
     },
     async recoverProfileSaves({ kind } = {}, { expectedGeneration = http.generation() } = {}) { return profileRecovery.read(expectedGeneration, kind) },
-    async readContent(_input, { expectedGeneration = http.generation() } = {}) { return _input?.recoveryOnly ? content.recover(expectedGeneration, currentIdentity?.sessionGeneration === expectedGeneration ? currentIdentity : undefined) : content.read(expectedGeneration) },
+    async readContent(input, { expectedGeneration = http.generation() } = {}) {
+      if (!input?.recoveryOnly) return content.read(expectedGeneration, input?.id)
+      const identity = currentIdentity?.sessionGeneration === expectedGeneration ? currentIdentity : undefined
+      return content.recover(expectedGeneration, identity, input.id)
+    },
     async readAdminAttachment(input, { expectedGeneration = http.generation() } = {}) { return adminRequests.attachment(input, expectedGeneration) },
     async reviewReportEmail(input, { expectedGeneration = http.generation() } = {}) { return reportEmail.review(input, expectedGeneration) },
     async sendReportEmail(input, { expectedGeneration = http.generation() } = {}) { return reportEmail.send(input, expectedGeneration) },
@@ -607,9 +607,11 @@ export function createApiPortalAdapter(options = {}) {
     async prepareReportSharing(input, { expectedGeneration = http.generation() } = {}) { return reportSharing.prepare(input, expectedGeneration) },
     async retryReportSharing(input, { expectedGeneration = http.generation() } = {}) { return reportSharing.retry(input, expectedGeneration) },
     async readAdminRequests(input = {}, { expectedGeneration = http.generation() } = {}) {
-      if (adminRequests.pending(expectedGeneration)) await adminRequests.recover(expectedGeneration)
-      const pending = adminRequests.pending(expectedGeneration)
-      const value = await readApprovals(input, expectedGeneration, { force: Boolean(input.force) })
+      const force = Boolean(input.force || adminRequests.pending(expectedGeneration, input.subject))
+      const reviewed = await adminRequests.recover(expectedGeneration, input.subject,
+        id => readApprovals({ subject: id }, expectedGeneration, { force: true }))
+      const pending = adminRequests.pending(expectedGeneration, input.subject)
+      const value = reviewed ?? await readApprovals(input, expectedGeneration, { force })
       const selected = pending ? value.items.find(row => row.id === pending.id) ?? (await readApprovals({ subject: pending.id }, expectedGeneration)).items[0] : null
       return { ...value, pending, selected }
     },
@@ -784,6 +786,7 @@ export function createApiPortalAdapter(options = {}) {
           await checkPending(() => clientWeeklySchedule.reconcile(sessionGeneration))
           await checkPending(() => trainerDeactivation.reconcile(sessionGeneration))
           await checkPending(() => clientAssignment.reconcile(sessionGeneration))
+          await checkPending(() => progressReports.reconcile(sessionGeneration, readSession))
           await checkPending(() => recoverPurchase(packageReactivation, sessionGeneration))
           await checkPending(() => recoverPurchase(packageActions, sessionGeneration))
           const clientRenewalRecovered = await checkPending(() => recoverPurchase(clientRenewal, sessionGeneration))
@@ -832,6 +835,21 @@ export function createApiPortalAdapter(options = {}) {
           assertSession(sessionGeneration)
           if (!alive()) throw new ApiError('READ_SUPERSEDED', 'The view was closed.')
           if (loading === load && dataRevision === writeRevision && load.authority === authorityRevision) {
+            // Trainers' coaching notes remain independent of Add and Edit Clients.
+            if (user.role === 'admin' && !adminAllows(user, 'clientDetails')) {
+              saveClientDetails.recovery.retireForGrantLoss(sessionGeneration)
+              saveClientNotes.recovery.retireForGrantLoss(sessionGeneration)
+            } else if (user.role === 'trainer' && directory.canAddClient === false) {
+              saveClientDetails.recovery.retireForGrantLoss(sessionGeneration)
+            }
+            if ((user.role === 'trainer' && directory.canManageSchedules === false) || !adminAllows(user, 'sessionScheduling')) {
+              clientWeeklySchedule.recovery.retireForGrantLoss(sessionGeneration)
+            }
+            if (!adminAllows(user, 'trainerAssignment')) clientAssignment.recovery.retireForGrantLoss(sessionGeneration)
+            if (!adminAllows(user, 'clientLifecycle')) {
+              clientDeactivation.recovery.retireForGrantLoss(sessionGeneration)
+              clientReactivation.recovery.retireForGrantLoss(sessionGeneration)
+            }
             if (!canEditTrainerRates(user)) saveTrainerRates.recovery.retireForGrantLoss(sessionGeneration)
             if (!canManageTrainerGrants(user)) saveTrainerApprovals.recovery.retireForGrantLoss(sessionGeneration)
             if (user.role === 'admin' && !adminAllows(user, 'trainerDetails')) saveTrainerDetails.recovery.retireForGrantLoss(sessionGeneration)
@@ -898,7 +916,7 @@ export function createApiPortalAdapter(options = {}) {
           const loaders = {
             calendar: directory.sessionReads ? () => calendarQuery ? readView(calendarQuery, sessionGeneration).then(value => value.data) : http.get('/api/session-calendar', { expectedGeneration: sessionGeneration }).then(value => sessionCalendar(value, user)) : null,
             library: directory.exerciseLibraryWorkflows && !directory.readCaching ? () => exerciseLibrary.readCatalogue(sessionGeneration) : null,
-            inbox: directory.personalMessages ? async () => directory.readCaching ? { messages: [] } : personalMessages.readForSession({ user, sessionGeneration }) : null,
+            inbox: directory.personalMessages ? async () => directory.readCaching ? { messages: [] } : personalMessages.readForSession({ user, sessionGeneration, clients: directory.data.clients }) : null,
           }
           if (directory.readCaching) {
             loaders.summary = () => portalSummary(http, verifiedSession)

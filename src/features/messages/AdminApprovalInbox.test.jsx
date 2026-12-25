@@ -44,7 +44,7 @@ it('retains one reviewed decision on the original button until explicitly resubm
   expect(services.decideAdminRequest).toHaveBeenCalledExactlyOnceWith(original)
   fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
   await screen.findByText('Test Admin · approved')
-  expect(services.decideAdminRequest.mock.calls).toEqual([[original], [original]])
+  expect(services.decideAdminRequest.mock.calls).toEqual([[original], [{ ...original, retryOnly: true }]])
   expect(screen.queryByRole('button', { name: 'Approve', exact: true })).not.toBeInTheDocument()
 })
 
@@ -100,4 +100,46 @@ it.each([
   expect(screen.getByRole('heading', { name, exact: true })).toBeInTheDocument()
   expect(screen.getByText('Squat')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+})
+
+it('withdraws the Owner decision when the fresh proposal replaces an older pending review', async () => {
+  const read = Promise.withResolvers()
+  const services = show({
+    peekRead: () => ({ value: { items: [proposal] } }),
+    readAdminRequests: () => read.promise,
+  })
+  await review()
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  expect(await screen.findByRole('button', { name: 'Confirm' })).toBeVisible()
+  read.resolve({ items: [{ ...proposal, version: 2, status: 'cancelled' }], pending: null })
+  expect(await screen.findByText('Test Admin · cancelled')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  expect(services.decideAdminRequest).not.toHaveBeenCalled()
+})
+
+it('allows a different decision and asks again after an unsent approval fails its account check', async () => {
+  const services = show({ decideAdminRequest: vi.fn().mockRejectedValue(Object.assign(new Error('Account unavailable.'), { commandPending: false, status: 503 })) })
+  await review()
+  await approve()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Account unavailable.')
+  expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  expect(await screen.findByRole('button', { name: 'Confirm' })).toBeVisible()
+  expect(services.decideAdminRequest).toHaveBeenCalledOnce()
+})
+
+it('rechecks a proposal after a competing decision without asking the Owner to approve it again', async () => {
+  const services = show({
+    readAdminRequests: vi.fn().mockResolvedValueOnce({ items: [proposal], pending: null })
+      .mockResolvedValue({ items: [{ ...proposal, version: 2, status: 'cancelled' }], pending: null }),
+    decideAdminRequest: vi.fn().mockRejectedValue(Object.assign(new Error('The proposal changed.'), {
+      commandPending: false, code: 'state_conflict', status: 409,
+    })),
+  })
+  await review()
+  await approve()
+  expect(await screen.findByText('Test Admin · cancelled')).toBeVisible()
+  expect(services.readAdminRequests).toHaveBeenLastCalledWith({ subject: proposal.id, force: true })
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  expect(services.decideAdminRequest).toHaveBeenCalledOnce()
 })

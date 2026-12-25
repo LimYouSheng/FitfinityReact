@@ -24,6 +24,25 @@ export class ApiError extends Error {
   }
 }
 
+// Native fetch usually rejects on abort. Race the complete read as well so a
+// late body cannot reach session handling or resume a timed-out confirmation.
+async function withDeadline(request, caller, milliseconds) {
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  if (caller?.aborted) throw new DOMException('Request cancelled', 'AbortError')
+  caller?.addEventListener('abort', cancel, { once: true })
+  const stopped = new Promise((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+  })
+  const timer = setTimeout(() => controller.abort(new DOMException('Request timed out', 'TimeoutError')), milliseconds)
+  try {
+    return await Promise.race([request(controller.signal), stopped])
+  } finally {
+    clearTimeout(timer)
+    caller?.removeEventListener('abort', cancel)
+  }
+}
+
 export function apiBaseUrl(value = '', origin = globalThis.location?.origin) {
   let url
   try { url = new URL(value || origin, origin) } catch { throw new ApiError('API_CONFIGURATION', 'The staff API address is not configured correctly.') }
@@ -100,34 +119,39 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const authorityAtDispatch = authorityEpoch
     let response, result
     const payDetail = method === 'GET' && path.startsWith('/api/remuneration/')
-    const boundedRead = payDetail || (method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/')))
+    const entryRead = payDetail || (method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/')))
     const boundedWrite = method === 'POST' && (path === '/auth/authenticator/reset' ||
       path === '/auth/daily-mfa/verify' || path.startsWith('/auth/email-change/') ||
       (path.startsWith('/api/') && Boolean(idempotencyKey)))
-    const deadline = !signal && (boundedRead || boundedWrite) ? new AbortController() : null
-    const timer = deadline && setTimeout(() => deadline.abort(), boundedWrite ? 30000 : 15000)
-    if (method === 'POST') pendingPosts++
-    try {
-      response = await fetchImpl(`${base}${path}`, {
-        method, headers, credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal: deadline?.signal ?? signal,
+    const request = async requestSignal => {
+      const response = await fetchImpl(`${base}${path}`, {
+        method, headers, credentials: 'include', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal: requestSignal,
         ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
       })
+      if (requestSignal?.aborted) throw requestSignal.reason
       // Paused Lambda integrations can return a gateway error with no application JSON.
       // Classify boot reads only. A failed write must retain its original recovery rules.
-      if (boundedRead && [500, 502, 503, 504].includes(response.status) &&
+      if (entryRead && [500, 502, 503, 504].includes(response.status) &&
         !response.headers.get('content-type')?.toLowerCase().includes('application/json')) {
         throw new ApiError('SERVICE_UNAVAILABLE', 'OneFitfinity is temporarily unavailable.', response.status)
       }
       if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new ApiError('API_RESPONSE', 'The staff service returned an unreadable response.')
-      result = await response.json()
+      return { response, result: await response.json() }
+    }
+    if (method === 'POST') pendingPosts++
+    try {
+      const reply = method === 'GET' || boundedWrite
+        ? await withDeadline(request, signal, boundedWrite ? 30000 : 15000)
+        : await request(signal)
+      response = reply.response
+      result = reply.result
     } catch (error) {
       assertGeneration(at)
       if (error instanceof ApiError) throw error
-      if (error.name === 'AbortError' && !deadline?.signal.aborted) throw error
+      if (error.name === 'AbortError') throw error
       if (payDetail) throw Object.assign(new ApiError('NETWORK_ERROR', 'We couldn’t load the pay details.'), { requestMethod: method })
-      throw Object.assign(new ApiError('NETWORK_ERROR', method === 'POST' ? 'The response was interrupted. Check the current state before trying again.' : 'Unable to reach the staff service. Check your connection and retry.'), { requestMethod: method })
+      throw Object.assign(new ApiError('NETWORK_ERROR', method === 'POST' ? 'The connection dropped before we could confirm the result.' : 'We couldn’t reach the staff service.'), { requestMethod: method })
     } finally {
-      if (deadline) clearTimeout(timer)
       if (method === 'POST' && --pendingPosts === 0) idleListeners.forEach(listener => listener())
     }
     assertGeneration(at)
@@ -148,7 +172,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       if (code === 'not_found' && response.status === 404 && path.split('?')[0].endsWith('-review')) {
         throw new ApiError(code, 'This record is no longer available to you.', response.status, requestId)
       }
-      if (boundedRead && [500, 502, 503, 504].includes(response.status) && !detail?.code) {
+      if (entryRead && [500, 502, 503, 504].includes(response.status) && !detail?.code) {
         throw new ApiError('SERVICE_UNAVAILABLE', 'OneFitfinity is temporarily unavailable.', response.status, requestId)
       }
       if (code === 'SESSION_EXPIRED') clear()

@@ -764,9 +764,15 @@ it.each(['active', 'inactive', 'failed'])('rechecks an off-page template before 
   const readCataloguePage = vi.fn(async query => query.subject ? detail : page(visible))
   const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
   const { refresh, onCreate } = await packageDraftBeforeMidnight('confirmation', portal('2026-11-29T14:00:00Z'))
+  const review = screen.getByLabelText('Form summary')
+  const original = review.textContent
   visible = alternative
   refresh(portal('2026-11-29T14:01:00Z'))
   await screen.findByText('Checking selected package…')
+  expect(screen.getByLabelText('Form summary')).toBe(review)
+  expect(review.textContent).toBe(original)
+  expect(review.parentElement.querySelector('.resource-loading')).toBeNull()
+  expect(review.querySelector('button')).toBeDisabled()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Add Package' })).toBeDisabled()
   await act(async () => {

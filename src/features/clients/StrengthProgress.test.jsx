@@ -289,26 +289,26 @@ it('resumes a pending history entry after remount with one busy action and no se
     <StrengthProgress client={{ ...client, reportPackageId: 'first' }} user={owner} onRecordAction={save} />
   </PortalData>)
   const button = await prepareShare()
-  expect(peekRecovery).toHaveBeenCalledWith({ resource: 'progressReport', id: client.id })
+  expect(peekRecovery).toHaveBeenCalledWith({ resource: 'progressReport', id: client.id, packageId: 'first' })
   expect(save).not.toHaveBeenCalled()
   fireEvent.click(button)
   expect(button).toBeDisabled()
   expect(button.querySelector('.saving-spinner')).toBeVisible()
   fireEvent.click(button)
-  expect(save).toHaveBeenCalledExactlyOnceWith(pending)
+  expect(save).toHaveBeenCalledExactlyOnceWith(pending, { retryOnly: true })
   await act(async () => deferred.resolve({}))
   expect(share).not.toHaveBeenCalled()
 })
 
-it('guards a second package while a native share is open and while the first history entry is unconfirmed', async () => {
+it('guards an active native share but lets another purchase finish during a receipt outage', async () => {
   const opening = Promise.withResolvers()
   const share = nativeShare(vi.fn().mockReturnValueOnce(opening.promise).mockResolvedValue(undefined))
   let pending
-  const services = { peekRecovery: ({ resource }) => resource === 'progressReportPending' ? Boolean(pending) : pending }
+  const services = { peekRecovery: ({ resource, packageId }) => resource === 'progressReportPending' ? pending?.packageId === packageId : pending }
   const save = vi.fn().mockImplementationOnce(async action => {
     pending = action
     throw new Error('Connection lost')
-  }).mockImplementation(async () => { pending = null })
+  }).mockImplementation(async action => { if (action.id === pending?.id) pending = null })
   const view = id => <PortalData value={{ services, snapshot: { user: owner } }}>
     <StrengthProgress key={id} client={{ ...client, reportPackageId: id }} user={owner} onRecordAction={save} />
   </PortalData>
@@ -323,19 +323,16 @@ it('guards a second package while a native share is open and while the first his
   expect(save).toHaveBeenCalledOnce()
   const original = pending
   fireEvent.click(await prepareShare())
-  await screen.findByText(/Tap Share on the previous package to confirm its report history/)
-  expect(share).toHaveBeenCalledOnce()
-  expect(save).toHaveBeenCalledOnce()
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+  expect(share).toHaveBeenCalledTimes(2)
+  expect(save.mock.calls[1][0].packageId).toBe('second')
+  expect(pending).toEqual(original)
   rerender(view('first'))
   fireEvent.click(await prepareShare())
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
-  expect(save.mock.calls[1][0]).toEqual(original)
-  expect(share).toHaveBeenCalledOnce()
-  rerender(view('second'))
-  fireEvent.click(await prepareShare())
   await waitFor(() => expect(save).toHaveBeenCalledTimes(3))
+  expect(save.mock.calls[2]).toEqual([original, { retryOnly: true }])
   expect(share).toHaveBeenCalledTimes(2)
-  expect(save.mock.calls[2][0].packageId).toBe('second')
+  expect(pending).toBeNull()
 })
 
 it.each([
@@ -361,7 +358,7 @@ it.each([
   })
   const services = { peekRecovery: ({ resource }) => resource === 'progressReportPending'
     ? Boolean(history.pendingInput(0)) : history.pendingInput(0)?.action }
-  const record = vi.fn(action => history.record({ id, action }, 0))
+  const record = vi.fn((action, options) => history.record({ id, action, ...options }, 0))
   const view = key => <PortalData value={{ services, snapshot: { user: owner } }}>
     <StrengthProgress key={key} client={{ ...client, id, reportPackageId: packageId }} user={owner} onRecordAction={record} />
   </PortalData>
@@ -378,4 +375,56 @@ it.each([
   expect(share).toHaveBeenCalledOnce()
   expect(post.mock.calls.at(-1)[2].idempotencyKey).toBe(record.mock.calls[0][0].id.replace('report-', ''))
   expect(history.pendingInput(0)).toBeNull()
+})
+
+it('finishes a launched report once after the only exercise is removed, without preparing a new PDF', async () => {
+  const share = nativeShare()
+  const pending = { id: 'report-original', kind: 'pdf_share_opened', packageId: 'first' }
+  const services = { peekRecovery: () => pending }
+  const save = vi.fn().mockResolvedValue({})
+  render(<PortalData value={{ services, snapshot: { user: owner } }}>
+    <StrengthProgress client={{ ...client, reportPackageId: 'first', strengthProgress: [] }} onRecordAction={save} />
+  </PortalData>)
+  fireEvent.click(await prepareShare())
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Share Progress Report PDF' })).toBeNull())
+  expect(save).toHaveBeenCalledExactlyOnceWith(pending, { retryOnly: true })
+  expect(share).not.toHaveBeenCalled()
+  expect(progressReportPdf).not.toHaveBeenCalled()
+})
+
+it('withholds prepared report actions during verification and clears them after permission loss', async () => {
+  const reportService = { progressFile: vi.fn().mockResolvedValue({}), canShare: () => false, open: vi.fn() }
+  const services = { reportService, prepareReportSharing: vi.fn().mockResolvedValue({ inputs: { client } }) }
+  const view = props => <PortalData value={{ services, snapshot: { user: { id: 'admin', role: 'admin' } } }}>
+    <StrengthProgress client={client} {...props} />
+  </PortalData>
+  const { rerender } = render(view({}))
+  const share = await prepareShare()
+  fireEvent.click(share)
+  await screen.findByText(/Tap Share again/)
+  fireEvent.click(share)
+  const fallback = await screen.findByRole('button', { name: 'Open PDF' })
+  expect(fallback).toBeEnabled()
+  for (const [priorOpens, checking] of [{ loading: true }, { authorityPending: true }].entries()) {
+    rerender(view(checking))
+    expect(screen.getByRole('button', { name: 'Share Progress Report PDF' })).toBe(share)
+    expect(screen.getByRole('button', { name: 'Open PDF' })).toBe(fallback)
+    expect(share).toBeDisabled()
+    expect(fallback).toBeDisabled()
+    fireEvent.click(fallback)
+    expect(reportService.open).toHaveBeenCalledTimes(priorOpens)
+    rerender(view({}))
+    expect(fallback).toBeEnabled()
+    fireEvent.click(fallback)
+  }
+  expect(reportService.open).toHaveBeenCalledTimes(2)
+  expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+  rerender(view({ reportsAvailable: false }))
+  expect(screen.queryByRole('button', { name: /Share Progress|Open PDF/ })).toBeNull()
+  expect(screen.queryByText(/Tap Share again|Open the PDF/)).toBeNull()
+  rerender(view({}))
+  fireEvent.click(await prepareShare())
+  await screen.findByText(/Tap Share again/)
+  expect(services.prepareReportSharing).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('button', { name: 'Open PDF' })).toBeNull()
 })

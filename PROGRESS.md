@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 25 December 2026, 21:14 SGT*
+*Last updated · 26 December 2026, 00:12 SGT*
 
 ## Current work
 
-[PR #258](https://github.com/LimYouSheng/FitfinityReact/pull/258) merged into main at [188cf859](https://github.com/LimYouSheng/FitfinityReact/commit/188cf859500d0801874c6ec8c5222e1ba738e212). All 22 jobs passed on [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51786033445). The [main visuals](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51786033447) also passed, following the [passing PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51780969146/attempts/2).
+[PR #259](https://github.com/LimYouSheng/FitfinityReact/pull/259) merged into main at [bd64250a](https://github.com/LimYouSheng/FitfinityReact/commit/bd64250a07315f5d72a7d9cee5075a1a1c468242). [Main visuals](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51805224559) passed. Check [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51805224568) for the desktop runner retry.
 
-The [45-item follow-up](docs/journey.md#independent-workflow-recovery-and-compatibility) covers [recovery and concurrent changes](docs/code-owners/technical-behavior.md#2-browser-commands-transport-and-uncertain-outcomes), [health forms and progress](docs/api-contract/clients-and-packages.md), session and inbox refresh, staff actions and pay confirmation. All 45 fixes are local. The three reviewers cross-checked one another’s work and the [review log](docs/journey.md#independent-workflow-recovery-and-compatibility) records the additional corrections. Run branch CI, including the real API Approve All journey that could not start locally due to disk space. Repeat the independent review before shipping. The agreed target is at most three new findings and no release blockers. The 19 proposed couple screens remain outside the approved Oracle.
+The [follow-up review](docs/journey.md#follow-up-review-of-interrupted-work) records 41 of 45 previous fixes holding, four partial cases and 18 additional findings. Verify the follow-up branch on GitHub, including interrupted saves, changing authority, current pay amounts, package review and Health Forms completion. Repeat the independent review before shipping. The agreed target is at most three new findings and no release blockers. The 19 proposed couple screens remain outside the approved Oracle.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

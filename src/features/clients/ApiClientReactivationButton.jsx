@@ -1,4 +1,6 @@
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import { lifecycleFailure } from '../../app/lifecycleFailure.js'
+import useClientReviewGuard from './useClientReviewGuard.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -20,42 +22,47 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   const [initialConflicts, setInitialConflicts] = useState([])
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const finishing = useRef(false)
+  useClientReviewGuard(Boolean(review) && !saved, onEditing)
   useEffect(() => {
     if (saved && !activeEdit && !finishing.current) {
       finishing.current = true
       void workflow.saved().catch(() => { /* The shared portal reports refresh failure after a confirmed save. */ })
     }
   }, [saved, activeEdit, workflow])
-  const close = () => { setReview(null); onEditing(false) }
+  const close = () => setReview(null)
   const open = async () => {
     if (locked.current) return
-    locked.current = true; setBusy(true); setError('')
+    locked.current = true; setBusy(true); setError(null)
     try {
       const value = await opening.read(() => workflow.review())
       if (!value) return
       setReview(value.reviewed); setDates(value.dates); setUncertain(value.uncertain)
-      setInitialConflicts(value.reviewed.rows.filter(r => r.error).map(r => r.id)); onEditing(true)
-    } catch (failure) { setError(failure.message) }
+      setInitialConflicts(value.reviewed.rows.filter(r => r.error).map(r => r.id))
+    } catch (failure) { setError(failure) }
     finally { locked.current = false; setBusy(false) }
   }
   const preview = async (id, day) => {
     if (locked.current) return
     const proposed = { ...dates, [id]: day }
-    setDates(proposed); setError(''); locked.current = true; setBusy(true)
+    setDates(proposed); setError(null); locked.current = true; setBusy(true)
     try { setReview(await workflow.preview({ id: review.id, reviewed: review, dates: proposed })) }
-    catch (failure) { setError(failure.message) }
+    catch (failure) { setError(failure) }
     finally { locked.current = false; setBusy(false) }
   }
   const save = async () => {
     if (locked.current || saveDisabled) return
-    locked.current = true; setBusy(true); setError('')
+    locked.current = true; setBusy(true); setError(null)
     try {
       await workflow.save({ id: review.id, reviewed: review, dates, ...(uncertain && { retryOnly: true }) })
       setUncertain(false); close(); setSaved(true)
-    } catch (failure) { setUncertain(failure.commandPending ?? !(failure.status >= 400 && failure.status < 500)); setError(failure.message) }
+    } catch (failure) {
+      const status = lifecycleFailure(failure)
+      setUncertain(status.uncertain)
+      setError({ message: failure.message, retryable: status.retryable })
+    }
     finally { locked.current = false; setBusy(false) }
   }
   const rows = review?.rows.filter(r => r.error || initialConflicts.includes(r.id) || Object.hasOwn(dates, r.id)) ?? []
@@ -66,7 +73,7 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
 
     <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{opening.pending ? <BusyLabel>Checking {target}</BusyLabel> : actionLabel}</button>
     {(opening.pending || review) && <ConfirmDialog explicitClose open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={actionLabel}
-      confirmDisabled={!review || busy || saveDisabled || (!uncertain && (Boolean(error) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
+      confirmDisabled={!review || busy || saveDisabled || (!uncertain && (Boolean(error && !error.retryable) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
       onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) guardNavigation(close) }}>
       <div className="stack-gap">
         {packageName !== undefined ? <p>{packageName} will become active again. Used credits and the expiry date stay the same. Deleted sessions are not recreated.</p> : <p>Packages disabled with this client and their retained sessions will become active again. Separately deactivated packages stay inactive. Deleted sessions are not recreated; used credits and purchased terms stay unchanged.</p>}

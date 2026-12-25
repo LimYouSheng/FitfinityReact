@@ -58,7 +58,8 @@ function SessionGroups({ record, scope, money, onOpenSession }) {
 }
 
 function TrainerBreakdown({ recovery, record, owner, hidden, money, onApprove, onOpenSession, apiApprovalRecovery }) {
-  const confirm = useActionConfirmation()
+  const confirm = useActionConfirmation(JSON.stringify([owner, hidden, record.cycle.key, record.trainerId,
+    record.revision, record.status, record.trainerName, record.sessions, record.amountCents]))
   const { notify } = useNotifications()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -77,24 +78,26 @@ function TrainerBreakdown({ recovery, record, owner, hidden, money, onApprove, o
     }
     operationPending.current = true
     setError('')
+    const intent = uncertain ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision }
     try {
       const commit = async () => {
         setBusy(true)
-        const intent = uncertain ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision }
         await onApprove(intent.cycle, intent.trainerId, intent.revision, ...(uncertain ? [true] : []))
         setApprovalConfirmed(intent.revision)
         setUncertain(null)
       }
       if (uncertain) await commit()
-      else await confirm({ busyLabel: 'Approving',
-        title: 'Approve trainer remuneration?',
-        message: `Approve ${record.sessions} completed sessions for ${record.trainerName}, totalling ${money(record.amountCents)}, save the breakdown and notify the trainer?`,
-        confirmLabel: 'Approve Remuneration',
-      }, commit)
+      else {
+        await confirm({ busyLabel: 'Approving',
+          title: 'Approve trainer remuneration?',
+          message: `Approve ${record.sessions} completed sessions for ${record.trainerName}, totalling ${money(record.amountCents)}, save the breakdown and notify the trainer?`,
+          confirmLabel: 'Approve Remuneration',
+        }, commit)
+      }
     } catch (failure) {
-      if (failure.code === 'state_conflict' && failure.status === 409) setConflictedRevision(record.revision)
+      if (failure.code === 'state_conflict' && failure.status === 409 && !failure.commandPending) setConflictedRevision(intent.revision)
       setError(failure.message || 'Could not approve. Try again.')
-      if (apiApprovalRecovery && (failure.commandPending ?? (!failure.status || failure.status >= 500))) setUncertain(uncertain ?? { cycle: record.cycle.key, trainerId: record.trainerId, revision: record.revision })
+      if (apiApprovalRecovery && (failure.commandPending ?? (!failure.status || failure.status >= 500))) setUncertain(intent)
       else setUncertain(null)
     } finally { operationPending.current = false; setBusy(false) }
   }
@@ -145,7 +148,7 @@ function TrainerList({ recovery, onStale, view, money, onNavigate, hidden, onApp
   </>
 }
 
-export default function RemunerationPage({ recovery, user, views, policy, cycleKey, trainerId, onNavigate, onApprove, onApproveAll, readDetail, onOpenSession, apiApprovalRecovery = false, loading = false, loadingTotals = null, remote }) {
+export default function RemunerationPage({ recovery, user, views, policy, cycleKey, trainerId, onNavigate, onApprove, onApproveAll, readDetail, onOpenSession, apiApprovalRecovery = false, loading = false, loadingTotals = null, remote, onStale = remote?.revalidatePage }) {
   const [hidden, setHidden] = usePageState('RemunerationPage.hidden', true)
   const money = cents => hidden ? '••••' : formatMoney(cents, policy)
   const owner = canManageRemuneration(user)
@@ -172,7 +175,7 @@ export default function RemunerationPage({ recovery, user, views, policy, cycleK
         <PayGroups loading trainers={!selectedId} />
       </> : inaccessible && !loading ? <Panel><p>This remuneration record is unavailable for your account.</p><button data-action-size="remuneration" className="secondary-button" onClick={() => onNavigate('remuneration')} aria-label="Back to Remuneration">Back</button></Panel>
         : selected ? <TrainerBreakdown recovery={recovery} key={`${view.key}/${selected.trainerId}`} record={selected} apiApprovalRecovery={apiApprovalRecovery} owner={owner} hidden={hidden} money={money} onApprove={onApprove} onOpenSession={onOpenSession} />
-          : <TrainerList recovery={recovery} onStale={remote?.revalidatePage} key={view.key} view={view} money={money} onNavigate={onNavigate} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />}
+          : <TrainerList recovery={recovery} onStale={onStale} key={view.key} view={view} money={money} onNavigate={onNavigate} hidden={hidden} onApproveAll={onApproveAll} readDetail={readDetail} />}
     </RecordPanel>
   </div>
 }

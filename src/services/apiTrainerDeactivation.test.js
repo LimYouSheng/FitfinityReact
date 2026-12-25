@@ -43,6 +43,33 @@ it('retries absent receipts only with the identical original command and key', a
   expect(posts[0][1].body).toBe(posts[1][1].body)
   expect(posts[0][1].headers['Idempotency-Key']).toBe(posts[1][1].headers['Idempotency-Key'])
 })
+it('keeps another Trainer available while a passive receipt closes the first deactivation', async () => {
+  const other = { ...trainerDeactivationReview(), id: directoryId(2), sessions: [] }
+  const fetch = vi.fn(async url => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/api/directory')) return jsonResponse({ ...directoryData(), personalMessages: true, trainerDeactivationWrites: true })
+    if (url.endsWith('/api/messages')) return jsonResponse([])
+    if (url.endsWith('/deactivation-review')) return jsonResponse(other)
+    if (url.endsWith(`/${other.id}/deactivation`)) return jsonResponse({ ...saved, id: other.id })
+    if (url.includes('/api/trainer-deactivations/')) return jsonResponse(saved)
+    return failure('service_unavailable', 503)
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  await expect(adapter.invoke(request())).rejects.toMatchObject({ commandPending: true })
+  const second = await adapter.reviewTrainerDeactivation({ id: other.id, expectedVersion: 1 })
+  const payload = { id: other.id, reviewed: second.reviewed, replacements: {} }
+  expect(await adapter.previewTrainerDeactivation(payload)).toEqual(other)
+  expect(await adapter.invoke(request(payload))).toEqual({ ...saved, id: other.id })
+  expect((await adapter.reviewTrainerDeactivation({ id: saved.id, expectedVersion: 1 })).uncertain).toBe(true)
+  await adapter.load({ path: 'trainers', passive: true })
+  const retry = request({ ...input(), retryOnly: true })
+  await expect(adapter.invoke(retry)).resolves.toEqual(saved)
+  await expect(adapter.invoke(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  const writes = fetch.mock.calls.filter(([url]) => url.endsWith('/deactivation'))
+  expect(writes).toHaveLength(2)
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining(`/api/trainer-deactivations/${writes[0][1].headers['Idempotency-Key']}`), expect.objectContaining({ method: 'GET' }))
+})
 it('rejects malformed, financial, stale and foreign reviews', async () => {
   let viewed = trainerDeactivationReview()
   const adapter = createApiPortalAdapter({ fetchImpl: async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : viewed) })

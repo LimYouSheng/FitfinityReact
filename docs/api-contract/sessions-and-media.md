@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 25 December 2026, 21:14 SGT*
+*Documentation review · 26 December 2026, 00:12 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -89,6 +89,12 @@ Reuse the locked purchase roster and ordered booking evidence. Use one clock for
  An Owner/Admin reviewing pending request `00000003-1111-4111-8111-111111111111` at version 1 submits `POST /api/requests/{request_id}/resolve` with its own new command UUID and `{"expectedVersion":1,"decision":"approved"}`. Illustrative HTTP 200: `{"id":"00000003-1111-4111-8111-111111111111","version":2,"status":"approved","at":"2026-10-28T02:00:00Z","by":{"id":"00000004-1111-4111-8111-111111111111","name":"Example Owner"}}`. Approval rechecks current proposal, Trainer availability and domain constraints under the decision lock. It commits the supported change and decision notice atomically. Choosing `{"expectedVersion":1,"decision":"rejected"}` for a still-pending version-1 proposal instead returns the same response shape with `status: "rejected"`, without applying the requested schedule change. These are alternative scenarios, not two sequential decisions on one proposal. A competing decision or changed scheduling evidence returns HTTP 409 `{"error":{"code":"state_conflict","message":"Record changed or is read-only. Refresh and review it.","requestId":"example-request-id"}}`. Do not fabricate version 2 to force a second decision. A Trainer cannot approve/reject through this operations-only route. The operations permission rejection is HTTP 403.
 
 If the decision response is lost, `GET /api/request-resolutions/{request_key}` returns the original actor's `ResolutionState` without applying the proposal again. Another actor's missing receipt does not establish that the decision never happened. Changed key intent returns HTTP 409 `{"error":{"code":"idempotency_conflict","message":"Check the original request decision.","requestId":"example-request-id"}}`. Preserve the original decision and key while recovery is unavailable. See [decision implementation](../../backend/app/api/request_resolution.py) and [real-API browser evidence](../../tests-api/request-resolution.spec.js).
+
+The [portal](../../src/services/apiMessages.js) keeps decisions and cancellations separate by request ID. On a missing receipt, a fresh recipient-scoped Message can establish that the request has closed or changed. An interrupted decision leaves other requests available for independent review. [Historical Admin decisions](../../src/services/apiAdminRequests.js) use the same rule with a private receipt and an authorized proposal read. A closed or changed proposal withdraws any idle confirmation. A submitted action keeps its progress indicator until it settles.
+
+If an [account check](../../src/features/sessions/useSessionSchedule.js) fails before a Trainer sends a time or replacement change, leave the draft editable and require confirmation on the next Save. Only a request that may have reached the server can keep the original terms locked for recovery.
+
+The [browser deadline](../../src/services/apiClient.js) for each foreground review or detail GET is 15 seconds, including the response body. A stalled [summary review](../../src/features/sessions/ApiSessionDetailsRoute.test.jsx) releases the confirmation, leaves the draft editable and discards a late response. If the save succeeded and refreshing details fails, retry only the read once on transient failure. A keyed write has its own 30-second deadline. An uncertain write permits automatic receipt checks only.
 
 **Browser operations**
 
@@ -270,6 +276,8 @@ On a version conflict while opening a recording, force one current detail read, 
 Exercise names allow 180 characters and descriptions allow 2,000. Reject empty attachments, unsupported formats, filenames over 255 characters and files above 50 MiB before library upload. A plan can contain descriptive targets. A measured load accepts up to four decimal places, and measured reps and rounds must be whole numbers. Keep invalid entries in the editor for correction.
 
 Check names by the trimmed-name index plus [exceptional candidates](../../backend/migrations/versions/20261213_0061_exercise_names.py). Recheck names under lock at publication. When media is present, verify bytes outside the transaction and reauthorize before committing. Authorize report sharing separately and exclude private fields. See [session export](reporting-and-operations.md#session-export) for sharing authorization.
+
+[Report authorization](../../src/services/apiReportSharing.js) checks the current actor, purchase, report and selected content. A lost check for one selection leaves other reports available. The browser retains up to eight interrupted checks per login and requires a new review after eviction. On returning to a selection, check its private receipt before an explicit retry. Revalidate historical approvals against current permissions and content. These checks cannot open the device share sheet or write the separate [progress history](../../src/services/apiProgressReports.js).
 
 **Browser operations**
 

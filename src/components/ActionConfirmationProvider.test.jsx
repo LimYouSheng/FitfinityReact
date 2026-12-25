@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it } from 'vitest'
 import { ActionConfirmationProvider, useActionConfirmation } from './ActionConfirmationProvider.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import SavingLabel from './SavingLabel.jsx'
 import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 
 function ReviewHarness({ outcomes }) {
@@ -47,8 +48,8 @@ describe('action confirmation', () => {
 afterEach(cleanup)
 
 
-function Caller({ capture }) {
-  const confirm = useActionConfirmation()
+function Caller({ capture, reviewKey, paused }) {
+  const confirm = useActionConfirmation(reviewKey, paused)
   useLayoutEffect(() => { capture.current = confirm }, [capture, confirm])
   return null
 }
@@ -153,4 +154,111 @@ it('locks Confirm, Cancel and Close with one inline spinner until the write fini
   expect(calls).toBe(1)
   await act(async () => write.resolve())
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('preserves the original editor caption behind Confirm and shows progress only on the top action', async () => {
+  const write = Promise.withResolvers()
+  function Editor() {
+    const confirm = useActionConfirmation()
+    const [saving, setSaving] = useState(false)
+    const save = () => confirm({ title: 'Save this exercise?' }, async () => {
+      setSaving(true)
+      await write.promise
+      setSaving(false)
+    })
+    return <button type="button" disabled={saving} onClick={save}>
+      {saving ? <SavingLabel>Save Exercise</SavingLabel> : 'Save Exercise'}
+    </button>
+  }
+  render(<ActionConfirmationProvider><Editor /></ActionConfirmationProvider>)
+  const edit = screen.getByRole('button', { name: 'Save Exercise' })
+  fireEvent.click(edit)
+  const decision = screen.getByRole('button', { name: 'Confirm' })
+  await act(async () => fireEvent.click(decision))
+  expect(edit).toBeDisabled()
+  expect(edit).toHaveTextContent(/^Save Exercise$/)
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  expect(decision.querySelector('.saving-spinner')).toBeVisible()
+  await act(async () => write.resolve())
+  expect(edit).toBeEnabled()
+  expect(document.querySelector('.saving-spinner')).toBeNull()
+})
+
+it.each(['ready', 'preparing'])('withdraws a %s decision when the reviewed record changes', async stage => {
+  const caller = {}
+  const ready = Promise.withResolvers()
+  const app = key => <ActionConfirmationProvider><Caller capture={caller} reviewKey={key} /></ActionConfirmationProvider>
+  const view = render(app('one'))
+  const original = caller.current
+  let decision
+  await act(async () => {
+    decision = original({ title: 'Version one?', prepare: stage === 'ready' ? undefined : () => ready.promise }, () => {
+      throw new Error('An obsolete decision must never commit')
+    })
+  })
+  expect(screen.getByRole('dialog', { name: 'Version one?' })).toBeVisible()
+  view.rerender(app('two'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await expect(decision).resolves.toBe(false)
+  act(() => { void caller.current({ title: 'Version two?' }) })
+  await act(async () => ready.resolve(true))
+  await expect(original({ title: 'Retired callback' })).resolves.toBe(false)
+  expect(screen.getByRole('dialog', { name: 'Version two?' })).toBeVisible()
+})
+
+it('retains a submitted confirmation until settlement if the displayed revision changes', async () => {
+  const caller = {}, write = Promise.withResolvers()
+  const app = key => <ActionConfirmationProvider><Caller capture={caller} reviewKey={key} /></ActionConfirmationProvider>
+  const view = render(app(1))
+  act(() => { void caller.current({ title: 'Record?' }, () => write.promise) })
+  const decision = screen.getByRole('button', { name: 'Confirm' })
+  await act(async () => fireEvent.click(decision))
+  view.rerender(app(2))
+  expect(decision).toBeDisabled()
+  expect(decision.querySelector('.saving-spinner')).toBeVisible()
+  await act(async () => write.resolve())
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+
+it('pauses only the active owner, keeps Cancel available and never revives a cancelled decision', async () => {
+  const first = {}, other = {}
+  const app = (paused, unrelated) => <ActionConfirmationProvider>
+    <Caller capture={first} paused={paused} /><Caller capture={other} paused={unrelated} />
+  </ActionConfirmationProvider>
+  const view = render(app(false, false))
+  let decision
+  act(() => { decision = first.current({ title: 'Review original values?' }) })
+  const submit = screen.getByRole('button', { name: 'Confirm' })
+  view.rerender(app(false, true))
+  expect(submit).toBeEnabled()
+  view.rerender(app(true, false))
+  expect(submit).toBeDisabled()
+  expect(submit.querySelector('.saving-spinner')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await expect(decision).resolves.toBe(false)
+  view.rerender(app(false, false))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('keeps a prepared decision paused until its owner is ready, then lets a single submission finish', async () => {
+  const caller = {}, prepare = Promise.withResolvers(), write = Promise.withResolvers()
+  const app = paused => <ActionConfirmationProvider><Caller capture={caller} paused={paused} /></ActionConfirmationProvider>
+  const view = render(app(true))
+  let calls = 0
+  await act(async () => { void caller.current({ title: 'Original review', prepare: () => prepare.promise }, () => { calls++; return write.promise }) })
+  const submit = screen.getByRole('button', { name: 'Confirm' })
+  await act(async () => prepare.resolve(true))
+  expect(submit).toBeDisabled()
+  expect(submit.querySelector('.saving-spinner')).toBeNull()
+  view.rerender(app(false))
+  expect(submit).toBeEnabled()
+  await act(async () => fireEvent.click(submit))
+  view.rerender(app(true))
+  expect(submit).toBeDisabled()
+  expect(submit.querySelector('.saving-spinner')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await act(async () => write.resolve())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(calls).toBe(1)
 })

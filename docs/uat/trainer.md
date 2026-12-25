@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 21:14 SGT*
+*Documentation review · 26 December 2026, 00:12 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -70,11 +70,12 @@ For an eligible assigned client, restore your own package and check that the Tra
 Check **Manage Health Forms** separately from **Add and Edit Clients**. With form access on, import a PDF containing blanks, confirm the replacement and reopen the Draft. With form access off, open the same client again. Saved answers remain readable. Edit, Resume Draft, Complete, Import and Export are absent and no PDF is prepared. Try a previously open form after revocation. A stale save must fail without changing the record.
 
 
+- [ ] Try Complete with an invalid answer. Correct it, then check that the confirmation names the right form and person. Cancel and check that your entries remain. Confirm twice quickly. Only Confirm should spin, with the worksheet still behind it. Check for one saved result, one banner and focus on the updated card. Save as Draft should skip the confirmation.
 - [ ] Open all 11 forms. Check the original page layouts, current controls and DD/MM/YYYY dates on their printed lines. Pan the page on a narrow screen, reach both edges, save a draft and reopen it. Check that a completed record is read-only and the two people in a couple retain separate answers.
 
 | Case | What to do | What should happen | Result | Remarks |
 | --- | --- | --- | --- | --- |
-| UAT-023 | Open an eligible assigned client’s saved form. Save a draft and complete it. Repeat after the Owner disables Manage Health Forms while leaving Add and Edit Clients enabled. Check an unrelated client too. | The saved form stays readable after revocation. Edit, Resume Draft, Complete, Import and Export disappear. The unrelated client’s health data stays private. | | |
+| UAT-023 | Open an eligible assigned client’s saved form. Save a draft, then choose Complete and Confirm. Repeat after the Owner disables Manage Health Forms while leaving Add and Edit Clients enabled. Check an unrelated client too. | The saved form stays readable after revocation. Edit, Resume Draft, Complete, Import and Export disappear. The unrelated client’s health data stays private. | | |
 | UAT-027 | Open general notes for an inactive assigned client and try editing. Also try initial assessment forms. | Inactive notes are read-only; initial 11 forms remain inaccessible. No private form answers are disclosed. | | |
 
 ## Sessions and schedules

@@ -71,15 +71,17 @@ export default function TrainerProfilePage({
   onReactivate,
 }) {
   const autonomyReadOnly = permissionsLocked || !canManageTrainerGrants(viewer)
-  const confirmAction = useActionConfirmation()
   const conflict = useConflictReview(trainer.id, onStaleProfile)
   const current = conflict.latest
   const beginReview = useReviewLifetime(loading || authorityPending, `${trainer.id}/${generalReadOnly}/${ratesReadOnly}/${autonomyReadOnly}`)
   const { guardNavigation, setActiveEdit } = useEditGuard()
   const canEditRates = canEditTrainerRates(viewer)
   const isManager = managesOperations(viewer)
+  const confirmAction = useActionConfirmation(JSON.stringify([trainer.id, trainer.version, trainer.status, loading,
+    authorityPending, generalReadOnly, ratesReadOnly, autonomyReadOnly, isManager, canEditRates, adminAllows(viewer, 'trainerDetails')]))
   const self = viewer.role === 'trainer' && viewer.trainerId === trainer.id
   const [savedTab, setTab] = usePageState(`trainer.${trainer.id}.${viewer.role}.tab`, 'overview')
+  const canSetAvailability = !availabilityReadOnly && self && trainer.status === 'active' && trainer.approvalNeeded?.availability === false
   const allowReset = onResetAuthenticator && canResetAuthenticator(viewer, 'trainer')
   const tabs = [
     ['overview', 'Overview'],
@@ -149,7 +151,7 @@ export default function TrainerProfilePage({
   }, [activeEditor, trainer, policy])
 
   useEffect(() => {
-    const label = ({ general: 'Trainer information', email: 'Trainer email', rates: 'Trainer rates', autonomy: 'Trainer permissions', availability: 'Trainer availability' })[activeEditor] ?? null
+    const label = ({ general: 'Trainer information', email: 'Trainer email', rates: 'Trainer rates', autonomy: 'Trainer permissions', availability: 'Trainer availability', deactivation: 'Trainer deactivation' })[activeEditor] ?? null
     setActiveEdit(label)
     return () => setActiveEdit(null)
   }, [activeEditor, setActiveEdit])
@@ -440,17 +442,19 @@ export default function TrainerProfilePage({
       {tab === 'availability' && (
         <Panel className={activeEditor === 'availability' ? 'detail-surface editing-section' : 'detail-surface'}>
           {activeEditor === 'availability' ? (
-            <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} recovery={availabilityReview?.recovery} saveDisabled={authorityPending}
+            <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} recovery={availabilityReview?.recovery}
+              saveDisabled={loading || authorityPending || !canSetAvailability} currentVersion={trainer.version}
+              trainerId={trainer.id} reviewedVersion={availabilityReview.version} readCurrent={readOnly ? onStaleProfile : undefined}
               onCancel={() => setActiveEditor(null)}
-              onSave={async (blocks, retryOnly) => {
-                await onSaveAvailability(blocks, ...(readOnly ? [availabilityReview.version] : []), ...(retryOnly ? [true] : []))
+              onSave={async (blocks, retryOnly, version) => {
+                await onSaveAvailability(blocks, ...(readOnly ? [version] : []), ...(retryOnly ? [true] : []))
                 setActiveEditor(null)
                 setAvailabilitySaved(true)
               }} />
           ) : <>
             <div className="section-head">
               <h2>Approved Availability</h2>
-              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && trainer.approvalNeeded?.availability === false && <button data-action-size="edit"  type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => {
+              {canSetAvailability && <button data-action-size="edit"  type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => {
                 const recovery = pendingTrainerSave?.('trainerAvailability')
                 setAvailabilityReview({ recovery, version: recovery?.expectedVersion ?? trainer.version })
                 setActiveEditor('availability')

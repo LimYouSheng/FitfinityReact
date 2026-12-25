@@ -2,7 +2,7 @@ import { CreationReturn } from '../../hooks/useCreationReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, within, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -96,6 +96,68 @@ it('retains the reviewed edit version across refresh and uses current terms for 
   await user.click(screen.getByRole('button', { name: 'Deactivate Package', exact: true }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Deactivate Package', exact: true }))
   expect(onSave.mock.calls[1][0]).toMatchObject({ expectedVersion: 3, draft: { name: 'Latest terms', total: 36, status: 'inactive' } })
+})
+
+it.each([true, false])('keeps the package draft mounted and shows fresh terms before a new decision (cached %s)', async cached => {
+  const previous = { ...DEFAULT_PACKAGES[0], name: 'Original terms' }
+  const updated = { ...previous, name: 'Other device', version: 4, status: 'inactive', total: 60, validityDays: 365 }
+  let resume
+  const latest = new Promise(done => { resume = done })
+  const readPage = vi.fn(async query => ({ items: [query.revalidate ? await latest : previous] }))
+  const readCurrent = vi.fn(() => latest)
+  const onSave = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', commandPending: false, message: 'Package changed.' })
+    .mockResolvedValue({ ...updated, version: 5 })
+  show({ packages: [previous], selectedId: previous.id, onSave, ...(cached ? { readPage } : { readCurrent }) })
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Package' }))
+  const name = screen.getByLabelText('Package name')
+  fireEvent.change(name, { target: { value: 'My package' } })
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save Package', exact: true }))
+  save()
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  if (cached) await waitFor(() => expect(readPage).toHaveBeenLastCalledWith({ resource: 'packages', subject: previous.id, revalidate: true }))
+  else await waitFor(() => expect(readCurrent).toHaveBeenCalledOnce())
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  await act(async () => resume(updated))
+  expect(screen.getByLabelText('Package name')).toBe(name)
+  expect(name).toHaveValue('My package')
+  expect(onSave).toHaveBeenCalledOnce()
+  save()
+  const dialog = screen.getByRole('dialog')
+  for (const text of ['My package', 'Other device', '60', '365', 'Inactive']) expect(dialog).toHaveTextContent(text)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+  expect(onSave.mock.calls[1][0]).toEqual({ id: previous.id, expectedVersion: 4, draft: { ...onSave.mock.calls[0][0].draft, status: 'inactive' } })
+})
+
+it('shows the original package terms when a delayed lifecycle save and a newer version coexist', async () => {
+  const entry = { ...DEFAULT_PACKAGES[0], name: 'New terms', version: 3, total: 60, validityDays: 365 }
+  const retained = { id: entry.id, expectedVersion: 1, draft: { name: 'Original terms', total: 24, validityDays: 120, status: 'inactive' } }
+  const onSave = vi.fn().mockResolvedValue({ ...entry, version: 2 })
+  show({ packages: [entry], selectedId: entry.id, retained, onSave })
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate Package', exact: true }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent('Original terms')
+  expect(dialog).toHaveTextContent('24 sessions over 120 days')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...retained, retryOnly: true }))
+})
+
+it.each(['permission', 'status'])('retires a package decision after the %s changes, without sending the obsolete action', async change => {
+  const first = DEFAULT_PACKAGES[0]
+  const onSave = vi.fn()
+  const node = changed => <ActionConfirmationProvider><EditGuardProvider>
+    <PackagesPage selectedId={first.id} readOnly={changed && change === 'permission'} onSave={onSave} policy={mockPolicy}
+      packages={[changed && change === 'status' ? { ...first, version: 2, status: 'inactive' } : first]} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const app = render(node(false))
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate Package' }))
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  app.rerender(node(true))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Deactivate Package' })).toBeNull()
+  await act(async () => fireEvent.click(confirm))
+  expect(onSave).not.toHaveBeenCalled()
 })
 
 it('does not navigate to a fabricated saved package after an approval submission', async () => {

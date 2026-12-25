@@ -11,6 +11,7 @@ function cents(value) {
 
 export function trainerRateCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Trainer rates', allowed: canEditTrainerRates,
     path: input => `/api/trainers/${input.id}/rates`, receiptPath: '/api/trainer-rate-saves',
     bodyFor: ({ id: _id, ...body }) => body,

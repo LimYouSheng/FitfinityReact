@@ -171,7 +171,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
           uncertainRequest.current = false
           if (mounted.current) { setRequestUncertain(false); setRequestKind(null); setActiveEditor(null) }
         } catch (failure) {
-          uncertainRequest.current = Boolean(onBeginRequest) && (Boolean(failure.commandPending) || !(failure.status >= 400 && failure.status < 500))
+          uncertainRequest.current = Boolean(onBeginRequest) && (failure.commandPending ?? !(failure.status >= 400 && failure.status < 500))
           if (mounted.current) {
             setRequestUncertain(uncertainRequest.current)
             setDetailsError(failure.message || 'Could not complete this action.')

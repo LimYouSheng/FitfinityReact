@@ -9,8 +9,8 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 
 export default function ClientEditableText({ title, value, editable, loading = false, saveDisabled = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey, pendingNote }) {
   const recovery = useContext(PortalData)?.draftRecovery
-  const confirmAction = useActionConfirmation()
-  const beginReview = useReviewLifetime(loading || saveDisabled || !editable, recoveryKey)
+  const confirmAction = useActionConfirmation(JSON.stringify([recoveryKey, editable]), loading || saveDisabled)
+  const beginReview = useReviewLifetime(!editable, recoveryKey)
   const [draft, setDraft] = useState(value)
 
   const errorId = useId()

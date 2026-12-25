@@ -21,6 +21,7 @@ const validSelection = (reviewed, replacements) => replacements && typeof replac
   && Object.entries(replacements).every(([id, trainer]) => reviewed.sessions.some(s => s.id === id && s.choices.some(t => t.id === trainer)))
 export function trainerDeactivationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Trainer deactivation', path: input => `/api/trainers/${input.id}/deactivation`, receiptPath: '/api/trainer-deactivations',
     bodyFor: ({ reviewed, replacements }) => ({ expected: reviewed.expected, replacements }),
     validate(value, input) {
@@ -36,9 +37,8 @@ export function trainerDeactivationCommands(http, actionSession) {
   return {
     async review({ id, expectedVersion }, generation) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the Trainer before deactivating.')
-      const current = await sessionFor(generation), pending = save.pendingInput(current)
+      const current = await sessionFor(generation), pending = save.pendingInput(current, id)
       if (pending) {
-        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'The previous Trainer deactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, replacements: pending.replacements, uncertain: true }
       }
       const reviewed = await http.get(`/api/trainers/${id}/deactivation-review`, { expectedGeneration: current })
@@ -49,15 +49,15 @@ export function trainerDeactivationCommands(http, actionSession) {
     async preview({ id, reviewed, replacements }, generation) {
       if (!validTrainerDeactivation(reviewed) || reviewed.id !== id || !validSelection(reviewed, replacements)) throw new ApiError('INVALID_REQUEST', 'Review the replacement batch before continuing.')
       const current = await sessionFor(generation)
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous Trainer deactivation is still unconfirmed.')
+      if (save.hasPending(current, id)) throw new ApiError('SAVE_UNCERTAIN', 'The previous Trainer deactivation is still unconfirmed.')
       const result = await http.post(`/api/trainers/${id}/deactivation-review`, { expected: reviewed.expected, replacements }, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current })
       if (!validTrainerDeactivation(result) || result.id !== id || result.expected !== reviewed.expected) fail()
       return result
     },
-    async save(input, generation) {
+    async save({ retryOnly, ...input }, generation) {
       if (!validTrainerDeactivation(input?.reviewed) || input.id !== input.reviewed.id || !validSelection(input.reviewed, input.replacements)
         || input.reviewed.sessions.some(s => !s.choices.some(t => t.id === input.replacements[s.id] && t.error === null))) throw new ApiError('INVALID_REQUEST', 'Review an available replacement for every remaining session.')
-      return save(input, generation)
+      return save(input, generation, { retryOnly })
     },
     async reconcile(generation) {
       if (save.hasPending(generation)) await save.reconcile(generation)

@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
+import { clientDeactivationCommands } from '../../services/apiClientDeactivation.js'
+import { ApiError } from '../../services/apiClient.js'
+import { deactivationReview } from '../../test/clientLifecycleApi.js'
 import ClientDeactivationButton from './ClientDeactivationButton.jsx'
 
 afterEach(cleanup)
@@ -62,3 +65,31 @@ it('never submits a retained deactivation just by opening the review', async () 
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
   expect(onDeactivate).not.toHaveBeenCalled()
 })
+
+it.each([['preflight', 503], ['preflight', 423], ['write', 423]])(
+  'keeps the reviewed client after a temporary %s failure (%s) without inventing a receipt', async (stage, status) => {
+    const review = deactivationReview()
+    const verification = vi.fn().mockResolvedValue({ user: { role: 'owner' }, sessionGeneration: 0 })
+    const get = vi.fn().mockResolvedValue(review)
+    const post = vi.fn().mockResolvedValue({ id: review.id, version: review.version + 1, status: 'inactive' })
+    const service = clientDeactivationCommands({ get, post }, verification)
+    const onDeactivate = vi.fn((value, retryOnly) => service.save({ id: review.id, reviewed: value, retryOnly }, 0))
+    show({ onReview: () => service.review({ id: review.id, expectedVersion: review.version }, 0), onDeactivate })
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate Client' }))
+    const dialog = screen.getByRole('dialog')
+    const button = within(dialog).getByRole('button', { name: 'Deactivate Client' })
+    await waitFor(() => expect(button).toBeEnabled())
+    const failure = new ApiError(status === 423 ? 'DAILY_MFA_REQUIRED' : 'service_unavailable', 'Verification interrupted.', status)
+    const step = stage === 'preflight' ? verification : post
+    step.mockRejectedValueOnce(failure)
+    fireEvent.click(button)
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Deactivate Client' })).toBeEnabled())
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(onDeactivate).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledTimes(stage === 'preflight' ? 0 : 1)
+    fireEvent.click(button)
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(onDeactivate.mock.calls).toEqual([[review], [review]])
+    expect(get).toHaveBeenCalledOnce()
+    expect(post).toHaveBeenCalledTimes(stage === 'preflight' ? 1 : 2)
+  })

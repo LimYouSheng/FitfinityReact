@@ -19,7 +19,11 @@ it('waits for account review and confirmation and prevents duplicate submissions
   expect(onReactivate).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Reactivate Trainer' }))
   await waitFor(() => expect(onReactivate).toHaveBeenCalledWith(reviewed))
-  fireEvent.click(screen.getByRole('button', { name: 'Checking Trainer' }))
+  const original = screen.getByRole('button', { name: 'Reactivate Trainer' })
+  expect(original).toBeDisabled()
+  expect(original.querySelector('.saving-spinner')).toBeNull()
+  expect(dialog.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  fireEvent.click(original)
   expect(onReview).toHaveBeenCalledTimes(1)
   expect(onReactivate).toHaveBeenCalledTimes(1)
   finish()
@@ -32,6 +36,21 @@ it('cancellation performs no write', async () => {
   fireEvent.click(screen.getByRole('button'))
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Reactivate Trainer' }).disabled).toBe(false))
+  expect(onReactivate).not.toHaveBeenCalled()
+})
+
+it('withdraws a reactivation prompt when the Trainer changes before confirmation', () => {
+  const onReactivate = vi.fn(), onReview = vi.fn()
+  const button = version => <ActionConfirmationProvider>
+    <TrainerReactivationButton trainer={{ ...trainer, status: 'inactive', version }} onReview={onReview} onReactivate={onReactivate} />
+  </ActionConfirmationProvider>
+  const app = render(button(1))
+  fireEvent.click(screen.getByRole('button', { name: 'Reactivate Trainer' }))
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  app.rerender(button(2))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(confirm)
+  expect(onReview).not.toHaveBeenCalled()
   expect(onReactivate).not.toHaveBeenCalled()
 })
 

@@ -4,6 +4,7 @@ import { reconciledCommand } from './apiCommand.js'
 
 export function packageCommands(http, actionSession) {
   return reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id ?? 'new',
     label: 'Package setup', path: () => '/api/packages', receiptPath: '/api/packages/saves',
     validate(value, input) {
       const saved = directoryPackage(value)

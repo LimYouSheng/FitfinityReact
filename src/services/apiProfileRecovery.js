@@ -11,7 +11,7 @@ export function profileRecoveryCommands(entries) {
         if (!command.pendingInput(generation)) continue
         if (selectedKind !== undefined && selectedKind !== kind) { pending.push({ kind, label }); continue }
         try {
-          if (await command.reconcile(generation)) recovered = true
+          if (await command.reconcile(generation, { retireDeniedReceipt: true })) recovered = true
           if (command.pendingInput(generation)) pending.push({ kind, label })
         } catch (error) {
           if (['SESSION_CHANGED', 'SESSION_EXPIRED', 'SESSION_RECHECK'].includes(error.code)) throw error

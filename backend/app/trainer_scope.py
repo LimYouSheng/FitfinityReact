@@ -33,14 +33,24 @@ def trainer_scope(principal, trainer, *, email_corrections=False):
         trainer.status,
         *grants.values(),
         principal.manages_operations and email_corrections,
-        trainer.approve_availability,
-        trainer.approve_session_time,
-        trainer.approve_session_trainer,
-        trainer.approve_weekly_schedule,
-        trainer.can_add_client,
-        trainer.can_manage_packages,
-        getattr(trainer, "can_exchange_health_forms", False),
     ]
+    # Changes to the subject's permissions must refresh a manager's review,
+    # but only changes to the viewer's access should retire that draft.
+    if principal.manages_operations:
+        facts += [
+            principal.manages("trainerGrants"),
+            principal.manages("resetTrainerAuthenticators"),
+        ]
+    else:
+        facts += [
+            trainer.approve_availability,
+            trainer.approve_session_time,
+            trainer.approve_session_trainer,
+            trainer.approve_weekly_schedule,
+            trainer.can_add_client,
+            trainer.can_manage_packages,
+            getattr(trainer, "can_exchange_health_forms", False),
+        ]
     return {
         **grants,
         "authority": hashlib.sha256(json.dumps(facts, separators=(",", ":")).encode()).hexdigest(),

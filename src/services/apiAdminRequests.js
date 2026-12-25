@@ -16,7 +16,12 @@ export function verifiedAdminRequest(value) {
 }
 
 export function adminRequestCommands(http, actionSession, fetchImpl = globalThis.fetch) {
+  const sameAttempt = (generation, input) => {
+    const pending = decide.pendingInput(generation, input.id)
+    return pending?.decision === input.decision && pending.expectedVersion === input.expectedVersion
+  }
   const decide = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Admin approval', path: input => `/api/admin-requests/${input.id}/decision`,
     receiptPath: '/api/admin-requests/decisions', bodyFor: input => ({ expectedVersion: input.expectedVersion, decision: input.decision }),
     validate(value, input) {
@@ -28,11 +33,17 @@ export function adminRequestCommands(http, actionSession, fetchImpl = globalThis
     },
   })
   return {
-    async decide(input, generation) {
-      if (!uuid(input?.id) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || !['approved', 'rejected', 'cancelled'].includes(input.decision)) throw new ApiError('INVALID_REQUEST', 'Review the original request before deciding.', 422)
-      const { user } = await actionSession(generation)
-      if (input.decision !== 'cancelled' && user.role !== 'owner') throw new ApiError('forbidden', 'Only the Owner can approve or reject Admin requests.', 403)
-      return decide(input, generation)
+    async decide(request, generation) {
+      const { retryOnly, ...input } = request ?? {}
+      if (!uuid(input.id) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 || !['approved', 'rejected', 'cancelled'].includes(input.decision)) throw new ApiError('INVALID_REQUEST', 'Review the original request before deciding.', 422)
+      try {
+        const { user } = await actionSession(generation)
+        if (input.decision !== 'cancelled' && user.role !== 'owner') throw new ApiError('forbidden', 'Only the Owner can approve or reject Admin requests.', 403)
+      } catch (error) {
+        if (error instanceof Error) error.commandPending = sameAttempt(generation, input)
+        throw error
+      }
+      return decide(input, generation, { retryOnly })
     },
     async attachment({ id }, generation) {
       if (!uuid(id)) throw new ApiError('INVALID_REQUEST', 'Review the original proposal.', 422)
@@ -41,7 +52,33 @@ export function adminRequestCommands(http, actionSession, fetchImpl = globalThis
         if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed.')
       })
     },
-    pending: generation => decide.pendingInput(generation),
-    recover: generation => decide.reconcile(generation),
+    pending: (generation, id) => decide.pendingInput(generation, id),
+    async recover(generation, subject, readCurrent) {
+      let selected
+      for (const attempt of decide.pendingInputs(generation)) {
+        const { id, expectedVersion } = attempt
+        const retire = () => {
+          if (sameAttempt(generation, attempt)) decide.retireForGrantLoss(generation, id)
+        }
+        try {
+          const receipt = await decide.reconcile(generation, { scope: id, retireDeniedReceipt: true })
+          if (receipt || !sameAttempt(generation, attempt)) continue
+          // A different actor may have closed this proposal. Only a fresh,
+          // authorized subject read can establish that after a missing receipt.
+          const value = await readCurrent(id)
+          const current = value.items[0]
+          if (current.status !== 'pending' || current.version > expectedVersion) retire()
+          if (id === subject) selected = value
+        } catch (error) {
+          if (error.resourceDenied) retire()
+          // A temporary receipt outage leaves the same reviewed proposal
+          // readable. A retry still checks its receipt before any new POST.
+          const unavailable = ['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code) || error.status === 429 || error.status >= 500
+          if ((id === subject && !unavailable) || [401, 423].includes(error.status) ||
+              ['SESSION_CHANGED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'DAILY_MFA_REQUIRED'].includes(error.code)) throw error
+        }
+      }
+      return selected
+    },
   }
 }

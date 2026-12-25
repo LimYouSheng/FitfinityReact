@@ -14,7 +14,7 @@ import { sessionDurationMinutes } from '../../app/sessionRules.js'
 import { freeGymEligible } from '../../app/packages.js'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import Panel from '../../components/Panel.jsx'
-import OnboardingReview from '../../components/OnboardingReview.jsx'
+import ClientPackageReview from './ClientPackageReview.jsx'
 import { ONBOARDING_REVIEW_STEP, clientReviewSections, firstIncompleteSection } from '../../app/onboardingReview.js'
 import Field from '../../components/OnboardingField.jsx'
 import ClientGeneralFields from './ClientGeneralFields.jsx'
@@ -368,7 +368,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
             <span className="onboarding-step-count" aria-label="Creation progress">Step {stepIndex + 1} of {pendingOnly ? 1 : formSteps.length}</span>
           </div>
           <div className="step-track" aria-hidden="true">{(pendingOnly ? formSteps.slice(0, 1) : formSteps).map((item,n)=><i key={item.key} className={n<=stepIndex?'done':''}/>)}</div>
-          <fieldset className="onboarding-step-body" disabled={loading || saveDisabled || saving || Boolean(submitted)}>
+          <fieldset className="onboarding-step-body" disabled={loading || saveDisabled || saving || Boolean(submitted) || (reviewing && checkingPackage)}>
             <legend className="visually-hidden">{step.title}</legend>
 
             {step.key === 'general' && (
@@ -397,7 +397,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
               />
             </>}
 
-            {checkingPackage && !correction && <LoadingIndicator label="Checking selected package…" />}
+            {checkingPackage && !reviewing && !correction && <LoadingIndicator label="Checking selected package…" />}
             {step.key === 'matching' && !correction && !checkingPackage && (
               <div className="onboarding-matching">
                 <Field label="Matched trainer" required error={errors.trainerId}>
@@ -419,7 +419,9 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
                 )}
               </div>
             )}
-            {reviewing && !checkingPackage && !correction && completeDraft.packageDefinition && <OnboardingReview sections={clientReviewSections(completeDraft, selectedTrainer, policy).filter(section => steps.some(step => step.key === section.key))}
+            {reviewing && !correction && (checkingPackage || completeDraft.packageDefinition) && <ClientPackageReview
+              key={JSON.stringify([user?.id, user?.role, user?.trainerId, packageDraft?.clientId, draft.packageId])}
+              sections={checkingPackage ? null : clientReviewSections(completeDraft, selectedTrainer, policy).filter(section => steps.some(step => step.key === section.key))}
               onEdit={editReviewSection} />}
           </fieldset>
           {errors.save && <FailureFeedback error={errors.save} />}

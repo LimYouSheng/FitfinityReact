@@ -561,6 +561,8 @@ def test_direct_directory_revalidates_full_values_and_separate_authority(api, do
         "approve_session_trainer",
         "approve_weekly_schedule",
         "can_add_client",
+        "can_manage_packages",
+        "can_exchange_health_forms",
     ],
 )
 def test_trainer_detail_revalidates_changed_approval_authority(
@@ -604,6 +606,18 @@ def test_direct_trainer_grants_match_manager_inactive_edit_rules(
     if role == "admin":
         identity = create_admin(api).json()["id"]
         login_admin(api, auth_service, auth_settings, fake_cognito, identity)
+    params = {"resource": "trainers", "subject": str(graph["trainer_id"])}
+    original = api.get("/api/portal/directory", params=params).json()
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, graph["trainer_id"])
+        trainer.can_manage_packages = not trainer.can_manage_packages
+        trainer.version += 1
+    changed = api.get(
+        "/api/portal/directory", params={**params, "revision": original["revision"]}
+    ).json()
+    assert changed["unchanged"] is False
+    assert changed["revision"] != original["revision"]
+    assert changed["scope"] == original["scope"]
     with domain_db.transaction() as session:
         session.get(Trainer, graph["trainer_id"]).status = "inactive"
     response = api.get(
@@ -614,6 +628,7 @@ def test_direct_trainer_grants_match_manager_inactive_edit_rules(
     assert response.json()["scope"]["personalWrite"] is True
     assert response.json()["scope"]["personalNameWrite"] is True
     assert response.json()["scope"]["rates"] is (role == "owner")
+    assert response.json()["scope"]["authority"] != original["scope"]["authority"]
 
 
 def test_directory_pages_sort_names_before_limiting_and_keep_hydrated_order(api, domain_db, graph):

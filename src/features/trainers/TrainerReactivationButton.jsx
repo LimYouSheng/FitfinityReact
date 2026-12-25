@@ -4,12 +4,13 @@ import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
 export default function TrainerReactivationButton({ trainer, recovery, disabled, onReview, onReactivate }) {
-  const confirmAction = useActionConfirmation()
+  const reviewKey = JSON.stringify([trainer.id, trainer.version, trainer.status, trainer.name, disabled])
+  const confirmAction = useActionConfirmation(reviewKey)
   const working = useRef(false)
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(Boolean(recovery))
   const [saved, setSaved] = useState(false)
-  const beginReview = useReviewLifetime(disabled, `${trainer.id}/${trainer.status}`)
+  const beginReview = useReviewLifetime(disabled, reviewKey)
   if (saved) return null
   return <button type="button" className="profile-menu-reactivate" disabled={disabled || busy} onClick={async () => {
     if (working.current) return
@@ -23,7 +24,7 @@ export default function TrainerReactivationButton({ trainer, recovery, disabled,
         const review = uncertain && recovery ? recovery : onReview ? await onReview() : null
         if (!isCurrent()) return
         submitted = true
-        await onReactivate(review?.reviewed, ...(uncertain ? [true] : []))
+        await onReactivate(review?.reviewed, ...(uncertain || review?.uncertain ? [true] : []))
         setUncertain(false)
         setSaved(true)
       }
@@ -40,5 +41,5 @@ export default function TrainerReactivationButton({ trainer, recovery, disabled,
       working.current = false
       setBusy(false)
     }
-  }}>{busy ? <BusyLabel>Checking Trainer</BusyLabel> : 'Reactivate Trainer'}</button>
+  }}>{busy && uncertain ? <BusyLabel>Checking Trainer</BusyLabel> : 'Reactivate Trainer'}</button>
 }

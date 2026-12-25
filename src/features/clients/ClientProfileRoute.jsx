@@ -75,7 +75,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         saved: async () => { navigate('clients', { replace: true }); await reload() },
       } : undefined}
       onReviewDeactivation={apiWrites && snapshot.capabilities?.clientDeactivationWrites && services.previewClientDeactivation ? () => runAction(() => reviewProfile(expectedVersion => services.previewClientDeactivation({ id: selectedClient.id, expectedVersion }))) : undefined}
-      pendingClientSave={resource => services.peekRecovery?.({ resource, id: selectedClient.id })}
+      pendingClientSave={(resource, field) => services.peekRecovery?.({ resource, id: selectedClient.id, ...(field && { field }) })}
       notesReadOnly={covering || (apiMode && !snapshot.capabilities?.clientNoteWrites)}
       onNotesSaved={reload}
       personalReadOnly={onlyCover || (apiMode && !snapshot.capabilities?.clientPersonalWrites)}
@@ -152,8 +152,8 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         await runAction(() => clientService.update({ id: selectedClient.id, patch, ...(apiMode ? { reviewed } : {}) }), { message: 'Client details saved.' })
       }}
       timeZone={policy.timeZone}
-      onRecordProgressReport={async action => {
-        const saved = await clientService.recordProgressReportAction({ id: selectedClient.id, action })
+      onRecordProgressReport={async (action, { retryOnly } = {}) => {
+        const saved = await clientService.recordProgressReportAction({ id: selectedClient.id, action, ...(apiMode && retryOnly && { retryOnly }) })
         await reload()
         return saved
       }}

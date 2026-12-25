@@ -3,10 +3,11 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function RenewalDismissal({ message, onDismiss, disabled = false }) {
-  const confirm = useActionConfirmation()
+export default function RenewalDismissal({ message, clientVersion = message.renewalClientVersion, onDismiss, disabled = false }) {
+  const confirm = useActionConfirmation(JSON.stringify([message.id, message.clientId, clientVersion, disabled]))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const interrupted = useRef(null)
   const locked = useRef(false), mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const remove = async event => {
@@ -16,7 +17,16 @@ export default function RenewalDismissal({ message, onDismiss, disabled = false 
     try {
       await confirm({ busyLabel: 'Deleting', title: 'Delete renewal follow-up?', confirmLabel: 'Delete',
         message: `Remove ${message.title.replace(/^Renewal follow-up(?: ·|:)\s*/i, '')} from the renewal list without affecting the package.` }, async () => {
-        if (mounted.current) { setBusy(true); await onDismiss(message.id) }
+        if (!mounted.current) return
+        setBusy(true)
+        const retry = interrupted.current?.id === message.id && interrupted.current.version === clientVersion
+        try {
+          await onDismiss(message.id, ...(retry ? [{ retryOnly: true }] : []))
+          interrupted.current = null
+        } catch (failure) {
+          interrupted.current = failure.commandPending ? { id: message.id, version: clientVersion } : null
+          throw failure
+        }
       })
     } catch (failure) { if (mounted.current) setError(failure.message || 'Could not delete this follow-up. Try again.') }
     finally { locked.current = false; if (mounted.current) setBusy(false) }

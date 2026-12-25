@@ -11,7 +11,7 @@ export default function ApiContentWorkspace({ readOnly, services, readPage, revi
   const [result, setResult] = useState(null)
   const creationReturn = useCreationReturn()
   const [attempt, setAttempt] = useState(0)
-  const recovery = readPage ? services.peekRecovery?.({ resource: 'content' }) : null
+  const recovery = readPage ? services.peekRecovery?.({ resource: 'content', id: detailId }) : null
   const arrival = useCreatedList('content')
   const prepared = !detailId && arrival?.content
   const ready = prepared ? { generation, detailId, value: prepared } : result?.generation === generation && result.detailId === detailId ? result : recovery ? { generation, detailId, value: recovery } : null
@@ -20,7 +20,7 @@ export default function ApiContentWorkspace({ readOnly, services, readPage, revi
   useEffect(() => {
     let current = true
     if (prepared) return
-    services.readContent(readPage ? { recoveryOnly: true } : undefined).then(value => { if (current) setResult({ generation, detailId, value }) })
+    services.readContent({ ...(readPage && { recoveryOnly: true }), ...(detailId && { id: detailId }) }).then(value => { if (current) setResult({ generation, detailId, value }) })
       .catch(error => { if (current) setResult({ generation, detailId, error }) })
     return () => { current = false }
   }, [services, readPage, generation, detailId, attempt, prepared])
@@ -28,7 +28,7 @@ export default function ApiContentWorkspace({ readOnly, services, readPage, revi
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading entries={[]} detailId={detailId} onNavigate={onNavigate} onBack={onBack} /></>
   return <>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain retained={ready.value.pending}
     readCurrent={direct?.revalidateProfile ?? (async () => {
-      const value = await services.readContent()
+      const value = await services.readContent({ id: detailId })
       setResult({ generation, detailId, value })
       return value.entries.find(entry => entry.id === detailId)
     })}

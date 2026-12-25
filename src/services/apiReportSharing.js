@@ -12,15 +12,43 @@ function verified(value, input) {
   return value
 }
 
+const reportScope = ({ kind, targetId, purchaseId, includeSummary, recordingVersion, videoIds }) =>
+  JSON.stringify([kind, targetId, purchaseId, includeSummary, recordingVersion, videoIds])
+
 export function reportSharingCommands(http, actionSession) {
-  const command = reconciledCommand(http, actionSession, {
+  // A report check verifies access and may recover a historical proposal.
+  // It cannot launch a share, create a proposal or write the share audit.
+  // Retain its key in this login without holding an app update for a read.
+  const checks = new Set()
+  http.onSessionClear?.(() => { for (const retire of [...checks]) retire() })
+  const authorization = {
+    ...http,
+    holdUpdate(retire) {
+      checks.add(retire)
+      return () => checks.delete(retire)
+    },
+  }
+  const command = reconciledCommand(authorization, actionSession, {
+    scopeFor: reportScope,
     label: 'Report sharing', path: () => '/api/report-sharing', receiptPath: '/api/report-sharing',
     roles: ['owner', 'admin', 'trainer'], validate: verified,
+    definitiveReceiptRejection: error => error.code === 'forbidden' && error.status === 403 ||
+      error.code === 'state_conflict' && error.status === 409,
   })
+  const check = async (input, generation, retryOnly = false) => {
+    try { return await command(input, generation, { retryOnly }) }
+    finally {
+      // Only idle checks may be evicted. An older selection then needs a
+      // fresh review and cannot inherit another report's permission.
+      for (const old of command.pendingInputs(generation).slice(0, -8)) {
+        command.retireForGrantLoss(generation, reportScope(old))
+      }
+    }
+  }
   return {
     async prepare({ background = false, ...selection }, generation) {
       const { user } = await actionSession(generation)
-      // Admin commands may submit an approval request. Never start one from an effect.
+      // Opening an Admin dialog only reviews the current selection.
       if (background) {
         const adminReview = user.role === 'admin' && (selection.videoIds?.length === 0 ||
           selection.videoIds?.length && Number.isSafeInteger(selection.recordingVersion) && selection.recordingVersion > 0)
@@ -36,12 +64,9 @@ export function reportSharingCommands(http, actionSession) {
         // Owner/Trainer authorization only validates immutable content and has no receipt.
         return verified(await post('/api/report-sharing', input), input)
       }
-      if (command.pendingInput(generation)) {
-        const pending = command.pendingInput(generation)
-        if (['kind', 'targetId', 'purchaseId', 'includeSummary', 'recordingVersion'].some(key => pending[key] !== selection[key]) || JSON.stringify(pending.videoIds) !== JSON.stringify(selection.videoIds)) {
-          throw new ApiError('SAVE_PENDING', 'Return to the original report selection to check its uncertain request.')
-        }
-        const recovered = await command.reconcile(generation)
+      const scope = reportScope(selection)
+      if (command.hasPending(generation, scope)) {
+        const recovered = await command.reconcile(generation, { scope })
         if (recovered) return recovered.result
         throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the report request.')
       }
@@ -56,13 +81,12 @@ export function reportSharingCommands(http, actionSession) {
           item.body.body.targetId === selection.targetId && item.body.body.purchaseId === selection.purchaseId)
         if (existing) return verified(await http.get(`/api/report-sharing/requests/${existing.id}`, { expectedGeneration: generation }), { ...selection, expected: value.expected })
       }
-      return command({ ...selection, expected: value.expected, at: new Date().toISOString() }, generation)
+      return check({ ...selection, expected: value.expected, at: new Date().toISOString() }, generation)
     },
     async retry(selection, generation) {
-      const input = command.pendingInput(generation)
-      if (!input) throw new ApiError('INVALID_REQUEST', 'Review the report before sharing.')
-      if (['kind', 'targetId', 'purchaseId', 'includeSummary', 'recordingVersion'].some(key => input[key] !== selection[key]) || JSON.stringify(input.videoIds) !== JSON.stringify(selection.videoIds)) throw new ApiError('SAVE_PENDING', 'Return to the original report selection to retry its request.')
-      return command(input, generation)
+      const input = command.pendingInput(generation, reportScope(selection))
+      if (!input) throw new ApiError('INVALID_REQUEST', 'Review the current report before sharing.')
+      return check(input, generation, true)
     },
   }
 }

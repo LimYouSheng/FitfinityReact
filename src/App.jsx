@@ -290,22 +290,23 @@ function StaffPortal({ navigation }) {
     clients,
     trainers,
     sessions,
-    onResolveRequest: async (id, decision, expectedVersion, reviewed) => {
+    onResolveRequest: async (id, decision, expectedVersion, reviewed, options) => {
       const message = reviewed ?? messageById(id)
-      const result = await runDecision(() => requestService.resolve({ id: apiMode ? message?.requestId : id, decision, ...(apiMode ? { expectedVersion: expectedVersion ?? message?.requestVersion } : {}) }), {
+      const result = await runDecision(() => requestService.resolve({ id: apiMode ? message?.requestId : id, decision, ...(apiMode ? { messageId: message?.id, expectedVersion: expectedVersion ?? message?.requestVersion, ...options } : {}) }), {
         tone: decision === 'approved' ? 'success' : 'warning',
         message: decision === 'approved' ? 'Request approved.' : 'Request rejected.',
       })
       await refreshConfirmed()
       return result
     },
-    onCancelRequest: async (id, reviewed) => {
-      const result = await runDecision(() => requestService.cancel({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messages.find(message => message.requestId === id))?.requestVersion } : {}) }), { message: 'Request cancelled.' })
+    onCancelRequest: async (id, reviewed, options) => {
+      const message = reviewed ?? messages.find(item => item.requestId === id)
+      const result = await runDecision(() => requestService.cancel({ id, ...(apiMode ? { messageId: message?.id, expectedVersion: message?.requestVersion, ...options } : {}) }), { message: 'Request cancelled.' })
       await refreshConfirmed()
       return result
     },
-    onDismissRenewal: async (id, reviewed) => {
-      const result = await runAction(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version } : {}) }), saved => saved.renewalStatus === 'renewed'
+    onDismissRenewal: async (id, reviewed, options) => {
+      const result = await runAction(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version, ...options } : {}) }), saved => saved.renewalStatus === 'renewed'
         ? { tone: 'info', message: 'This package was already renewed.' }
         : { message: 'Renewal follow-up removed.' })
       await refreshConfirmed()
@@ -471,6 +472,10 @@ function StaffPortal({ navigation }) {
     />
   } else if (route === 'packages' && managesOperations(user)) {
     page = <PackagesPage retained={apiMode && detailId && !packageReadOnly ? services.peekRecovery?.({ resource: 'packageDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} readOnly={packageReadOnly} policy={policy} key={detailId ?? 'list'} packages={packageDefinitions(db)} selectedId={detailId} onNavigate={navigate} onBack={() => goBack('packages')} onSaved={reload}
+      readCurrent={async () => {
+        const fresh = await reload()
+        return fresh && packageDefinitions(fresh.data).find(row => row.id === detailId)
+      }}
       onSave={async options => {
         const saved = await runAction(() => packageService.save(options), options.id ? { tone: options.draft.status === 'inactive' ? 'warning' : 'success',
           message: options.draft.status === 'inactive' ? 'Package deactivated.' : 'Package saved.' } : null)

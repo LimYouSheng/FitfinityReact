@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 25 December 2026, 21:14 SGT*
+*Documentation review · 26 December 2026, 00:12 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -47,6 +47,10 @@ The shared directory accepts queries up to 400 characters. Client names can incl
 In the Trainer’s Assigned Clients list, request the clients page with `assigned=true` and the selected `trainer` ID. Omit `frequency` or send 0 for all frequencies. Values 1–7 select sessions per week. Match active current or queued purchases for this Trainer before counting and paging unique clients. Another Trainer’s package cannot qualify the client. Show one row with the client’s name and type. Open the client’s Package tab for purchase details.
 
 [Client notes](../../src/features/clients/useClientNotes.js) must match the profile and individual versions. A superseded read can repeat once. A newer version for the same client or person triggers one profile refresh. Only a matching read under current access can display those notes. A second conflict stops automatic recovery. A denial removes retained notes.
+
+An interrupted Save belongs to the same login and client. Health / Limitation Notes and Remarks each retain their own field, reviewed version and key. Reopening one panel restores only its matching request. Other panels and clients remain usable. A combined patch must wait for any overlapping save. The server still checks the shared client version on every write and rejects stale edits.
+
+During a profile access check, keep the review and original values visible with Confirm disabled and Cancel available. Resume the same decision when the check confirms unchanged permission. An explicit loss of access closes the affected editor, withdraws its unsubmitted confirmation and removes its retained request. A submitted Save can finish once. A late receipt check cannot resubmit after access is revoked. Omitting a grant from a response or failing to read a receipt does not establish a permission change. Restoring access requires a new review.
 
 A direct profile read and a preloaded profile for the same authorised client can both return `scope.temporaryCover` for a Trainer with [active cover](../business-rules.md#br-015). This permits viewing the profile, coaching notes, progress and saved health forms through their scoped reads. It adds no roster member, mutation, PDF exchange, report export or unrelated booking. Check current authority on every request. The flag explains access to coaching notes. It does not cancel a separate qualifying purchase for this client, even one with a future start. Evaluate contact edits, health forms and own-purchase commands independently under [BR-004](../business-rules.md#br-004) and [BR-038](../business-rules.md#br-038). A covering Trainer cannot review or submit client deactivation (403) or a package action on the covered purchase (404), including with another actor’s valid review. See the [HTTP regression](../../backend/tests/test_directory_api.py). Discard stale details on denial. Other purchases can independently grant access.
 
@@ -156,6 +160,8 @@ A tap opens the file picker synchronously. If access verification is still runni
 
 Import Forms accepts 1–11 individual PDFs for a single person, one per form. Extract any ZIP before selecting files. Import inside an opened form accepts only its matching PDF. Review returns `replace` for each eligible form or `blocked` for a voided form. One blocked item prevents saving the whole batch.
 
+The 65,536-byte limit applies to the [UTF-8 JSON answer payload](../../backend/app/assessment_validation.py) after validation restores numeric types. The PDF parser allows for quotes around numeric field text during extraction. The final check counts quotes for text answers and rejects even one byte over the limit.
+
 **Confirmation**
 
 On confirmation, every selected form becomes Draft, even if the answers are unchanged. Blanks erase earlier answers. An existing draft receives a new revision. A completed form gets a new draft occasion and keeps its original completion in history. Save all drafts and original files in one transaction. The server rejects stale review hashes. Filenames and embedded identities must both match. Uploaded PDFs are parsed in a bounded subprocess. Active content, flattened forms and foreign field identities are rejected. Original downloads require Manage Health Forms within the same client scope. The server audits each download.
@@ -245,6 +251,8 @@ The server issues one Undo on the message for an actual deletion batch. Within 2
 
 Use **Deactivate and Reactivate Clients** for the whole client. Use **Manage Client Packages** to restore one inactive purchase on an active client. For a Trainer, require their own purchase and no remaining non-cancelled, unfinished booking assigned to someone else. Review and save recheck access. The saved receipt belongs to the original actor. Restoring a purchase preserves its Trainer. It grants no authority to transfer a package.
 
+If daily verification or a temporary service failure interrupts a lifecycle action before submission, retain the review and allow the same confirmation after verification. Keep the dates and choices fixed for an unresolved write and check its original receipt before retrying. A conflicting server version requires a fresh review.
+
 Read acknowledgements, debits and occupancy together for the locked bookings. Restore only records belonging to the selected deactivation. Recheck conflicts and calendar versions when applying the reviewed dates.
 
 **Browser operations**
@@ -323,6 +331,10 @@ Project only required booking and Trainer columns on preview. Share [conflict ch
 ## Progress and report history
 
 The progress read accepts a one-based `page` and the existing `include_counts` option. A profile with more than 2,000 measurements or package counts may arrive with `progressDeferred` during initial preparation. On demand the browser reads pages of at most 2,000, checking `window.page`, `window.total`, `window.packageTotal` and the same `window.revision` before combining them. Re-read if the underlying history changes. Smaller histories fit in a single response without page metadata. A report for a selected purchase includes its complete history.
+
+Only one device share can be active at a time. After it opens, retain any unconfirmed history entry by login, client and purchase, including when verification fails before the history write. Another purchase can proceed independently. A background refresh can read a receipt. Only a deliberate Share on the original purchase can retry its history write with the same action ID. Recovery never opens device sharing again, even if all measurements have since been removed.
+
+During an access check the existing PDF and Share controls stay disabled. Preserve an authorised Open PDF fallback when access remains unchanged. Discard the prepared file when the account, purchase or sharing grant changes.
 
 Read progress and prior actions for the selected client. Recover a report action using its original request key. See [sharing](reporting-and-operations.md#session-export) and [email](reporting-and-operations.md#explicit-report-email-br-065) for separate delivery requests.
 

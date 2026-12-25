@@ -198,6 +198,16 @@ def parse_files(files):
         raise invalid() from None
 
 
+def validated_pdf_answers(values, definition):
+    """Recover JSON numbers without expanding integers into larger decimal strings."""
+    answers = {}
+    for name, value in values.items():
+        if definition["fields"][name]["type"] == "number":
+            value = int(value) if value.removeprefix("-").isdigit() else float(value)
+        answers[name] = value
+    return validate_answers(answers, definition, completed=False)
+
+
 def review(session, principal, person_id, body):
     person = assessments.person_record(session, principal, person_id, write=True, exchange=True)
     return reviewed_files(session, person, person_id, body)
@@ -261,10 +271,7 @@ def reviewed_files(session, person, person_id, body):
                 raise ValueError()
             seen.add(form_id)
             form = catalogue[form_id, exported["version"]]
-            for name, value in answers.items():
-                if form.definition["fields"][name]["type"] == "number":
-                    answers[name] = float(value)
-            answers = validate_answers(answers, form.definition, completed=False)
+            answers = validated_pdf_answers(answers, form.definition)
         except (ValueError, TypeError, KeyError, AttributeError):
             raise invalid() from None
         record, revision = records.get(form_id, (None, None))

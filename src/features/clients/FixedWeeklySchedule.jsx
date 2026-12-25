@@ -25,8 +25,8 @@ export default function FixedWeeklySchedule({
   recordLoading = false,
   saveDisabled = false,
 }) {
-  const confirmAction = useActionConfirmation()
-  const beginReview = useReviewLifetime(recordLoading || saveDisabled || !editable)
+  const confirmAction = useActionConfirmation(editable, recordLoading || saveDisabled)
+  const beginReview = useReviewLifetime(!editable)
   const [draft, setDraft] = useState(() => cloneSlots(slots))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')

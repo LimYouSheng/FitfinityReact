@@ -17,18 +17,23 @@ export function libraryExercise(value) {
   return structuredClone(value)
 }
 
-/** One original file/command per login; recovery reads never repeat an upload or commit. */
+/** Keep the original file and key per login and exercise. Receipt reads never upload or commit. */
 export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalThis.fetch) {
-  let pending = null, starting = false
+  const attempts = new Map(), starting = new Set()
+  const keyFor = (generation, id) => JSON.stringify([generation, id])
+  const entries = (generation, id) => id === undefined
+    ? [...attempts.values()].filter(attempt => attempt.generation === generation)
+    : [attempts.get(keyFor(generation, id))].filter(Boolean)
+  const retained = attempt => Boolean(attempt && attempts.get(attempt.scope) === attempt)
   const retire = attempt => {
-    if (!attempt || pending !== attempt) return
-    pending = null
+    if (!retained(attempt)) return
+    attempts.delete(attempt.scope)
     attempt.release?.()
   }
   const assertCurrent = generation => { if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.') }
   const sessionFor = async generation => {
     const session = await actionSession(generation)
-    if (pending?.generation !== session.sessionGeneration) retire(pending)
+    for (const attempt of attempts.values()) if (attempt.generation !== session.sessionGeneration) retire(attempt)
     return session
   }
   const accept = (attempt, value, recovered = false) => {
@@ -41,7 +46,7 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
   const inspect = async (attempt, signal) => {
     try {
       const viewed = await http.get(`${base}/save-intents/${attempt.key}`, { expectedGeneration: attempt.generation, readPriority: 'recovery', ...(signal && { signal }) })
-      if (signal?.aborted || attempt !== pending) return null
+      if (signal?.aborted || !retained(attempt)) return null
       if (!viewed || Object.keys(viewed).length !== 4 || viewed.key !== attempt.key || !['pending', 'completed', 'expired'].includes(viewed.state) || !stamp(viewed.uploadUntil) || (viewed.state === 'completed') !== (viewed.result !== null)) fail()
       if (viewed.state === 'expired') { retire(attempt); throw new ApiError('SAVE_EXPIRED', 'The original upload expired. Review a new exercise save.', 409) }
       return viewed.state === 'completed' ? accept(attempt, viewed.result, true) : null
@@ -55,7 +60,7 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
     if (!http.confirmReceipt) return inspect(attempt)
     const receipt = await http.confirmReceipt(async signal => ({
       found: true, result: await inspect(attempt, signal),
-    }), () => pending === attempt, [0])
+    }), () => retained(attempt), [0])
     if (!receipt) throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the exercise save.')
     return receipt.result
   }
@@ -75,8 +80,9 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
       return { items, categories: value.categories }
     },
     async save(input, generation) {
-      if (starting || pending?.inFlight) throw new ApiError('SAVE_PENDING', 'The exercise save is still running.')
-      starting = true
+      const scope = keyFor(generation, input.id ?? 'new')
+      if (starting.has(scope)) throw new ApiError('SAVE_PENDING', 'The exercise save is still running.')
+      starting.add(scope)
       let attempt
       try {
         const { user, sessionGeneration } = await sessionFor(generation)
@@ -90,17 +96,18 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
           name: normalized(input.draft?.name), category: input.draft?.category, description: String(input.draft?.description ?? '').trim(), status: input.draft?.status,
           removeMedia: input.removeMedia === true, upload: file ? { name: file.name || 'Exercise media', type: file.type, size: file.size, sha256: await fileDigest(file) } : null }
         assertCurrent(sessionGeneration)
+        const pending = attempts.get(scope)
         if (input.retryOnly && !pending) throw settledRequest()
         const fingerprint = JSON.stringify(body)
         if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', 'The original exercise save is still unconfirmed.')
-        attempt = pending ?? { key: crypto.randomUUID(), body, file, input: structuredClone(input), fingerprint, generation: sessionGeneration }
+        attempt = pending ?? { key: crypto.randomUUID(), scope, body, file, input: structuredClone(input), fingerprint, generation: sessionGeneration }
         const resumed = Boolean(pending)
         if (!pending) attempt.release = http.holdUpdate?.(() => retire(attempt))
-        pending = attempt; attempt.inFlight = true
+        attempts.set(scope, attempt); attempt.inFlight = true
         if (resumed) {
           const saved = await inspectOnce(attempt)
           if (saved) return saved
-          if (pending !== attempt) throw settledRequest()
+          if (!retained(attempt)) throw settledRequest()
         }
         await http.post(`${base}/save-intents`, attempt.body, optionsFor(attempt))
         if (resumed) {
@@ -114,23 +121,34 @@ export function exerciseLibraryCommands(http, actionSession, fetchImpl = globalT
         return accept(attempt, await http.post(`${base}/save-intents/${attempt.key}/commit`, {}, optionsFor(attempt)))
       } catch (error) {
         if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING') retire(attempt)
-        else if (attempt && attempt === pending && http.confirmReceipt && (interruptedWrite(error) || error.code === 'UPLOAD_UNCERTAIN' || error instanceof TypeError)) {
+        else if (retained(attempt) && http.confirmReceipt && (interruptedWrite(error) || error.code === 'UPLOAD_UNCERTAIN' || error instanceof TypeError)) {
           const receipt = await http.confirmReceipt(async signal => {
             const result = await inspect(attempt, signal)
             return { found: Boolean(result), result }
-          }, () => pending === attempt)
+          }, () => retained(attempt))
           if (receipt?.found) return receipt.result
-          throw Object.assign(new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the exercise save.'), { commandPending: true })
+          if (retained(attempt)) throw Object.assign(new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the exercise save.'), { commandPending: true })
         }
+        if (error instanceof Error) error.commandPending = retained(attempt) || Boolean(input.retryOnly && attempts.has(scope))
         throw error
-      } finally { starting = false; if (attempt) attempt.inFlight = false }
+      } finally { starting.delete(scope); if (attempt) attempt.inFlight = false }
     },
-    async recover(generation) {
+    async recover(generation, id) {
       await sessionFor(generation)
-      return pending && !pending.inFlight ? inspectOnce(pending) : null
+      let saved = null
+      for (const attempt of entries(generation, id)) {
+        if (!attempt.inFlight) saved = await inspectOnce(attempt) ?? saved
+      }
+      return saved
     },
-    hasPending(generation) { return Boolean(pending && pending.generation === generation) },
-    pendingInput(generation) { return pending?.generation === generation && !pending.inFlight ? structuredClone(pending.input) : null },
+    hasPending(generation, id) { return entries(generation, id).length > 0 },
+    pendingInput(generation, id) {
+      const attempt = entries(generation, id).find(value => !value.inFlight)
+      if (!attempt) return null
+      const draft = structuredClone(attempt.input)
+      if (attempt.file) draft.mediaFile = attempt.file
+      return draft
+    },
     async loadMedia({ id }, generation) {
       if (!uuid(id)) fail()
       await sessionFor(generation)

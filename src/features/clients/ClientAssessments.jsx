@@ -138,18 +138,19 @@ function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly
 }
 
 export function AssessmentDialog({ definition, person, record, onSave, onSaveDraft, onClose, readOnly, assessor, timeZone,
-  fileActions, onEditFilled, actions, guardUncertain = false, pendingEvent, saveDisabled = false }) {
-  const confirmAction = useActionConfirmation()
+  fileActions, onEditFilled, actions, guardUncertain = false, pendingEvent, saveDisabled = false, verifying = false }) {
   const [initial] = useState(() => record ?? { date: businessClock(new Date(), timeZone).date, assessor: assessor ?? '', answers: {} })
   const [draft, setDraft] = useState(initial)
   const [failedPages, setFailedPages] = useState([])
-  const blocked = saveDisabled || failedPages.length > 0
+  const blocked = verifying || saveDisabled || failedPages.length > 0
   const [errors, setErrors] = useState({})
   const [savingAction, setSavingAction] = useState(null)
   const saving = savingAction !== null
   const [uncertain, setUncertain] = useState(Boolean(pendingEvent))
   const submitted = useRef(pendingEvent ? { completed: pendingEvent !== 'draft', handler: pendingEvent === 'draft' ? onSaveDraft : onSave, record: initial } : null)
   const pendingSave = useRef(false)
+  const confirmAction = useActionConfirmation()
+  const confirmCompletion = useActionConfirmation(JSON.stringify([person.id, person.version, definition.id, failedPages.length, readOnly, saveDisabled]), verifying)
   const body = useRef(null)
   const closing = useRef(false)
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft)
@@ -167,8 +168,8 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     } finally { closing.current = false }
   }
   useSwipeBack({ enabled: Boolean(readOnly), onBack: close, surface: '.assessment-dialog', routeKey: definition.id })
-  const save = (completed = true) => {
-    if (pendingSave.current || blocked || (uncertain && submitted.current.completed !== completed)) return
+  const save = async (completed = true) => {
+    if (pendingSave.current || closing.current || blocked || readOnly || (uncertain && submitted.current.completed !== completed)) return
     const validation = uncertain ? {} : assessmentErrors(definition.id, draft, { completed })
     // A partial number can appear empty to JavaScript while the browser still displays it.
     const invalidNumber = body.current?.querySelector('input[type="number"]:invalid')
@@ -183,21 +184,31 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       queueMicrotask(() => body.current?.querySelector('[aria-invalid="true"], [role="alert"]')?.focus())
       return
     }
-    const failed = error => {
-      pendingSave.current = false
+    pendingSave.current = true
+    const commit = async () => {
+      if (!uncertain) submitted.current = { completed, handler: completed ? onSave : onSaveDraft, record: saveAssessment(definition.id, draft, new Date().toISOString(), { completed }) }
+      const { handler, record } = submitted.current
+      // The confirmation owns busy feedback. Leave the worksheet and its
+      // controls mounted and unchanged behind that modal until it closes.
+      if (!completed || uncertain) setSavingAction(completed ? 'complete' : 'draft')
+      if (uncertain) await handler(record, true)
+      else await handler(record)
+      onClose()
+    }
+    try {
+      if (completed && !uncertain) {
+        await confirmCompletion({
+          title: 'Complete form?', message: `Mark ${definition.title} as complete for ${person.name}?`,
+          confirmLabel: 'Complete',
+        }, commit)
+      } else await commit()
+    } catch (error) {
       setSavingAction(null)
       if (guardUncertain) setUncertain((error.commandPending ?? !(error.status >= 400 && error.status < 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code))
       setErrors({ save: error.message || 'We couldn’t save your answers.' })
+    } finally {
+      pendingSave.current = false
     }
-    try {
-      pendingSave.current = true
-      if (!uncertain) submitted.current = { completed, handler: completed ? onSave : onSaveDraft, record: saveAssessment(definition.id, draft, new Date().toISOString(), { completed }) }
-      const result = uncertain ? submitted.current.handler(submitted.current.record, true) : submitted.current.handler(submitted.current.record)
-      if (result?.then) {
-        setSavingAction(submitted.current.completed ? 'complete' : 'draft')
-        void result.then(() => onClose()).catch(failed)
-      } else onClose()
-    } catch (error) { failed(error) }
   }
   const changeAnswer = useCallback((id, value) => {
     setDraft(current => ({ ...current, answers: { ...current.answers, [id]: value } }))

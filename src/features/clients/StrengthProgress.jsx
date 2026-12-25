@@ -19,18 +19,45 @@ import { progressNumber, progressSummary, progressChange } from './progressChart
 // command has an ID in the session, including its first receipt lookup.
 const activeShares = new WeakSet()
 
-export default function StrengthProgress({ loading = false, client, completed, total, timeZone, onRecordAction, reportsAvailable = true }) {
+export default function StrengthProgress({ loading = false, authorityPending = false, client, completed, total, timeZone, onRecordAction, reportsAvailable = true }) {
   const exercises = client.strengthProgress ?? []
   const exerciseScope = `${client.id}.${client.reportPackageId ?? 'legacy'}`
   const exercisePages = usePagination(exercises, exerciseScope, `client.${exerciseScope}.exercisePage`, null, null, loading)
   const [selectedId, setSelectedId] = usePageState(`StrengthProgress.${client.reportPackageId ?? 'unassigned'}.selectedId`, '')
 
+  // Only the report controls own a prepared file. Changing the user,
+  // purchase or sharing grant discards it without remounting the chart.
+  const snapshot = useContext(PortalData)?.snapshot
+  const reportKey = JSON.stringify([snapshot?.sessionGeneration, snapshot?.user?.id, exerciseScope, reportsAvailable])
+  return (
+    <div className="stack-gap strength-progress" aria-label="Strength progress">
+      <ProgressTools key={reportKey} client={client} reportsAvailable={reportsAvailable} loading={loading}
+        authorityPending={authorityPending} completed={completed} total={total} timeZone={timeZone} onRecordAction={onRecordAction} />
+      {!loading && !exercises.length ? <div className="empty">No completed exercise loads yet.</div> : <>
+        <div className="strength-progress-list" aria-label="Exercise progress">
+          <div className="strength-progress-columns" aria-hidden="true">
+            <span>Exercise</span><span>Latest</span><span>Change</span><span>Sessions</span><span />
+          </div>
+          {loading && !exercisePages.items.length && <ExerciseProgressRow loading exercise={{ name: '', points: [] }} expanded={false} />}
+          {exercisePages.items.map(exercise => <ExerciseProgressRow key={exercise.id} exercise={exercise} expanded={exercise.id === selectedId}
+            onToggle={() => setSelectedId(current => current === exercise.id ? '' : exercise.id)} />)}
+        </div>
+        <PaginationControls {...exercisePages} onPage={exercisePages.setPage} />
+        </>}
+
+    </div>
+  )
+}
+
+function ProgressTools({ client, reportsAvailable, loading, authorityPending, completed, total, timeZone, onRecordAction }) {
+  const exercises = client.strengthProgress ?? []
+  const checking = loading || authorityPending
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const portal = useContext(PortalData)
   const services = portal?.services
   const pendingHere = () => {
-    const pending = services?.peekRecovery?.({ resource: 'progressReport', id: client.id })
+    const pending = services?.peekRecovery?.({ resource: 'progressReport', id: client.id, packageId: client.reportPackageId })
     return pending?.packageId === client.reportPackageId ? pending ?? null : null
   }
   const [unsavedAction, setUnsavedAction] = useState(pendingHere)
@@ -41,25 +68,27 @@ export default function StrengthProgress({ loading = false, client, completed, t
   const [shareFallback, setShareFallback] = useState(false)
   const acting = useRef(false)
 
-  const saveHistory = async action => {
+  const saveHistory = async (action, retryOnly = false) => {
     try {
-      await onRecordAction(action)
+      if (retryOnly) await onRecordAction(action, { retryOnly })
+      else await onRecordAction(action)
       setUnsavedAction(null)
       setActionError('')
-    } catch {
-      setUnsavedAction(action)
+    } catch (error) {
+      const rejected = error.status >= 400 && error.status < 500 && ![423, 429].includes(error.status)
+      setUnsavedAction(rejected ? null : action)
       setActionError('PDF share opened, but its history could not be saved.')
     }
   }
   const shareReport = async () => {
-    if (acting.current) return
+    if (acting.current || checking || !reportsAvailable) return
     if (activeShares.has(services)) {
       setActionError('A progress report is still being shared.')
       return
     }
     const pending = pendingHere()
-    if (!pending && !unsavedAction && services?.peekRecovery?.({ resource: 'progressReportPending' }) === true) {
-      setActionError('Tap Share on the previous package to confirm its report history.')
+    if (!pending && !unsavedAction && services?.peekRecovery?.({ resource: 'progressReportPending', id: client.id, packageId: client.reportPackageId }) === true) {
+      setActionError('Verify your session to confirm this report’s history.')
       return
     }
     const previous = pending ?? unsavedAction
@@ -74,7 +103,7 @@ export default function StrengthProgress({ loading = false, client, completed, t
     setActionError('')
     try {
       if (previous) {
-        await saveHistory(previous)
+        await saveHistory(previous, true)
         return
       }
       setShareFallback(false)
@@ -104,39 +133,26 @@ export default function StrengthProgress({ loading = false, client, completed, t
     }
   }
   const openReport = () => {
+    if (checking || !reportsAvailable) return
     try { reportService.open(file); setActionError('') }
     catch (error) { setActionError(error.message) }
   }
 
   const actionFeedback = actionError && <FailureFeedback error={actionError} />
 
-  return (
-    <div className="stack-gap strength-progress" aria-label="Strength progress">
+  return <>
       {actionFeedback}
       {sharing.message && !shareFallback && !busy && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
       {report.preparing && <LoadingIndicator variant="spinner" label="Preparing PDF…" />}
       {report.error && <FailureFeedback error={report.error} />}
-      {shareFallback && file && (!sharing.enabled || sharing.file) && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
+      {reportsAvailable && shareFallback && file && (!sharing.enabled || sharing.file) && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={checking || busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
       <div className="progress-tools">
         <div><strong>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completed} / ${total}`}</strong> sessions completed</div>
-        {reportsAvailable && !!exercises.length && <div className="strength-progress-actions">
-          <PdfAction label="Share Progress Report PDF" busy={sharing.busy || busy} disabled={!unsavedAction && !file && !report.error} onClick={shareReport} />
+        {reportsAvailable && (exercises.length > 0 || unsavedAction) && <div className="strength-progress-actions">
+          <PdfAction label="Share Progress Report PDF" busy={sharing.busy || busy} disabled={checking || (!unsavedAction && !file && !report.error)} onClick={shareReport} />
         </div>}
       </div>
-      {!loading && !exercises.length ? <div className="empty">No completed exercise loads yet.</div> : <>
-        <div className="strength-progress-list" aria-label="Exercise progress">
-          <div className="strength-progress-columns" aria-hidden="true">
-            <span>Exercise</span><span>Latest</span><span>Change</span><span>Sessions</span><span />
-          </div>
-          {loading && !exercisePages.items.length && <ExerciseProgressRow loading exercise={{ name: '', points: [] }} expanded={false} />}
-          {exercisePages.items.map(exercise => <ExerciseProgressRow key={exercise.id} exercise={exercise} expanded={exercise.id === selectedId}
-            onToggle={() => setSelectedId(current => current === exercise.id ? '' : exercise.id)} />)}
-        </div>
-        <PaginationControls {...exercisePages} onPage={exercisePages.setPage} />
-        </>}
-
-    </div>
-  )
+  </>
 }
 
 function ExerciseProgressRow({ exercise, expanded, onToggle, loading = false }) {

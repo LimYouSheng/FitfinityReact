@@ -12,8 +12,8 @@ import { trainerReassignmentAvailabilityError, trainerReassignmentSnapshot } fro
 import { formatTimestamp } from '../../utils/date.js'
 
 export default function ReassignTrainerDialog({ opening, client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false, saveDisabled = false }) {
-  const confirmAction = useActionConfirmation()
-  const beginReview = useReviewLifetime(saveDisabled, `${client.id}/${purchaseId}`)
+  const confirmAction = useActionConfirmation(`${client.id}/${purchaseId}`, saveDisabled)
+  const beginReview = useReviewLifetime(false, `${client.id}/${purchaseId}`)
   const { guardNavigation } = useEditGuard()
   const [requestId] = useState(() => globalThis.crypto?.randomUUID?.() ?? `reassign-${Date.now()}-${Math.random().toString(36).slice(2)}`)
   const [snapshot] = useState(() => opening?.pending || reviewed ? null

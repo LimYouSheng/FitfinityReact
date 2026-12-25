@@ -4,6 +4,10 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { contentRecord } from '../../services/apiContent.js'
+import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
+import { createPortalServices } from '../../services/portalService.js'
+import { failure, jsonResponse, sessionInfo } from '../../test/api.js'
+import { directoryId } from '../../test/directory.js'
 import { contentDraft, contentState } from '../../test/contentApi.js'
 import ContentManagementPage from './ContentManagementPage.jsx'
 import ApiContentWorkspace from './ApiContentWorkspace.jsx'
@@ -114,8 +118,43 @@ it('opens a direct content editor without downloading the full collection', asyn
   const readPage = vi.fn().mockResolvedValue({ items: [saved], currentPage: 1, pageCount: 1, total: 1 })
   render(wrap(<ApiContentWorkspace services={services} readPage={readPage} generation={1} detailId={saved.id} />))
   await waitFor(() => expect(screen.getByLabelText('Content body')).toHaveValue(saved.body))
-  expect(services.readContent).toHaveBeenCalledWith({ recoveryOnly: true })
+  expect(services.readContent).toHaveBeenCalledWith({ recoveryOnly: true, id: saved.id })
   expect(readPage).toHaveBeenCalledWith({ subject: saved.id })
+})
+
+it.each([true, false])('retains the correct interrupted content draft when switching entries (cached %s)', async cached => {
+  const entries = [contentState(), contentState({ id: directoryId(71), key: 'studio/hours', title: 'Hours' })]
+  const writes = []
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), readCaching: cached })
+    if (url.includes('/content-saves/')) return failure('not_found', 404)
+    if (options.method === 'POST') {
+      writes.push(JSON.parse(options.body))
+      throw new Error('Interrupted')
+    }
+    if (url.endsWith('/api/content')) return jsonResponse(entries)
+    throw new Error('Unexpected content request')
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl })).forSession(0)
+  const readPage = cached ? vi.fn(async ({ subject }) => ({ items: entries.filter(row => row.id === subject).map(contentRecord) })) : undefined
+  const node = detailId => wrap(<ApiContentWorkspace services={services} generation={0} detailId={detailId} readPage={readPage} />)
+  const app = render(node(entries[0].id))
+  for (const row of entries) {
+    app.rerender(node(row.id))
+    await waitFor(() => expect(screen.getByLabelText('Content title')).toHaveValue(row.title))
+    fireEvent.change(screen.getByLabelText('Content title'), { target: { value: row.title + ' draft' } })
+    await submit()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(writes.at(-1)?.id).toBe(row.id)
+    expect(screen.getByLabelText('Content title')).toBeDisabled()
+  }
+  expect(writes.map(row => row.id)).toEqual(entries.map(row => row.id))
+  for (const row of entries) {
+    app.rerender(node(row.id))
+    await waitFor(() => expect(screen.getByLabelText('Content title')).toHaveValue(row.title + ' draft'))
+    expect(screen.getByLabelText('Content title')).toBeDisabled()
+  }
+  expect(writes).toHaveLength(2)
 })
 
 it('updates a pristine editor to a newer confirmed projection', async () => {

@@ -6,7 +6,6 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 import { formatTimestamp } from '../../utils/date.js'
 
 export default function MessageUndo({ message, timeZone, onUndo, statusOnly = false }) {
-  const confirm = useActionConfirmation()
   const [now, setNow] = useState(Date.now)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
@@ -26,6 +25,9 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
   const pending = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo', id: message.id })?.pendingId === message.id
   const undone = done || undo.status === 'undone'
   const expired = undo.status === 'expired' || !Number.isFinite(expiresAt) || now >= expiresAt
+  const confirm = useActionConfirmation(JSON.stringify([
+    message.id, undo.id, undo.status, undo.expiresAt, expired, Boolean(onUndo), pending,
+  ]))
   // A refreshed, settled message has no Undo action. Only its own unresolved
   // private receipt may still need a read. receiptOnly forbids a write.
   const reconcile = useEffectEvent(async () => {

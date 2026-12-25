@@ -61,7 +61,8 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   const clock = businessClock(new Date(), policy.timeZone)
   const eligibleCount = purchased => deletablePackageSessions(client, purchased.id, sessions, packageCreditTransactions, clock).length
   const purchases = clientPackages(client)
-  const canAddPackage = canManageClientPackage(user, client, trainers)
+  const renewalAvailable = !renewalReadOnly && canManageClientPackage(user, client, trainers) && client.status !== 'inactive'
+  useEffect(() => { if (!renewalAvailable) setRenewOpen(false) }, [renewalAvailable])
   const { current, past } = groupPurchases(purchases, today, packageCreditTransactions)
   const arrival = useCreatedList('purchase')
   useAnnounceRow(arrival, current.some(row => row.id === arrival?.id), recordLoading || renewOpen)
@@ -117,12 +118,12 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   return (
     <div className="stack-gap">
       {assignmentPackage && <ReassignTrainerDialog client={client} purchaseId={assignmentPackage} trainers={trainers} sessions={sessions} packageCreditTransactions={packageCreditTransactions} timeZone={policy.timeZone} onSave={onReassignTrainer} onClose={() => setAssignmentPackage(null)} />}
-      {renewOpen && !renewalReadOnly && canAddPackage && client.status !== 'inactive' && <RenewPackageDialog saveDisabled={saveDisabled} client={client} clients={clients} trainers={managesOperations(user) ? trainers : trainers.filter(row => row.id === user.trainerId)} sessions={sessions} packages={packages} policy={policy} today={today} onSave={onRenewPackage} renewalWorkflow={renewalWorkflow} onClose={() => setRenewOpen(false)} />}
+      {renewOpen && renewalAvailable && <RenewPackageDialog saveDisabled={saveDisabled} client={client} clients={clients} trainers={managesOperations(user) ? trainers : trainers.filter(row => row.id === user.trainerId)} sessions={sessions} packages={packages} policy={policy} today={today} onSave={onRenewPackage} renewalWorkflow={renewalWorkflow} onClose={() => setRenewOpen(false)} />}
       {reactivateOpen && !readOnly && purchases.some(item => item.id === reactivateOpen && canManageClientPackage(user, client, trainers, item, sessions)) && client.status !== 'inactive' && <ClientReactivationDialog
         key={reactivateOpen} packageId={reactivateOpen} client={client} clients={clients} trainers={trainers} sessions={sessions}
         packageCreditTransactions={packageCreditTransactions} onSave={onReactivatePackage} onClose={() => setReactivateOpen(null)} />}
       <RecordPanel as="h2" icon="packages" title="Packages" count={current.length} unit="package" pending={recordLoading}
-        action={!renewalReadOnly && canAddPackage && client.status !== 'inactive' && <LifecycleAction add label="Add Package" disabled={recordLoading || Boolean(activeEdit)} onClick={() => setRenewOpen(true)} />}>
+        action={renewalAvailable && <LifecycleAction add label="Add Package" disabled={recordLoading || Boolean(activeEdit)} onClick={() => setRenewOpen(true)} />}>
         {current.map(item => renderPurchase(item))}
         {recordLoading && !purchases.length && renderPurchase({ id: 'pending-current' }, true)}
         {!recordLoading && !current.length && <p className="empty">No current packages.</p>}
@@ -218,6 +219,6 @@ export default function ClientProfileTabs({ recordLoading = false, authorityPend
   if (tab === 'package') return <PackageTab recordLoading={recordLoading} saveDisabled={recordLoading || authorityPending} assignmentWorkflow={assignmentWorkflow} onReassignTrainer={onReassignTrainer} clients={clients} readOnly={readOnly} renewalReadOnly={renewalReadOnly} renewalWorkflow={renewalWorkflow} packageActionWorkflow={packageActionWorkflow} packageReactivationWorkflow={packageReactivationWorkflow} client={client} today={today} user={user} trainers={trainers} sessions={sessions} packages={packages} policy={policy} onRenewPackage={onRenewPackage} onDeactivatePackage={onDeactivatePackage} onReactivatePackage={onReactivatePackage} onDeletePackageSessions={onDeletePackageSessions} packageCreditTransactions={packageCreditTransactions} />
   if (tab === 'history') return <SessionsTab title="Session History" history client={client} sessions={history} trainers={trainers} emptyCopy="No session history." onOpenSession={onOpenSession} />
   if (tab === 'upcoming') return <SessionsTab title="Upcoming Sessions" client={client} sessions={upcoming} trainers={trainers} emptyCopy="No upcoming sessions." onOpenSession={onOpenSession} />
-  if (tab === 'progress') return <>{progress?.error && <FailureFeedback error={progress.error} onRecover={() => progress.retry()} reading retained />}<PackageProgress today={today} packageCreditTransactions={packageCreditTransactions} loading={recordLoading || Boolean(progress?.loading || progress?.error)} progressData={progressData ?? progress.exercises} completedByPackage={progress.completedByPackage} reportsAvailable={progressReportsAvailable} packageId={progressPackageId} onOpenPackage={onOpenProgressPackage} client={client} sessions={sessions} user={user} timeZone={timeZone} onRecordAction={onRecordProgressReport} /></>
+  if (tab === 'progress') return <>{progress?.error && <FailureFeedback error={progress.error} onRecover={() => progress.retry()} reading retained />}<PackageProgress today={today} authorityPending={authorityPending} packageCreditTransactions={packageCreditTransactions} loading={recordLoading || Boolean(progress?.loading || progress?.error)} progressData={progressData ?? progress.exercises} completedByPackage={progress.completedByPackage} reportsAvailable={progressReportsAvailable} packageId={progressPackageId} onOpenPackage={onOpenProgressPackage} client={client} sessions={sessions} user={user} timeZone={timeZone} onRecordAction={onRecordProgressReport} /></>
   return null
 }

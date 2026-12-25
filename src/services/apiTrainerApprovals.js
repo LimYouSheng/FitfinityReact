@@ -5,6 +5,7 @@ import { reconciledCommand } from './apiCommand.js'
 const fields = ['availability', 'sessionTime', 'trainerReassignment', 'fixedWeeklySchedule', 'addClient', 'managePackages', 'healthFormExchange']
 export function trainerApprovalCommands(http, actionSession, committed) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     committed, allowed: canManageTrainerGrants, label: 'Trainer permissions', path: input => `/api/trainers/${input.id}/approvals`, receiptPath: '/api/trainer-approval-saves',
     bodyFor: ({ expectedVersion, approvalNeeded }) => ({ expectedVersion, approvalNeeded }),
     validate(value, input) {

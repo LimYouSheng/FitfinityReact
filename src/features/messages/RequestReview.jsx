@@ -6,13 +6,16 @@ import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
 export default function RequestReview({ message, trainers, sessions, onResolve, onCancel }) {
-  const confirm = useActionConfirmation()
+  const confirm = useActionConfirmation(JSON.stringify([
+    message.id, message.requestId, message.requestVersion, message.status, Boolean(onResolve), Boolean(onCancel),
+  ]))
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
   const [uncertain, setUncertain] = useState(null)
   const [settled, setSettled] = useState(false)
   const locked = useRef(false)
   const attempt = useRef(null)
+  const retryOnly = useRef(false)
   const request = message.request
   const name = id => message.relatedLinks?.find(link => link.type === 'trainer' && link.id === id)?.label.replace(/^Trainer · /, '') ??
     trainers.find(trainer => trainer.id === id)?.name ?? 'Trainer unavailable'
@@ -33,11 +36,12 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
       const cancelled = decision === 'cancelled'
       const commit = async () => {
         setBusy(decision)
-        if (cancelled) { await onCancel(message.requestId ?? message.id); setUncertain(null); if (message.requestVersion) setSettled(true) }
+        const flags = retryOnly.current ? [{ retryOnly: true }] : []
+        if (cancelled) { await onCancel(message.requestId ?? message.id, ...flags); setUncertain(null); if (message.requestVersion) setSettled(true) }
         else {
           if (message.requestVersion) {
             attempt.current ??= { id: message.id, version: message.requestVersion }
-            await onResolve(attempt.current.id, decision, attempt.current.version)
+            await onResolve(attempt.current.id, decision, attempt.current.version, ...flags)
           } else await onResolve(message.id, decision)
           setUncertain(null)
           if (message.requestVersion) setSettled(true)
@@ -48,7 +52,8 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
         confirmLabel: cancelled ? 'Cancel Request' : approved ? 'Approve Request' : 'Reject Request',
         message: cancelled ? 'The owner will be notified.' : approved ? 'The change will apply and trainers will be notified.' : 'The requesting trainer will be notified.' }, commit)
     } catch (failure) {
-      const rejected = !failure.commandPending && failure.status >= 400 && failure.status < 500
+      const rejected = failure.commandPending === false || (!failure.commandPending && failure.status >= 400 && failure.status < 500)
+      retryOnly.current = Boolean(failure.commandPending)
       if (rejected) attempt.current = null
       setError(failure.message)
       if (message.requestVersion) setUncertain(rejected ? null : decision)

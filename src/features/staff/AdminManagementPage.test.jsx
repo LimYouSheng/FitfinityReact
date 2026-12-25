@@ -232,6 +232,30 @@ it('restores interrupted Admin details on the matching profile with the original
   expect(update.mock.calls[1][0].body.expectedVersion).toBe(1)
 })
 
+it.each(['details', 'approvals'])('blocks another %s save when the fresh Admin profile is inactive', async operation => {
+  const record = { id: 'admin', role: 'admin', version: 1, status: 'active',
+    details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
+    approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([area]) => [area, false])),
+  }
+  const getById = vi.fn().mockResolvedValueOnce(record).mockResolvedValue({ ...record, version: 2, status: 'inactive' })
+  const update = vi.fn().mockRejectedValue({ code: 'state_conflict', status: 409, message: 'Admin changed.' })
+  render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId="admin" today="2026-10-31"
+    services={{ staffService: { getById, update } }} /></EditGuardProvider></ActionConfirmationProvider>)
+  const click = name => fireEvent.click(screen.getByRole('button', { name, exact: true }))
+  await screen.findByRole('heading', { name: record.details.name })
+  if (operation === 'approvals') click('Permissions')
+  click('Edit')
+  if (operation === 'details') fireEvent.change(screen.getByLabelText('Admin name'), { target: { value: 'My draft' } })
+  click('Save')
+  click('Confirm')
+  await screen.findByRole('alert')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  if (operation === 'details') expect(screen.getByLabelText('Admin name')).toHaveValue('My draft')
+  click('Cancel')
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+  expect(update).toHaveBeenCalledOnce()
+})
+
 it.each(['details', 'approvals'])('checks the newer Admin profile before the next %s decision', async operation => {
   const record = { id: 'admin', role: 'admin', version: 1, status: 'active',
     details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },

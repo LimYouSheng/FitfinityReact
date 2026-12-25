@@ -1,3 +1,5 @@
+import { ApiError } from '../../services/apiClient.js'
+import { clientReactivationCommands, packageReactivationCommands } from '../../services/apiClientReactivation.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -113,4 +115,63 @@ it('restores one package through the shared guarded confirmation without client 
   await waitFor(() => expect(workflow.saved).toHaveBeenCalledTimes(1))
   expect(workflow.save).toHaveBeenCalledWith({ id: reviewed.id, reviewed: packageReview, dates: {} })
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+async function submitReactivation(target, failure, stage) {
+  const review = reactivationReview({ rows: [] })
+  const purchase = target === 'Package'
+  const subject = { id: review.id, ...(purchase && { packageId: review.purchaseIds[0] }) }
+  const result = { ...subject, version: review.version + 1, status: 'active' }
+  const actor = { user: { role: 'owner' }, sessionGeneration: 0 }
+  const verification = vi.fn().mockResolvedValue(actor)
+  const post = vi.fn().mockResolvedValue(result)
+  const get = vi.fn().mockResolvedValue({ ...review, ...subject })
+  const service = (purchase ? packageReactivationCommands : clientReactivationCommands)({ post, get }, verification)
+  const workflow = {
+    review: () => service.review({ ...subject, expectedVersion: review.version }, 0),
+    save: vi.fn(input => service.save({ ...subject, ...input }, 0)),
+    saved: vi.fn().mockResolvedValue(undefined),
+  }
+  const label = 'Reactivate ' + target
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <ApiClientReactivationButton recordId={review.id} clientName={review.name} packageName={purchase ? 'Twelve' : undefined}
+      workflow={workflow} onEditing={vi.fn()} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  const dialog = await screen.findByRole('dialog')
+  const confirm = within(dialog).getByRole('button', { name: label })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  const pending = Promise.withResolvers()
+  const operation = stage === 'preflight' ? verification : post
+  operation.mockReturnValueOnce(pending.promise)
+  fireEvent.click(confirm)
+  await waitFor(() => expect(workflow.save).toHaveBeenCalledOnce())
+  expect(confirm).toBeDisabled()
+  expect(confirm).toHaveAttribute('aria-busy', 'true')
+  pending.reject(failure)
+  expect(await screen.findByRole('alert')).toHaveTextContent(failure.message)
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(workflow.saved).not.toHaveBeenCalled()
+  expect(post).toHaveBeenCalledTimes(stage === 'preflight' ? 0 : 1)
+  return { confirm, workflow, post, get }
+}
+
+for (const target of ['Client', 'Package']) {
+  it.each([['preflight', 503], ['preflight', 423], ['write', 423]])(
+    'keeps Reactivate ' + target + ' available after %s returns %i with no dates to change', async (stage, status) => {
+      const failure = new ApiError(status === 423 ? 'DAILY_MFA_REQUIRED' : 'service_unavailable', 'Verification unavailable.', status)
+      const { confirm, workflow, post, get } = await submitReactivation(target, failure, stage)
+      expect(confirm).toBeEnabled()
+      fireEvent.click(confirm)
+      await waitFor(() => expect(workflow.saved).toHaveBeenCalledOnce())
+      expect(workflow.save).toHaveBeenCalledTimes(2)
+      expect(workflow.save.mock.calls[1]).toEqual(workflow.save.mock.calls[0])
+      expect(get).toHaveBeenCalledOnce()
+      expect(post).toHaveBeenCalledTimes(stage === 'preflight' ? 1 : 2)
+    })
+}
+
+it('keeps a rejected reactivation review disabled after another edit wins', async () => {
+  const { confirm } = await submitReactivation('Client', new ApiError('state_conflict', 'The record changed.', 409), 'write')
+  expect(confirm).toBeDisabled()
 })
