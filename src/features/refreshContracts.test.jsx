@@ -1,6 +1,7 @@
 import ClientEditableText from './clients/ClientEditableText.jsx'
 import { useLayoutEffect, useState } from 'react'
 import ApiFixedWeeklySchedule from './clients/ApiFixedWeeklySchedule.jsx'
+import { SCHEDULE_FIELDS } from '../app/constants.js'
 import { clientProfileDraft } from '../app/clientOnboarding.js'
 import { weeklyInput, weeklyReview } from '../test/clientWeeklySchedule.js'
 import { weeklySlots } from '../services/apiClientWeeklySchedule.js'
@@ -224,4 +225,70 @@ it('validates a changed demo Trainer login while retaining an existing legacy ad
   const dialog = await screen.findByRole('dialog', { name: 'Save trainer information?' })
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(onUpdate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Updated Trainer', email: trainer.email })))
+})
+
+it('keeps the interrupted Trainer rate when Edit lands during a profile refresh', async () => {
+  const save = vi.fn().mockResolvedValue({ version: 2 })
+  const pending = { expectedVersion: 1, rates: { peak: 6654, offPeak: 4500 } }
+  const rates = () => within(screen.getByRole('heading', { name: 'Training & Rates' }).closest('.panel'))
+  function Profile({ refreshed }) {
+    useLayoutEffect(() => {
+      if (refreshed) rates().getByRole('button', { name: 'Edit' }).click()
+    }, [refreshed])
+    return <TrainerProfilePage trainer={{ ...seed.trainers[0], version: 1, rates: { peak: 65.43, offPeak: 45 } }}
+      viewer={owner} trainers={seed.trainers} clients={seed.clients} sessions={seed.sessions} policy={seed.settings}
+      readOnly ratesReadOnly={false} pendingTrainerSave={kind => kind === 'trainerRates' ? pending : null} onUpdate={save} />
+  }
+  const view = render(<Profile refreshed={false} />, { wrapper: Wrapper })
+  view.rerender(<Profile refreshed />)
+  expect(screen.getByLabelText('Peak rate')).toBeDisabled()
+  expect(screen.getByLabelText('Peak rate')).toHaveValue(66.54)
+  fireEvent.click(rates().getByRole('button', { name: 'Save', exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Rates' }))
+  await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ rates: { peak: '66.54', offPeak: '45' } }, 1, true))
+})
+
+it.each(['Personal Notes', 'Client-Facing Summary'])('keeps the interrupted %s when Edit lands during a session refresh', title => {
+  function Notes({ refreshed }) {
+    const [editor, setEditor] = useState(null)
+    useLayoutEffect(() => {
+      if (refreshed) within(screen.getByRole('heading', { name: title }).closest('.panel')).getByRole('button', { name: 'Edit' }).click()
+    }, [refreshed])
+    return <SessionNotes outcome={{ trainerComments: 'Saved' }} displayedSummary="Saved"
+      canEditNotes setDetailsError={vi.fn()} activeEditor={editor} setActiveEditor={setEditor}
+      outcomeRecovery={{ trainerComments: 'Interrupted' }} summaryRecovery="Interrupted" />
+  }
+  const view = render(<Notes refreshed={false} />, { wrapper: Wrapper })
+  view.rerender(<Notes refreshed />)
+  expect(screen.getByRole('textbox')).toBeDisabled()
+  expect(screen.getByRole('textbox')).toHaveValue('Interrupted')
+})
+
+it.each(['General Information', 'Permissions'])('keeps the interrupted Trainer %s values on immediate Edit', title => {
+  function Profile({ refreshed }) {
+    useLayoutEffect(() => {
+      if (refreshed) within(screen.getByRole('heading', { name: title }).closest('.panel')).getByRole('button', { name: 'Edit' }).click()
+    }, [refreshed])
+    const permissions = blocked => ({
+      ...seed.trainers[0].approvalNeeded, ...Object.fromEntries(SCHEDULE_FIELDS.map(field => [field, blocked])),
+    })
+    const trainer = { ...seed.trainers[0], version: 1, approvalNeeded: permissions(true) }
+    return <TrainerProfilePage trainer={trainer} viewer={owner} trainers={seed.trainers} clients={seed.clients}
+      sessions={seed.sessions} policy={seed.settings} pendingTrainerSave={() => ({
+        expectedVersion: 1, patch: { name: 'Interrupted Trainer' },
+        approvalNeeded: permissions(false),
+      })} />
+  }
+  const view = render(<Profile refreshed={false} />, { wrapper: Wrapper })
+  if (title === 'Permissions') fireEvent.click(screen.getByRole('button', { name: title }))
+  const grant = () => screen.getByLabelText('Manage Schedules')
+  if (title === 'Permissions') expect(grant()).not.toBeChecked()
+  view.rerender(<Profile refreshed />)
+  if (title === 'Permissions') {
+    expect(grant()).toBeDisabled()
+    expect(grant()).toBeChecked()
+  } else {
+    expect(screen.getByLabelText('Trainer name')).toBeDisabled()
+    expect(screen.getByLabelText('Trainer name')).toHaveValue('Interrupted Trainer')
+  }
 })

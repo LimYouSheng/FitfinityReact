@@ -116,6 +116,8 @@ export default function TrainerProfilePage({
   const [deactivateOpen, setDeactivateOpen] = useState(false)
   const [uncertain, setUncertain] = useState(false)
 
+  // Routes are keyed by Trainer. Only Edit seeds a draft for this record.
+  // A passive snapshot reset can run after Edit restores an interrupted save.
   const beginEdit = editor => {
     conflict.reset()
     const resource = { general: 'trainerDetails', rates: 'trainerRates', autonomy: 'trainerApprovals' }[editor]
@@ -137,18 +139,6 @@ export default function TrainerProfilePage({
     }
     setActiveEditor(editor)
   }
-
-  const draftTrainerId = useRef(trainer.id)
-  useEffect(() => {
-    const changed = draftTrainerId.current !== trainer.id
-    if (changed || !activeEditor) {
-      setGeneralDraft(trainerProfileDraft(trainer, policy))
-      setRatesDraft(trainer.rates)
-      setAutonomyDraft(trainer.approvalNeeded)
-    }
-    if (changed) setActiveEditor(null)
-    draftTrainerId.current = trainer.id
-  }, [activeEditor, trainer, policy])
 
   useEffect(() => {
     const label = ({ general: 'Trainer information', email: 'Trainer email', rates: 'Trainer rates', autonomy: 'Trainer permissions', availability: 'Trainer availability', deactivation: 'Trainer deactivation' })[activeEditor] ?? null

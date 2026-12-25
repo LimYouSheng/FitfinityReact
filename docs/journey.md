@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 00:12 SGT*
+*Last updated · 26 December 2026, 00:56 SGT*
 
 ## Follow-up review of interrupted work
 
@@ -35,6 +35,8 @@
 | Individual pay amount | By #257 | Retire an obsolete amount review. Check a changed amount before approval. |
 | Interrupted preflight | Session path by #256, other paths by #257 | Distinguish a failed check before dispatch from an uncertain write. Check editable fields and fresh confirmation on the next action. |
 | Trainer reactivation | #256 source, #257 rendered | Require another decision after a changed Trainer review. Verify that a confirmation for one version cannot submit a later version. |
+
+Branch checks also reproduced a delayed weekly preview, expiry of an open Undo decision, a confirmed report whose warning stayed visible and a Trainer rate that reverted when Edit coincided with a refresh. The checks now cover discarding the late preview, expiry with and without suspended timers, clearing the warning from the matching receipt and retaining the interrupted draft across five editors.
 
 The separate interface review found no newly introduced recovery buttons across #257, #258 and #259. The follow-up keeps editor captions still behind a busy confirmation, retains a disabled package summary during off-page template checks and confirms Complete for all eleven health forms. Save as Draft keeps its direct action. See [technical behaviour](code-owners/technical-behavior.md#1-ui-state-navigation-and-review-lifetime) and the [Owner walkthrough](uat/owner.md).
 

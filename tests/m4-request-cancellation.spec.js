@@ -112,22 +112,25 @@ for (const type of ['session_time', 'session_trainer', 'fixed_weekly_schedule', 
 test('M4.1 an owner decision received during cancellation confirmation remains authoritative', async ({ page }) => {
   const { dialog } = await start(page)
   await dialog.getByRole('button', { name: 'Cancel Request', exact: true }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Cancel this request?', exact: true })
+  const background = page.locator('.message-detail-modal[aria-label="Cancellation test 1"]')
+  await expect(confirmation.getByRole('button', { name: 'Confirm', exact: true })).toBeEnabled()
+  expect(await background.evaluate(element => Boolean(element.closest('[inert]')))).toBe(true)
   // Simulate the refreshed server decision while the trainer is reviewing confirmation.
-  await page.evaluate(key => {
+  const decided = await page.evaluate(key => {
     const db = JSON.parse(localStorage.getItem(key))
     for (const message of db.messages.filter(item => item.id === 'cancel-1' || item.requestId === 'cancel-1')) {
       Object.assign(message, { status: 'rejected', decidedBy: 'u-owner', decidedAt: new Date().toISOString() })
     }
     localStorage.setItem(key, JSON.stringify(db))
     window.dispatchEvent(new StorageEvent('storage', { key }))
+    return db
   }, KEY)
-  // The message layer is intentionally inert beneath confirmation; inspect its retained DOM.
-  const background = page.locator('.message-detail-modal[aria-label="Cancellation test 1"]')
-  await expect(background.getByText('Rejected', { exact: true })).toBeAttached()
-  expect(await background.evaluate(element => Boolean(element.closest('[inert]')))).toBe(true)
-  const decided = await current(page)
-  await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('no longer pending')
+  // The Owner's decision retires the prompt before a stale cancellation can be sent.
+  await expect(confirmation).toHaveCount(0)
+  await expect(dialog.getByText('Rejected', { exact: true })).toBeVisible()
+  expect(await background.evaluate(element => Boolean(element.closest('[inert]')))).toBe(false)
+  await expect(page.getByRole('alert')).toHaveCount(0)
   expect(await current(page)).toEqual(decided)
   await expect(dialog.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
 })

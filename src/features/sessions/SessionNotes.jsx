@@ -1,7 +1,7 @@
 import { validText } from '../../utils/validation.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
@@ -9,15 +9,10 @@ export default function SessionNotes({ loading = false, outcome, displayedSummar
   const outcomeUncertain = Boolean(outcomeRecovery)
   const summaryUncertain = Boolean(summaryRecovery)
   const confirmAction = useActionConfirmation()
+  // Read mode uses current props. Only an explicit Edit chooses the
+  // interrupted or saved value for its draft, even during a refresh.
   const [outcomeDraft, setOutcomeDraft] = useState(outcome)
   const [summaryDraft, setSummaryDraft] = useState(displayedSummary)
-
-  useEffect(() => {
-    if (!activeEditor) {
-      setOutcomeDraft(outcome)
-      setSummaryDraft(displayedSummary)
-    }
-  }, [activeEditor, displayedSummary, outcome])
 
   const invalidNotes = activeEditor === 'outcome' && !outcomeUncertain && !validText(outcomeDraft.trainerComments, 20000, { multiline: true })
   const invalidSummary = activeEditor === 'summary' && !summaryUncertain && !validText(summaryDraft, 20000, { required: true, multiline: true })
