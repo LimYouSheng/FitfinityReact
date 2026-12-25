@@ -8,7 +8,7 @@ export const adminPageQuery = input => ({ ...(input.locate ? { locate: input.loc
 export const adminPageKey = input => `admins/${new URLSearchParams(Object.entries(adminPageQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 
 export function portalAdmins(http, reads, revision) {
-  return async (input, expectedGeneration, { speculative = false } = {}) => {
+  return async (input, expectedGeneration, { speculative = false, force = false } = {}) => {
     const query = adminPageQuery(input)
     const key = adminPageKey(query)
     const path = `/api/portal/admins?${new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b)))}`
@@ -17,7 +17,7 @@ export function portalAdmins(http, reads, revision) {
       const value = await http.get(path, { expectedGeneration, sessionBound: true, readPriority: background ? 'speculative' : 'foreground' })
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
       return normalizeAdmins(http, value, query)
-    }, undefined, { speculative, maxAge: portalResourcePolicy.admins.freshFor })
+    }, undefined, { speculative, force, maxAge: portalResourcePolicy.admins.freshFor })
   }
 }
 

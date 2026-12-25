@@ -84,6 +84,36 @@ it('an uncertain ordinary save blocks previous-plan preview and copying', async 
   await expect(service.copy(copyInput(), 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
 })
 
+it.each(['save', 'copy'])('keeps a lost plan %s scoped to its booking across a receipt outage', async kind => {
+  const target = { ...review(), sessionId: id(4) }
+  const post = vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost'))
+    .mockResolvedValueOnce({ ...(kind === 'save' ? copied() : result()), sessionId: id(4) })
+  const get = vi.fn().mockRejectedValueOnce(new ApiError('unavailable', 'Offline', 503))
+    .mockResolvedValueOnce(kind === 'save' ? { target, source: source() } : target)
+    .mockResolvedValueOnce(kind === 'save' ? result() : copied())
+    .mockResolvedValueOnce({ ...target, version: 3 })
+  const service = sessionPlanCommands({ post, get }, actor)
+  await expect(service[kind](kind === 'save' ? input() : copyInput(), 0)).rejects.toMatchObject({ commandPending: true })
+  const receipt = '/api/session-plans/' + post.mock.calls[0][2].idempotencyKey
+  if (kind === 'save') {
+    const preview = await service.previous({ sessionId: id(4) }, 0)
+    expect(preview).toEqual({ target, source: source(), uncertain: false })
+    await service.copy({ sessionId: id(4), reviewed: preview.target, copySource: preview.source }, 0)
+  } else {
+    const preview = await service.review({ id: id(4), expectedVersion: 2 }, 0)
+    expect(preview).toEqual({ reviewed: target, draft: [], uncertain: false })
+    await service.save({ sessionId: id(4), reviewed: preview.reviewed, items: [item()] }, 0)
+  }
+  expect(service.pendingInput(0, id(4))).toBeNull()
+  const reopened = service.pendingInput(0, id(1))
+  expect(reopened.reviewed).toEqual(review())
+  expect((await service.review({ id: id(4), expectedVersion: 3 }, 0)).uncertain).toBe(false)
+  expect(service.pendingInput(0)).toBeNull()
+  expect(await service[kind]({ ...reopened, retryOnly: true }, 0)).toEqual(kind === 'save' ? result() : copied())
+  expect(get.mock.calls.map(([path]) => path)).toEqual([receipt, `/api/sessions/${id(4)}/${kind === 'save' ? 'previous-plan' : 'plan-review'}`, receipt, `/api/sessions/${id(4)}/plan-review`])
+  expect(post.mock.calls.map(([path]) => path)).toEqual([`/api/sessions/${id(1)}/${kind === 'save' ? 'plan' : 'copy-plan'}`, `/api/sessions/${id(4)}/${kind === 'save' ? 'copy-plan' : 'plan'}`])
+})
+
 it('rejects source identity drift, reused source item IDs and fabricated copied media', async () => {
   for (const bad of [{ ...copied(), copiedFromSessionId: id(9) }, { ...copied(), items: source().items }, { ...copied(), items: [{ ...copied().items[0], videoAttached: true }] }]) {
     const service = sessionPlanCommands({ post: async () => bad }, actor)
@@ -104,4 +134,16 @@ it('uses negotiated batched choices for off-page active, archived and custom nam
   expect(http.get).toHaveBeenCalledExactlyOnceWith(`/api/sessions/${id(1)}/plan-review?include_catalogue=true`, { expectedGeneration: 0 })
   delete viewed.exerciseChoices['Managed active']
   await expect(commands.review({ id: id(1), expectedVersion: 2, includeCatalogue: true }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
+})
+
+it('preserves outer tabs and newlines on an unchanged stored detail during unrelated edits', async () => {
+  const detail = { id: 'original', value: '\tBreathe\tthen\nbrace\n' }
+  const original = { ...result().items[0], customDetails: [detail] }
+  const edited = { ...original, reps: '12' }
+  const saved = { ...result(), items: [edited] }
+  const http = { post: vi.fn().mockResolvedValue(saved) }
+  const service = sessionPlanCommands(http, actor)
+  const command = { ...input(), reviewed: { ...review(), items: [original] }, items: [edited] }
+  await expect(service.save(command, 0)).resolves.toEqual(saved)
+  expect(http.post.mock.calls[0][1].items[0].customDetails).toEqual([detail])
 })

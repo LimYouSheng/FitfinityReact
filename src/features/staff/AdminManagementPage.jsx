@@ -1,3 +1,5 @@
+import useConflictReview from '../../hooks/useConflictReview.js'
+import ConflictReview, { ContactReview } from '../../components/ConflictReview.jsx'
 import ProfileEmailEditor from '../account/ProfileEmailEditor.jsx'
 import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import AuthenticatorSecurity from './AuthenticatorSecurity.jsx'
@@ -47,6 +49,7 @@ export default function AdminManagementPage({ viewerRole, emailAuth, canCorrectE
     {error && <FailureFeedback error={error} onRecover={() => setRevision(value => value + 1)} reading retained />}
     {selectedId ? <AdminProfile demo={demo} emailAuth={viewerRole === 'owner' ? emailAuth : undefined} canCorrectEmail={canCorrectEmail}
       onEmailUpdated={() => setRevision(n => n + 1)} readStatus={services.authenticatorStatus} onReset={viewerRole === 'owner' ? services.resetAuthenticator : undefined} key={selectedId} loading={!records} record={records ?? { id: selectedId, details: {}, approvalNeeded: {} }} today={today}
+      readCurrent={() => services.staffService.getById({ id: selectedId, fresh: true })}
       pendingAdminSave={() => viewerRole === 'owner' ? services.peekRecovery?.({ resource: 'admins', id: selectedId })?.body : null}
       onSave={(body, retryOnly) => services.staffService.update({ id: selectedId, body, ...(retryOnly && { retryOnly: true }) })} onSaved={value => setLoaded({ selection, value })} />
       : <AdminDirectory loading={!records} records={records ?? []} readPage={readPage} revision={readRevision} onNavigate={onNavigate} onCreate={onCreate} />}
@@ -68,10 +71,12 @@ function PermissionCategory({ title, danger = false, children }) {
   </section>
 }
 
-function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readStatus, onReset, loading = false, record, today, pendingAdminSave, onSave, onSaved }) {
+function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUpdated, readStatus, onReset, loading = false, record, today, pendingAdminSave, onSave, onSaved }) {
   const { notify } = useNotifications()
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
+  const [version, setVersion] = useState(record.version)
+  const conflict = useConflictReview(record.id, readCurrent, onSaved)
   const [draft, setDraft] = useState(() => personalDraft(record))
   const [grants, setGrants] = useState(() => record.dangerZone ?? emptyDangerZone())
   const grantsChanged = DANGER_ZONE.some(([key]) => grants[key] !== (record.dangerZone?.[key] ?? false))
@@ -86,6 +91,8 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
     return () => setActiveEdit(null)
   }, [editor, attempt, setActiveEdit])
   const begin = kind => {
+    conflict.reset()
+    setVersion(record.version)
     const pending = pendingAdminSave()
     const original = pending?.operation === kind ? pending : null
     setAttempt(original)
@@ -96,31 +103,40 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
     setEditor(kind)
   }
   const save = async operation => {
-    if (busy || (attempt && operation !== attempt.operation)) return
+    if (busy || (attempt && operation !== attempt.operation) || conflict.needsRead()) return
     const pending = !editor && pendingAdminSave()
     const original = attempt ?? (pending?.operation === operation ? pending : null)
     if (!original && operation === 'details') {
-      const invalid = adminErrors(draft, today)
+      const invalid = adminErrors(draft, today, { existing: true })
       if (Object.keys(invalid).length) { setErrors(invalid); return }
     }
-    const body = original ?? { expectedVersion: record.version, operation,
-      ...(operation === 'details' ? { details: adminPayload(draft) } : {}),
+    const current = conflict.latest
+    const body = original ?? { expectedVersion: current?.version ?? (editor ? version : record.version), operation,
+      ...(operation === 'details' ? { details: adminPayload(current ? { ...draft, email: current.details.email } : draft) } : {}),
       ...(operation === 'approvals' ? { approvalNeeded: requirements, ...(grantsChanged && { dangerZone: grants }) } : {}),
     }
     const commit = async () => {
       setBusy(true); setErrors({}); setAttempt(body)
       try {
         const saved = await onSave(body, Boolean(original))
-        onSaved(saved); setAttempt(null); setEditor(null)
+        conflict.reset(); onSaved(saved); setAttempt(null); setEditor(null)
         notify({ tone: 'success', message: { details: 'Admin details saved.', approvals: 'Permissions updated.', deactivate: 'Account deactivated.', reactivate: 'Account reactivated.' }[operation] })
       } catch (failure) {
+        await conflict.rejected(failure, body.expectedVersion)
         setErrors({ save: failure.message })
-        if (!failure.commandPending && failure.status >= 400 && failure.status < 500) setAttempt(null)
+        if (!(failure.commandPending ?? (!failure.status || failure.status >= 500))) setAttempt(null)
       } finally { setBusy(false) }
     }
+    const detail = current && editor && (operation === 'details'
+      ? <ContactReview saved={current.details} draft={body.details} />
+      : <ConflictReview fields={[
+        ...[...DEFAULT_PERMISSION_GROUPS.flatMap(([, fields]) => fields), ...LIBRARY_CONTENT_FIELDS].map(([key, label, keys = [key]]) =>
+          [label, keys.every(field => current.approvalNeeded[field] === false), keys.every(field => requirements[field] === false)]),
+        ...DANGER_ZONE.map(([key, label]) => [label, Boolean(current.dangerZone?.[key]), Boolean(grants[key])]),
+      ]} />)
     if (original) await commit()
-    else if (operation === 'approvals' && grantsChanged) await confirm({ title: 'Update permissions?', message: `This will sign ${record.details.name} out on all devices.`, confirmLabel: 'Save' }, commit)
-    else await confirm({ title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
+    else if (operation === 'approvals' && grantsChanged) await confirm({ detail, title: 'Update permissions?', message: `This will sign ${record.details.name} out on all devices.`, confirmLabel: 'Save' }, commit)
+    else await confirm({ detail, title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
       message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
   }
   const editing = editor === 'approvals'
@@ -135,7 +151,7 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
     })}
   </div>
   const heading = (label, kind) => <div className="section-head"><h2>{label}</h2>
-    {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={() => { setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
+    {editor === kind ? <div className="exercise-edit-actions"><button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={() => { conflict.reset(); setEditor(null); setAttempt(null); setErrors({}) }}>Cancel</button>
       <button data-action-size="form" type="button" className="primary-button" disabled={busy} onClick={() => save(kind)} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>
       : (loading || record.status === 'active') && <button data-action-size="edit" type="button" className="text-action" disabled={loading || Boolean(editor) || busy || Boolean(attempt)} onClick={() => begin(kind)}>Edit</button>}
   </div>
@@ -165,7 +181,7 @@ function AdminProfile({ demo, emailAuth, canCorrectEmail, onEmailUpdated, readSt
                 trainer={{ ...record.details, id: record.id, version: record.version, status: record.status }}
                 auth={emailAuth} editing={editor === 'email'} disabled={busy || Boolean(attempt)}
                 canCorrect={canCorrectEmail} onEdit={() => setEditor('email')} onClose={() => setEditor(null)}
-                onRequest={(patch, expectedVersion) => emailAuth.requestManagedAdminEmailChange({ id: record.id, ...patch, expectedVersion })}
+                onRequest={(patch, expectedVersion, retryOnly) => emailAuth.requestManagedAdminEmailChange({ id: record.id, ...patch, expectedVersion, ...(retryOnly && { retryOnly }) })}
                 onStaleProfile={onEmailUpdated} onCompleted={onEmailUpdated} />} />}
         </Panel>}
         {tab === 'approvals' && <Panel className={editor === 'approvals' ? 'detail-surface editing-section' : 'detail-surface'}>

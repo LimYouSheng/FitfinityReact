@@ -87,8 +87,8 @@ export function assessmentPdfCommands(http, actionSession, readSession, granted 
     async import({ retryOnly, ...input }, generation) {
       if (!assessmentUuid(input.personId) || !filesValid(input.files) || !/^[0-9a-f]{64}$/.test(input.expected)) fail()
       return commands.save(input, generation, { retryOnly }).catch(error => {
-        // A failed check can have the same status as a definitive write rejection.
-        if (error instanceof Error) error.assessmentImportPending = Boolean(commands.pending(generation, input.personId))
+        // Only the exact reviewed payload owns the unresolved import for this person.
+        if (error instanceof Error) error.assessmentImportPending = error.commandPending === true
         throw error
       })
     },

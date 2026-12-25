@@ -18,7 +18,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       key={trainer.id}
       demo={snapshot.capabilities?.demoControls}
       readAuthenticatorStatus={services.authenticatorStatus}
-      onResetAuthenticator={services.resetAuthenticator} onStaleProfile={revalidate ?? reload}
+      onResetAuthenticator={services.resetAuthenticator} onStaleProfile={revalidate ?? (async () => (await reload())?.data?.trainers?.find(value => value.id === trainer.id))}
       loading={loading}
       authorityPending={authorityPending}
       readOnly={apiMode}
@@ -39,7 +39,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       emailVerification={snapshot.capabilities?.trainerEmailWrites && (user.role === 'trainer' ? user.trainerId === trainer.id : ['owner', 'admin'].includes(user.role)) ? {
         auth: services.auth, self: user.role === 'trainer', onCompleted: reload,
         requiresApproval: snapshot.capabilities.trainerEmailApproval, managed: snapshot.capabilities.trainerEmailVerification === true,
-        cachedChange: user.role === 'trainer' ? snapshot.accountReads?.emailChange : undefined, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion) => trainerService.update({ id: trainer.id, patch, expectedVersion }) } : undefined}
+        cachedChange: user.role === 'trainer' ? snapshot.accountReads?.emailChange : undefined, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion, retryOnly) => trainerService.update({ id: trainer.id, patch, expectedVersion, ...(retryOnly && { retryOnly }) }) } : undefined}
       onRatesSaved={reload}
       autonomyReadOnly={apiMode && !snapshot.capabilities?.trainerApprovalWrites}
       onAutonomySaved={reload}
@@ -50,9 +50,9 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       clients={clients}
       sessions={sessions}
       onOpenClient={openClient}
-      onSaveAvailability={async (blocks, expectedVersion) => {
+      onSaveAvailability={async (blocks, expectedVersion, retryOnly) => {
         try {
-          return await runAction(() => trainerService.saveAvailability({ id: trainer.id, blocks, ...(apiMode ? { expectedVersion } : {}) }), result => scheduleNotification('Availability', result))
+          return await runAction(() => trainerService.saveAvailability({ id: trainer.id, blocks, ...(retryOnly && { retryOnly }), ...(apiMode ? { expectedVersion } : {}) }), result => scheduleNotification('Availability', result))
         } catch (error) {
           // The command already checked its receipt. A general refresh cannot
           // establish which draft was saved and must not perform another poll.
@@ -73,8 +73,8 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
         await reload()
         navigate('trainers', { replace: true })
       } : undefined}
-      onReactivate={ownerMode ? async reviewed => {
-        await runAction(() => trainerService.reactivate({ id: trainer.id, ...(apiMode ? { reviewed } : {}) }), { message: 'Account reactivated.' })
+      onReactivate={ownerMode ? async (reviewed, retryOnly) => {
+        await runAction(() => trainerService.reactivate({ id: trainer.id, ...(retryOnly && { retryOnly }), ...(apiMode ? { reviewed } : {}) }), { message: 'Account reactivated.' })
         await reload()
       } : undefined}
     />

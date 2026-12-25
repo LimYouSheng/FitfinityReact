@@ -508,3 +508,24 @@ it('centres every saved comparison including reassignment, exercise values and c
     history.replaceState({}, '', '/')
   }
 })
+
+it('marks a second message read on close while Mark as Unread is pending on the first', async () => {
+  const unread = Promise.withResolvers()
+  const markUnread = vi.fn(() => unread.promise)
+  const markRead = vi.fn().mockResolvedValue(undefined)
+  const first = { ...message, id: 'one', title: 'First', read: true }
+  const other = { ...message, id: 'two', title: 'Second' }
+  const user = userEvent.setup()
+  render(<MessagesPage user={{ id: 'owner', role: 'owner' }} messages={[first, other]} onMarkUnread={markUnread} onMarkRead={markRead} />)
+  const click = name => user.click(screen.getByRole('button', { name, exact: true }))
+  await click('Open First')
+  await click('Mark as Unread')
+  expect(markUnread).toHaveBeenCalledExactlyOnceWith(first.id)
+  await click('Close message')
+  await click('Open Second')
+  expect(screen.getByRole('dialog', { name: 'Second' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Mark as Read' })).toBeEnabled()
+  await click('Close message')
+  await act(async () => unread.resolve())
+  expect(markRead).toHaveBeenCalledExactlyOnceWith(other.id)
+})

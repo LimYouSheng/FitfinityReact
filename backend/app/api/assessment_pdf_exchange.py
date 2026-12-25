@@ -78,6 +78,14 @@ class PreparedExport:
     forms: dict[str, AssessmentFormVersion]
 
 
+def export_headers(person, day):
+    # Some platforms format %Y without its leading zeroes before year 1000.
+    def display(value):
+        return f"{value.day:02d}/{value.month:02d}/{value.year:04d}" if value else ""
+
+    return {"$name": person.name, "$birthday": display(person.birthday), "$date": display(day)}
+
+
 def prepare_export(session, principal, person_id, key, body):
     """Commit the authorized snapshot and its audit together, including on first use."""
     person = assessments.person_record(session, principal, person_id, write=True, exchange=True)
@@ -114,11 +122,7 @@ def prepare_export(session, principal, person_id, key, body):
             actor_name=principal.name,
             manifest={
                 "personVersion": person.version,
-                "headers": {
-                    "$name": person.name,
-                    "$birthday": person.birthday.strftime("%d/%m/%Y") if person.birthday else "",
-                    "$date": day.strftime("%d/%m/%Y"),
-                },
+                "headers": export_headers(person, day),
                 "forms": {
                     f.form_id: {
                         "version": f.version,

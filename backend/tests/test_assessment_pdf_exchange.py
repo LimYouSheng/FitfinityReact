@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import subprocess
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -14,10 +15,11 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject, TextStringObject
 from sqlalchemy import func, select
 
-from app.api.assessment_pdf_exchange import parse_files
+from app.api.assessment_pdf_exchange import export_headers, parse_files
 from app.api.assessment_pdf_schemas import PdfFile
 from app.api.intake import completed_form_count
 from app.assessment_pdf import ASSETS, create_pdf, field_map, read_pdf
+from app.assessment_validation import validate_answers
 from app.models.assessment_pdf import AssessmentPdfExport, AssessmentPdfOriginal
 from app.models.assessments import ClientAssessmentRevision
 from app.models.people import ClientPerson, Trainer
@@ -97,13 +99,16 @@ def test_all_original_templates_preserve_pages_autofill_and_field_identity(form)
         "formVersion": 1,
         "sourceSha256": form["source_sha256"],
     }
-    raw = create_pdf(SimpleNamespace(**form), identity, {"$name": "Synthetic Client"}, {})
+    person = SimpleNamespace(name="Synthetic Client", birthday=date(90, 2, 1))
+    headers = export_headers(person, date(2026, 12, 25))
+    raw = create_pdf(SimpleNamespace(**form), identity, headers, {})
     reader = PdfReader(io.BytesIO(raw))
     source = PdfReader(ASSETS / form["source_filename"])
     assert len(reader.pages) == len(source.pages)
     for actual, expected in zip(reader.pages, source.pages, strict=True):
         assert actual.get_contents().get_data() == expected.get_contents().get_data()
     fields = reader.get_fields()
+    assert any(field.get("/V") == "01/02/0090" for field in fields.values())
     assert any(field.get("/V") == "Synthetic Client" for field in fields.values())
     widgets = {
         ref.get_object()["/T"]: ref.get_object()
@@ -453,3 +458,69 @@ def test_admin_exchange_is_independent_and_revocable(api, person_id, identities)
     assert api.get("/api/portal/context").json()["canExchangeHealthForms"] is False
     assert api.get("/api/directory").json()["canExchangeHealthForms"] is False
     assert api.get(prefix + "/originals").status_code == 403
+
+
+def health_pdf(answers):
+    form = next(item for item in FORMS if item["form_id"] == "health_history")
+    identity = {
+        "exportId": str(uuid4()),
+        "personId": str(uuid4()),
+        "formId": form["form_id"],
+        "formVersion": 1,
+        "sourceSha256": form["source_sha256"],
+    }
+    return create_pdf(SimpleNamespace(**form), identity, {"$name": "陈一"}, answers)
+
+
+def test_pdf_worker_accepts_the_same_64_kib_utf8_answers_as_the_registry():
+    form = next(item for item in FORMS if item["form_id"] == "health_history")
+    fields = form["definition"]["fields"]
+    answer = "健康情况良好，睡眠正常。" * 37
+    answers = {k: answer for k, v in fields.items() if v["type"] == "textarea"}
+    assert len(json.dumps(answers, ensure_ascii=False).encode()) < 65536 < len(json.dumps(answers))
+    assert validate_answers(answers, form["definition"], completed=True) == answers
+    raw = health_pdf(answers)
+    file = PdfFile(filename=form["source_filename"], content=base64.b64encode(raw).decode())
+    assert parse_files([file])[0][2]["answers"] == answers
+    with pytest.raises(ValueError, match="too large"):
+        read_pdf(health_pdf(dict.fromkeys(answers, "健" * 1100)))
+
+
+@pytest.mark.parametrize("value", ["健康检查", "Annual 健康检查"])
+def test_unicode_print_appearance_and_editable_value_survive_round_trip(value):
+    raw = health_pdf({"physician_visit": value})
+    reader = PdfReader(io.BytesIO(raw))
+    widgets = {
+        ref.get_object().get("/TU"): ref.get_object()
+        for page in reader.pages
+        for ref in page.get("/Annots", [])
+    }
+    for key, text in (("physician_visit", value), ("$name", "陈一")):
+        widget = widgets[key]
+        assert widget["/V"] == text
+        assert widget["/F"] == 4 and bool(widget["/Ff"] & 1) == (key == "$name")
+        appearance = widget["/AP"]["/N"].get_data()
+        assert b"??" not in appearance
+        assert b"/ActualText" in appearance and b"BI " in appearance
+        assert text.encode("utf-16-be").hex().encode() in appearance
+        # First row of ink from the reviewed glyphs for 健康检查 or 陈一, in reading order.
+        assert (b"1020010010400100" if key == "physician_visit" else b"00400000") in appearance
+    assert read_pdf(raw)["answers"] == {"physician_visit": value}
+    for update in ("Follow-up", "后续"):
+        edited = filled(
+            {"content": base64.b64encode(raw).decode()},
+            "health_history",
+            {"physician_visit": update},
+        )
+        imported = read_pdf(base64.b64decode(edited["content"]))["answers"]
+        assert imported == {"physician_visit": update}
+        reopened = PdfReader(io.BytesIO(health_pdf(imported)))
+        widget = next(
+            ref.get_object()
+            for ref in reopened.pages[0]["/Annots"]
+            if ref.get_object().get("/TU") == "physician_visit"
+        )
+        assert widget["/V"] == update and not widget["/Ff"] & 1
+        appearance = widget["/AP"]["/N"].get_data()
+        assert (b"Follow-up" if update.isascii() else b"BI ") in appearance
+        assert b"??" not in appearance

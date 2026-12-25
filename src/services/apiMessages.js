@@ -106,8 +106,18 @@ export function renewalState(value) {
   return value
 }
 
+/** Always recheck the single recipient-scoped row, even for very large inboxes. */
+export async function readMessageSubject(http, id, session) {
+  const value = await http.get(`/api/portal/inbox?subject=${id}`, { expectedGeneration: session.sessionGeneration, sessionBound: true })
+  const identity = http.acceptSession(value?.identity, { adopt: false })
+  if (identity.dailyMfa && identity.dailyMfa.state !== 'ready') throw new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator to continue.', 423)
+  if (value?.subject !== id || !Array.isArray(value.items) || value.items.length !== 1 || value.items[0]?.id !== id) fail()
+  return personalMessage(value.items[0], identity.user)
+}
+
 export function messageCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Message read state', roles: ['owner', 'admin', 'trainer'],
     path: input => `/api/messages/${input.id}/read-state`, receiptPath: '/api/message-read-saves',
     bodyFor: ({ expectedVersion, read }) => ({ expectedVersion, read }),
@@ -139,6 +149,28 @@ export function messageCommands(http, actionSession) {
       return result
     },
   })
+  // A missing private receipt is inconclusive until this recipient's
+  // authoritative version proves the original request can no longer apply.
+  const reconcileRead = async (session, pending, passive = false) => {
+    const generation = session.sessionGeneration
+    const scope = pending.id
+    const result = await save.reconcile(generation, { scope, receiptSession: async () => session })
+    if (result || !save.hasPending(generation, scope)) return
+    const retireOriginal = () => {
+      if (save.pendingInput(generation, scope)?.expectedVersion === pending.expectedVersion) save.retireForGrantLoss(generation, scope)
+    }
+    // Only the recipient's subject read can confirm that the row disappeared.
+    // A missing private receipt alone says nothing about current visibility.
+    let current
+    try { current = await readMessageSubject(http, scope, session) }
+    catch (error) {
+      if (error.status !== 404 || error.code !== 'not_found') throw error
+      retireOriginal()
+      if (!passive) throw error
+      return
+    }
+    if (current.version > pending.expectedVersion) retireOriginal()
+  }
   const commands = {
     resolve(input, generation) {
       if (!uuid(input.id) || !version(input.expectedVersion) || !input.expectedVersion || !['approved', 'rejected'].includes(input.decision)) throw new ApiError('INVALID_REQUEST', 'Reload the request before deciding it.')
@@ -152,14 +184,26 @@ export function messageCommands(http, actionSession) {
       if (!uuid(input.id) || !version(input.expectedClientVersion) || !input.expectedClientVersion) throw new ApiError('INVALID_REQUEST', 'Reload the client before removing this renewal follow-up.')
       return dismiss(input, generation)
     },
-    save({ id, expectedVersion }, read, generation) {
+    async save({ id, expectedVersion }, read, generation) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the message before changing its read state.')
+      const pending = save.pendingInput(generation, id)
+      if (pending && pending.expectedVersion < expectedVersion) await reconcileRead(await actionSession(generation), pending)
       return save({ id, expectedVersion, read }, generation)
     },
     // Reuse only the current aggregate's identity; HTTP reads still enforce its generation.
     async reconcileForSession(session) {
       if (session.sessionGeneration !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-      for (const command of [save, dismiss, resolve, cancel]) {
+      for (const pending of save.pendingInputs(session.sessionGeneration)) {
+        try {
+          if (session.readCaching) await reconcileRead(session, pending, true)
+          else await save.reconcile(session.sessionGeneration, { scope: pending.id })
+        } catch (error) {
+          // An outage for one private receipt or subject cannot settle its
+          // original write, and must not stop the rest of the inbox loading.
+          if (!['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code) && error.status !== 429 && !(error.status >= 500)) throw error
+        }
+      }
+      for (const command of [dismiss, resolve, cancel]) {
         if (command.hasPending(session.sessionGeneration)) await command.reconcile(session.sessionGeneration)
       }
     },
@@ -169,6 +213,10 @@ export function messageCommands(http, actionSession) {
       if (!Array.isArray(value) || value.length > 2000) fail()
       const messages = value.map(row => personalMessage(row, session.user))
       if (new Set(messages.map(row => row.id)).size !== messages.length) fail()
+      for (const pending of save.pendingInputs(session.sessionGeneration)) {
+        const current = messages.find(row => row.id === pending.id)
+        if (current?.version > pending.expectedVersion) save.retireForGrantLoss(session.sessionGeneration, pending.id)
+      }
       return { messages }
     },
   }

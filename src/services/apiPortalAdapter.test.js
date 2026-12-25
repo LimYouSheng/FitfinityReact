@@ -1,5 +1,6 @@
-import { portalContextData } from '../test/directory.js'
-import { emptyDirectory } from '../test/directory.js'
+import { businessClock } from '../app/clock.js'
+import { calendarData } from '../test/sessionReads.js'
+import { directoryData, directoryId, emptyDirectory, portalContextData } from '../test/directory.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createConfiguredPortalServices } from './defaultPortalServices.js'
 import { createPortalServices } from './portalService.js'
@@ -714,4 +715,33 @@ it('blocks invalid staff contacts and mixed permissions before a profile write',
     ['staffService', 'update', { id, body: { operation: 'approvals', expectedVersion: 1, approvalNeeded: { clientCreation: 1 } } }],
   ]) await expect(adapter.invoke({ service, operation, input })).rejects.toMatchObject({ status: 422 })
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each(['owner', 'admin', 'trainer'])('refreshes the %s session list after a quiet wake without prematurely clearing its cache', async role => {
+  const identity = sessionInfo()
+  identity.user = { ...identity.user, role, trainerId: role === 'trainer' ? directoryId(1) : null }
+  const businessDate = businessClock(new Date()).date
+  let reads = 0
+  const fetch = vi.fn(async raw => {
+    const { pathname } = new URL(raw)
+    if (pathname === '/me') return jsonResponse(identity)
+    if (pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (pathname === '/api/directory') return jsonResponse({ ...(role === 'trainer' ? directoryData() : emptyDirectory()), businessDate, serverAt: new Date().toISOString(), packages: [] })
+    if (pathname === '/api/portal/alerts') return jsonResponse({ cursor: 'next', messages: [] })
+    if (pathname === '/api/portal/sessions') {
+      const value = calendarData()
+      value.sessions[0] = { ...value.sessions[0], ...(role === 'trainer' && { readAccess: 'assigned' }), date: businessDate, version: ++reads }
+      return jsonResponse({ identity, page: 1, pageCount: 1, total: 1, query: '', period: 'upcoming', status: '', start: null, end: null, businessDate, value })
+    }
+    throw new Error('Unexpected route ' + pathname)
+  })
+  const adapter = make(fetch)
+  await adapter.load({ resources: ['directory'], path: 'account' })
+  await adapter.readSessionPage({})
+  await adapter.readMessageAlerts({ cursor: 'first' })
+  await adapter.readSessionPage({})
+  expect(reads).toBe(1)
+  await adapter.readMessageAlerts({ cursor: 'next', recheckAssignments: true })
+  await adapter.readSessionPage({})
+  expect(reads).toBe(2)
 })

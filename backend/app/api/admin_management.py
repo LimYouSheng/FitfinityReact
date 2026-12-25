@@ -15,7 +15,7 @@ from app.api.directory import bounded
 from app.api.notice_delivery import access_changes, account_notice, copy_for
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract, DangerZone
-from app.api.staff_schemas import NewAdmin
+from app.api.staff_schemas import StaffContact
 from app.auth.errors import AuthError
 from app.auth.service import invalidate_sessions
 from app.authorization import conflict, unavailable
@@ -38,7 +38,7 @@ class AdminDetails(Contract):
     version: int
     role: Literal["admin"] = "admin"
     status: Literal["active", "inactive"]
-    details: NewAdmin
+    details: StaffContact
     approvalNeeded: dict[str, StrictBool]
     dangerZone: DangerZone = Field(
         default_factory=lambda: DangerZone(
@@ -50,7 +50,7 @@ class AdminDetails(Contract):
 class AdminUpdate(Contract):
     expectedVersion: StrictInt = Field(ge=1)
     operation: Literal["details", "approvals", "deactivate", "reactivate"]
-    details: NewAdmin | None = None
+    details: StaffContact | None = None
     approvalNeeded: dict[str, StrictBool] | None = None
     dangerZone: DangerZone | None = None
 
@@ -105,7 +105,7 @@ def project(session, user, profile, *, requirements=None):
         id=user.id,
         version=user.version,
         status=user.status,
-        details=NewAdmin(
+        details=StaffContact(
             name=user.name,
             email=user.email,
             phone_country_code=profile.phone_country_code,

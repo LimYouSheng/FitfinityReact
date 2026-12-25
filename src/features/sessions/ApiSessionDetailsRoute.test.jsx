@@ -185,7 +185,8 @@ it('plan-only capability freezes an uncertain save and keeps media/outcome/ackno
   expect(screen.getByRole('button', { name: 'Add Exercise', exact: true })).toBeDisabled()
   fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2))
-  expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
+  expect(save.mock.calls[0][0]).not.toHaveProperty('retryOnly')
+  expect(save.mock.calls[1]).toEqual([{ ...save.mock.calls[0][0], retryOnly: true }])
   expect(services.reviewSessionPlan).toHaveBeenCalledTimes(1)
   await screen.findByText('Stored instruction')
   expect(screen.queryByRole('button', { name: /Manage video/ })).toBeNull()
@@ -217,7 +218,8 @@ it('recovers an uncertain outcome with its original review and the same Save but
   expect(save).toHaveBeenCalledOnce()
   fireEvent.click(within(panel).getByRole('button', { name: 'Save', exact: true }))
   await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('Original personal notes confirmed.'))
-  expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
+  expect(save.mock.calls[0][0]).not.toHaveProperty('retryOnly')
+  expect(save.mock.calls[1]).toEqual([{ ...save.mock.calls[0][0], retryOnly: true }])
   expect(save.mock.calls[0][0].outcome.exerciseResults).toEqual([])
   expect(services.reviewSessionOutcome).toHaveBeenCalledTimes(1)
 })
@@ -230,6 +232,35 @@ it.each(['completed', 'cancelled'])('outcome capability keeps terminal %s cover 
   show(services, { data: { clients: [{ ...value.client, trainerId: value.session.trainerId }], trainers: [], messages: [] }, user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionOutcomeWrites: true } })
   await screen.findByText('Stored outcome')
   expect(within(document.querySelector('.session-outcome-panel')).queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
+})
+
+it('keeps a summary editable when verification failed before any write', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const unavailable = Object.assign(new Error('Verification unavailable.'), { status: 503, commandPending: false })
+  const save = vi.fn().mockRejectedValueOnce(unavailable).mockResolvedValue({})
+  const reviewSessionSummary = vi.fn().mockResolvedValue({ reviewed: { expected: 'first' }, uncertain: false })
+  const notice = vi.fn()
+  show({ readSessionDetails: async () => value, reviewSessionSummary, sessionService: { saveClientSummary: save } },
+    { capabilities: { sessionSummaryWrites: true } }, notice)
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.client-summary-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const field = panel.getByLabelText('Client-facing summary')
+  const submit = async text => {
+    fireEvent.change(field, { target: { value: text } })
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Save client-facing summary?' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  }
+  await submit('My unsent summary')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Verification unavailable.')
+  expect(field).toHaveValue('My unsent summary')
+  expect(field).toBeEnabled()
+  await submit('Edited before sending')
+  await waitFor(() => expect(notice).toHaveBeenCalledWith('Client-facing summary saved.'))
+  expect(reviewSessionSummary).toHaveBeenCalledTimes(2)
+  expect(save.mock.calls[1][0]).toMatchObject({ summary: 'Edited before sending' })
+  expect(save.mock.calls[1][0]).not.toHaveProperty('retryOnly')
 })
 
 it('recovers an uncertain summary with its original review and the same Save button', async () => {
@@ -256,7 +287,8 @@ it('recovers an uncertain summary with its original review and the same Save but
   expect(save).toHaveBeenCalledOnce()
   fireEvent.click(within(panel).getByRole('button', { name: 'Save', exact: true }))
   await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('Original client summary confirmed.'))
-  expect(save.mock.calls[0]).toEqual(save.mock.calls[1])
+  expect(save.mock.calls[0][0]).not.toHaveProperty('retryOnly')
+  expect(save.mock.calls[1]).toEqual([{ ...save.mock.calls[0][0], retryOnly: true }])
   expect(services.reviewSessionSummary).toHaveBeenCalledTimes(1)
 })
 
@@ -862,11 +894,13 @@ it('retires the export when a recording changed without loading or sharing a rep
   expect(share).not.toHaveBeenCalled()
 })
 
-it.each(['unrelated', 'overlapping', 'second conflict'])('recovers a stale summary review with an %s change without duplicating the write', async kind => {
+it.each(['unrelated', 'overlapping', 'second conflict', 'automatic plan'])('recovers a stale summary review with an %s change without duplicating the write', async kind => {
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  if (kind === 'automatic plan') value.session.clientSummary = ''
   const latest = structuredClone(value)
   latest.session.version++
   latest.session.outcome.trainerComments = 'New notes'
+  if (kind === 'automatic plan') latest.session.exercisePlan[0].name = 'Changed exercise'
   if (kind === 'overlapping') latest.session.clientSummary = 'Another summary'
   const conflict = Object.assign(new Error('Reload before saving.'), { code: 'VERSION_CONFLICT', status: 409 })
   const review = vi.fn().mockRejectedValueOnce(conflict)
@@ -876,7 +910,7 @@ it.each(['unrelated', 'overlapping', 'second conflict'])('recovers a stale summa
   const read = vi.fn().mockResolvedValueOnce(value).mockResolvedValue(latest)
   show({ readSessionDetails: read, reviewSessionSummary: review, sessionService: { saveClientSummary: save } },
     { capabilities: { sessionSummaryWrites: true } })
-  await screen.findByText('Stored client summary')
+  await screen.findByText(kind === 'automatic plan' ? /Stored Squat/ : 'Stored client summary', { selector: '.client-summary-copy' })
   const panel = within(document.querySelector('.client-summary-panel'))
   fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
   const field = panel.getByLabelText('Client-facing summary')
@@ -886,7 +920,7 @@ it.each(['unrelated', 'overlapping', 'second conflict'])('recovers a stale summa
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(dialog).not.toBeInTheDocument())
   expect(read).toHaveBeenNthCalledWith(2, { id: value.session.id, revalidate: true })
-  expect(review.mock.calls.map(([input]) => input.expectedVersion)).toEqual(kind === 'overlapping'
+  expect(review.mock.calls.map(([input]) => input.expectedVersion)).toEqual(['overlapping', 'automatic plan'].includes(kind)
     ? [value.session.version] : [value.session.version, latest.session.version])
   if (kind === 'unrelated') {
     expect(save).toHaveBeenCalledExactlyOnceWith({ sessionId: value.session.id, reviewed: { version: latest.session.version }, summary: 'My draft' })
@@ -1084,4 +1118,30 @@ it('keeps a locally rejected signer name editable and allows closing without a p
   fireEvent.click(cancel)
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(http.post).not.toHaveBeenCalled()
+})
+
+it('keeps a recovered booking tied to its original save even if another view confirms it before the next render', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  const sessionId = value.session.id
+  const patch = { date: value.session.date, from: '14:00', to: '15:00', trainerId: value.session.trainerId }
+  const reviewed = { id: sessionId, version: value.session.version }
+  let retained = { sessionId, reviewed, patch }
+  const updateDetails = vi.fn().mockResolvedValue({})
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValue(value), reviewSessionBooking: vi.fn(),
+    peekRecovery: ({ resource }) => resource === 'booking' ? retained : null,
+    sessionService: { updateDetails },
+  }
+  const view = show(services, { capabilities: { sessionBookingWrites: true } })
+  await screen.findByText('Stored instruction')
+  const panel = within(document.querySelector('.session-overview-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit', exact: true }))
+  retained = null
+  await act(async () => view.refresh())
+  expect(screen.getByLabelText('Session start time', { exact: true })).toBeDisabled()
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  const confirmation = await screen.findByRole('dialog', { name: 'Save session details?' })
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm', description: 'Save Changes', exact: true }))
+  await waitFor(() => expect(updateDetails).toHaveBeenCalledWith({ sessionId, patch, reviewed, retryOnly: true }))
+  expect(services.reviewSessionBooking).not.toHaveBeenCalled()
 })

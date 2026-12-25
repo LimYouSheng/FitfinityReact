@@ -27,7 +27,12 @@ export function portalPayDetail(reads, revision, detail, serverDate) {
       catch (error) { if (error.status === 404) error.resourceDenied = true; throw error }
       if (today && serverDate() !== today) throw new ApiError('READ_SUPERSEDED', 'The business day changed while remuneration was loading.')
       return { items: [record], businessDate: today }
-    }, undefined, { force: force || Boolean(previous && today && previous.businessDate !== today), maxAge: portalResourcePolicy.remuneration.freshFor })
+    }, undefined, {
+      // A new approval must not reuse a cancelled review's unfinished request.
+      supersedePending: input.fresh === true,
+      force: input.fresh === true || force || Boolean(previous && today && previous.businessDate !== today),
+      maxAge: portalResourcePolicy.remuneration.freshFor,
+    })
   }
 }
 

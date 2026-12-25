@@ -498,3 +498,62 @@ def test_grouped_outcome_corrections_keep_one_revision_per_result(
         result = summaries.save(api, identity, viewed)
     assert result.status_code == 200
     assert summaries.review(api, identity)["summary"] == result.json()["summary"]
+
+
+def test_long_progress_is_deferred_at_login_and_paged_without_losing_points(api, domain_db, graph):
+    ids = set()
+    with domain_db.transaction() as session:
+        for key, size in (("session_id", 1000), ("second_session_id", 1001)):
+            workout = session.get(TrainingSession, graph[key])
+            for _ in range(size):
+                identity = uuid4()
+                ids.add(str(identity))
+                session.add(
+                    ExerciseResult(
+                        id=identity, session_id=workout.id, name="Squat", load_kg=10, reps=8, sets=3
+                    )
+                )
+            acknowledge(
+                session,
+                workout.id,
+                workout.version,
+                graph["owner_id"],
+                method="signature",
+                signer_name="Client One",
+                strokes=STROKES,
+            )
+
+    initial = api.get("/api/portal/initial")
+    assert initial.status_code == 200, initial.text
+    prepared = next(
+        row
+        for row in initial.json()["clients"]["prepared"]
+        if row["profile"]["subject"] == str(graph["client_id"])
+    )
+    assert prepared["progressDeferred"] and prepared["progress"] is None
+
+    url = f"/api/clients/{graph['client_id']}/progress"
+    pages = [api.get(url, params={"include_counts": True, "page": i}) for i in (1, 2)]
+    assert [r.status_code for r in pages] == [200, 200]
+    first, last = [r.json() for r in pages]
+    assert first["window"]["page"] == 1 and first["window"]["total"] == 2001
+    assert first["window"]["revision"] == last["window"]["revision"]
+    assert first["completedByPackage"] == {str(graph["purchase_id"]): 2}
+    assert first["exercises"][0]["id"] == last["exercises"][0]["id"]
+    points = [part["exercises"][0]["points"] for part in (first, last)]
+    assert [len(batch) for batch in points] == [2000, 1]
+    assert {point["id"] for batch in points for point in batch} == ids
+    assert api.get(url, params={"page": 3}).status_code == 409
+
+    report = api.post(
+        "/api/report-sharing/review",
+        headers={"Idempotency-Key": str(uuid4())},
+        json={
+            "kind": "progress",
+            "targetId": str(graph["client_id"]),
+            "purchaseId": str(graph["purchase_id"]),
+        },
+    )
+    assert report.status_code == 200, report.text
+    shared = report.json()["inputs"]["client"]["strengthProgress"]
+    assert {point["id"] for group in shared for point in group["points"]} == ids

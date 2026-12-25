@@ -219,11 +219,13 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       if (operation.signal.aborted) return
       const validation = exerciseVideoValidation(compressed.blob, compressed.duration)
       if (validation) throw new Error(validation)
+      const suffix = compressed.blob.type === 'video/mp4' ? '.mp4' : '.webm'
+      const stem = (file.name || exercise.name).replace(/\.[^.]+$/, '')
       await acceptCandidate({
         blob: compressed.blob,
         duration: compressed.duration,
         source: 'attached',
-        name: `${(file.name || exercise.name).replace(/\.[^.]+$/, '')}.${compressed.blob.type === 'video/mp4' ? 'mp4' : 'webm'}`,
+        name: Array.from(stem).slice(0, 255 - suffix.length).join('') + suffix,
         processed: true,
         audioIncluded: compressed.audioIncluded,
       })

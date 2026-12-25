@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.api.dependencies import authorized_transaction
 from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
-from app.api.staff_schemas import NewAdmin
+from app.api.staff_schemas import StaffContact
 from app.authorization import conflict, unavailable
 from app.models.owner_profile import OwnerProfile, OwnerProfileReceipt
 from app.models.people import StaffUser
@@ -32,7 +32,7 @@ class ProfileView(Contract):
 
 class ProfileSave(Contract):
     expectedVersion: StrictInt = Field(ge=1)
-    details: NewAdmin
+    details: StaffContact
 
 
 def project(user, profile):

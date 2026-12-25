@@ -329,3 +329,44 @@ def test_consistent_get_retries_only_one_serialization_conflict(api, domain_db, 
     else:
         assert response.status_code == 503, response.text
         assert response.json()["error"]["code"] == "read_busy"
+
+
+def test_legacy_tab_title_remains_readable_in_lists_receipts_and_edit_history(
+    api, domain_db, graph
+):
+    key = uuid4()
+    draft = {**DRAFT, "title": "Studio\tHours"}
+    with domain_db.transaction() as session:
+        row = ContentEntry(**draft)
+        session.add(row)
+        session.flush()
+        historical = {
+            **draft,
+            "id": str(row.id),
+            "version": row.version,
+            "created_at": row.created_at.isoformat().replace("+00:00", "Z"),
+            "updated_at": row.updated_at.isoformat().replace("+00:00", "Z"),
+        }
+        session.add(
+            ContentSaveReceipt(
+                request_key=key,
+                request_sha256="a" * 64,
+                content_id=row.id,
+                previous=None,
+                result=historical,
+                actor_id=graph["owner_id"],
+                actor_name="Owner",
+            )
+        )
+    assert api.get("/api/content").json() == [historical]
+    assert api.get("/api/portal/content").json()["items"][0]["title"] == historical["title"]
+    assert api.get("/api/portal/initial").json()["contentDetails"] == [historical]
+    assert api.get(f"/api/content-saves/{key}").json() == historical
+    body = {"id": historical["id"], "expectedVersion": 1}
+    assert save(api, {**body, "draft": draft}).status_code == 422
+    assert save(api, {**body, "draft": DRAFT}).json()["version"] == 2
+    with domain_db.transaction() as session:
+        latest = session.scalar(
+            select(ContentSaveReceipt).where(ContentSaveReceipt.request_key != key)
+        )
+        assert latest.previous == historical

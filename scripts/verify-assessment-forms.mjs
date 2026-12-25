@@ -9,6 +9,9 @@ import { ASSESSMENT_FORMS, assessmentFields } from '../src/app/assessmentForms.j
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = path => readFileSync(resolve(root, path))
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+assert.equal(digest(read('backend/app/assessment_assets/unifont-16.0.04.hex.gz')),
+  'f9c8c7802453f47be02677176aeac2342ee96d354fad7a26cedcce48e68e1d9f', 'Use the reviewed Unifont release for printed text')
+assert.deepEqual(read('backend/app/assessment_assets/unifont-LICENSE.txt'), read('public/assessment-forms/unifont-LICENSE.txt'))
 const layouts = JSON.parse(read('src/app/assessmentPaperLayouts.json'))
 assert.deepEqual(JSON.parse(read('backend/app/assessment_assets/layouts.json')), layouts, 'PDF export geometry must match the paper UI')
 const definitions = JSON.parse(read('backend/migrations/definitions/20260921_assessments_v1.json'))

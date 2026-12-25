@@ -1,3 +1,4 @@
+import { pendingSession } from './sessionRecovery.js'
 import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
@@ -14,6 +15,7 @@ const fail = () => { throw new ApiError('API_RESPONSE', 'Completion could not be
 /** Retain the exact completion intent until its original actor-private receipt resolves. */
 export function sessionAcknowledgementCommands(http, actionSession) {
   const signoff = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Session signature', roles: ['owner', 'admin', 'trainer'],
     path: v => `/api/sessions/${v.sessionId}/sign-offs`, receiptPath: '/api/session-sign-offs',
     bodyFor: v => ({ expected: v.reviewed.expected, ...v.signoff }),
@@ -23,6 +25,7 @@ export function sessionAcknowledgementCommands(http, actionSession) {
     },
   })
   const command = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Session acknowledgement', roles: ['owner', 'admin', 'trainer'],
     path: v => `/api/sessions/${v.sessionId}/acknowledgement`, receiptPath: '/api/session-acknowledgements',
     bodyFor: v => ({ expected: v.reviewed.expected, ...v.acknowledgement }),
@@ -39,15 +42,14 @@ export function sessionAcknowledgementCommands(http, actionSession) {
     },
     async review({ id, expectedVersion, signing = false }, generation) {
       if (!uuid(id) || !integer(expectedVersion) || expectedVersion < 1) invalid()
-      const { sessionGeneration } = await actionSession(generation)
-      const pendingSignature = signoff.pendingInput(sessionGeneration)
+      const session = await actionSession(generation)
+      const { sessionGeneration } = session
+      const pendingSignature = await pendingSession(signoff, session, id)
       if (pendingSignature) {
-        if (pendingSignature.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'A signature is still pending in another session.')
         return { reviewed: pendingSignature.reviewed, draft: { ...pendingSignature.signoff, method: 'signature' }, uncertain: true }
       }
-      const pending = command.pendingInput(sessionGeneration)
+      const pending = await pendingSession(command, session, id)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Another session completion is still pending.')
         return { reviewed: pending.reviewed, draft: pending.acknowledgement, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/acknowledgement-review${signing ? '?signing=true' : ''}`, { expectedGeneration: sessionGeneration })

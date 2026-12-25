@@ -1,3 +1,6 @@
+import useConflictReview from '../../hooks/useConflictReview.js'
+import ConflictReview, { ContactReview } from '../../components/ConflictReview.jsx'
+import { TRAINER_PERMISSIONS, isTrainerGrant } from '../../app/constants.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import { trainerPending } from '../../app/status.js'
 import { TrainerPendingGuidance } from '../../components/PendingGuidance.jsx'
@@ -69,6 +72,8 @@ export default function TrainerProfilePage({
 }) {
   const autonomyReadOnly = permissionsLocked || !canManageTrainerGrants(viewer)
   const confirmAction = useActionConfirmation()
+  const conflict = useConflictReview(trainer.id, onStaleProfile)
+  const current = conflict.latest
   const beginReview = useReviewLifetime(loading || authorityPending, `${trainer.id}/${generalReadOnly}/${ratesReadOnly}/${autonomyReadOnly}`)
   const { guardNavigation, setActiveEdit } = useEditGuard()
   const canEditRates = canEditTrainerRates(viewer)
@@ -92,7 +97,7 @@ export default function TrainerProfilePage({
   const [generalDraft, setGeneralDraft] = useState(() => trainerProfileDraft(trainer, policy))
   const [generalErrors, setGeneralErrors] = useState({})
   const generalFields = useRef(null)
-  const availabilityVersion = useRef(null)
+  const [availabilityReview, setAvailabilityReview] = useState(null)
   const [availabilitySaved, setAvailabilitySaved] = useState(false)
   const generalVersion = useRef(null)
   const [generalBusy, setGeneralBusy] = useState(false)
@@ -110,6 +115,7 @@ export default function TrainerProfilePage({
   const [uncertain, setUncertain] = useState(false)
 
   const beginEdit = editor => {
+    conflict.reset()
     const resource = { general: 'trainerDetails', rates: 'trainerRates', autonomy: 'trainerApprovals' }[editor]
     const pending = pendingTrainerSave?.(resource)
     setUncertain(Boolean(pending))
@@ -172,12 +178,13 @@ export default function TrainerProfilePage({
     onGeneralSaved?.()
   }, [generalSaved, activeEditor, onGeneralSaved])
   const saveGeneral = async () => {
-    if (generalReadOnly || !isManager || generalBusy || loading || authorityPending) return
+    if (generalReadOnly || !isManager || generalBusy || loading || authorityPending || conflict.needsRead()) return
     const isCurrent = beginReview()
-    const errors = trainerStepErrors(generalDraft, 'general', { requireComplete: false })
+    const errors = trainerStepErrors(generalDraft, 'general', { requireComplete: false, existingEmail: readOnly ? generalDraft.email : trainer.email })
     if (Object.keys(errors).length) { setGeneralErrors({ ...errors, save: Object.values(errors)[0] }); return }
     await confirmAction({
       title: 'Save trainer information?',
+      detail: current && <ContactReview saved={current} draft={generalDraft} trainer />,
       message: 'This will update the trainer’s contact, profile and qualification details.',
       confirmLabel: 'Save Changes',
     }, async () => {
@@ -193,11 +200,12 @@ export default function TrainerProfilePage({
           trainerType: generalDraft.trainerType,
           qualifications: generalDraft.qualifications,
           publicProfile: generalDraft.publicProfile,
-        }, ...(readOnly ? [generalVersion.current] : []), ...(uncertain ? [true] : []))
+        }, ...(readOnly ? [current?.version ?? generalVersion.current] : []), ...(uncertain ? [true] : []))
         setActiveEditor(null)
         setGeneralSaved(true)
       } catch (error) {
         setUncertain(error.commandPending === true)
+        await conflict.rejected(error, current?.version ?? generalVersion.current)
         setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' })
       }
       finally { setGeneralBusy(false) }
@@ -209,13 +217,17 @@ export default function TrainerProfilePage({
   }, [generalErrors])
 
   const saveRates = async () => {
-    if (ratesReadOnly || !canEditRates || ratesBusy || loading || authorityPending) return
+    if (ratesReadOnly || !canEditRates || ratesBusy || loading || authorityPending || conflict.needsRead()) return
     const isCurrent = beginReview()
     const errors = trainerStepErrors({ rates: ratesDraft }, 'rates')
     if (Object.keys(errors).length) { setRatesErrors(errors); return }
     setRatesErrors({})
     await confirmAction({
       title: 'Save trainer rates?',
+      detail: current && <ConflictReview fields={[
+        ['Peak rate', current.rates.peak, ratesDraft.peak],
+        ['Off-peak rate', current.rates.offPeak, ratesDraft.offPeak],
+      ]} />,
       message: 'This will replace the trainer’s current peak and off-peak session rates.',
       confirmLabel: 'Save Rates',
     }, async () => {
@@ -227,10 +239,13 @@ export default function TrainerProfilePage({
             peak: readOnly ? String(ratesDraft.peak) : Number(ratesDraft.peak),
             offPeak: readOnly ? String(ratesDraft.offPeak) : Number(ratesDraft.offPeak),
           },
-        }, rateVersion.current, ...(uncertain ? [true] : []))
+        }, current?.version ?? rateVersion.current, ...(uncertain ? [true] : []))
         setActiveEditor(null)
         setRatesSaved(true)
-      } catch (error) { setUncertain(error.commandPending === true) }
+      } catch (error) {
+        setUncertain(error.commandPending === true)
+        await conflict.rejected(error, current?.version ?? rateVersion.current)
+      }
       finally { setRatesBusy(false) }
     })
   }
@@ -263,7 +278,7 @@ export default function TrainerProfilePage({
           )}
 
           {!reactivationReadOnly && isManager && adminAllows(viewer, 'trainerLifecycle') && trainer.status === 'inactive' && (
-            <TrainerReactivationButton trainer={trainer} disabled={loading || authorityPending || Boolean(activeEditor)} onReview={onReviewReactivation} onReactivate={onReactivate} />
+            <TrainerReactivationButton trainer={trainer} recovery={pendingTrainerSave?.('trainerReactivation')} disabled={loading || authorityPending || Boolean(activeEditor)} onReview={onReviewReactivation} onReactivate={onReactivate} />
           )}
       </ProfileNavigation>
 
@@ -389,20 +404,27 @@ export default function TrainerProfilePage({
                     setActiveEditor(null)
                   }}>Cancel</button>
                   <button data-action-size="form" type="button" className="primary-button" disabled={autonomyBusy || authorityPending} onClick={async () => {
-                    if (autonomyReadOnly || !isManager || autonomyBusy || loading || authorityPending) return
+                    if (autonomyReadOnly || !isManager || autonomyBusy || loading || authorityPending || conflict.needsRead()) return
                     const isCurrent = beginReview()
                     await confirmAction({
                       title: 'Save permissions?',
+                      detail: current && <ConflictReview fields={TRAINER_PERMISSIONS.map(([field, label, keys = [field]]) => {
+                        const allowed = values => isTrainerGrant(field) ? values[field] : keys.every(key => values[key] === false)
+                        return [label, allowed(current.approvalNeeded), allowed(autonomyDraft)]
+                      })} />,
                       message: 'These settings apply to this trainer.',
                       confirmLabel: 'Save Controls',
                     }, async () => {
                       if (!isCurrent()) return
                       try {
                         setAutonomyBusy(true)
-                        await onSaveAutonomy(autonomyDraft, reviewedVersion.current, ...(uncertain ? [true] : []))
+                        await onSaveAutonomy(autonomyDraft, current?.version ?? reviewedVersion.current, ...(uncertain ? [true] : []))
                         setActiveEditor(null)
                         setAutonomySaved(true)
-                      } catch (error) { setUncertain(error.commandPending === true) }
+                      } catch (error) {
+                        setUncertain(error.commandPending === true)
+                        await conflict.rejected(error, current?.version ?? reviewedVersion.current)
+                      }
                       finally { setAutonomyBusy(false) }
                     })
                   }} aria-busy={autonomyBusy}>{autonomyBusy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
@@ -418,17 +440,21 @@ export default function TrainerProfilePage({
       {tab === 'availability' && (
         <Panel className={activeEditor === 'availability' ? 'detail-surface editing-section' : 'detail-surface'}>
           {activeEditor === 'availability' ? (
-            <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} saveDisabled={authorityPending}
+            <TrainerAvailabilityEditor policy={policy} availability={trainer.availability} recovery={availabilityReview?.recovery} saveDisabled={authorityPending}
               onCancel={() => setActiveEditor(null)}
-              onSave={async blocks => {
-                await onSaveAvailability(blocks, ...(readOnly ? [availabilityVersion.current] : []))
+              onSave={async (blocks, retryOnly) => {
+                await onSaveAvailability(blocks, ...(readOnly ? [availabilityReview.version] : []), ...(retryOnly ? [true] : []))
                 setActiveEditor(null)
                 setAvailabilitySaved(true)
               }} />
           ) : <>
             <div className="section-head">
               <h2>Approved Availability</h2>
-              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && trainer.approvalNeeded?.availability === false && <button data-action-size="edit"  type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => { availabilityVersion.current = trainer.version; setActiveEditor('availability') }}>Edit</button>}
+              {!availabilityReadOnly && !isManager && viewer.trainerId === trainer.id && trainer.status === 'active' && trainer.approvalNeeded?.availability === false && <button data-action-size="edit"  type="button" className="text-action" disabled={loading || Boolean(activeEditor)} onClick={() => {
+                const recovery = pendingTrainerSave?.('trainerAvailability')
+                setAvailabilityReview({ recovery, version: recovery?.expectedVersion ?? trainer.version })
+                setActiveEditor('availability')
+              }}>Edit</button>}
             </div>
             <TrainerAvailabilityGrid availability={trainer.availability} loading={loading} />
           </>}

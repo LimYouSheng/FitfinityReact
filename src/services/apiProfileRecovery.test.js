@@ -31,6 +31,7 @@ for (const committed of [true, false]) it.each(rows)('%s recovery retains exact 
   expect(recovered).toEqual({ recovered: committed, pending: committed ? [] : [{ kind, label }] })
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
   if (kind === 'packages' && committed) {
+    await expect(adapter.invoke({ service, operation, input: { ...input, retryOnly: true } })).resolves.toMatchObject({ id, version: 2, total: 12, validityDays: 90 })
     await expect(adapter.invoke({ service, operation, input: { ...input, retryOnly: true } })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
     expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
   }
@@ -100,5 +101,23 @@ it.each(staffRows)('scopes %s drafts to one staff member and retires retryOnly a
   await expect(submit(retry)).resolves.toEqual(saved)
   expect(adapter.peekRecovery({ resource, id })).toBeNull()
   await expect(submit(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
+it('retains the exact note in the current login even without permission to cache portal reads', async () => {
+  const identity = { ...sessionInfo(), readCaching: false }
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'POST') throw new Error('Lost response')
+    if (url.endsWith('/api/staff/admins')) return jsonResponse([])
+    return jsonResponse(identity)
+  })
+  const adapter = createApiPortalAdapter({ fetchImpl: fetch })
+  await adapter.invoke({ service: 'staffService', operation: 'getAll', input: {} })
+  const [, , service, operation, input] = rows[0]
+  await expect(adapter.invoke({ service, operation, input })).rejects.toMatchObject({ commandPending: true })
+  const query = { resource: 'clientNotes', id }
+  expect(adapter.peekRecovery(query)).toMatchObject({ id, patch: input.patch })
+  expect(adapter.peekRecovery({ ...query, id: personId })).toBeNull()
+  expect(adapter.peekRecovery(query, { expectedGeneration: 1 })).toBeNull()
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })

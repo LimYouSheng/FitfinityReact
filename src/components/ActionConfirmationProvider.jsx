@@ -10,6 +10,7 @@ export function ActionConfirmationProvider({ children }) {
   const origin = useDialogOrigin()
   const [request, setRequest] = useState(null)
   const pending = useRef(null)
+  const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
 
   // A retired caller, replaced request or old abort signal cannot decide a newer action.
@@ -18,11 +19,12 @@ export function ActionConfirmationProvider({ children }) {
     pending.current = null
     expected.cleanup?.()
     expected.resolve(confirmed)
+    setPreparing(false)
     setBusy(false)
     setRequest(null)
   }, [])
   const accept = expected => {
-    if (!expected || pending.current !== expected || expected.running) return
+    if (!expected || pending.current !== expected || expected.running || preparing) return
     if (!expected.options.busyLabel) return finish(true, expected)
     expected.running = true
     setBusy(true)
@@ -33,7 +35,7 @@ export function ActionConfirmationProvider({ children }) {
   }, [finish])
   const confirm = useCallback((options, owner) => {
     if (pending.current?.running || options.signal?.aborted) return Promise.resolve(false)
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       finish(false)
       const next = { options, owner, resolve }
       const abort = () => finish(false, next)
@@ -41,6 +43,20 @@ export function ActionConfirmationProvider({ children }) {
       options.signal?.addEventListener('abort', abort, { once: true })
       pending.current = next
       setRequest(next)
+      // Isolate the page immediately. Only the current request may enable Confirm
+      // or surface a failed read after Cancel, navigation or session retirement.
+      if (options.prepare) {
+        setPreparing(true)
+        Promise.resolve().then(() => pending.current === next && options.prepare()).then(ready => {
+          if (pending.current !== next) return
+          if (!ready) finish(false, next)
+          else setPreparing(false)
+        }, error => {
+          if (pending.current !== next) return
+          reject(error)
+          finish(false, next)
+        })
+      }
     })
   }, [finish])
   useEffect(() => {
@@ -68,6 +84,7 @@ export function ActionConfirmationProvider({ children }) {
         cancelLabel={options?.cancelLabel ?? 'Cancel'}
         danger={options?.danger}
         className={options?.className}
+        preparingLabel={preparing && 'Checking'}
         busyLabel={busy && options?.busyLabel}
         cancelDisabled={busy}
         onCancel={() => { if (!request?.running) finish(false, request) }}

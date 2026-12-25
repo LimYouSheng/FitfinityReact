@@ -138,8 +138,9 @@ export function MessageInbox({
   const [reading, setReading] = useState([])
   const mounted = useRef(false)
   const closingMessage = useRef(false)
-  const markingUnread = useRef(false)
-  const [unreadBusy, setUnreadBusy] = useState(false)
+  const markingUnread = useRef(new Set())
+  const [unreadIds, setUnreadIds] = useState([])
+  const unreadBusy = unreadIds.includes(selectedId)
   const [messageError, setMessageError] = useState('')
   const [query, setQuery] = usePageState('MessagesPage.query', '')
   const [fromDate, setFromDate] = usePageState('MessagesPage.fromDate', '')
@@ -238,7 +239,7 @@ export function MessageInbox({
   }
 
   const markOnClose = useCallback((message, overlayId) => {
-    if (!message || message.read || message.loading || message.unavailable || markingUnread.current) return
+    if (!message || message.read || message.loading || message.unavailable || markingUnread.current.has(message.id)) return
 
     // Present cached content now. Serialize receipt writes, including rapid close/reopen.
     const pending = receipts.current
@@ -289,11 +290,11 @@ export function MessageInbox({
     ? <RenewalDismissal key={`${user.id}:${message.id}`} message={message} disabled={Boolean(readPage && (direct?.pending || !message.renewalClientVersion))} onDismiss={id => dismissRenewal(id, message)} /> : null
 
   const markSelectedUnread = async () => {
-    if (!selected || markingUnread.current) return
+    if (!selected || markingUnread.current.has(selected.id)) return
     const messageId = selected.id
     const overlayId = history.state?.fitfinityOverlayId
-    markingUnread.current = true
-    setUnreadBusy(true)
+    markingUnread.current.add(messageId)
+    setUnreadIds([...markingUnread.current])
     setMessageError('')
     try {
       await onMarkUnread(messageId, ...(readPage ? [selected] : []))
@@ -302,10 +303,12 @@ export function MessageInbox({
       if (mounted.current && history.state?.fitfinityOverlay === 'message' &&
           history.state.messageId === messageId && history.state.fitfinityOverlayId === overlayId) closeMessage()
     } catch (error) {
-      setMessageError(error.message || 'Could not mark the message unread. Try again.')
+      if (mounted.current && (!history.state?.fitfinityOverlayId || history.state.fitfinityOverlayId === overlayId)) {
+        setMessageError(error.message || 'Could not mark the message unread.')
+      }
     } finally {
-      markingUnread.current = false
-      setUnreadBusy(false)
+      markingUnread.current.delete(messageId)
+      if (mounted.current) setUnreadIds([...markingUnread.current])
     }
   }
 
@@ -439,7 +442,7 @@ export function MessageInbox({
               aria-modal="true"
               aria-label={selected.loading ? 'Message' : selected.title}
               onKeyDown={event => {
-                if (event.key !== 'Escape' || event.defaultPrevented || reviewing || markingUnread.current ||
+                if (event.key !== 'Escape' || event.defaultPrevented || reviewing || unreadBusy ||
                   event.target.closest('[role="dialog"]') !== event.currentTarget) return
                 event.preventDefault()
                 event.stopPropagation()

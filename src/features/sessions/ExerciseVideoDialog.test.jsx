@@ -353,3 +353,12 @@ it('does not automatically save a late prepared result after editing authority i
   await act(async () => finish({ blob: new Blob(['prepared']), duration: 1, audioIncluded: false }))
   expect(props.onSaved).not.toHaveBeenCalled()
 })
+
+it.each([250, 251])('keeps the converted WebM filename within 255 characters for a %i-character stem', async length => {
+  const save = setup()
+  const source = new File(['source'], '🏋'.repeat(length) + '.mp4', { type: 'video/mp4' })
+  fireEvent.change(screen.getByLabelText('Attach video for Squat'), { target: { files: [source] } })
+  await waitFor(() => expect(save.mock.calls.length || screen.queryByRole('alert')).toBeTruthy())
+  expect(save).toHaveBeenCalledOnce()
+  expect(save.mock.calls[0][1].name).toBe('🏋'.repeat(250) + '.webm')
+})

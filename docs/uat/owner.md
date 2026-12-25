@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 18:15 SGT*
+*Documentation review · 25 December 2026, 21:14 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -491,3 +491,14 @@ Follow [the return diagnostic procedure](../runbook.md#installed-app-return-diag
 | Report remains available after return/restart; no private account data in report | | |
 | Stop and clear removes retained evidence | | |
 | Weightlifting mark reveals colour left to right, or stays static with reduced motion | | |
+
+## Independent actions and delayed responses
+
+Use designated test accounts with the required permissions. Arrange interruptions with the organiser. Leave results blank until tested.
+
+| Concurrent action | Expected outcome | Result |
+| --- | --- | --- |
+| Open Approve All while Trainer details are still arriving. Try the background, then cancel and hide the amounts. | Confirmation opens immediately. No background control acts. Confirm stays unavailable until the current amounts arrive. A late response cannot reveal hidden amounts. | |
+| Approve the ready Trainers. Have a second user make another Trainer ready in the same cycle. | The next eligible row makes approval available again. Previously approved entries stay approved. | |
+| Save a profile, rate or permission while another session edits the same field. | Review the current and proposed values before deciding. Cancel keeps the other session’s changes. | |
+| Open a client with more than 2,000 progress points, then share one purchase. Interrupt the history save after Share opens and revisit that purchase. | Home loads, the complete chart and report agree, and confirming the audit leaves the device share sheet closed. | |

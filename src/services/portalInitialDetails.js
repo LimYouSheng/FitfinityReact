@@ -18,7 +18,7 @@ export async function prepareInitialDetails(kind, page, { user, capabilities, re
       if (kind === 'clients') {
         if (capabilities.clientNoteWrites && detail.scope.coachingNotes) await retain(clientReadKey('notes', record), () => read.notes(record))
         if (manager && capabilities.clientAssessmentWorkflows) await retain(clientReadKey('assessments', record), () => read.assessments(record))
-        if (capabilities.sessionOutcomeWrites && detail.scope.coachingNotes) await retain(clientProgressKey({ id: item.id, includeCounts: true }), () => read.progress(item.id))
+        if (capabilities.sessionOutcomeWrites && detail.scope.coachingNotes && !detail.progressDeferred) await retain(clientProgressKey({ id: item.id, includeCounts: true }), () => read.progress(item.id))
         if (capabilities.sessionReads) for (const period of ['history', 'upcoming']) {
           const query = { client: item.id, period }
           await retain(sessionPageKey(query), () => read.sessions(query))

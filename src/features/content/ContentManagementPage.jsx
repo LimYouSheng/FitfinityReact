@@ -1,3 +1,5 @@
+import useConflictReview from '../../hooks/useConflictReview.js'
+import ConflictReview from '../../components/ConflictReview.jsx'
 import { searchText } from '../../utils/validation.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import CreateLabel from '../../components/CreateLabel.jsx'
@@ -27,9 +29,11 @@ function PendingContentValue({ loading, label, children }) {
   return <span className="pending-content-value"><span aria-hidden="true" className="pending-content-control">{children}</span><LoadingIndicator label={`Loading content ${label}…`} /></span>
 }
 
-function ContentEditor({ retained, loading = false, entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
+function ContentEditor({ readCurrent, retained, loading = false, entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
   const creationReturn = useCreationReturn()
   const [entry, setEntry] = useState(() => loadedEntry)
+  const conflict = useConflictReview(entry?.id, readCurrent, setEntry)
+  const current = conflict.latest
   const [draft, setDraft] = useState(() => retained?.draft ?? draftFor(entry))
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
@@ -55,7 +59,7 @@ function ContentEditor({ retained, loading = false, entry: loadedEntry, onSave, 
   const patch = (field, value) => { setDraft(current => ({ ...current, [field]: value })); setErrors({}); setError('') }
   const submit = async event => {
     event.preventDefault()
-    if (loading || pending.current) return
+    if (loading || pending.current || conflict.needsRead()) return
     const validation = contentErrors(draft); setErrors(validation)
     if (Object.keys(validation).length) {
       const invalid = event.currentTarget.elements.namedItem(Object.keys(validation)[0])
@@ -69,19 +73,27 @@ function ContentEditor({ retained, loading = false, entry: loadedEntry, onSave, 
         setBusy(true)
         const options = uncertain ?? { id: entry?.id, expectedVersion: entry?.version, draft: structuredClone(draft) }
         const result = await onSave(uncertain ? { ...options, retryOnly: true } : options)
-        setSaved(result); setActiveEdit(null)
+        conflict.reset(); setSaved(result); setActiveEdit(null)
       }
       if (uncertain) await commit()
-      else await confirm({ title: entry ? 'Save content?' : 'Create Content?', message: `${entry ? 'Save' : 'Create'} “${draft.title.trim()}” as ${statuses[draft.status]}?`, confirmLabel: entry ? 'Save Content' : 'Create Content', busyLabel: entry ? 'Saving' : 'Creating' }, commit)
+      else await confirm({
+        detail: current && <ConflictReview fields={[
+          ['Title', current.title, draft.title],
+          ['Content key', current.key, draft.key],
+          ['Content', current.body, draft.body],
+          ['Status', statuses[current.status], statuses[draft.status]],
+        ]} />,
+        title: entry ? 'Save content?' : 'Create Content?', message: `${entry ? 'Save' : 'Create'} “${draft.title.trim()}” as ${statuses[draft.status]}?`, confirmLabel: entry ? 'Save Content' : 'Create Content', busyLabel: entry ? 'Saving' : 'Creating' }, commit)
     } catch (failure) {
       if (failure.code === 'APPROVAL_PENDING') {
         setApprovalSubmitted(true); setUncertain(null); setActiveEdit(null)
         return
       }
-      if (guardUncertain && failure.code !== 'SAVE_SETTLED' && !(failure.status >= 400 && failure.status < 500) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'INVALID_REQUEST'].includes(failure.code)) {
+      if (guardUncertain && failure.code !== 'SAVE_SETTLED' && (failure.commandPending ?? (!failure.status || failure.status >= 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'INVALID_REQUEST'].includes(failure.code)) {
         setUncertain(current => current ?? { id: entry?.id, expectedVersion: entry?.version, draft: structuredClone(draft) })
       } else setUncertain(null)
-      setError(failure.message || 'Could not save content. Try again.')
+      await conflict.rejected(failure, uncertain?.expectedVersion ?? entry?.version)
+      setError(failure.message || 'The content could not be saved.')
     }
     finally { pending.current = false; setBusy(false) }
   }
@@ -102,7 +114,7 @@ function ContentEditor({ retained, loading = false, entry: loadedEntry, onSave, 
   </Panel>
 }
 
-export default function ContentManagementPage({ retained, readOnly = false, loading = false, entries, detailId, readPage, revision, onSave, onNavigate, onBack, guardUncertain = false }) {
+export default function ContentManagementPage({ readCurrent, retained, readOnly = false, loading = false, entries, detailId, readPage, revision, onSave, onNavigate, onBack, guardUncertain = false }) {
   const [query, setQuery] = usePageState('ContentManagementPage.query', '')
   const [status, setStatus] = usePageState('ContentManagementPage.status', '')
   const arrival = useCreatedList('content')
@@ -114,7 +126,7 @@ export default function ContentManagementPage({ retained, readOnly = false, load
   return <>{detailId && <div className="page-head"><h1>Content Management</h1></div>}
     {readOnly && detailId && !loading ? <Panel>{entry ? <><h2>{entry.title}</h2>
       <p>{entry.key} · {statuses[entry.status]}</p><article className="content-preview"><p>{entry.body}</p></article>
-    </> : <p>Content unavailable.</p>}</Panel> : loading && detailId ? <ContentEditor key="loading" loading onBack={onBack} onNavigate={onNavigate} /> : detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} retained={(retained?.id ?? 'new') === detailId ? retained : null} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <RecordPanel filters={[query.trim() && 'Search', status && 'Status'].filter(Boolean)} icon="content" title="Content Management" count={pagination.total} unit="item" pending={loading}
+    </> : <p>Content unavailable.</p>}</Panel> : loading && detailId ? <ContentEditor key="loading" loading onBack={onBack} onNavigate={onNavigate} /> : detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} readCurrent={readCurrent} retained={(retained?.id ?? 'new') === detailId ? retained : null} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <RecordPanel filters={[query.trim() && 'Search', status && 'Status'].filter(Boolean)} icon="content" title="Content Management" count={pagination.total} unit="item" pending={loading}
         action={!readOnly && <button data-action-size="creation" type="button" className="primary-button" onClick={() => onNavigate('content/new')} aria-label="Add Content"><span className="new-object">Content<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
       <div className="content-filters"><input autoComplete="off" type="search" aria-label="Search content" maxLength={180} value={query} onChange={event => setQuery(searchText(event.target.value))} placeholder="Search content" /><SelectField aria-label="Filter content status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></div>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}

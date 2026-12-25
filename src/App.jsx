@@ -305,7 +305,9 @@ function StaffPortal({ navigation }) {
       return result
     },
     onDismissRenewal: async (id, reviewed) => {
-      const result = await runAction(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version } : {}) }), { message: 'Renewal follow-up removed.' })
+      const result = await runAction(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version } : {}) }), saved => saved.renewalStatus === 'renewed'
+        ? { tone: 'info', message: 'This package was already renewed.' }
+        : { message: 'Renewal follow-up removed.' })
       await refreshConfirmed()
       return result
     },
@@ -458,6 +460,7 @@ function StaffPortal({ navigation }) {
     />
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage retained={apiMode && detailId ? services.peekRecovery?.({ resource: 'exerciseDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
+      readCurrent={apiMode ? async id => (await exerciseLibraryService.getAll()).find(exercise => exercise.id === id) : undefined}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
       onSave={async options => {
         const saved = await runAction(() => exerciseLibraryService.save(options), options.id ? saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved) : null)

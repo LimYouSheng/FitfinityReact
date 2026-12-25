@@ -2,7 +2,7 @@ import { confirmCreation } from './creation-feedback.js'
 import { checkCreationDraft, checkProtectedDialog } from './dialog-dismissal.js'
 import { removeAvailability } from './availability-controls.js'
 import { expandFilters } from './expand-filters.js'
-import { test, expect, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
+import { test, expect, expandSidebarSection, selectDemoIdentity, mockPdfSharing } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { clientProfileDraft } from '../src/app/clientOnboarding.js'
 
@@ -915,3 +915,23 @@ for (const role of ['owner', 'admin']) {
     expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)
   })
 }
+
+test('M4 long client suggestion labels wrap within the phone menu and remain selectable', async ({ page }) => {
+  const name = 'Aarav BalasubramanianArumugamBalasubramanianArumugam & Meera Narayanan'
+  await start(page, data => { data.clients.find(client => client.id === 'c2').name = name })
+  await expandSidebarSection(page, 'Clients', { keepOpen: true })
+  await page.locator('.sidebar nav').getByRole('button', { name: 'Clients', exact: true }).click()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expandFilters(page)
+  const search = page.getByLabel('Search client', { exact: true })
+  await search.fill('Aarav')
+  const menu = page.getByRole('listbox', { name: 'Client search suggestions' })
+  const row = menu.getByRole('option').filter({ hasText: name })
+  await expect(row).toBeVisible()
+  expect(await menu.evaluate(list => [list, ...list.querySelectorAll('button, strong, span')]
+    .every(item => item.scrollWidth <= item.clientWidth && item.getBoundingClientRect().right <= innerWidth))).toBe(true)
+  await row.click()
+  await expect(search).toHaveValue(name)
+  await page.getByRole('button', { name: 'View ' + name, exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'General Information' })).toBeVisible()
+})

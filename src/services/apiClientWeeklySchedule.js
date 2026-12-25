@@ -23,7 +23,9 @@ const validInput = input => validWeeklyReview(input?.reviewed) && input.id === i
   && input.slots.every(s => keys(s, ['id', 'day', 'from', 'to']) && input.reviewed.slots.some(old => old.id === s.id) && DAYS.includes(s.day) && time(s.from) && time(s.to) && s.from < s.to)
 const bodyFor = ({ reviewed, slots }) => ({ expected: reviewed.expected, slots: slots.map(s => ({ id: s.id, weekday: DAYS.indexOf(s.day), startsAt: s.from, endsAt: s.to })) })
 export function clientWeeklyScheduleCommands(http, actionSession) {
+  const scopeFor = input => input.id
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     label: 'Weekly schedule', roles: ['owner', 'admin', 'trainer'], path: input => `/api/clients/${input.id}/weekly-schedule`, receiptPath: '/api/client-weekly-schedules', bodyFor,
     validate(value, input) {
       if (!keys(value, ['outcome', 'client', 'requestId', 'updatedSessions']) || !keys(value.client, ['id', 'version']) || value.client.id !== input.id
@@ -36,9 +38,8 @@ export function clientWeeklyScheduleCommands(http, actionSession) {
   return {
     async review({ id, expectedVersion }, generation) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the client before changing weekly times.')
-      const { sessionGeneration } = await actionSession(generation), pending = save.pendingInput(sessionGeneration)
+      const { sessionGeneration } = await actionSession(generation), pending = save.pendingInput(sessionGeneration, id)
       if (pending) {
-        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'The previous weekly schedule is still unconfirmed.')
         return { reviewed: pending.reviewed, slots: pending.slots, uncertain: true }
       }
       const reviewed = await http.get(`/api/clients/${id}/weekly-schedule-review`, { expectedGeneration: sessionGeneration })
@@ -49,7 +50,7 @@ export function clientWeeklyScheduleCommands(http, actionSession) {
     async preview(input, generation) {
       if (!validInput(input)) throw new ApiError('INVALID_REQUEST', 'Choose distinct weekly days and valid times.')
       const { sessionGeneration } = await actionSession(generation)
-      if (save.pendingInput(sessionGeneration)) throw new ApiError('SAVE_UNCERTAIN', 'The previous weekly schedule is still unconfirmed.')
+      if (save.pendingInput(sessionGeneration, input.id)) throw new ApiError('SAVE_UNCERTAIN', 'The previous weekly schedule is still unconfirmed.')
       const value = await http.post(`/api/clients/${input.id}/weekly-schedule-review`, bodyFor(input), { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: sessionGeneration })
       if (!keys(value, ['expected', 'outcome', 'updatedSessions']) || value.expected !== input.reviewed.expected || value.outcome !== input.reviewed.outcome || !Number.isSafeInteger(value.updatedSessions) || value.updatedSessions < 0 || value.updatedSessions > input.reviewed.sessions.length) fail()
       return value

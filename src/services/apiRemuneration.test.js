@@ -60,3 +60,23 @@ it('rejects invalid pay periods and mixed approval fields before sending either 
   await expect(commands.approveAll({ cycle: cycle.key, reviews: { [id(1)]: { revision: input().revision, extra: true } } }, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   expect(http.post).not.toHaveBeenCalled()
 })
+
+it.each([false, true])('keeps the original lost approval key after the control disappears, batch=%s', async batch => {
+  const http = {
+    post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost response'))
+      .mockResolvedValueOnce({ ...result(), trainerId: id(4) }),
+    get: vi.fn().mockResolvedValueOnce(batch ? [result()] : result()),
+  }
+  const commands = remunerationCommands(http, actor('owner'))
+  const original = batch ? { cycle: cycle.key, reviews: { [id(1)]: { revision: input().revision } } } : input()
+  const submit = batch ? commands.approveAll : commands.approve
+  await expect(submit(original, 0)).rejects.toMatchObject({ commandPending: true })
+  const key = http.post.mock.calls[0][2].idempotencyKey
+  await expect(commands.approve({ ...input(), trainerId: id(4) }, 0)).resolves.toMatchObject({ trainerId: id(4) })
+  expect(commands.pendingInput(0, batch ? cycle.key : cycle.key + '/' + id(1))).toEqual(original)
+  await commands.recovery.reconcile(0)
+  expect(http.get.mock.calls[0][0]).toBe('/api/remuneration-' + (batch ? 'batches/' : 'approvals/') + key)
+  expect(commands.pendingInput(0)).toBeNull()
+  expect(await submit({ ...original, retryOnly: true }, 0)).toEqual(batch ? [result()] : result())
+  expect(http.post).toHaveBeenCalledTimes(2)
+})

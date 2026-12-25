@@ -112,7 +112,7 @@ export default function SignInPage({ accounts = [], demoPassword, policy, authNo
     {demoPassword && <p className="helper">Demo password: <strong>{demoPassword}</strong></p>}
     {challenge?.challenge === 'MFA_SETUP' && !challenge.secretCode && <p className="helper">Enter the code from the account you added to your authenticator. If you still need the setup key, go back to sign in.</p>}
     {challenge?.challenge === 'MFA_SETUP' && challenge.secretCode && <AuthenticatorSetup secret={challenge.secretCode} />}
-    <form autoComplete="off" onSubmit={submit} className="account-form">
+    <form autoComplete="off" onSubmit={submit} className="account-form" noValidate={real && (stage === 'password' || stage === 'forgot')}>
       <fieldset disabled={busy}>
         {['password', 'forgot'].includes(stage) && <label>{real ? 'Email' : 'Account'}{accounts.length ? <SelectField aria-label="Account" required value={identifier} onChange={event => setIdentifier(event.target.value)}><option value="">Choose account</option>{accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}</SelectField> : <input autoComplete="off" aria-label={real ? 'Email' : 'Account'} type={real ? 'email' : 'text'} placeholder={real ? 'Enter your email' : 'Enter your account'} autoCapitalize="none" spellCheck={false} required value={identifier} onChange={event => setIdentifier(event.target.value)} />}</label>}
         {stage === 'password' && <label>Password<input autoComplete="off" aria-label="Password" placeholder="Enter your password" type="password" required value={password} onChange={event => setPassword(event.target.value)} /></label>}

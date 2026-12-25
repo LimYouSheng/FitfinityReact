@@ -69,3 +69,12 @@ it('reuses complete Admin and package records but fetches summary-only exercise 
     [{ resource: 'exercises', subject: 'exercise' }, undefined],
   ])
 })
+
+it('leaves explicitly deferred client progress for the profile without skipping other prepared children', async () => {
+  const { read, options } = fixture()
+  read.directory.mockResolvedValueOnce({ items: [{ id: 'large', version: 1, people: [] }], scope: { coachingNotes: true }, progressDeferred: true })
+  await prepareInitialDetails('clients', { items: [{ id: 'large' }] }, options)
+  expect(read.progress).not.toHaveBeenCalled()
+  expect(read.notes).toHaveBeenCalledOnce()
+  expect(read.sessions).toHaveBeenCalledTimes(2)
+})

@@ -7,10 +7,12 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-
 const version = value => Number.isSafeInteger(value) && value > 0
 const invalid = () => { throw new ApiError('API_RESPONSE', 'The content record could not be verified.') }
 function projectContent(value, full) {
+  // Read historical tabs without changing the stored title or permitting new ones.
+  const title = typeof value?.title === 'string' ? value.title.replaceAll('\t', ' ') : null
   if (!value || !uuid(value.id) || !version(value.version)
     || !['key', 'title', 'status', ...(full ? ['body'] : [])].every(key => typeof value[key] === 'string')
-    || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(value.key) || value.key.length > 120 || !validText(value.title, 180, { required: true }) || !['draft', 'ready', 'archived'].includes(value.status)
-    || (full && Object.keys(contentErrors(value)).length)
+    || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(value.key) || value.key.length > 120 || !validText(title, 180, { required: true }) || !['draft', 'ready', 'archived'].includes(value.status)
+    || (full && Object.keys(contentErrors({ ...value, title })).length)
     || Object.keys(value).some(key => !['id', 'version', 'key', 'title', 'status', 'created_at', 'updated_at', ...(full ? ['body'] : [])].includes(key))
     || !['created_at', 'updated_at'].every(key => typeof value[key] === 'string' && Number.isFinite(Date.parse(value[key])))
     || Date.parse(value.updated_at) < Date.parse(value.created_at)) invalid()

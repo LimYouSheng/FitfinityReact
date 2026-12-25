@@ -48,6 +48,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
   // A receipt may still be needed after a POST has stopped using the network.
   // Keep only opaque markers for this login, never the request or its recovery key.
   const unconfirmed = new Set()
+  const sessionCleanup = new Set()
   const holdUpdate = retire => {
     const marker = { retire }
     unconfirmed.add(marker)
@@ -60,6 +61,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     unconfirmed.clear()
     csrfToken = null; principal = null; generation++; sessionCleared = true; refreshPending = null; refreshBlocked = false
     for (const marker of obsolete) marker.retire?.()
+    sessionCleanup.forEach(clearResult => clearResult())
   }
   const remember = body => {
     if (!/^[0-9a-f]{64}$/.test(body?.csrfToken ?? '')) throw new ApiError('API_RESPONSE', 'The server returned an invalid session. Sign in again.')
@@ -97,7 +99,8 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     const at = generation
     const authorityAtDispatch = authorityEpoch
     let response, result
-    const boundedRead = method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/'))
+    const payDetail = method === 'GET' && path.startsWith('/api/remuneration/')
+    const boundedRead = payDetail || (method === 'GET' && (entryReads.has(path) || path.startsWith('/auth/authenticator/status/')))
     const boundedWrite = method === 'POST' && (path === '/auth/authenticator/reset' ||
       path === '/auth/daily-mfa/verify' || path.startsWith('/auth/email-change/') ||
       (path.startsWith('/api/') && Boolean(idempotencyKey)))
@@ -121,6 +124,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
       assertGeneration(at)
       if (error instanceof ApiError) throw error
       if (error.name === 'AbortError' && !deadline?.signal.aborted) throw error
+      if (payDetail) throw Object.assign(new ApiError('NETWORK_ERROR', 'We couldn’t load the pay details.'), { requestMethod: method })
       throw Object.assign(new ApiError('NETWORK_ERROR', method === 'POST' ? 'The response was interrupted. Check the current state before trying again.' : 'Unable to reach the staff service. Check your connection and retry.'), { requestMethod: method })
     } finally {
       if (deadline) clearTimeout(timer)
@@ -211,6 +215,7 @@ export function createApiClient({ baseUrl = '', origin, fetchImpl = globalThis.f
     return get('/me', { accept: result => acceptSession(result, { reconcileRefresh: !startedDuringRefresh && attempt === refreshAttempt }) })
   }
   return {
+    onSessionClear: clearResult => sessionCleanup.add(clearResult),
     holdUpdate, hasUnconfirmedSave: () => unconfirmed.size > 0,
     advanceAuthority() { authorityEpoch++ }, clear, remember, get, session, acceptSession, generation: () => generation,
     post: (path, body, options = {}) => send(path, { ...options, method: 'POST', body }),

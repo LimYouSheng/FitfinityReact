@@ -92,7 +92,7 @@ export default function RequestReview({ message, trainers, sessions, onResolve, 
         ))}
       </div>
       {isAvailability && <p className="request-effect">Availability controls future matching. Existing booked sessions keep their dates and times.</p>}
-      {isWeekly && <p className="request-effect">Approval updates future sessions in the current package that still follow the previous weekly times. Completed, cancelled and individually rescheduled sessions remain unchanged.</p>}
+      {isWeekly && <p className="request-effect">Approval moves eligible future bookings on this schedule, including individually rescheduled sessions. Open, started, completed and cancelled sessions stay unchanged.</p>}
       {error && <FailureFeedback error={error} />}
       {!settled && message.status === 'pending' && (onResolve || onCancel) && <div className="request-decision-actions">
         {onCancel && decisionButton('cancelled', 'Cancel Request', 'Cancel Request')}

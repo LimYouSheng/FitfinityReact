@@ -1,6 +1,64 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 19:45 SGT*
+*Last updated · 25 December 2026, 21:14 SGT*
+
+## Independent workflow recovery and compatibility
+
+*25 December 2026*
+
+[PR #258](https://github.com/LimYouSheng/FitfinityReact/pull/258) merged as [188cf859](https://github.com/LimYouSheng/FitfinityReact/commit/188cf859500d0801874c6ec8c5222e1ba738e212). The [PR checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51780969146/attempts/2) and [main visual comparison](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51786033447) passed. The merged tree includes the two earlier corrections for late editor refreshes and availability wording. [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51786033445) passed 22 jobs. The table tracks the 45 follow-up fixes and their independent cross-review. The last column identifies the regression coverage for the local follow-up. Device and provider results require separate evidence.
+
+| ID | Observed behaviour | Correction | Regression coverage |
+| --- | --- | --- | --- |
+| 3 | A tab in a historical health answer blocked Admin startup. | Read the stored answer unchanged and keep new single-line writes strict. | Portal membership and assessments |
+| 4 | An early four-digit birthday could prevent startup. | Preserve the year through parsing, picker navigation, contact editing and all 11 PDF headers. | Years 0001, 0090, 0100 and 1990 |
+| 5 | A previously accepted title containing a tab broke Content. | Accept the original title on reads and previous-state checks. Validate new input separately. | Content list, preparation, receipt and edit |
+| 6 | Previous Plan could not copy a legacy multiline detail. | Preserve an unchanged value on its original exercise. Validate changed values normally. | Previous-plan API and plan editor |
+| 7 | A rejected Add Package attempt could strand the form. | Keep unsent and rejected drafts editable. Reserve recovery for a genuinely unresolved write. | Preflight 423 and 503, write 423, then confirm |
+| 8 | A late catalogue response closed a client-only confirmation. | Ignore unrelated package data when creating just the contact. | Empty and populated catalogue arrivals |
+| 9 | Normalising optional phone fields first hid invalid raw input. | Validate the original characters and length before normalising. | Spaces, tabs, blanks and valid numbers |
+| 10 | Editing a partner could overwrite a newer shared note. Clearing a field could hide it. | Separate shared notes from personal edits and retain the cleared field. | Couple profile and database round trip |
+| 11 | A failed preflight could lose form answers. | Keep the answers editable until a write actually starts. | Save as Draft, Complete and cancelled discard |
+| 12 | Reopening progress could repeat a successful device share. | Hold the launch ID over daily MFA checks and network interruptions before and during the history write. Retry only the history operation. | Remount and confirm with a single share |
+| 13 | A receipt arriving after Edit could report a closed request. | Deliver the exact verified result once to the matching draft in the original login. | Reopened Remarks before and during confirmation |
+| 14 | One partner’s unavailable receipt blocked the other partner. | Check form recovery separately for each person. | Partner A unavailable, B editable |
+| 15 | A different PDF could inherit an interrupted import. | Match the complete reviewed input, including the bytes. | Concurrent import, changed file and version |
+| 16 | A pending receipt outage blocked unrelated portal reads. | Retain the uncertain action and continue eligible reads. Propagate account failures. | Package receipt outage during navigation |
+| 17 | A pending package or lifecycle change blocked other targets. | Isolate the original action by client, purchase and operation as appropriate. | Assignment, weekly schedule, deactivation, renewal and reactivation |
+| 18 | Multilingual import counted escaped characters against the byte limit. | Measure the real UTF-8 payload and enforce the same size bound. | Multilingual and oversize PDF worker input |
+| 19 | Exported fields printed question marks. | Render local Unicode glyphs and keep the actual editable text. | Render, re-edit and reimport mixed text |
+| 20 | Turning off portal read caching also hid pending drafts. | Check the current login and authority independently of read caching. | Cache-disabled note recovery and login mismatch |
+| 21 | A blank emergency relationship could become Spouse. | Keep an existing blank distinct from a new-entry default. | Contact edit round trip |
+| 22 | Long client suggestions clipped on narrow screens. | Wrap the text within the selectable row. | 360 px menu bounds and selection |
+| 23 | Demo suggestions included filtered-out clients. | Apply the selected filters before pagination. | Active, inactive and pending suggestions |
+| 24 | Assigned Clients missed the second partner’s email. | Search both people within the assigned records. | Second email and assignment boundary |
+| 25 | A purchase could cross the last representable calendar year. | Reject an invalid start or expiry before changing any records. | Year 9999 valid and invalid purchases |
+| 26 | A 2,001st measurement blocked startup. | Defer oversized histories, page on demand and check a common revision. Include every eligible report point. | Initial load and 2,001-point database comparison |
+| 27 | Interrupted session work blocked the next booking. | Keep the original receipt per booking. Check recording removals across exercises and prevent an editor from resending a save confirmed elsewhere. | Booking edits, plans and copies, outcomes, summaries, signing, acknowledgement, postponement, removal and transfer |
+| 28 | A generated summary could overwrite changes to its source plan. | Compare the underlying plan, status and acknowledgement when checking for conflicts. | Concurrent summary edits |
+| 29 | The PDF could differ from the preview, and an Admin could skip review. | Bind preview and output to one review, including PDF-only sharing. | Session summary export with and without clips |
+| 30 | A silent socket wake left bookings stale. | Refresh booking, session list and calendar data for every role. Carry an interrupted refresh to reconnect. | Three roles, active edit and reconnect |
+| 31 | A different device could settle an action while local read or Undo stayed blocked. | Check the receipt and current state of that one message. Retire its pending read if the message becomes unavailable after transfer. | Cross-device read and Undo |
+| 32 | Undo fetched every message and hit the inbox limit. | Request the authorised message by its subject. | Inbox exceeding 2,000 messages |
+| 33 | A schedule review promised to preserve manually moved bookings. | Explain that eligible future sessions move too. | Retained request wording and actual dates |
+| 34 | A demo weekly edit could move a different purchase. | Enforce the reviewed purchase on both edit and decision. | Archived and current packages |
+| 35 | Pending Mark as Unread suppressed the next message’s read. | Track state changes and late results per message. | Close a second message during the first update |
+| 36 | A concurrent renewal was reported as a dismissal. | Use the returned renewal state for the banner. | Renewal during dismissal |
+| 37 | A WebM extension could push a name past 255 characters. | Reserve the final suffix before trimming the generated stem. | 254 and 255 character video names |
+| 38 | Searching a visible booking time missed messages. | Search the recipient’s complete displayed time phrase. | Booking, move, new end and postponement |
+| 39 | Interrupted staff and pay actions blocked later work. | Restore the original review and key on return and separate unrelated targets. | Owner contact, email, availability, reactivation and pay |
+| 40 | A rejected stale edit could retry against the old version. | Read the current record, retain the proposal and compare changed values at confirmation. | Profiles, rates, permissions, content and exercises |
+| 41 | A delayed email status could leave an older request visible. | Follow the same address from requested through sending to pending. Reject older responses. | Admin and Trainer code entry |
+| 42 | A completed or replaced email reservation stayed open. | Retire it and refresh the correct profile or active reservation. | Completed and superseded receipts |
+| 43 | An unsupported replacement image blocked an unrelated exercise edit. | Keep the last valid attachment available for the metadata save. | HEIC rejection and subsequent save |
+| 44 | Invitation throttling froze the Admin form. | Release the definitively rejected request and keep the draft for a new review. | Invitation limit followed by confirmation |
+| 45 | New staff addresses could contain an empty domain label. | Validate new addresses at entry, on the server and in demo profile edits. Keep historical login and recovery compatible. | Staff creation, email change, sign-in and recovery |
+| 46 | Approve All exposed an interactive background while loading amounts. | Open confirmation immediately, keep the background inert and disable Confirm until amounts are verified. Reopening starts a fresh review. | Delayed response, cancellation, immediate reopen, hide and timeout |
+| 47 | Approval disappeared after another Trainer became eligible. | Track only the rows included in the completed approval. | New eligible row on the same cycle |
+
+Three reviewers exchanged areas after implementation. The staff reviewer checked clients and assessments. The client reviewer checked sessions, reports and messages. The session reviewer checked staff, the catalogue, pay and shared recovery. The second pass found further cases in rows 4, 12, 27, 31, 41, 45 and 46. The fixes include retaining the share receipt across daily verification and allowing the inbox to move on after a transferred session leaves a Trainer’s view.
+
+Focused frontend and backend tests included PostgreSQL checks. The final combined session run passed 130 tests. Four Approve All checks passed with controlled responses in desktop Chromium and phone WebKit, including immediate reopen before the cancelled response arrived. All 252 checks on CI scripts passed. The real API browser check for Approve All still needs a run in CI. The local Docker database could not start because the workspace ran out of disk space. The independent release audit and physical device checks remain open.
 
 ## Field validation and remaining recovery work
 

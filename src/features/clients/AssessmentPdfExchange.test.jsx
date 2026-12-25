@@ -1,3 +1,5 @@
+import { assessmentPdfCommands } from '../../services/apiAssessmentPdfs.js'
+import { ApiError } from '../../services/apiClient.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -248,4 +250,37 @@ it('keeps duplicate, renamed and non-PDF files out of review and import', async 
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('original filename'))
   expect(services.reviewAssessmentPdfs).not.toHaveBeenCalled()
   expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+})
+
+it('does not reopen unrelated files as pending after a receipt outage and same-person import conflict', async () => {
+  const subject = { ...person, id: '11111111-2222-4333-8444-555555555555' }
+  const originalInput = { personId: subject.id, expected: 'b'.repeat(64),
+    files: [{ filename: ASSESSMENT_FORMS[0].source, content: btoa('%PDF-first') }] }
+  const http = {
+    get: vi.fn().mockRejectedValue(new ApiError('unavailable', 'Could not check the original import.', 503)),
+    post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost response')).mockResolvedValue(preview),
+  }
+  const session = async () => ({ user: { role: 'owner' }, sessionGeneration: 1 })
+  const commands = assessmentPdfCommands(http, session, session)
+  await expect(commands.import(originalInput, 1)).rejects.toMatchObject({ assessmentImportPending: true })
+  const services = { recoverAssessmentPdfImport: ({ personId }) => commands.recover(1, personId),
+    reviewAssessmentPdfs: input => commands.review(input, 1), importAssessmentPdfs: input => commands.import(input, 1) }
+  const saved = vi.fn()
+  render(<AssessmentPdfExchange person={subject} definition={ASSESSMENT_FORMS.find(form => form.id === 'balance')}
+    services={services} onSaved={saved} />)
+  await screen.findByText('Could not check the original import.')
+  const picker = screen.getByLabelText('Import returned assessment PDFs')
+  const open = vi.spyOn(picker, 'click')
+  const action = screen.getByRole('button', { name: 'Import this form' })
+  fireEvent.click(action)
+  fireEvent.change(picker, { target: { files: [original] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Import', exact: true }))
+  await screen.findByText(/Return to the original entry/)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(action)
+  expect(open).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(http.post).toHaveBeenCalledTimes(2)
+  expect(http.post.mock.calls[1][0]).toMatch(/\/review$/)
+  expect(saved).not.toHaveBeenCalled()
 })

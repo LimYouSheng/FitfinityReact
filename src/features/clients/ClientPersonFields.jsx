@@ -80,6 +80,7 @@ export default function ClientPersonFields({ person, labelPrefix, errors = {}, r
             value={person.emergencyContact.relationship}
             onChange={event => patch({ emergencyContact: { ...person.emergencyContact, relationship: event.target.value } })}
           >
+            {!requireComplete && <option value="">Select</option>}
             {RELATIONSHIPS.map(relationship => <option key={relationship}>{relationship}</option>)}
           </SelectField>
         </div>

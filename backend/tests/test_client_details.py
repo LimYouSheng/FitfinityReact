@@ -89,7 +89,7 @@ def test_general_edit_persists_versions_and_preserves_sensitive_notes_and_purcha
         assert "Private limitation" not in str(receipt.result)
 
 
-def test_couple_people_are_independently_versioned_and_cannot_be_reordered(api, domain_db, graph):
+def add_partner(domain_db, graph):
     with domain_db.transaction() as session:
         first = session.scalar(
             select(ClientPerson).where(ClientPerson.client_id == graph["client_id"])
@@ -101,6 +101,10 @@ def test_couple_people_are_independently_versioned_and_cannot_be_reordered(api, 
         }
         session.add(ClientPerson(**{**values, "position": 2, "name": "Second Client"}))
         session.get(Client, graph["client_id"]).kind = "couple"
+
+
+def test_couple_people_are_independently_versioned_and_cannot_be_reordered(api, domain_db, graph):
+    add_partner(domain_db, graph)
     body = payload(api, graph)
     assert save(api, graph, {**body, "people": list(reversed(body["people"]))}).status_code == 409
     result = save(api, graph, body)
@@ -320,3 +324,32 @@ def test_client_update_uses_all_package_trainers_once(api, domain_db, graph, rep
         ).all()
         assert len(readers) == 3
         assert set(readers) == {graph["owner_id"], graph["user_id"], staff.id}
+
+
+def test_couple_person_edits_preserve_the_separately_saved_shared_note(api, domain_db, graph):
+    add_partner(domain_db, graph)
+    with domain_db.transaction() as session:
+        people = session.scalars(
+            select(ClientPerson)
+            .where(ClientPerson.client_id == graph["client_id"])
+            .order_by(ClientPerson.position)
+        ).all()
+        people[0].health_notes = "Original limitation"
+        people[1].health_notes = "Other limitation"
+    url = f"/api/clients/{graph['client_id']}/notes"
+    current = api.get(url).json()
+    shared = "Shared coaching guidance"
+    response = api.post(
+        url,
+        json={"expectedVersion": current["version"], "patch": {"healthNotes": shared}},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert response.status_code == 200, response.text
+    for value in ("Updated limitation", ""):
+        body = payload(api, graph)
+        body["people"][0]["healthNotes"] = value
+        response = save(api, graph, body)
+        assert response.status_code == 200, response.text
+        saved = api.get(url).json()
+        assert saved["healthNotes"] == shared
+        assert [p["healthNotes"] for p in saved["people"]] == [value, "Other limitation"]

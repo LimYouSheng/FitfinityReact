@@ -8,7 +8,7 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
   const { notify, receive, resetMessages } = useNotifications()
   const isDemo = Boolean(demo)
   const live = useRef(null)
-  const pending = useRef(false)
+  const deferredWake = useRef(null)
   const seen = useRef(null)
   const [device, setDevice] = useState(null)
   const changing = useRef(false)
@@ -18,15 +18,16 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
   })
   useLayoutEffect(() => {
     seen.current = null
-    pending.current = false
+    deferredWake.current = null
     changing.current = false
     return resetMessages
   }, [identity, resetMessages])
 
   useEffect(() => {
-    if (!editing && pending.current) {
-      pending.current = false
-      void refresh({ passive: true, recheckGrants: true }).catch(() => {})
+    if (!editing && deferredWake.current) {
+      const retryOnReconnect = deferredWake.current
+      deferredWake.current = null
+      void refresh({ passive: true, recheckGrants: true }).catch(retryOnReconnect)
     }
   }, [editing, refresh])
 
@@ -47,11 +48,11 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
       if (!current() || document.hidden || navigator.onLine === false) return
       if (running) { again = true; return }
       running = true
+      let refreshView = dirty
+      dirty = false
       try {
-        const refreshView = dirty
-        dirty = false
         const result = await live.current.services.readMessageAlerts({ cursor, ...(refreshView && { recheckAssignments: true }) })
-        if (!current() || document.hidden) return
+        if (!current() || document.hidden) { dirty ||= refreshView; return }
         cursor = result.cursor
         connected = Boolean(result.live)
         pushEnabled = Boolean(result.publicKey)
@@ -62,15 +63,20 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
             if (current()) live.current.navigate('messages', { messageId })
           })
         }
-        if (result.messages.length || refreshView) {
-          if (live.current.editing) pending.current = true
+        refreshView ||= result.messages.length > 0
+        if (refreshView) {
+          if (live.current.editing) deferredWake.current = () => { if (current()) dirty = true }
           else await live.current.refresh({ passive: true, recheckGrants: true })
+          refreshView = false
         }
         if (supported() && !changing.current) {
           const binding = result.publicKey && await deviceState(result.bindings)
           if (current() && !changing.current) setDevice(result.publicKey ? { identity, binding, key: result.publicKey } : null)
         }
-      } catch { /* Session failures are handled by the portal. Keep the last verified cursor. */ }
+      } catch {
+        // Keep the wake through failures without starting a polling loop.
+        dirty ||= refreshView
+      }
       finally {
         running = false
         if (again) { again = false; void check() }

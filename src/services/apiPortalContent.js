@@ -8,7 +8,7 @@ export const contentPageQuery = input => input.subject ? { subject: input.subjec
 export const contentPageKey = input => `${input.subject ? 'details/content' : 'content'}/${new URLSearchParams(Object.entries(contentPageQuery(input)).sort(([a], [b]) => a.localeCompare(b)))}`
 
 export function portalContent(http, reads, revision) {
-  return async (input, expectedGeneration, { speculative = false } = {}) => {
+  return async (input, expectedGeneration, { speculative = false, force = false } = {}) => {
     const query = contentPageQuery(input)
     const path = `/api/portal/content?${new URLSearchParams(Object.entries(query).sort(([a], [b]) => a.localeCompare(b)))}`
     if (!speculative) http.promoteRead?.(path, expectedGeneration)
@@ -18,7 +18,7 @@ export function portalContent(http, reads, revision) {
       catch (error) { if (query.subject && [403, 404].includes(error.status)) error.resourceDenied = true; throw error }
       if (http.generation() !== expectedGeneration) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
       return normalizeContent(http, value, query)
-    }, undefined, { speculative, maxAge: portalResourcePolicy.content.freshFor })
+    }, undefined, { speculative, force, maxAge: portalResourcePolicy.content.freshFor })
   }
 }
 

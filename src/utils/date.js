@@ -1,19 +1,17 @@
 import { today as currentDate } from '../app/clock.js'
-const DATE_FORMAT = new Intl.DateTimeFormat('en-SG', {
-  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
-})
 const WEEKDAY_FORMAT = new Intl.DateTimeFormat('en-SG', {
   weekday: 'long', timeZone: 'UTC',
 })
 
+/** Date.UTC maps years 0–99 into the 1900s. ISO parsing keeps the reviewed year. */
 export function parseDateOnly(value) {
-  const [year, month, day] = String(value ?? '').split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day))
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return new Date(NaN)
+  const date = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) ? date : new Date(NaN)
 }
 
 export function formatDate(value) {
-  const date = parseDateOnly(value)
-  return Number.isFinite(date.getTime()) ? DATE_FORMAT.formatToParts(date).filter(part => ['day', 'month', 'year'].includes(part.type)).map(part => part.value).join('/') : '—'
+  return Number.isFinite(parseDateOnly(value).getTime()) ? value.split('-').reverse().join('/') : '—'
 }
 
 // Short English month names differ across browser locale data, especially September.
@@ -21,7 +19,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 
 
 export function formatMonth(value) {
   const date = parseDateOnly(value)
-  return Number.isFinite(date.getTime()) ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}` : '—'
+  return Number.isFinite(date.getTime()) ? `${MONTHS[date.getUTCMonth()]} ${value.slice(0, 4)}` : '—'
 }
 
 export function formatDayMonth(value) {
@@ -37,7 +35,7 @@ export function formatTimestamp(value, timeZone) {
     timeZone, timeZoneName: 'short',
   }).formatToParts(date)
   const valueOf = type => parts.find(part => part.type === type)?.value ?? ''
-  return `${valueOf('day')}/${valueOf('month')}/${valueOf('year')}, ${valueOf('hour')}:${valueOf('minute')} ${valueOf('dayPeriod')} ${valueOf('timeZoneName')}`.trim()
+  return `${valueOf('day')}/${valueOf('month')}/${valueOf('year').padStart(4, '0')}, ${valueOf('hour')}:${valueOf('minute')} ${valueOf('dayPeriod')} ${valueOf('timeZoneName')}`.trim()
 }
 
 export function weekday(value) {

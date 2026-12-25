@@ -84,12 +84,16 @@ it('retains a verified line report on revisit but retires it with the login gene
   const detail = vi.fn().mockResolvedValue({ trainerId: row.trainerId, revision: 'a'.repeat(64), rows: [] })
   const read = portalPayDetail(createPortalReadState(() => generation), () => 0, detail, () => '2026-12-05')
   const input = { cycle: '2026-11', trainerId: row.trainerId }
-  await read(input, 0)
+  await Promise.all([read(input, 0), read(input, 0)])
   await read(input, 0)
   expect(detail).toHaveBeenCalledTimes(1)
+  const fresh = { trainerId: row.trainerId, revision: 'b'.repeat(64), rows: [] }
+  detail.mockResolvedValueOnce(fresh)
+  await read({ ...input, fresh: true }, 0)
+  expect((await read(input, 0)).items[0]).toEqual(fresh)
   generation = 1
   await expect(read(input, 0)).rejects.toMatchObject({ code: 'SESSION_CHANGED' })
-  expect(detail).toHaveBeenCalledTimes(1)
+  expect(detail).toHaveBeenCalledTimes(2)
 })
 it('does not stamp a pre-midnight line report as current after Singapore midnight', async () => {
   let today = '2026-12-15'

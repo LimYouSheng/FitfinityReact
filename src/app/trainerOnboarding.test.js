@@ -26,6 +26,10 @@ describe('trainer onboarding', () => {
     expect(trainerStepErrors(createTrainerDraft(mockPolicy), 'rates')).toEqual({})
   })
   it('rejects invalid email, phone, gender and impossible birthday', () => {
+    const legacy = { ...validDraft(), email: 'trainer@old..example.test' }
+    expect(trainerStepErrors(legacy, 'general').email).toBeTruthy()
+    expect(trainerStepErrors(legacy, 'general', { requireComplete: false, existingEmail: legacy.email }).email).toBeUndefined()
+    expect(trainerStepErrors(legacy, 'general', { requireComplete: false, existingEmail: 'other@example.test' }).email).toBeTruthy()
     expect(trainerStepErrors({ ...validDraft(), email: 'broken' }, 'general').email).toBeTruthy()
     expect(trainerStepErrors({ ...validDraft(), birthday: '2026-02-30' }, 'general').birthday).toBeTruthy()
     expect(trainerStepErrors({ ...validDraft(), phone: { countryCode: '+65', number: 'xx' } }, 'general').phoneNumber).toBeTruthy()

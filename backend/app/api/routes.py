@@ -76,6 +76,7 @@ from app.api.message_schemas import (
     RenewalState,
     SaveMessageRead,
 )
+from app.api.portal_snapshot import consistent_read
 from app.api.schemas import (
     ERROR_RESPONSES,
     AssessmentRevision,
@@ -1507,10 +1508,18 @@ def reconcile_session_outcome(request_key: UUID, request: Request):
 
 
 @router.get("/clients/{client_id}/progress", response_model=session_progress.ClientProgress)
-def read_client_progress(client_id: UUID, request: Request, include_counts: bool = False):
+@consistent_read
+def read_client_progress(
+    client_id: UUID,
+    request: Request,
+    include_counts: bool = False,
+    page: Annotated[int, Query(ge=1)] = 1,
+):
     """Project only permitted persisted signed-session measurements."""
-    with authorized_transaction(request) as (session, principal):
-        return session_progress.read(session, principal, client_id, include_counts=include_counts)
+    with authorized_transaction(request, consistent_read=True) as (session, principal):
+        return session_progress.read(
+            session, principal, client_id, include_counts=include_counts, page=page
+        )
 
 
 @router.get("/sessions/{session_id}/summary-review", response_model=session_summaries.SummaryReview)

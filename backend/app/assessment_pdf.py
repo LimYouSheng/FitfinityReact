@@ -19,6 +19,8 @@ from pypdf.generic import (
     TextStringObject,
 )
 
+from app.assessment_pdf_text import unicode_appearance
+
 ASSETS = Path(__file__).with_name("assessment_assets")
 MAX_PDF_BYTES = 2 * 1024 * 1024
 IDENTITY_FIELD = "fitfinity_identity"
@@ -60,7 +62,7 @@ def appearance(writer, width, height, data):
             NameObject("/BBox"): ArrayObject([FloatObject(v) for v in (0, 0, width, height)]),
         }
     )
-    return writer._add_object(stream)
+    return writer._add_object(stream.flate_encode() if len(data) > 256 else stream)
 
 
 def checkbox_appearance(writer, width, height):
@@ -162,10 +164,13 @@ def create_pdf(form, identity, headers, answers):
             if check:
                 annotation[NameObject("/AP")] = checkbox_appearance(writer, width, height)
                 annotation[NameObject("/AS")] = NameObject(value)
-            elif not value:
+            elif not value or not value.isascii():
                 line = f"0.36 0.44 0.72 RG 0.6 w 0 0.3 m {width} 0.3 l S".encode()
+                drawing = b"" if metadata else line + b"\n"
+                if value:
+                    drawing += unicode_appearance(value, width, height)
                 annotation[NameObject("/AP")] = DictionaryObject(
-                    {NameObject("/N"): appearance(writer, width, height, b"" if metadata else line)}
+                    {NameObject("/N"): appearance(writer, width, height, drawing)}
                 )
             else:
                 values[name] = value
@@ -300,6 +305,6 @@ def read_pdf(source):
                     raise ValueError("Select only one choice for each question")
                 value = item["value"]
             answers[item["id"]] = value
-        if len(json.dumps(answers).encode()) > 65536:
+        if len(json.dumps(answers, ensure_ascii=False).encode("utf-8")) > 65536:
             raise ValueError("Form answers are too large")
         return {"identity": identity, "answers": answers}

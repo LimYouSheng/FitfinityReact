@@ -64,14 +64,18 @@ it('keeps an uncertain removal tied to its original recording and never uploads 
     post: vi.fn(async (_path, _body, options) => { key = options.idempotencyKey; throw Object.assign(new ApiError('NETWORK_ERROR', 'Lost request'), { requestMethod: 'POST' }) }) }
   const fetch = vi.fn(), service = sessionMediaCommands(http, actor, fetch)
   await expect(service.save({ ...target(), reviewed: reviewed() }, 0, true)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  await expect(service.review({ ...target(), exerciseId: id(9), expectedVersion: 3 }, 0)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  expect(http.get).toHaveBeenCalledOnce()
+  const receipt = '/api/session-media/intents/' + key
+  expect(http.get.mock.calls.map(([path]) => path)).toEqual([receipt])
+  await expect(service.review({ ...target(), exerciseId: id(9), expectedVersion: 3 }, 0)).rejects.toMatchObject({
+    code: 'SAVE_UNCERTAIN', message: 'We couldn’t confirm the previous recording change for this session.',
+  })
+  expect(http.get.mock.calls.map(([path]) => path)).toEqual([receipt, receipt])
   expect(http.hasUnconfirmedSave()).toBe(true)
   http.get.mockResolvedValueOnce({ key, state: 'expired', result: null, uploadUntil: '2026-10-24T10:05:00Z' })
   await expect(service.resume(target(), 0)).rejects.toMatchObject({ code: 'SAVE_EXPIRED' })
   expect(http.hasUnconfirmedSave()).toBe(false)
   await expect(service.resume(target(), 0)).rejects.toMatchObject({ code: 'SAVE_PENDING' })
-  expect(http.get).toHaveBeenCalledTimes(2)
+  expect(http.get.mock.calls.map(([path]) => path)).toEqual([receipt, receipt, receipt])
   expect(http.post).toHaveBeenCalledTimes(1); expect(fetch).not.toHaveBeenCalled()
 })
 
@@ -245,5 +249,75 @@ it.each(['completed', 'pending'])('checks an interrupted recording removal autom
       expect(http.post).toHaveBeenCalledTimes(2)
       expect(upload).not.toHaveBeenCalled()
     }
+  } finally { vi.useRealTimers() }
+})
+
+it('checks a lost recording removal after sign-off when another booking is opened', async () => {
+  const other = { ...reviewed(), sessionId: id(6) }
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }),
+    get: vi.fn(async path => path.endsWith('/review') ? other : {
+      key: path.split('/').at(-1), state: 'completed', result: { ...saved(), media: null }, uploadUntil: '2026-10-24T10:05:00Z',
+    }),
+    post: vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Lost')),
+  }
+  const upload = vi.fn(), media = sessionMediaCommands(http, actor, upload)
+  await expect(media.save({ ...target(), reviewed: { ...reviewed(), media: saved().media } }, 0, true)).rejects.toThrow('Lost')
+  expect(http.hasUnconfirmedSave()).toBe(true)
+  await expect(media.review({ ...other, expectedVersion: 3 }, 0)).resolves.toMatchObject({ reviewed: other, uncertain: false })
+  expect(http.hasUnconfirmedSave()).toBe(false)
+  expect(upload).not.toHaveBeenCalled()
+  expect(http.post).toHaveBeenCalledTimes(2)
+})
+
+it('bounds an unrelated recording receipt read and keeps the unresolved removal', async () => {
+  const other = { ...reviewed(), sessionId: id(6) }
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }), confirmReceipt,
+    get: vi.fn(async path => path.endsWith('/review') ? other : new Promise(() => {})),
+    post: vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Lost')),
+  }
+  const media = sessionMediaCommands(http, actor)
+  await expect(media.save({ ...target(), reviewed: { ...reviewed(), media: saved().media } }, 0, true)).rejects.toThrow('Lost')
+  vi.useFakeTimers()
+  try {
+    const opening = media.review({ ...other, expectedVersion: 3 }, 0)
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(http.get.mock.calls[0][1].signal?.aborted).toBe(true)
+    await expect(opening).resolves.toMatchObject({ reviewed: other, uncertain: false })
+    expect(http.hasUnconfirmedSave()).toBe(true)
+    expect(http.post).toHaveBeenCalledTimes(2)
+  } finally { vi.useRealTimers() }
+})
+
+it('checks a lost removal before reviewing another exercise when the original exercise left the booking', async () => {
+  const other = { ...reviewed(), exerciseId: id(9), version: 5 }
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }), confirmReceipt,
+    get: vi.fn().mockRejectedValue(new ApiError('unavailable', 'Receipt temporarily unavailable.', 503)),
+    post: vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(Object.assign(
+      new ApiError('NETWORK_ERROR', 'Lost response'), { requestMethod: 'POST' })),
+  }
+  const upload = vi.fn(), media = sessionMediaCommands(http, actor, upload)
+  vi.useFakeTimers()
+  try {
+    const removing = media.save({ ...target(), reviewed: { ...reviewed(), media: saved().media } }, 0, true)
+    const unconfirmed = expect(removing).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: true })
+    await vi.advanceTimersByTimeAsync(10000)
+    await unconfirmed
+    const key = http.post.mock.calls[0][2].idempotencyKey
+    const receipt = '/api/session-media/intents/' + key
+    expect(http.get.mock.calls.map(([path]) => path)).toEqual([receipt, receipt, receipt])
+    expect(http.hasUnconfirmedSave()).toBe(true)
+    // The removal committed at version 4. A later plan edit removed that exercise.
+    http.get.mockResolvedValueOnce({ key, state: 'completed', result: { ...saved(), media: null }, uploadUntil: '2026-10-24T10:05:00Z' })
+      .mockResolvedValueOnce(other)
+    await expect(media.review({ ...other, expectedVersion: 5 }, 0)).resolves.toMatchObject({ reviewed: other, uncertain: false })
+    expect(http.get.mock.calls.slice(3).map(([path]) => path)).toEqual([
+      receipt, '/api/sessions/' + other.sessionId + '/exercises/' + other.exerciseId + '/video/review',
+    ])
+    expect(http.hasUnconfirmedSave()).toBe(false)
+    expect(http.post.mock.calls.map(([path]) => path)).toEqual(['/api/session-media/intents', receipt + '/commit'])
+    expect(upload).not.toHaveBeenCalled()
   } finally { vi.useRealTimers() }
 })

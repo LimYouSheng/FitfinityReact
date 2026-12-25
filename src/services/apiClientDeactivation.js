@@ -11,7 +11,9 @@ function validDeactivationReview(value) {
     && new Set(value.purchases.map(p => p.id)).size === value.purchases.length
 }
 export function clientDeactivationCommands(http, actionSession) {
+  const scopeFor = input => input.id
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     label: 'Client deactivation', path: input => `/api/clients/${input.id}/deactivation`, receiptPath: '/api/client-deactivations',
     bodyFor: ({ reviewed }) => ({ expectedVersion: reviewed.version, expectedTrainerId: reviewed.trainerId, purchases: reviewed.purchases.map(({ id, version, status }) => ({ id, version, status })) }),
     validate(value, input) {
@@ -24,9 +26,8 @@ export function clientDeactivationCommands(http, actionSession) {
       const { user, sessionGeneration } = await actionSession(generation)
       if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Client deactivation is unavailable for this account.', 403)
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the client before deactivating.')
-      const pending = save.pendingInput(sessionGeneration)
+      const pending = save.pendingInput(sessionGeneration, id)
       if (pending) {
-        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'The previous client deactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, uncertain: true }
       }
       const reviewed = await http.get(`/api/clients/${id}/deactivation`, { expectedGeneration: sessionGeneration })

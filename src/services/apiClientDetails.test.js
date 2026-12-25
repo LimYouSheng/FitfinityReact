@@ -84,3 +84,15 @@ it('rejects malformed contact edits for either person before any request', async
   }
   expect(fetch).not.toHaveBeenCalled()
 })
+
+it.each(['phone', 'emergencyContact'])('validates raw optional %s numbers before any POST', async key => {
+  const fetch = vi.fn(async (_url, options) => jsonResponse(options.method === 'POST' ? result : sessionInfo()))
+  const adapter = make(fetch)
+  const change = number => request({ ...input, patch: { ...input.patch, people: [{ ...person, [key]: { ...person[key], number } }] } })
+  for (const value of ['\t', ' '.repeat(33), '\t91234567', '91234567' + ' '.repeat(25)]) {
+    await expect(adapter.invoke(change(value))).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  }
+  expect(fetch).not.toHaveBeenCalled()
+  for (const value of ['', ' '.repeat(32), ' 91234567 ']) await expect(adapter.invoke(change(value))).resolves.toEqual(result)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(3)
+})

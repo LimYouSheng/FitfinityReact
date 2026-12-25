@@ -227,7 +227,7 @@
             "$ref": "#/components/schemas/DangerZone"
           },
           "details": {
-            "$ref": "#/components/schemas/NewAdmin"
+            "$ref": "#/components/schemas/StaffContact"
           },
           "id": {
             "format": "uuid",
@@ -442,7 +442,7 @@
           "details": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/NewAdmin"
+                "$ref": "#/components/schemas/StaffContact"
               },
               {
                 "type": "null"
@@ -2280,6 +2280,16 @@
             },
             "title": "Exercises",
             "type": "array"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgressWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -9851,6 +9861,11 @@
               }
             ]
           },
+          "progressDeferred": {
+            "default": false,
+            "title": "Progressdeferred",
+            "type": "boolean"
+          },
           "sessions": {
             "anyOf": [
               {
@@ -10093,7 +10108,7 @@
         "additionalProperties": false,
         "properties": {
           "details": {
-            "$ref": "#/components/schemas/NewAdmin"
+            "$ref": "#/components/schemas/StaffContact"
           },
           "expectedVersion": {
             "minimum": 1.0,
@@ -10232,6 +10247,35 @@
           "sets"
         ],
         "title": "ProgressPoint",
+        "type": "object"
+      },
+      "ProgressWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "packageTotal": {
+            "title": "Packagetotal",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "total",
+          "packageTotal",
+          "revision"
+        ],
+        "title": "ProgressWindow",
         "type": "object"
       },
       "PurchaseLabel": {
@@ -13930,6 +13974,59 @@
           "trainerId"
         ],
         "title": "Staff",
+        "type": "object"
+      },
+      "StaffContact": {
+        "additionalProperties": false,
+        "properties": {
+          "birthday": {
+            "format": "date",
+            "title": "Birthday",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "gender": {
+            "enum": [
+              "Female",
+              "Male",
+              "Other",
+              "Prefer not to say"
+            ],
+            "title": "Gender",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "phone_country_code": {
+            "pattern": "^\\+[1-9][0-9]{0,2}$",
+            "title": "Phone Country Code",
+            "type": "string"
+          },
+          "phone_number": {
+            "maxLength": 32,
+            "minLength": 6,
+            "title": "Phone Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone_country_code",
+          "phone_number",
+          "birthday",
+          "gender"
+        ],
+        "title": "StaffContact",
         "type": "object"
       },
       "Subscription": {
@@ -32146,6 +32243,17 @@
               "default": false,
               "title": "Include Counts",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
             }
           }
         ],

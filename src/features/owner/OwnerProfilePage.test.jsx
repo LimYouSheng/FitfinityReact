@@ -79,5 +79,62 @@ it('locks an uncertain save to its original fields and retries the same reviewed
   expect(screen.queryByRole('button', { name: /Check|Retry|Resume/ })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('button', { name: 'Edit', exact: true })).toBeVisible()
-  expect(save.mock.calls[1][0]).toEqual(save.mock.calls[0][0])
+  expect(save.mock.calls[1][0]).toEqual({ ...save.mock.calls[0][0], retryOnly: true })
+})
+
+const button = name => screen.findByRole('button', { name })
+const click = async name => userEvent.click(await button(name))
+function profile(services) {
+  return render(<ActionConfirmationProvider><EditGuardProvider>
+    <OwnerProfilePage user={{ id: record.id, role: 'owner' }} services={services} today="2026-11-27" onSaved={vi.fn()} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+}
+it('preserves an interrupted Owner contact draft when returning and checks only its original command', async () => {
+  const { id, version, ...details } = record
+  const pending = { id, expectedVersion: version, details: { ...details, name: 'Reviewed name' } }
+  const saveProfile = vi.fn().mockResolvedValue({ ...record, ...pending.details, version: 2 })
+  profile({ ownerService: { getProfile: vi.fn().mockResolvedValue(record), saveProfile },
+    peekRecovery: ({ resource }) => resource === 'ownerProfile' ? pending : null })
+  await click('Edit')
+  expect(screen.getByLabelText('Owner name')).toHaveValue('Reviewed name')
+  expect(screen.getByLabelText('Owner name')).toBeDisabled()
+  expect(saveProfile).not.toHaveBeenCalled()
+  await click('Save')
+  expect(saveProfile).toHaveBeenCalledExactlyOnceWith({ ...pending, retryOnly: true })
+  expect(await screen.findByRole('heading', { name: 'Reviewed name' })).toBeVisible()
+})
+
+it('requires a new review of a concurrent Owner change and keeps the typed name', async () => {
+  const newer = { ...record, version: 4, name: 'Other device' }
+  const getProfile = vi.fn().mockResolvedValueOnce(record).mockResolvedValue(newer)
+  const saveProfile = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Review changes.' })
+    .mockImplementation(async input => ({ ...newer, ...input.details, version: 5 }))
+  profile({ ownerService: { getProfile, saveProfile } })
+  await click('Edit')
+  await userEvent.type(screen.getByLabelText('Owner name'), ' draft')
+  await click('Save')
+  await click('Confirm')
+  await screen.findByRole('heading', { name: newer.name })
+  expect(getProfile).toHaveBeenLastCalledWith({ fresh: true })
+  expect(screen.getByLabelText('Owner name')).toHaveValue('Owner Original draft')
+  await click('Save')
+  expect(screen.getByRole('dialog')).toHaveTextContent(newer.name)
+  expect(saveProfile).toHaveBeenCalledOnce()
+  await click('Confirm')
+  expect(saveProfile.mock.calls[1][0]).toMatchObject({ expectedVersion: 4, details: { name: 'Owner Original draft' } })
+})
+
+it('keeps the draft editable after a failed session check explicitly reports no submitted write', async () => {
+  const saveProfile = vi.fn().mockRejectedValue(Object.assign(new Error('Unable to verify your login.'), { status: 503, commandPending: false }))
+  profile({ ownerService: { getProfile: vi.fn().mockResolvedValue(record), saveProfile } })
+  await click('Edit')
+  await userEvent.type(screen.getByLabelText('Owner name'), ' draft')
+  await click('Save')
+  await click('Confirm')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to verify your login.')
+  expect(screen.getByLabelText('Owner name')).toBeEnabled()
+  expect(screen.getByLabelText('Owner name')).toHaveValue('Owner Original draft')
+  await click('Save')
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  expect(saveProfile).toHaveBeenCalledOnce()
 })

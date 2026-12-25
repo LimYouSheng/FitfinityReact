@@ -1,3 +1,4 @@
+import { pendingSession } from './sessionRecovery.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validBookingPosition } from './apiSessionBooking.js'
@@ -13,6 +14,7 @@ const preview = reviewed => ({ reviewed, expected: reviewed.expected, outcome: r
 /** Keep a supervised proposal distinguishable from an applied Open booking. */
 export function sessionPostponementCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Session postponement', roles: ['owner', 'admin', 'trainer'], path: v => `/api/sessions/${v.sessionId}/postponement`, receiptPath: '/api/session-postponements',
     keyFor: v => v.requestKey, bodyFor: v => ({ expected: v.expected }),
     validate(value, input) {
@@ -27,9 +29,10 @@ export function sessionPostponementCommands(http, actionSession) {
   return {
     async review({ sessionId }, generation) {
       if (!uuid(sessionId)) throw new ApiError('INVALID_REQUEST', 'Choose a session before postponing.')
-      const { sessionGeneration } = await actionSession(generation), pending = save.pendingInput(sessionGeneration)
+      const session = await actionSession(generation)
+      const { sessionGeneration } = session
+      const pending = await pendingSession(save, session, sessionId)
       if (pending) {
-        if (pending.sessionId !== sessionId) throw new ApiError('SAVE_UNCERTAIN', 'A postponement is still pending in another session.')
         return { ...preview(pending.reviewed), requestKey: pending.requestKey, uncertain: true }
       }
       const reviewed = await http.get(`/api/sessions/${sessionId}/postponement-review`, { expectedGeneration: sessionGeneration })

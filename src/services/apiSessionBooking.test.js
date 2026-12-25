@@ -73,3 +73,32 @@ it('configured services expose the reviewed booking command through the applicat
   const post = fetch.mock.calls.find(([, options]) => options.method === 'POST')
   expect(post[1].headers['X-CSRF-Token']).toBe(sessionInfo().csrfToken)
 })
+
+it.each(['owner', 'admin'])('lets an %s review another booking while preserving the first until its receipt arrives', async role => {
+  const other = { ...review(), id: id(9), session: { ...position(), id: id(9) } }
+  let settled = false
+  const http = {
+    post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Offline')),
+    get: vi.fn(async path => {
+      if (path === `/api/sessions/${other.id}/booking-review`) return other
+      if (!path.startsWith('/api/session-booking-saves/')) throw new Error('Unexpected read')
+      if (!settled) throw new ApiError('SAVE_UNCERTAIN', 'Offline')
+      return result()
+    }),
+  }
+  const command = sessionBookingCommands(http, async () => ({ user: { role }, sessionGeneration: 0 }))
+  await expect(command.save(input(), 0)).rejects.toMatchObject({ commandPending: true })
+  const readOther = () => command.review({ id: other.id, expectedVersion: other.version }, 0)
+  await expect(readOther()).resolves.toMatchObject({ reviewed: other, uncertain: false })
+  expect(command.pendingInput(0, id(1))).toEqual(input())
+  expect(command.pendingInput(0, other.id)).toBeNull()
+  settled = true
+  await expect(readOther()).resolves.toMatchObject({ reviewed: other, uncertain: false })
+  expect(command.pendingInput(0, id(1))).toBeNull()
+  expect(http.get.mock.calls[0][0]).toBe(http.get.mock.calls[2][0])
+  // The first editor reopened while the other review was retrieving its receipt.
+  const retained = { ...input(), retryOnly: true }
+  await expect(command.save(retained, 0)).resolves.toEqual(result())
+  await expect(command.save(retained, 0)).rejects.toMatchObject({ code: 'SAVE_SETTLED', commandPending: false })
+  expect(http.post).toHaveBeenCalledOnce()
+})

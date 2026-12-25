@@ -3,11 +3,11 @@ import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function TrainerReactivationButton({ trainer, disabled, onReview, onReactivate }) {
+export default function TrainerReactivationButton({ trainer, recovery, disabled, onReview, onReactivate }) {
   const confirmAction = useActionConfirmation()
   const working = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [uncertain, setUncertain] = useState(false)
+  const [uncertain, setUncertain] = useState(Boolean(recovery))
   const [saved, setSaved] = useState(false)
   const beginReview = useReviewLifetime(disabled, `${trainer.id}/${trainer.status}`)
   if (saved) return null
@@ -20,10 +20,10 @@ export default function TrainerReactivationButton({ trainer, disabled, onReview,
       const commit = async () => {
         if (!isCurrent()) return
         setBusy(true)
-        const review = onReview ? await onReview() : null
+        const review = uncertain && recovery ? recovery : onReview ? await onReview() : null
         if (!isCurrent()) return
         submitted = true
-        await onReactivate(review?.reviewed)
+        await onReactivate(review?.reviewed, ...(uncertain ? [true] : []))
         setUncertain(false)
         setSaved(true)
       }
@@ -35,7 +35,7 @@ export default function TrainerReactivationButton({ trainer, disabled, onReview,
       }, commit)
     } catch (error) {
       // The route reports the failure. Unknown outcomes retain the original review in the adapter.
-      setUncertain(Boolean(error.commandPending) || (uncertain || submitted) && !(error.status >= 400 && error.status < 500))
+      setUncertain(error.commandPending ?? ((uncertain || submitted) && (!error.status || error.status >= 500)))
     } finally {
       working.current = false
       setBusy(false)

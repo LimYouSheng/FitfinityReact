@@ -36,8 +36,11 @@ export function preparedRoster(http, resource, records, page, user, assessments,
     if (detail.scope.coachingNotes) {
       withClientNotes(client, row.notes)
       staged.set(clientReadKey('notes', client), row.notes)
-      staged.set(clientProgressKey({ id, includeCounts: true }), normalizeClientProgress(row.progress, id, true))
-    } else if (row.notes || row.progress) fail()
+      if (row.progressDeferred === true) {
+        if (row.progress !== null) fail()
+        detail.progressDeferred = true
+      } else staged.set(clientProgressKey({ id, includeCounts: true }), normalizeClientProgress(row.progress, id, true))
+    } else if (row.notes || row.progress || row.progressDeferred) fail()
     if (manager && !assessments.hasPending(id, generation)) {
       const data = clientAssessmentRecords(row.assessments, client)
       staged.set(clientReadKey('assessments', client), { ...data, pending: null })

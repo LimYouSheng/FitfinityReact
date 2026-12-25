@@ -123,3 +123,38 @@ it.each([
   expect(save).toHaveBeenCalledTimes(2)
   expect(save.mock.calls[1][0]).toEqual({ ...save.mock.calls[0][0], expectedVersion: 7, retryOnly: true })
 })
+
+it.each(['General Information', 'Training & Rates', 'Permissions'])('reads a fresh Trainer version and requires review for %s conflicts', async section => {
+  const trainer = { ...seed.trainers[0], version: 7 }
+  const profile = { items: [trainer], scope: { authority: 'a'.repeat(64), personalWrite: true, rates: true, ownAvailability: false } }
+  const changed = { ...trainer, version: 9, name: 'Other device', rates: { ...trainer.rates, peak: 43.99 } }
+  const readDirectoryPage = vi.fn().mockResolvedValueOnce(profile).mockResolvedValue({ ...profile, items: [changed] })
+  const update = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Trainer changed.' })
+    .mockImplementation(async input => ({ ...input, version: 10 }))
+  const snapshot = { user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings,
+    data: { trainers: [], clients: [], sessions: [] }, capabilities: { readCaching: true, apiBackedWorkflows: true, trainerPersonalWrites: true, trainerRateWrites: true, trainerApprovalWrites: true } }
+  const services = { readDirectoryPage, trainerService: { update, updateAutonomy: update } }
+  render(<PortalData value={{ snapshot, services, refresh: vi.fn().mockResolvedValue(snapshot) }}><ActionConfirmationProvider><EditGuardProvider>
+    <ApiTrainerProfileEntry subject={trainer.id} ownerMode />
+  </EditGuardProvider></ActionConfirmationProvider></PortalData>)
+  await screen.findByRole('heading', { name: trainer.name })
+  if (section === 'Permissions') fireEvent.click(screen.getByRole('button', { name: section }))
+  const panel = within(screen.getByRole('heading', { name: section }).closest('section'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  if (section === 'Permissions') fireEvent.click(panel.getByLabelText('Manage Schedules'))
+  else if (section === 'Training & Rates') fireEvent.change(panel.getByLabelText('Peak rate'), { target: { value: '73.65' } })
+  else fireEvent.change(panel.getByLabelText('Trainer name'), { target: { value: 'New trainer name' } })
+  const save = () => fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  save()
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(readDirectoryPage).toHaveBeenLastCalledWith({ resource: 'trainers', subject: trainer.id, revalidate: true })
+  expect(update).toHaveBeenCalledOnce()
+  save()
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent(section === 'Permissions' ? 'Manage Schedules' : section === 'Training & Rates' ? '43.99' : changed.name)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+  expect(update.mock.calls[0][0].expectedVersion).toBe(7)
+  expect(update.mock.calls[1][0]).toEqual({ ...update.mock.calls[0][0], expectedVersion: 9 })
+})

@@ -1,5 +1,6 @@
 // Static demo only. Keep PDF parsing off the UI thread and use the same paper layout as the API.
-import { rgb, PDFDocument, PDFCheckBox, PDFTextField } from '@cantoo/pdf-lib'
+import { rgb, ParseSpeeds, PDFDocument, PDFCheckBox, PDFTextField } from '@cantoo/pdf-lib'
+import { unicodeAppearance } from './assessmentPdfText.js'
 import layouts from '../app/assessmentPaperLayouts.json'
 import { ASSESSMENT_FORMS, saveAssessment } from '../app/assessmentForms.js'
 import { encodeFormFiles, formFiles } from '../utils/formPdfFiles.js'
@@ -22,10 +23,12 @@ function fields(form) {
   })
 }
 
-async function create(person, day, base, form) {
+export async function createDemoAssessmentPdf(person, day, base, form) {
   const response = await fetch(base + 'assessment-forms/' + form.source)
   if (!response.ok) throw new Error('Could not load the original assessment PDF.')
-  const pdf = await PDFDocument.load(await response.arrayBuffer())
+  // The dedicated worker can process a full template without yielding to UI paint
+  // between small batches of widgets, including the four-page health questionnaire.
+  const pdf = await PDFDocument.load(await response.arrayBuffer(), { parseSpeed: ParseSpeeds.Fast })
   const sheet = pdf.getForm()
   const answers = { ...person.assessments[form.id]?.answers, $name: person.name, $date: date(day), $birthday: date(person.birthday) }
   for (const item of fields(form)) {
@@ -46,14 +49,17 @@ async function create(person, day, base, form) {
       if (item.id.startsWith('$')) text.enableReadOnly()
       text.addToPage(page, options)
       text.setFontSize(8)
-      text.setMaxLength(4000)
-      text.setText(String(answers[item.id] ?? ''))
+      const value = String(answers[item.id] ?? '')
+      // pdf-lib counts UTF-16 units while the registry and import count code points.
+      text.setMaxLength(Math.max(4000, value.length))
+      text.setText(value)
+      if (/[^\p{ASCII}]/u.test(value)) await unicodeAppearance(pdf, sheet, text, value, width, height)
     }
   }
   const tag = sheet.createTextField('fitfinity_identity')
   tag.setText(identity(person, form))
   tag.enableReadOnly()
-  return new File([await pdf.save()], form.source, { type: 'application/pdf' })
+  return new File([await pdf.save({ objectsPerTick: 1500 })], form.source, { type: 'application/pdf' })
 }
 
 async function decode(person, day, files) {
@@ -61,7 +67,7 @@ async function decode(person, day, files) {
   for (const file of formFiles(files)) {
     const form = ASSESSMENT_FORMS.find(item => item.source === file.name)
     if (!form || rows.some(row => row.formId === form.id)) fail()
-    const pdf = await PDFDocument.load(await file.arrayBuffer(), { throwOnInvalidObject: true })
+    const pdf = await PDFDocument.load(await file.arrayBuffer(), { throwOnInvalidObject: true, parseSpeed: ParseSpeeds.Fast })
     const sheet = pdf.getForm()
     const expected = fields(form)
     if (sheet.getTextField('fitfinity_identity').getText() !== identity(person, form)
@@ -73,7 +79,7 @@ async function decode(person, day, files) {
       if (id.startsWith('$')) continue
       const answer = kind === 'check' ? (input.isChecked() ? value : '') : input.getText()?.trim()
       if (!answer) continue
-      if (answer.length > 4000 || (Object.hasOwn(answers, id) && answers[id] !== answer)) fail()
+      if (Array.from(answer).length > 4000 || (Object.hasOwn(answers, id) && answers[id] !== answer)) fail()
       answers[id] = answer
     }
     const draft = saveAssessment(form.id, { answers, date: day, assessor: 'Demo' }, undefined, { completed: false })
@@ -86,7 +92,7 @@ self.onmessage = async ({ data: { person, day, base, files } }) => {
   try {
     if (files) return self.postMessage({ value: await decode(person, day, files) })
     const originals = []
-    for (const form of ASSESSMENT_FORMS) originals.push(await create(person, day, base, form))
+    for (const form of ASSESSMENT_FORMS) originals.push(await createDemoAssessmentPdf(person, day, base, form))
     self.postMessage({ value: await encodeFormFiles(originals) })
   } catch {
     self.postMessage({ error: files ? 'Use the original digital PDFs for this client with unchanged filenames.' : 'The forms could not be prepared.' })

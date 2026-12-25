@@ -1,4 +1,6 @@
 import { ApiError } from './apiClient.js'
+import { confirmedCommands } from './confirmedCommands.js'
+import { scopedCommands } from './scopedCommands.js'
 import { interruptedWrite } from './confirmReceipt.js'
 
 export function settledRequest() {
@@ -22,8 +24,16 @@ function writeFailure(error, label) {
   return Object.assign(new ApiError(error.code, message), error)
 }
 
-/** Retain one uncertain command per login; reconcile without automatic resubmission. */
-export function reconciledCommand(http, actionSession, { path, receiptPath, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], allowed = user => roles.includes(user.role), keyFor = () => crypto.randomUUID(), complete = () => true, resumeProvisioning = false, beforeRetry, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500, definitiveReceiptRejection = () => false }) {
+/** Retain uncertain work per login and target without automatic resubmission. */
+export function reconciledCommand(http, actionSession, options) {
+  // An idle receipt check can finish just after its editor reopens. Hand that
+  // exact result to the waiting editor once, never to a fresh submission.
+  const completed = confirmedCommands(http, options.scopeFor)
+  const create = transport => singleCommand(transport, actionSession, completed, options)
+  return options.scopeFor ? scopedCommands(http, options.scopeFor, create, completed) : create(http)
+}
+
+function singleCommand(http, actionSession, completed, { path, receiptPath, needKey = false, validate, bodyFor = input => input, label, roles = ['owner', 'admin'], allowed = user => roles.includes(user.role), keyFor = () => crypto.randomUUID(), complete = () => true, resumeProvisioning = false, beforeRetry, committed = () => {}, reconciled = () => {}, definitiveRejection = error => error.status >= 400 && error.status < 500, definitiveReceiptRejection = () => false }) {
   let pending = null
   const retireAttempt = attempt => {
     if (pending !== attempt || !attempt) return
@@ -38,10 +48,15 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
   }
   const accept = (attempt, saved, receipt = false) => {
     if (!complete(saved)) throw new ApiError('SAVE_PENDING', `${label} is still being checked.`)
-    if (!receipt) committed(saved, attempt.body, attempt.generation)
+    const args = [saved, attempt.body, attempt.generation]
+    if (needKey) args.push(attempt.key)
+    if (!receipt) committed(...args)
     else {
       http.reconcileMutation?.(path(attempt.body), attempt.generation)
-      reconciled(saved, attempt.body, attempt.generation)
+      reconciled(...args)
+      if (!attempt.inFlight && !attempt.revoked && !attempt.body.files) {
+        completed.remember(attempt, saved)
+      }
     }
     retireAttempt(attempt)
     return saved
@@ -97,15 +112,22 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
     let sessionGeneration
     try { sessionGeneration = await sessionFor(expectedGeneration) }
     catch (error) {
-      if (error instanceof Error && pending?.generation === expectedGeneration) error.commandPending = true
+      if (error instanceof Error) error.commandPending = Boolean(pending && pending.generation === expectedGeneration && pending.fingerprint === JSON.stringify(input))
       throw error
     }
-    if ((retryOnly && !pending) || (previous && previous.generation === sessionGeneration && previous !== pending)) throw settledRequest()
     const body = structuredClone(input)
     const fingerprint = JSON.stringify(body)
-    if (pending && pending.fingerprint !== fingerprint) throw new ApiError('SAVE_UNCERTAIN', `Return to the original entry to confirm your ${label.toLowerCase()} save.`)
+    if ((retryOnly && !pending) || (previous && previous.generation === sessionGeneration && previous !== pending)) {
+      const confirmed = !pending && completed.take(sessionGeneration, body, fingerprint)
+      if (confirmed) return confirmed.result
+      throw settledRequest()
+    }
+    if (!pending) completed.forget(sessionGeneration, body)
+    if (pending && pending.fingerprint !== fingerprint) throw Object.assign(
+      new ApiError('SAVE_UNCERTAIN', `Return to the original entry to confirm your ${label.toLowerCase()} save.`),
+      { commandPending: false })
     const attempt = pending ?? { fingerprint, body, key: keyFor(body), generation: sessionGeneration }
-    if (pending?.inFlight) throw new ApiError('SAVE_PENDING', `${label} is still saving.`)
+    if (pending?.inFlight) throw Object.assign(new ApiError('SAVE_PENDING', `${label} is still saving.`), { commandPending: true })
     const retrying = Boolean(pending)
     if (!retrying) attempt.release = http.holdUpdate?.(() => retireAttempt(attempt))
     pending = attempt
@@ -143,7 +165,7 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
         throw writeFailure(error, label)
       }
     } catch (error) {
-      if (error instanceof Error && pending === attempt) error.commandPending = true
+      if (error instanceof Error) error.commandPending = pending === attempt
       throw error
     } finally { attempt.inFlight = false }
   }
@@ -163,7 +185,8 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
   }
   // An accepted grant loss can arrive while an explicit retry awaits a receipt.
   // Retire only this command in the matching login and prevent a later replay.
-  command.retireForGrantLoss = generation => {
+  command.retireForGrantLoss = (generation, scope) => {
+    completed.retire(generation, scope)
     if (!pending || pending.generation !== generation) return
     pending.grantLost = true
     retireAttempt(pending)
@@ -171,5 +194,6 @@ export function reconciledCommand(http, actionSession, { path, receiptPath, vali
   // Background snapshots must not replace the active editor with recovery UI.
   command.hasPending = generation => pending !== null && pending.generation === generation && !pending.inFlight
   command.pendingInput = generation => command.hasPending(generation) ? structuredClone(pending.body) : null
+  command.pendingInputs = generation => command.hasPending(generation) ? [structuredClone(pending.body)] : []
   return command
 }

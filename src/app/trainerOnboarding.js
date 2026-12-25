@@ -1,6 +1,6 @@
 import { validBirthday, validText } from '../utils/validation.js'
 import { APPROVAL_FIELDS, isTrainerGrant } from './constants.js'
-import { COUNTRY_CODES, GENDERS, phoneDraft, phoneText, validContactEmail, validPhoneNumber } from './contact.js'
+import { COUNTRY_CODES, GENDERS, phoneDraft, phoneText, validContactEmail, validStaffEmail, validPhoneNumber } from './contact.js'
 import { availabilityBlockError, availabilityByDay } from './availability.js'
 
 export const TRAINER_ONBOARDING_STEPS = [
@@ -50,14 +50,15 @@ export function trainerRateCents(value) {
 }
 
 /** Continue and the service write enforce the same fields, without writing mid-flow. */
-export function trainerStepErrors(draft, step, { requireComplete = true, today } = {}) {
+export function trainerStepErrors(draft, step, { requireComplete = true, today, existingEmail } = {}) {
   const errors = {}
   if (step === 'general') {
     if (!text(draft.name)) errors.name = 'Trainer name is required.'
     else if (!validText(draft.name, 200, { required: true })) errors.name = 'Enter a Trainer name of up to 200 characters.'
     const email = normalizeTrainerEmail(draft.email)
+    const unchanged = !requireComplete && email === normalizeTrainerEmail(existingEmail)
     if (!email) errors.email = 'Email is required.'
-    else if (!validContactEmail(draft.email)) errors.email = 'Enter a valid email address.'
+    else if (!(unchanged ? validContactEmail : validStaffEmail)(draft.email)) errors.email = 'Enter a valid email address.'
     if (!GENDERS.includes(draft.gender)) errors.gender = 'Choose a gender.'
     if (!text(draft.trainerType)) errors.trainerType = 'Trainer type is required.'
     else if (!validText(draft.trainerType, 120, { required: true })) errors.trainerType = 'Enter a Trainer type of up to 120 characters.'

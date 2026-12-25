@@ -1,6 +1,6 @@
 import { ADMIN_APPROVAL_FIELDS, validDangerZone } from './adminApprovals.js'
 import { validBirthday, validText } from '../utils/validation.js'
-import { COUNTRY_CODES, GENDERS, validContactEmail, validPhoneNumber } from './contact.js'
+import { COUNTRY_CODES, GENDERS, validContactEmail, validStaffEmail, validPhoneNumber } from './contact.js'
 import { createCreationState } from './creationState.js'
 
 export const createAdminDraft = () => ({ name: '', email: '', phone: { countryCode: '+65', number: '' }, birthday: '', gender: '' })
@@ -12,11 +12,11 @@ export function createAdminCreationState(ownerId) {
   return createCreationState(ownerId, empty)
 }
 
-export function adminErrors(draft, today) {
+export function adminErrors(draft, today, { existing = false } = {}) {
   const errors = {}
   if (!validText(draft.name, 200, { required: true })) errors.name = typeof draft.name === 'string' && draft.name.trim()
     ? 'Enter a staff name of up to 200 characters.' : 'Enter the staff name.'
-  if (!validContactEmail(draft.email)) errors.email = 'Enter a valid email address.'
+  if (!(existing ? validContactEmail : validStaffEmail)(draft.email)) errors.email = 'Enter a valid email address.'
   if (!COUNTRY_CODES.includes(draft.phone?.countryCode)) errors.phoneCountryCode = 'Choose a phone country code.'
   if (!validPhoneNumber(draft.phone)) errors.phoneNumber = 'Enter a valid phone number.'
   if (!validBirthday(draft.birthday, today)) errors.birthday = 'Choose a valid birthday that is not in the future.'
@@ -29,16 +29,16 @@ export function adminPayload(draft) {
     phone_number: draft.phone.number.trim(), birthday: draft.birthday, gender: draft.gender }
 }
 
-export function validStaffDetails(details, today) {
+export function validStaffDetails(details, today, options) {
   if (!details || Object.keys(details).length !== 6) return false
   const phone = { countryCode: details.phone_country_code, number: details.phone_number }
-  return !Object.keys(adminErrors({ ...details, phone }, today)).length
+  return !Object.keys(adminErrors({ ...details, phone }, today, options)).length
 }
 
 export function validAdminUpdate(body, today) {
   if (!Number.isSafeInteger(body?.expectedVersion) || body.expectedVersion < 1) return false
   const fields = Object.keys(body).filter(key => !['operation', 'expectedVersion'].includes(key))
-  if (body.operation === 'details') return fields.length === 1 && validStaffDetails(body.details, today)
+  if (body.operation === 'details') return fields.length === 1 && validStaffDetails(body.details, today, { existing: true })
   if (body.operation === 'approvals') {
     return fields.every(key => ['approvalNeeded', 'dangerZone'].includes(key)) &&
       Object.keys(body.approvalNeeded ?? {}).length === ADMIN_APPROVAL_FIELDS.length &&

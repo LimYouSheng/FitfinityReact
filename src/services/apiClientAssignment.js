@@ -19,7 +19,9 @@ function validAssignmentReview(value) {
     && unique(value.history) && value.history.every(h => keys(h, ['id', 'at', 'actor', 'previous', 'replacement']) && uuid(h.id) && Number.isFinite(Date.parse(h.at)) && named(h.actor) && named(h.previous) && named(h.replacement))
 }
 export function clientAssignmentCommands(http, actionSession) {
+  const scopeFor = input => input.id + '/' + input.reviewed.purchases.map(row => row.id).sort().join(',')
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     label: 'Trainer reassignment', path: input => `/api/clients/${input.id}/trainer-assignment`, receiptPath: '/api/client-trainer-assignments',
     bodyFor: ({ reviewed, trainerId }) => ({ expected: reviewed.expected, trainerId, purchaseId: reviewed.purchases[0]?.id }),
     validate(value, input) {
@@ -35,9 +37,11 @@ export function clientAssignmentCommands(http, actionSession) {
   return {
     async review({ id, expectedVersion, packageId }, generation) {
       if (!uuid(id) || !version(expectedVersion) || (packageId !== undefined && !uuid(packageId))) throw new ApiError('INVALID_REQUEST', 'Reload the client before reassigning.')
-      const current = await sessionFor(generation), pending = save.pendingInput(current)
+      const current = await sessionFor(generation)
+      const pending = save.pendingInputs(current).find(entry => entry.id === id &&
+        (!packageId || entry.reviewed.purchases.some(row => row.id === packageId)))
       if (pending) {
-        if (pending.id !== id || (packageId && pending.reviewed.purchases[0]?.id !== packageId)) throw new ApiError('SAVE_UNCERTAIN', 'The previous reassignment is still unconfirmed.')
+        if (packageId && pending.reviewed.purchases.length !== 1) throw new ApiError('SAVE_UNCERTAIN', 'The previous reassignment is still unconfirmed.')
         return { reviewed: pending.reviewed, trainerId: pending.trainerId, uncertain: true }
       }
       const reviewed = await http.get(`/api/clients/${id}/trainer-assignment-review${packageId ? `?purchaseId=${packageId}` : ''}`, { expectedGeneration: current })

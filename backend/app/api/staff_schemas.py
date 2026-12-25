@@ -24,7 +24,7 @@ def check_qualifications(value):
     return value
 
 
-def staff_email(value):
+def contact_email(value):
     if not valid_text(value, 320, required=True):
         raise ValueError("Invalid email address")
     email = value.strip().lower()
@@ -33,7 +33,15 @@ def staff_email(value):
     return email
 
 
-class NewAdmin(Contract):
+def staff_email(value):
+    """Reject empty domain labels only for newly chosen login addresses."""
+    email = contact_email(value)
+    if not all(email.split("@")[1].split(".")):
+        raise ValueError("Invalid email address")
+    return email
+
+
+class StaffContact(Contract):
     name: StrictStr = Field(min_length=1, max_length=200)
     email: StrictStr = Field(min_length=3, max_length=320)
     phone_country_code: StrictStr = Field(pattern=r"^\+[1-9][0-9]{0,2}$")
@@ -48,7 +56,7 @@ class NewAdmin(Contract):
             raise ValueError("Invalid contact value")
         return value.strip()
 
-    _email = field_validator("email", mode="before")(staff_email)
+    _email = field_validator("email", mode="before")(contact_email)
 
     @field_validator("birthday", mode="before")
     @classmethod
@@ -68,6 +76,10 @@ class NewAdmin(Contract):
             raise ValueError("Invalid phone number")
         check_birthday(self.birthday)
         return self
+
+
+class NewAdmin(StaffContact):
+    _email = field_validator("email", mode="before")(staff_email)
 
 
 class AdminCreated(Contract):

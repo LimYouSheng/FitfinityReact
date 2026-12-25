@@ -73,3 +73,24 @@ it('refuses duplicate or malformed current signatures in completion review', asy
   value.signoffs = [{ ...signature, signature: [] }]
   await expect(service.review({ id: id(1), expectedVersion: 2 }, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })
+
+it.each(['signature', 'completion'])('checks the original %s receipt when reviewing another session', async kind => {
+  const release = vi.fn()
+  const signoff = { kind: 'client', signerName: 'Client', signature: signatureFixture }
+  const signature = { ...signoff, id: id(20), contentSha256: 'b'.repeat(64), recordedAt: '2026-10-24T08:00:00Z', recordedBy: id(3) }
+  const http = {
+    holdUpdate: () => release,
+    post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Lost')),
+    get: vi.fn(async path => {
+      if (path.endsWith('/acknowledgement-review')) return { ...reviewed(), sessionId: id(2) }
+      return kind === 'signature' ? signature : saved()
+    }),
+  }
+  const service = sessionAcknowledgementCommands(http, actor)
+  const write = kind === 'signature' ? service.sign({ sessionId: id(1), reviewed: reviewed(), signoff }, 0) : service.save(input(), 0)
+  await expect(write).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  await expect(service.review({ id: id(2), expectedVersion: 2 }, 0)).resolves.toMatchObject({ uncertain: false })
+  expect(http.get.mock.calls[0][0]).toMatch(kind === 'signature' ? /^\/api\/session-sign-offs\// : /^\/api\/session-acknowledgements\//)
+  expect(release).toHaveBeenCalledOnce()
+  expect(http.post).toHaveBeenCalledOnce()
+})

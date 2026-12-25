@@ -1,3 +1,4 @@
+import { assessmentRevision, assessmentSnapshot } from '../test/assessmentApi.js'
 import { shiftCalendarDate } from '../app/calendar.js'
 import { directoryPageKey } from './apiPortalDirectory.js'
 import { portalContextData } from '../test/directory.js'
@@ -186,4 +187,54 @@ it.each([
   const calls = fetch.mock.calls.length
   expect(await adapter.readDirectoryPage(query)).toBe(latest)
   expect(fetch).toHaveBeenCalledTimes(calls)
+})
+
+it.each([
+  ['1990', 'Annual\tcheck'], ['0090', 'Annual check'], ['0001', 'Annual check'], ['0100', 'Annual check'], ['2001', 'Annual check', true],
+])('prepares the Admin dashboard and retains the original v1 answer and birthday for %s', async (year, answer, deferred = false) => {
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'admin' } }
+  const authority = 'a'.repeat(64)
+  const value = { ...directoryData(), packages: [], businessDate: '2026-10-13', serverAt: '2026-10-13T12:00:00Z' }
+  delete value.trainers[0].peak_rate_cents
+  delete value.trainers[0].off_peak_rate_cents
+  const client = value.clients[0]
+  const birthday = year + '-01-02'
+  client.people[0].birthday = birthday
+  const query = { resource: 'clients', subject: client.id }
+  const profile = { ...query, identity, query: '', kind: '', gender: '', page: 1, total: 1, pageCount: 1, status: 'all', trainer: null,
+    trainerChoices: [], typeChoices: [], unchanged: false, revision: authority, value,
+    scope: { authority, coachingNotes: true, personalWrite: true, personalNameWrite: false, rates: false, ownAvailability: false } }
+  const data = initialTrainerRead(profile)
+  data.email = null
+  data.approvals = { identity, subject: null, page: 1, pageCount: 1, total: 0, items: [] }
+  data.trainers = { ...data.trainers, total: 0, value: { ...data.trainers.value, trainers: [] }, prepared: [] }
+  const row = data.clients.prepared[0]
+  row.notes = { id: client.id, version: client.version, healthNotes: '', remarks: '',
+    people: client.people.map(({ id, version }) => ({ id, version, healthNotes: '' })) }
+  data.context.sessionOutcomeWrites = true
+  const progress = { clientId: client.id, exercises: [], completedByPackage: {} }
+  row.progress = deferred ? null : progress
+  row.progressDeferred = deferred
+  row.assessments = assessmentSnapshot(client, [assessmentRevision({
+    form_id: 'health_history', client_birthday: birthday, answers: { physician_visit: answer },
+  })])
+  const responses = { '/auth/policy': { ...authPolicy, initialRead: true }, '/me': identity,
+    '/api/portal/initial': data, '/api/portal/context': data.context,
+    [`/api/clients/${client.id}/progress`]: progress }
+  const fetchImpl = vi.fn(async raw => jsonResponse(responses[new URL(raw).pathname]))
+  const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
+  await adapter.load({ prepareInitial: true, path: 'dashboard', calendar: { mode: 'week', date: value.businessDate }, resources: ['directory'] })
+  const cachedCalls = fetchImpl.mock.calls.length
+  const profileClient = (await adapter.readDirectoryPage(query)).items[0]
+  expect(profileClient.people[0].birthday).toBe(birthday)
+  const forms = await adapter.readClientAssessments(profileClient)
+  expect(forms.people[0].assessments.health_history).toMatchObject({ clientBirthday: birthday, answers: { physician_visit: answer } })
+  const progressRequests = () => fetchImpl.mock.calls.filter(([raw]) => new URL(raw).pathname.endsWith('/progress'))
+  expect(progressRequests()).toHaveLength(0)
+  expect(fetchImpl).toHaveBeenCalledTimes(cachedCalls)
+  const input = { id: client.id, includeCounts: true }
+  const current = await adapter.readClientProgress(input)
+  expect(current).toEqual({ exercises: [], completedByPackage: {} })
+  expect(await adapter.readClientProgress(input)).toBe(current)
+  expect(progressRequests()).toHaveLength(deferred ? 1 : 0)
 })

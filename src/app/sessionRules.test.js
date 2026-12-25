@@ -79,3 +79,13 @@ it('rejects impossible dates and missing, reversed or invalid clock values', () 
     expect(sessionScheduleError({ ...booking, ...invalid })).toBeTruthy()
   }
 })
+
+it('retains original multiline exercise details only on their reviewed item and identity', () => {
+  const item = { id: 'squat', name: 'Squat', customDetails: [{ id: 'note', value: 'Lower\tthen\nbrace' }] }
+  expect(validateExercisePlan([{ ...item, reps: '3' }], [item])).toBeNull()
+  for (const change of [
+    { id: 'draft-squat' },
+    { customDetails: [{ ...item.customDetails[0], id: 'different' }] },
+    { customDetails: [{ id: 'note', value: 'New\nline' }] },
+  ]) expect(validateExercisePlan([{ ...item, ...change }], [item])).toMatch(/detail/)
+})

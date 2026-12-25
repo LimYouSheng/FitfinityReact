@@ -19,7 +19,7 @@ export function assessmentRecord(value) {
     || !['draft', 'completed', 'voided'].includes(value.status)
     || ({ draft: 'draft', completed: 'completed', correction: 'completed', voided: 'voided' })[value.event] !== value.status
     || (['correction', 'voided'].includes(value.event) ? !text(value.reason) : value.reason !== null)) fail()
-  if (Object.keys(assessmentErrors(value.form_id, { date: value.assessment_date, assessor: value.assessor_name, answers: value.answers }, { completed: value.status === 'completed' })).length) fail()
+  if (Object.keys(assessmentErrors(value.form_id, { date: value.assessment_date, assessor: value.assessor_name, answers: value.answers }, { completed: value.status === 'completed', persisted: true })).length) fail()
   for (const field of assessmentFields(definition)) {
     const answer = value.answers[field.id]
     if (answer !== undefined && (field.type === 'number' ? typeof answer !== 'number' : typeof answer !== 'string')) fail()

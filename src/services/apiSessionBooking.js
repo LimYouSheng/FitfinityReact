@@ -1,3 +1,4 @@
+import { pendingSession } from './sessionRecovery.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSessionDate } from '../app/sessionRules.js'
@@ -18,6 +19,7 @@ const validDraft = v => keys(v, ['date', 'from', 'to', 'trainerId']) && validSes
 // Preserve one original intent across response loss; recovery reads its actor-private receipt.
 export function sessionBookingCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Session booking', path: input => `/api/sessions/${input.sessionId}/booking`, receiptPath: '/api/session-booking-saves',
     bodyFor: ({ reviewed, patch }) => ({ expected: reviewed.expected, date: patch.date, startsAt: patch.from, endsAt: patch.to, trainerId: patch.trainerId }),
     validate(value, input) {
@@ -34,11 +36,11 @@ export function sessionBookingCommands(http, actionSession) {
   return {
     async review({ id, expectedVersion }, generation) {
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload this session before editing.')
-      const { user, sessionGeneration } = await actionSession(generation)
+      const session = await actionSession(generation)
+      const { user, sessionGeneration } = session
       if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Session booking is unavailable for this account.', 403)
-      const pending = save.pendingInput(sessionGeneration)
+      const pending = await pendingSession(save, session, id)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'A booking change is still pending in another session.')
         return { reviewed: pending.reviewed, draft: pending.patch, uncertain: true }
       }
       const reviewed = await http.get(`/api/sessions/${id}/booking-review`, { expectedGeneration: sessionGeneration })
@@ -48,7 +50,8 @@ export function sessionBookingCommands(http, actionSession) {
     },
     async save(input, generation) {
       if (!validBookingReview(input?.reviewed) || input.sessionId !== input.reviewed.id || !validDraft(input.patch)) throw new ApiError('INVALID_REQUEST', 'Review this session and choose valid booking details.')
-      return save(input, generation)
+      const { retryOnly, ...draft } = input
+      return save(draft, generation, { retryOnly })
     },
     pendingInput: save.pendingInput,
   }

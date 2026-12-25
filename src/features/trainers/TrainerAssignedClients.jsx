@@ -35,7 +35,8 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, wee
   const filteredAssignedClients = useMemo(() => {
     const search = assignedQuery.trim().toLowerCase()
     return assignedClients.filter(client => {
-      if (search && !client.name.toLowerCase().includes(search) && !client.email.toLowerCase().includes(search)) return false
+      if (search && ![client.name, client.email, ...(client.people ?? []).map(person => person.email)]
+        .some(value => value?.toLowerCase().includes(search))) return false
       if (assignedType && client.type !== assignedType) return false
       if (assignedFrequency && ![client.package, ...(client.additionalPackages ?? [])].some(purchase =>
         purchase && purchase.status !== 'inactive' && (purchase.trainerId ?? client.trainerId) === trainer.id &&

@@ -36,7 +36,9 @@ it('retries an absent receipt only with the original input and key', async () =>
   await expect(adapter.invoke(request())).rejects.toMatchObject({ status: 503 })
   const changed = weeklyInput(); changed.slots[0].from = '12:15'
   await expect(adapter.invoke(request(changed))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  await expect(adapter.reviewClientWeeklySchedule({ id: directoryId(90), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const other = { ...weeklyReview(), id: directoryId(90) }
+  fetch.mockResolvedValueOnce(jsonResponse(sessionInfo())).mockResolvedValueOnce(jsonResponse(other))
+  expect(await adapter.reviewClientWeeklySchedule({ id: other.id, expectedVersion: other.version })).toMatchObject({ reviewed: other, uncertain: false })
   expect(await adapter.invoke(request({ ...weeklyInput(), retryOnly: true }))).toEqual(weeklyResult())
   await expect(adapter.invoke(request({ ...weeklyInput(), retryOnly: true }))).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   const posts = fetch.mock.calls.filter(([, o]) => o.method === 'POST')

@@ -114,7 +114,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       scope(expected)
       return Object.fromEntries([...entries].map(([name, entry]) => [name, { ready: entry.value !== undefined, loading: Boolean(entry.pending), stale: Boolean(entry.stale), validatedAt: entry.validatedAt, error: entry.error ?? '', errorCode: entry.errorCode ?? '' }]))
     },
-    async read(name, expected, revision, fetchValue, changed = () => {}, { maxAge = 0, force = false, speculative = false, bundle = false } = {}) {
+    async read(name, expected, revision, fetchValue, changed = () => {}, { maxAge = 0, force = false, speculative = false, bundle = false, supersedePending = false } = {}) {
       scope(expected)
       const consuming = consumers
       let consumed
@@ -130,7 +130,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         if (authority !== currentAuthority() || entries !== owner || entries.get(name) !== entry || entry.stale || (currentRevision && revision !== currentRevision())) throw new ApiError('READ_SUPERSEDED', 'The data changed while it was loading.')
         return entry.value
       }
-      if (previous?.pending && previous.revision === revision && previous.authority === authority) {
+      if (!supersedePending && previous?.pending && previous.revision === revision && previous.authority === authority) {
         consume(previous)
         if (!speculative) previous.speculative = false
         await previous.pending

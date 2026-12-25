@@ -56,3 +56,13 @@ it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('keeps the original failure without
   expect(actions.runAction).toHaveBeenCalledTimes(1)
   expect(actions.reload).not.toHaveBeenCalled()
 })
+
+it('restores the submitted availability block identities when the editor reopens', async () => {
+  const onSave = vi.fn()
+  render(<ActionConfirmationProvider><TrainerAvailabilityEditor policy={mockPolicy} availability={{}} recovery={pending} onSave={onSave} /></ActionConfirmationProvider>)
+  expect(screen.getByRole('button', { name: 'Monday' })).toBeDisabled()
+  expect(screen.getByLabelText('Proposed availability')).toHaveTextContent('10:00')
+  expect(onSave).not.toHaveBeenCalled()
+  await submit()
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(pending.blocks, true)
+})

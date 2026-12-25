@@ -316,11 +316,11 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 208 passed (208)\nTests 2372 passed (2372)', true)
+  receipt('unit', 'Test Files 211 passed (211)\nTests 2525 passed (2525)', true)
   receipt('unit', 'Test Files 203 passed (203)\nTests 2098 passed (2098)', false)
   receipt('unit', 'Test Files 201 passed (201)\nTests 2063 passed (2063)', false)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
-  receipt('browser', '1203 passed (1m)', true)
+  receipt('browser', '1206 passed (1m)', true)
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
@@ -357,13 +357,13 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 204 passed (204)\nTests 2145 passed (2145)',
     'Test Files 204 passed (204)\nTests 2146 passed (2146)',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)',
-    'Test Files 208 passed (208)\nTests 2363 passed (2363)',
-    'Test Files 205 passed (205)\nTests 2372 passed (2372)',
+    'Test Files 211 passed (211)\nTests 2363 passed (2363)',
+    'Test Files 205 passed (205)\nTests 2525 passed (2525)',
     'Test Files 205 passed (205)\nTests 2156 passed (2156)',
     'Test Files 205 passed (205)\nTests 2173 passed (2173)',
     'Test Files 205 passed (205)\nTests 2185 passed (2185)',
     'Test Files 205 passed (205)\nTests 2192 passed (2192)',
-    'Test Files 208 passed (208)\nTests 2372 passed (2372)\n1 skipped',
+    'Test Files 211 passed (211)\nTests 2525 passed (2525)\n1 skipped',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)\n1 skipped',
     'Test Files 202 passed (202)\nTests 2123 passed (2123)',
     'Test Files 203 passed (203)\nTests 2123 passed (2123)\n1 skipped',

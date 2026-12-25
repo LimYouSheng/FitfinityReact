@@ -97,7 +97,7 @@ def review(session, principal, body):
         client = client_record(session, principal, body.targetId)
         purchase = report_purchase(session, principal, client.id, body.purchaseId)
         exercises = []
-        for group in session_progress.for_client(session, principal, client).exercises:
+        for group in session_progress.for_client(session, principal, client, purchase.id).exercises:
             points = [
                 point.model_dump(mode="json")
                 for point in group.points

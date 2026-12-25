@@ -60,7 +60,7 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const loading = remote.pending || Boolean(remote.error && !retained && !unavailable)
   return <>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <RemunerationPage user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={{ ...remote, historyFilters }}
+    <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: cycleKey })} user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={{ ...remote, historyFilters }}
       readDetail={services.remunerationService?.detail} onApproveAll={async intent => {
         try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
         finally { remote.retry() }
@@ -79,8 +79,8 @@ function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const warmTotals = useWarmedPaySummary(cycleKey)
   return <>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <RemunerationPage user={snapshot.user} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} views={record ? [{ key: record.cycle.key, cycle: record.cycle, isCurrent: !record.closed, trainers: [record] }] : []} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={!record && !denied} loadingTotals={denied ? null : warmTotals} apiApprovalRecovery onApprove={async (cycle, trainer, revision) => {
-      try { await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' }) }
+    <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: `${cycleKey}/${selected}` })} user={snapshot.user} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} views={record ? [{ key: record.cycle.key, cycle: record.cycle, isCurrent: !record.closed, trainers: [record] }] : []} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={!record && !denied} loadingTotals={denied ? null : warmTotals} apiApprovalRecovery onApprove={async (cycle, trainer, revision, retryOnly) => {
+      try { await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision, ...(retryOnly && { retryOnly }) }), { message: 'Remuneration approved.' }) }
       catch (error) { if (error.code === 'state_conflict' && error.status === 409) remote.retry(); throw error }
       remote.retry()
       await reload()
@@ -118,12 +118,12 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const current = state?.scope === scope ? state : null
   return <>
     {current?.error && <FailureFeedback error={current.error} onRecover={() => setAttempt(value => value + 1)} reading retained />}
-    <RemunerationPage loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
+    <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: selected ? `${cycleKey}/${selected}` : cycleKey })} loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
     try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
     finally { setAttempt(value => value + 1) }
     await reload()
-  }} onApprove={async (cycle, trainer, revision) => {
-    await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision }), { message: 'Remuneration approved.' })
+  }} onApprove={async (cycle, trainer, revision, retryOnly) => {
+    await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision, ...(retryOnly && { retryOnly }) }), { message: 'Remuneration approved.' })
     setAttempt(value => value + 1)
     await reload()
   }} />

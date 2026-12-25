@@ -80,7 +80,7 @@ export const requestService = {
         message.updatedSessions = applySessionPostponement(db, session.id, request.expected, message.id).changes.length
       } else if (decision === 'approved' && request.type === 'fixed_weekly_schedule') {
         const client = db.clients.find(item => item.id === request.clientId)
-        if (!client || client.trainerId !== request.trainerId || !sameSlots(client.fixedWeeklySchedule, request.oldSlots)) {
+        if (!client || client.trainerId !== request.trainerId || (request.clientPackageId && request.clientPackageId !== client.package?.id) || !sameSlots(client.fixedWeeklySchedule, request.oldSlots)) {
           throw new Error('The client assignment or weekly schedule changed after this request. Reject it and request the updated change.')
         }
         message.updatedSessions = applyWeeklySchedule(db, client, request.newSlots)

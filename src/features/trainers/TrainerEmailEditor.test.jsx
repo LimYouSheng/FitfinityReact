@@ -1,5 +1,7 @@
 import { render } from '../../test/renderWithNotifications.jsx'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { pendingEmailState } from '../../services/apiEmailChanges.js'
+import { PortalData } from '../../hooks/usePortalData.js'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
@@ -9,9 +11,9 @@ import { PORTAL_FAILURE_REPORTED } from '../../components/NotificationProvider.j
 afterEach(cleanup)
 const trainer = { id: 'trainer-id', version: 1, status: 'active', email: 'current@example.test' }
 const pending = { id: 'pending-id', email: 'new@example.test', state: 'pending', signedOut: false }
-function Wrapper({ trainer: current, auth, request, canCorrect = true, saveDisabled, onStaleProfile }) {
+function Wrapper({ trainer: current, auth, request, canCorrect = true, saveDisabled, onStaleProfile, ...options }) {
   const [editing, setEditing] = useState(false)
-  return <ActionConfirmationProvider><ProfileEmailEditor saveDisabled={saveDisabled} onStaleProfile={onStaleProfile} canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
+  return <ActionConfirmationProvider><ProfileEmailEditor {...options} saveDisabled={saveDisabled} onStaleProfile={onStaleProfile} canCorrect={canCorrect} trainer={current} auth={auth} onRequest={request} editing={editing} disabled={editing} onEdit={() => setEditing(true)} onClose={() => setEditing(false)} /></ActionConfirmationProvider>
 }
 
 async function openEmail() {
@@ -127,7 +129,7 @@ it('freezes an uncertain correction and checks the original request without a se
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(request.mock.calls).toEqual([
     [{ email: 'correct@example.test', supersedes: pending.id }, 1],
-    [{ email: 'correct@example.test', supersedes: pending.id }, 1],
+    [{ email: 'correct@example.test', supersedes: pending.id }, 1, true],
   ])
 })
 
@@ -246,6 +248,11 @@ it('keeps an overlong login address editable without offering to send a truncate
   await openEmail()
   const input = screen.getByLabelText('New trainer login email')
   expect(input).not.toHaveAttribute('maxlength')
+  fireEvent.change(input, { target: { value: 'new@bad..example.test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(request).not.toHaveBeenCalled()
   const email = 'a'.repeat(309) + '@example.test'
   fireEvent.change(input, { target: { value: email } })
   fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
@@ -253,4 +260,90 @@ it('keeps an overlong login address editable without offering to send a truncate
   expect(input).toHaveValue(email)
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['Admin', 'Trainer'])('applies a newly published pending change for the %s while an older status read is held', async accountRole => {
+  const held = Promise.withResolvers()
+  const auth = { pendingEmailChange: vi.fn(() => held.promise) }
+  const request = vi.fn()
+  const node = cachedChange => <Wrapper trainer={trainer} auth={auth} request={request} self accountRole={accountRole} cachedChange={cachedChange} />
+  const { rerender } = render(node(undefined))
+  await openEmail()
+  expect(screen.getByText('Loading email change…')).toBeVisible()
+  rerender(node(pending))
+  expect(screen.getByLabelText('Email verification code')).toBeEnabled()
+  await act(async () => held.resolve(null))
+  expect(screen.getByText(pending.email)).toBeVisible()
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('uses the new cached Admin reservation after an earlier empty result', async () => {
+  const auth = { pendingEmailChange: vi.fn() }
+  const node = cachedChange => <Wrapper trainer={trainer} auth={auth} self accountRole="Admin" cachedChange={cachedChange} />
+  const { rerender } = render(node(null))
+  rerender(node({ ...pending, state: 'requested' }))
+  await openEmail()
+  expect(screen.getByText(pending.email)).toBeVisible()
+  expect(screen.queryByLabelText('Email verification code')).toBeNull()
+  rerender(node(pending))
+  const code = screen.getByLabelText('Email verification code')
+  expect(code).toBeEnabled()
+  fireEvent.change(code, { target: { value: '112233' } })
+  rerender(node({ ...pending }))
+  expect(screen.getByLabelText('Email verification code')).toHaveValue('112233')
+  expect(auth.pendingEmailChange).not.toHaveBeenCalled()
+})
+
+it.each(['completed', 'superseded'])('retires a recovered %s reservation without another Send form or code', async state => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null), sendEmailCode: vi.fn() }
+  const request = vi.fn().mockRejectedValueOnce({ message: 'Interrupted', commandPending: true }).mockResolvedValueOnce({ ...pending, state })
+  const onCompleted = vi.fn(), onStaleProfile = vi.fn()
+  render(<Wrapper trainer={trainer} auth={auth} request={request} onCompleted={onCompleted} onStaleProfile={onStaleProfile} />)
+  await openEmail()
+  fireEvent.change(await screen.findByLabelText('New trainer login email'), { target: { value: pending.email } })
+  await confirmAddress()
+  await screen.findByText('Interrupted')
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(await screen.findByRole('button', { name: 'Change Login Email' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
+  expect(auth.sendEmailCode).not.toHaveBeenCalled()
+  if (state === 'completed') {
+    expect(onCompleted).toHaveBeenCalledOnce()
+    expect(screen.getByText(pending.email)).toBeVisible()
+  } else {
+    expect(onStaleProfile).toHaveBeenCalledOnce()
+    expect(auth.pendingTrainerEmailChange).toHaveBeenLastCalledWith({ id: trainer.id, fresh: true })
+  }
+})
+
+it('restores the interrupted address and version on re-entry without invoking a new request', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
+  const request = vi.fn().mockResolvedValue(pending)
+  const peekRecovery = ({ resource, id }) => resource === 'trainerEmail' && id === trainer.id
+    ? { id, email: pending.email, expectedVersion: 1 } : null
+  render(<PortalData value={{ services: { peekRecovery } }}>
+    <Wrapper trainer={{ ...trainer, version: 2 }} auth={auth} request={request} />
+  </PortalData>)
+  await openEmail()
+  const field = await screen.findByLabelText('New trainer login email')
+  expect(field).toHaveValue(pending.email)
+  expect(field).toBeDisabled()
+  expect(request).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(request).toHaveBeenCalledExactlyOnceWith({ email: pending.email }, 1, true)
+  expect(await screen.findByLabelText('Email verification code')).toBeVisible()
+})
+
+it('advances a published reservation from requested through sending to code entry without another send', async () => {
+  const auth = { pendingEmailChange: vi.fn(), sendEmailCode: vi.fn() }
+  const node = state => <Wrapper trainer={trainer} auth={auth} self accountRole="Admin"
+    cachedChange={pendingEmailState({ change: { ...pending, id: '00000000-0000-4000-8000-000000000081', state } })} />
+  const { rerender } = render(node('requested'))
+  await openEmail()
+  rerender(node('sending'))
+  expect(screen.queryByLabelText('Email verification code')).toBeNull()
+  rerender(node('pending'))
+  expect(screen.getByLabelText('Email verification code')).toBeEnabled()
+  expect(auth.sendEmailCode).not.toHaveBeenCalled()
+  expect(auth.pendingEmailChange).not.toHaveBeenCalled()
 })

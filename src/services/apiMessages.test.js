@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { createPortalServices } from './portalService.js'
-import { personalMessage } from './apiMessages.js'
+import { createApiClient } from './apiClient.js'
+import { messageCommands, personalMessage } from './apiMessages.js'
 import { directoryData, directoryId } from '../test/directory.js'
 import { messageRequest, personalNotice } from '../test/messageApi.js'
 import { authPolicy, failure, jsonResponse, sessionInfo, staff } from '../test/api.js'
@@ -208,4 +209,60 @@ it('a background snapshot does not replace the inbox while its read command is s
   } finally { finish(); await saving }
   expect(await services.load()).not.toHaveProperty('messageReadPending')
   expect(services.peekRecovery({ resource: 'update' })).toBe(false)
+})
+
+it('checks an interrupted read against the current personal version and isolates unrelated messages', async () => {
+  const release = vi.fn()
+  let version = 1
+  const client = createApiClient({ origin: 'https://example.test' })
+  client.remember(sessionInfo())
+  const auth = async generation => ({ user: staff, sessionGeneration: generation, readCaching: true })
+  const http = { generation: () => 1, holdUpdate: () => release, get: vi.fn(async path => {
+    if (path.startsWith('/api/message-read-saves/')) throw Object.assign(new Error('Missing'), { code: 'not_found', status: 404 })
+    if (path === '/api/portal/inbox?subject=' + input.id) return { identity: sessionInfo(), subject: input.id, items: [personalNotice(version === 1 ? {} : savedRead)] }
+    throw new Error('Unexpected read')
+  }), post: vi.fn().mockRejectedValueOnce(new Error('Lost'))
+    .mockResolvedValueOnce({ ...savedRead, id: directoryId(80) })
+    .mockResolvedValueOnce({ ...savedRead, version: 3, read: false, readAt: null }) }
+  const messages = messageCommands({ ...http, acceptSession: client.acceptSession }, auth)
+  await expect(messages.save(input, true, 1)).rejects.toThrow('Lost')
+  await messages.reconcileForSession(await auth(1))
+  expect(release).not.toHaveBeenCalled()
+  await expect(messages.save({ ...input, id: directoryId(80) }, true, 1)).resolves.toMatchObject({ id: directoryId(80) })
+  version = 2
+  await messages.reconcileForSession(await auth(1))
+  expect(release).toHaveBeenCalledTimes(2)
+  await expect(messages.save({ ...input, expectedVersion: 2 }, false, 1)).resolves.toMatchObject({ version: 3, read: false })
+  expect(http.post.mock.calls.map(([, body]) => body)).toEqual([{ expectedVersion: 1, read: true }, { expectedVersion: 1, read: true }, { expectedVersion: 2, read: false }])
+})
+
+it('keeps a lost read private to its message when the subject recheck is offline', async () => {
+  const release = vi.fn()
+  const auth = async generation => ({ user: staff, sessionGeneration: generation, readCaching: true })
+  const http = { generation: () => 1, holdUpdate: () => release, get: vi.fn(async path => {
+    if (path.startsWith('/api/message-read-saves/')) throw Object.assign(new Error('Missing'), { code: 'not_found', status: 404 })
+    throw Object.assign(new Error('Offline'), { code: 'NETWORK_ERROR' })
+  }), post: vi.fn().mockRejectedValueOnce(new Error('Lost')).mockResolvedValueOnce({ ...savedRead, id: directoryId(80) }) }
+  const messages = messageCommands(http, auth)
+  await expect(messages.save(input, true, 1)).rejects.toThrow('Lost')
+  await messages.reconcileForSession(await auth(1))
+  expect(release).not.toHaveBeenCalled()
+  await expect(messages.save({ ...input, id: directoryId(80) }, true, 1)).resolves.toMatchObject({ id: directoryId(80) })
+  expect(http.post).toHaveBeenCalledTimes(2)
+})
+
+it('retires an unavailable message after a missing receipt without blocking the inbox or writing again', async () => {
+  const release = vi.fn()
+  const auth = async generation => ({ user: staff, sessionGeneration: generation, readCaching: true })
+  const http = { generation: () => 1, holdUpdate: () => release, get: vi.fn(async () => {
+    throw Object.assign(new Error('Unavailable'), { code: 'not_found', status: 404 })
+  }), post: vi.fn().mockRejectedValue(new Error('Lost')) }
+  const messages = messageCommands(http, auth)
+  await expect(messages.save(input, true, 1)).rejects.toThrow('Lost')
+  await messages.reconcileForSession(await auth(1))
+  expect(http.get.mock.calls[1][0]).toContain('/api/portal/inbox?subject=' + input.id)
+  expect(release).toHaveBeenCalledOnce()
+  await messages.reconcileForSession(await auth(1))
+  expect(http.get).toHaveBeenCalledTimes(2)
+  expect(http.post).toHaveBeenCalledOnce()
 })

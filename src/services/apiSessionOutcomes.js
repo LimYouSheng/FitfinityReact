@@ -1,6 +1,7 @@
 import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
+import { pendingSession } from './sessionRecovery.js'
 import { validateExerciseResults } from '../app/progress.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
@@ -20,6 +21,7 @@ const draft = v => ({ durationMinutes: v.durationMinutes, trainerComments: v.tra
 /** Freeze original measured values until a committed or interrupted outcome is reconciled. */
 export function sessionOutcomeCommands(http, actionSession) {
   const command = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Personal Notes', roles: ['owner', 'admin', 'trainer'], path: v => `/api/sessions/${v.sessionId}/outcome`, receiptPath: '/api/session-outcomes',
     bodyFor: v => ({ expected: v.reviewed.expected, trainerComments: v.outcome.trainerComments, measurements: v.outcome.exerciseResults.map(({ id, loadKg, reps, sets }) => ({ id, loadKg, reps, sets })) }),
     validate(value, input) {
@@ -34,10 +36,10 @@ export function sessionOutcomeCommands(http, actionSession) {
   return {
     async review({ id, expectedVersion }, generation) {
       if (!uuid(id) || !integer(expectedVersion, 1, Number.MAX_SAFE_INTEGER)) invalid()
-      const { sessionGeneration } = await actionSession(generation)
-      const pending = command.pendingInput(sessionGeneration)
+      const session = await actionSession(generation)
+      const { sessionGeneration } = session
+      const pending = await pendingSession(command, session, id)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'Personal notes are still pending in another session.')
         return { reviewed: pending.reviewed, draft: pending.outcome, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/outcome-review`, { expectedGeneration: sessionGeneration })
@@ -51,7 +53,7 @@ export function sessionOutcomeCommands(http, actionSession) {
       try { exerciseResults = validateExerciseResults(input.outcome.exerciseResults) }
       catch { invalid() }
       if (!rows(exerciseResults) || exerciseResults.some(r => !uuid(r.id) || !measured(r) || !input.reviewed.rows.some(s => s.id === r.id))) invalid()
-      return command({ sessionId: input.sessionId, reviewed: input.reviewed, outcome: { trainerComments: input.outcome.trainerComments.trim(), exerciseResults } }, generation)
+      return command({ sessionId: input.sessionId, reviewed: input.reviewed, outcome: { trainerComments: input.outcome.trainerComments.trim(), exerciseResults } }, generation, { retryOnly: input.retryOnly })
     },
     pendingInput: command.pendingInput,
   }
@@ -61,26 +63,68 @@ export function sessionOutcomeCommands(http, actionSession) {
 export const clientProgressQuery = ({ id }) => ({ id, includeCounts: true })
 export const clientProgressKey = ({ id }) => `details/clients/${id}/progress`
 
+const invalidHistory = () => { throw new ApiError('API_RESPONSE', 'The complete progress history could not be verified.') }
+const pageSize = 2000
+const sizeOnPage = (total, page) => Math.max(0, Math.min(pageSize, total - (page - 1) * pageSize))
+
 export async function readClientProgress(http, actionSession, { id, includeCounts = false }, generation) {
   if (!uuid(id)) invalid()
   const { sessionGeneration } = await actionSession(generation)
-  let value
-  try { value = await http.get(`/api/clients/${id}/progress${includeCounts ? '?include_counts=true' : ''}`, { expectedGeneration: sessionGeneration, sessionBound: true }) }
-  catch (error) { if ([403, 404].includes(error.status)) error.resourceDenied = true; throw error }
-  return normalizeClientProgress(value, id, includeCounts)
+  const path = `/api/clients/${id}/progress${includeCounts ? '?include_counts=true' : ''}`
+  const fetchPage = async page => {
+    const url = page === 1 ? path : path + (includeCounts ? '&' : '?') + 'page=' + page
+    try { return await http.get(url, { expectedGeneration: sessionGeneration, sessionBound: true }) }
+    catch (error) { if ([403, 404].includes(error.status)) error.resourceDenied = true; throw error }
+  }
+  const first = await fetchPage(1)
+  if (!first?.window) return normalizeClientProgress(first, id, includeCounts)
+  const { total, packageTotal, revision } = first.window
+  if (![total, packageTotal].every(n => integer(n, 0, Number.MAX_SAFE_INTEGER)) ||
+      Math.max(total, packageTotal) <= pageSize || (!includeCounts && packageTotal !== 0) ||
+      !/^[0-9a-f]{64}$/.test(revision)) invalidHistory()
+
+  // Publish only a complete history. Do not join pages across corrections,
+  // different access scopes, or a changed set of signed sessions.
+  const groups = new Map(), seen = new Set(), completedByPackage = {}
+  const pages = Math.ceil(Math.max(total, packageTotal) / pageSize)
+  for (let page = 1; page <= pages; page++) {
+    const { window, ...body } = page === 1 ? first : await fetchPage(page) ?? {}
+    if (!keys(window, ['page', 'revision', 'total', 'packageTotal']) || window.page !== page ||
+        window.total !== total || window.packageTotal !== packageTotal || window.revision !== revision) invalidHistory()
+    normalizeClientProgress(body, id, includeCounts)
+    const before = seen.size
+    for (const exercise of body.exercises) {
+      const existing = groups.get(exercise.id)
+      if (existing && existing.name !== exercise.name) invalidHistory()
+      for (const point of exercise.points) {
+        if (seen.has(point.id)) invalidHistory()
+        seen.add(point.id)
+      }
+      if (existing) existing.points.push(...exercise.points)
+      else groups.set(exercise.id, { ...exercise, points: [...exercise.points] })
+    }
+    const entries = Object.entries(body.completedByPackage ?? {})
+    if (seen.size - before !== sizeOnPage(total, page) || entries.length !== sizeOnPage(packageTotal, page)) invalidHistory()
+    for (const [purchase, count] of entries) {
+      if (Object.hasOwn(completedByPackage, purchase)) invalidHistory()
+      completedByPackage[purchase] = count
+    }
+  }
+  const exercises = [...groups.values()]
+  return includeCounts ? { exercises, completedByPackage } : exercises
 }
 
 export function normalizeClientProgress(value, id, includeCounts) {
-  if (!keys(value, ['clientId', 'exercises', ...(includeCounts ? ['completedByPackage'] : [])]) || value.clientId !== id || !rows(value.exercises)) fail()
-  if (includeCounts && (!value.completedByPackage || Array.isArray(value.completedByPackage) || typeof value.completedByPackage !== 'object' || Object.keys(value.completedByPackage).length > 2000 || Object.entries(value.completedByPackage).some(([key, count]) => !uuid(key) || !integer(count, 1, Number.MAX_SAFE_INTEGER)))) fail()
+  if (!keys(value, ['clientId', 'exercises', ...(includeCounts ? ['completedByPackage'] : [])]) || value.clientId !== id || !rows(value.exercises)) invalidHistory()
+  if (includeCounts && (!value.completedByPackage || Array.isArray(value.completedByPackage) || typeof value.completedByPackage !== 'object' || Object.keys(value.completedByPackage).length > 2000 || Object.entries(value.completedByPackage).some(([key, count]) => !uuid(key) || !integer(count, 1, Number.MAX_SAFE_INTEGER)))) invalidHistory()
   const seen = new Set()
   for (const exercise of value.exercises) {
-    if (!keys(exercise, ['id', 'name', 'points']) || !uuid(exercise.id) || typeof exercise.name !== 'string' || !rows(exercise.points) || !exercise.points.length) fail()
+    if (!keys(exercise, ['id', 'name', 'points']) || !uuid(exercise.id) || typeof exercise.name !== 'string' || !rows(exercise.points) || !exercise.points.length) invalidHistory()
     for (const p of exercise.points) {
-      if (!keys(p, ['id', 'sessionId', 'packageId', 'date', 'load', 'reps', 'sets']) || !uuid(p.id) || !uuid(p.sessionId) || !uuid(p.packageId) || !validSessionDate(p.date) || !load(p.load) || !integer(p.reps, 1, 1000) || !integer(p.sets, 1, 100) || seen.has(p.id)) fail()
+      if (!keys(p, ['id', 'sessionId', 'packageId', 'date', 'load', 'reps', 'sets']) || !uuid(p.id) || !uuid(p.sessionId) || !uuid(p.packageId) || !validSessionDate(p.date) || !load(p.load) || !integer(p.reps, 1, 1000) || !integer(p.sets, 1, 100) || seen.has(p.id)) invalidHistory()
       seen.add(p.id)
     }
   }
-  if (seen.size > 2000) fail()
+  if (seen.size > pageSize) invalidHistory()
   return includeCounts ? { exercises: value.exercises, completedByPackage: value.completedByPackage } : value.exercises
 }

@@ -11,6 +11,11 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 import ExerciseNamePicker from './ExerciseNamePicker.jsx'
 import ExerciseVideoDialog from './ExerciseVideoDialog.jsx'
 
+function DetailInput(props) {
+  const [multiline] = useState(() => /[\r\n]/.test(props.value))
+  return multiline ? <textarea autoComplete="off" rows={2} {...props} /> : <input autoComplete="off" {...props} />
+}
+
 const FIELDS = [
   ['weight', 'Weight', 'e.g. 16 kg'],
   ['reps', 'Reps', 'e.g. 10'],
@@ -326,7 +331,7 @@ export default function ExercisePlanEditor({
                           Details {detailIndex + 1}
                           <button type="button" aria-label={`Remove detail ${detailIndex + 1} from exercise ${index + 1}`} onClick={() => removeDetail(item.id, detail.id)} className="secondary-button action-icon"><ControlIcon name="close" /></button>
                         </span>
-                        <input autoComplete="off"
+                        <DetailInput
                           aria-label={`Exercise ${index + 1} details ${detailIndex + 1}`}
                           value={detail.value}
                           onChange={event => updateDetail(item.id, detail.id, event.target.value)}

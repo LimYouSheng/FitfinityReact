@@ -44,3 +44,24 @@ def test_list_queries_reject_control_characters_and_preserve_the_limit(handler, 
     for invalid in ("A\x00B", "A\tB", "A\nB", "A\x7fB", "a" * (limit + 1)):
         with pytest.raises(ValidationError):
             query.validate_python(invalid)
+
+
+def test_new_staff_addresses_reject_empty_domain_labels_without_blocking_existing_contacts():
+    from app.api.email_changes import EmailRequest
+    from app.api.owner_profile import ProfileSave
+    from app.api.staff_schemas import NewAdmin
+
+    details = dict(
+        name="Staff",
+        email="staff@studio..example",
+        phone_country_code="+65",
+        phone_number="91234567",
+        birthday="1980-08-01",
+        gender="Other",
+    )
+    ProfileSave(expectedVersion=1, details=details)
+    with pytest.raises(ValidationError):
+        NewAdmin(**details)
+    with pytest.raises(ValidationError):
+        EmailRequest(expectedVersion=1, email=details["email"])
+    assert NewAdmin(**{**details, "email": "a@studio.example.sg"}).email == "a@studio.example.sg"

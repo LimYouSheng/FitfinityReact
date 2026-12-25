@@ -123,7 +123,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         } catch (error) {
           // A receipt endpoint failure can retain its own status code. The
           // original command has already checked it within its time budget.
-          if (!apiMode || error.commandPending || error.code === 'SAVE_UNCERTAIN') throw error
+          if (!apiMode || error.commandPending !== undefined || error.code === 'SAVE_UNCERTAIN') throw error
           const recovered = (await reload())?.clientRenewalRecovered
           if (recovered?.input.id !== selectedClient.id || recovered.input.draft.requestId !== draft.requestId) throw error
           renewed = recovered.result

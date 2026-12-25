@@ -10,7 +10,56 @@ async function readBound(page, path) {
   return response.json()
 }
 
+// The client binds fetch during sign-in. Hold only the next real detail
+// response once the cycle is selected, before any approval is confirmed.
+async function holdBatchDetail(page) {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window)
+    const gate = new Promise(resolve => { window.releaseReview = resolve })
+    window.fetch = async (url, options) => {
+      const response = await fetch(url, options)
+      if (window.reviewCycle && options?.method === 'GET' && String(url).includes('/api/remuneration/' + window.reviewCycle + '/')) {
+        window.reviewCycle = null
+        window.reviewHeld = response.status
+        await gate
+      }
+      return response
+    }
+  })
+}
+
+async function reviewBatch(page, info, cycle) {
+  const choose = async button => info.project.use.hasTouch ? button.tap() : button.click()
+  const action = name => page.getByRole('button', { name, exact: true })
+  await choose(action('Show remuneration amounts'))
+  await page.evaluate(cycle => { window.reviewCycle = cycle }, cycle)
+  const dialog = page.getByRole('dialog', { name: 'Approve all remuneration?' })
+  const accept = dialog.getByRole('button', { name: 'Confirm', exact: true })
+  try {
+    await choose(action('Approve All'))
+    await expect(dialog).toBeVisible()
+    await expect(accept).toBeDisabled()
+    await expect(accept.locator('.saving-spinner')).toBeVisible()
+    await expect(page.locator('.saving-spinner')).toHaveCount(1)
+    expect(await page.locator('.remuneration-page').evaluate(node => Boolean(node.closest('[inert]')))).toBe(true)
+    await expect.poll(() => page.evaluate(() => window.reviewHeld)).toBe(200)
+    await choose(dialog.getByRole('button', { name: 'Cancel' }))
+    await choose(action('Hide remuneration amounts'))
+    await expect(page.locator('.remuneration-totals')).toContainText('••••')
+    await expect(dialog).toHaveCount(0)
+    await choose(action('Show remuneration amounts'))
+    await choose(action('Approve All'))
+    // A new approval must be ready without waiting for the cancelled response.
+    await expect(accept).toBeEnabled()
+  } finally { await page.evaluate(() => window.releaseReview()) }
+  await expect(accept).toBeEnabled()
+  await expect(dialog.locator('.review-pay')).toContainText('Total')
+  await choose(dialog.getByRole('button', { name: 'Cancel' }))
+  await choose(action('Hide remuneration amounts'))
+}
+
 async function open(page, info, purpose) {
+  if (purpose === 'pay') await holdBatchDetail(page)
   await signIn(page, 'owner', account(purpose), '/#/remuneration')
   const trainer = (await read(page, '/api/directory')).trainers.find(t => t.name === `${info.project.name} ${purpose} Trainer`)
   expect(trainer).toBeTruthy()
@@ -44,6 +93,7 @@ async function open(page, info, purpose) {
   await expect(page.getByRole('button', { name: /^Ready / })).toBeVisible()
   const overview = await readBound(page, `/api/portal/remuneration?cycle=${cycle}`)
   expect(overview.trainers.some(row => row.trainerId !== trainer.id)).toBe(true)
+  if (purpose === 'pay') await reviewBatch(page, info, cycle)
   await page.goto(`/#/remuneration/${cycle}/${trainer.id}`)
   await expect(page.getByRole('heading', { name: trainer.name, exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Show remuneration amounts' }).click()

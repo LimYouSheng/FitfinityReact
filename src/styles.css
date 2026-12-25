@@ -2103,6 +2103,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   text-align:left;
 }
 
+.client-controls .search-suggestions button{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;white-space:normal}
 .search-suggestions button:first-child{border-top:0}
 .search-suggestions button:hover{background:light-dark(#f0f3f8,#1a1e2b)}
 .search-suggestions strong{font-size:var(--size-compact)}

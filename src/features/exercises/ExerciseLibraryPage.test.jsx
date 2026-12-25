@@ -148,3 +148,49 @@ describe('exercise library form and summary', () => {
     expect(screen.queryByRole('button', { name: 'Create Exercise', exact: true })).not.toBeInTheDocument()
   })
 })
+
+it('rejects a HEIC replacement and still saves new text with the original attachment', async () => {
+  const exercise = { ...DEFAULT_EXERCISES[0], media: { id: 'original', name: 'Warmup.png', type: 'image/png', size: 3 } }
+  const onSave = vi.fn().mockResolvedValue({ ...exercise, version: 2 })
+  const onLoadMedia = vi.fn(() => new Promise(() => {}))
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[exercise]}
+      detailId={exercise.id} onLoadMedia={onLoadMedia} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  click('Edit Exercise')
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Keep chest up.' } })
+  fireEvent.change(screen.getByLabelText('Photo / video'), { target: { files: [new File(['abc'], 'Warmup.heic', { type: 'image/heic' })] } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Choose a JPG')
+  expect(screen.getByText('Warmup.png')).toBeVisible()
+  click('Dismiss notification')
+  click('Save Exercise')
+  await confirm('Save Exercise')
+  await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    id: exercise.id, removeMedia: false, mediaFile: null, draft: expect.objectContaining({ description: 'Keep chest up.' }),
+  })))
+})
+
+it('shows the other exercise description before a deliberate save against the fresh version', async () => {
+  const exercise = DEFAULT_EXERCISES[0]
+  const latest = { ...exercise, version: 4, description: 'Other description' }
+  const readPage = vi.fn().mockResolvedValueOnce({ items: [exercise] }).mockResolvedValue({ items: [latest] })
+  const onSave = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Exercise changed.' }).mockResolvedValueOnce(latest)
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage apiRecovery categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[]}
+      detailId={exercise.id} readPage={readPage} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Exercise' }))
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Draft description' } })
+  click('Save Exercise')
+  await confirm('Save Exercise')
+  await screen.findByRole('alert')
+  expect(readPage).toHaveBeenLastCalledWith({ resource: 'exercises', subject: exercise.id, revalidate: true })
+  expect(screen.getByLabelText('Description')).toHaveValue('Draft description')
+  click('Save Exercise')
+  expect(screen.getByRole('dialog')).toHaveTextContent(latest.description)
+  expect(onSave).toHaveBeenCalledOnce()
+  await confirm('Save Exercise')
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+    expectedVersion: 4, draft: expect.objectContaining({ description: 'Draft description' }),
+  })))
+})

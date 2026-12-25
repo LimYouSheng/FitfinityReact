@@ -1,3 +1,4 @@
+import { checkOtherSession } from './sessionRecovery.js'
 import { MAX_EXERCISE_VIDEO_BYTES, recordingMetadataError, exerciseVideoFileValidation } from '../app/video.js'
 import { interruptedWrite } from './confirmReceipt.js'
 import { ApiError } from './apiClient.js'
@@ -14,19 +15,24 @@ const validTarget = input => uuid(input?.sessionId) && uuid(input.exerciseId)
 const mediaValid = value => value === null || value && uuid(value.id) && typeof value.name === 'string' && ['video/mp4', 'video/webm', 'video/quicktime'].includes(value.type) && positive(value.size) && value.size <= MAX_EXERCISE_VIDEO_BYTES && stamp(value.attachedAt) && stamp(value.expiresAt) && Date.parse(value.expiresAt) > Date.parse(value.attachedAt)
 const reviewValid = value => validTarget(value) && positive(value.version) && hash(value.expected) && mediaValid(value.media)
 
-/** Retain one original reviewed recording command and file across ambiguous responses. */
+/** Retain each booking's original recording command and file across ambiguous responses. */
 export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis.fetch) {
-  let pending = null, starting = null
+  const attempts = new Map()
+  let starting = null
+  const active = attempt => attempt && attempts.get(attempt.body.sessionId) === attempt
   const retire = attempt => {
-    if (!attempt || pending !== attempt) return
-    pending = null
+    if (!active(attempt)) return
+    attempts.delete(attempt.body.sessionId)
     attempt.release?.()
   }
+  const subjects = generation => [...attempts.values()].filter(attempt => attempt.generation === generation && !attempt.inFlight).map(attempt => attempt.body.sessionId)
   http.trackSessionIntent?.({
-    subject: generation => pending?.generation === generation && !pending.inFlight ? pending.body.sessionId : null,
+    subjects,
+    subject: generation => subjects(generation)[0] ?? null,
     retire(id, generation) {
       if (starting?.generation === generation && starting.id === id) starting.revoked = true
-      if (pending?.generation === generation && pending.body.sessionId === id) {
+      const pending = attempts.get(id)
+      if (pending?.generation === generation) {
         pending.revoked = true
         retire(pending)
       }
@@ -38,7 +44,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
   const assertCurrent = generation => { if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.') }
   const current = async generation => {
     const session = await actionSession(generation)
-    if (pending?.generation !== session.sessionGeneration) retire(pending)
+    for (const pending of attempts.values()) if (pending.generation !== session.sessionGeneration) retire(pending)
     return session
   }
   const options = attempt => {
@@ -73,6 +79,10 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       return null
     }
   }
+  const confirm = (attempt, delays) => http.confirmReceipt(async signal => {
+    const result = await inspect(attempt, signal)
+    return { found: Boolean(result), result }
+  }, () => active(attempt) && !attempt.revoked && http.generation() === attempt.generation, delays)
   // Only a deliberate Save/Remove can continue a previous upload. An interrupted
   // response checks the private intent without issuing a second write.
   const write = async (attempt, continuing = false) => {
@@ -91,12 +101,9 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       return await commit()
     } catch (error) {
       if (error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING') retire(attempt)
-      else if (pending === attempt && http.confirmReceipt && (interruptedWrite(error) ||
+      else if (active(attempt) && http.confirmReceipt && (interruptedWrite(error) ||
           ['UPLOAD_UNCERTAIN', 'MEDIA_MISSING'].includes(error.code) || error instanceof TypeError)) {
-        const receipt = await http.confirmReceipt(async signal => {
-          const result = await inspect(attempt, signal)
-          return { found: Boolean(result), result }
-        }, () => pending === attempt && !attempt.revoked && http.generation() === generation)
+        const receipt = await confirm(attempt)
         if (receipt?.found) return receipt.result
         assertCurrent(generation)
         requireAccess(attempt)
@@ -109,8 +116,17 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
     async review(input, generation) {
       if (!validTarget(input) || !positive(input.expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload this session before managing its recording.', 422)
       await current(generation)
+      for (const attempt of attempts.values()) {
+        if (attempt.inFlight || (attempt.body.sessionId === input.sessionId && attempt.body.exerciseId === input.exerciseId)) continue
+        // A later plan edit can remove the original exercise. Check its private
+        // receipt before blocking a different exercise on the same booking.
+        attempt.inFlight = true
+        try { await checkOtherSession(() => http.confirmReceipt ? confirm(attempt, [0]) : inspect(attempt)) }
+        finally { attempt.inFlight = false }
+      }
+      const pending = attempts.get(input.sessionId)
       if (pending) {
-        if (pending.body.sessionId !== input.sessionId || pending.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_UNCERTAIN', 'Reopen the original exercise to check the pending recording.')
+        if (pending.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the previous recording change for this session.')
         return { reviewed: pending.reviewed, uncertain: true, remove: pending.body.remove,
           candidate: pending.file && { blob: pending.file, name: pending.body.upload.name, duration: pending.body.duration,
             source: pending.body.source, processed: pending.body.processingStatus === 'complete' } }
@@ -121,16 +137,13 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
       return { reviewed: viewed, uncertain: false, remove: false }
     },
     async save(input, generation, remove = false) {
-      if (starting || pending?.inFlight) throw new ApiError('SAVE_PENDING', 'The original recording save is still running.')
+      if (starting || attempts.get(input?.sessionId)?.inFlight) throw new ApiError('SAVE_PENDING', 'The original recording save is still running.')
       if (!validTarget(input) || !reviewValid(input.reviewed) || input.reviewed.sessionId !== input.sessionId || input.reviewed.exerciseId !== input.exerciseId) throw new ApiError('INVALID_REQUEST', 'Review this recording before saving.', 422)
       starting = { id: input.sessionId, generation }
       let attempt
       try {
         await current(generation)
-        if (pending) {
-          if (pending.body.sessionId !== input.sessionId || pending.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_UNCERTAIN', 'Another recording change is pending.')
-          throw new ApiError('SAVE_UNCERTAIN', 'The previous recording change is still pending.')
-        }
+        if (attempts.has(input.sessionId)) throw new ApiError('SAVE_UNCERTAIN', 'The previous recording change is still pending.')
         const supplied = remove ? null : input.file
         // MediaRecorder may add codec parameters; sign the canonical container MIME type
         // while preserving the exact bytes for independent server verification.
@@ -148,17 +161,17 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         assertCurrent(generation)
         requireAccess(starting)
         attempt = { key: crypto.randomUUID(), body, file, reviewed: structuredClone(input.reviewed), generation, inFlight: true }
-        if (!pending) attempt.release = http.holdUpdate?.(() => retire(attempt))
-        pending = attempt
+        attempt.release = http.holdUpdate?.(() => retire(attempt))
+        attempts.set(input.sessionId, attempt)
         return await write(attempt)
       } catch (error) {
-        if (attempt && pending === attempt && error instanceof Error) error.commandPending = true
+        if (attempt && active(attempt) && error instanceof Error) error.commandPending = true
         throw error
       } finally { starting = null; if (attempt) attempt.inFlight = false }
     },
     async resume(input, generation) {
       await current(generation)
-      const attempt = pending
+      const attempt = attempts.get(input.sessionId)
       if (!attempt || attempt.inFlight || attempt.body.sessionId !== input.sessionId || attempt.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_PENDING', 'This recording is no longer available.')
       attempt.inFlight = true
       try {
@@ -166,7 +179,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         if (saved) return saved
         return await write(attempt, true)
       } catch (error) {
-        if (pending === attempt && error instanceof Error) error.commandPending = true
+        if (active(attempt) && error instanceof Error) error.commandPending = true
         throw error
       } finally { attempt.inFlight = false }
     },

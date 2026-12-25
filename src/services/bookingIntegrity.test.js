@@ -211,3 +211,22 @@ it('weekly approval rechecks completed history in an inactive package after subm
   await expect(api.requestService.resolve({ id: request.id, decision: 'approved' })).rejects.toThrow('conflicts')
   unchanged(before)
 })
+
+it.each(['9999-10-04', '9999-12-31'])('rejects overflow in the negotiated start or inclusive expiry at %s atomically', async startDate => {
+  const before = mockDb.read()
+  const terms = { ...draft('Future'), startDate }
+  const matches = matchTrainers(before.trainers, terms.clientPreferences, {
+    ...terms, definition: before.packages.find(item => item.id === terms.packageId), sessions: [], clients: [],
+  })
+  await expect(api.clientService.create({ draft: terms })).rejects.toThrow(/validity|date/i)
+  unchanged(before)
+  expect(matches).toEqual([])
+})
+
+it('can store and reload the final full 90-day package in year 9999', async () => {
+  await api.clientService.create({ draft: { ...draft('Future'), startDate: '9999-09-27' } })
+  const db = mockDb.reload()
+  expect(db.clients[0].package).toMatchObject({ startDate: '9999-09-27', endDate: '9999-12-25' })
+  expect(db.sessions).toHaveLength(12)
+  expect(db.sessions[11].date).toBe('9999-12-13')
+})

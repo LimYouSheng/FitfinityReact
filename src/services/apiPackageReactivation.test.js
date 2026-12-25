@@ -39,7 +39,9 @@ it('retains an absent receipt and retries the identical original purchase and bo
   const services = servicesFor(fetch)
   await expect(services.clientService.reactivatePackage(input)).rejects.toThrow()
   expect((await services.previewPackageReactivation(reviewInput)).uncertain).toBe(true)
-  await expect(services.previewPackageReactivation({ ...reviewInput, packageId: directoryId(99) })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const other = { ...reviewed, packageId: directoryId(99), purchaseIds: [directoryId(99)], rows: [] }
+  fetch.mockResolvedValueOnce(jsonResponse(sessionInfo())).mockResolvedValueOnce(jsonResponse(other))
+  expect(await services.previewPackageReactivation({ ...reviewInput, packageId: other.packageId })).toMatchObject({ reviewed: other, uncertain: false })
   await expect(services.previewPackageReactivationDates({ id: input.id, ...input.options })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await services.clientService.reactivatePackage(input)).toEqual(result)
   const attempts = fetch.mock.calls.filter(([, o]) => o.method === 'POST').map(([, o]) => o)
