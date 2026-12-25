@@ -2,13 +2,18 @@ import { act, fireEvent, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
-import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
+import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { confirmReceipt } from '../../services/confirmReceipt.js'
 import { ApiError } from '../../services/apiClient.js'
 import { packageActionCommands } from '../../services/apiPackageActions.js'
 import { directoryId } from '../../test/directory.js'
 import ApiPackageActionButton from './ApiPackageActionButton.jsx'
+
+function ReviewState() {
+  const { activeEdit } = useEditGuard()
+  return <output data-testid="package-review">{activeEdit ?? 'none'}</output>
+}
 
 afterEach(() => { vi.useRealTimers(); cleanup() })
 it('holds an open package confirmation during authority revalidation without losing its reviewed intent', async () => {
@@ -68,7 +73,7 @@ it.each(['still missing', 'late receipt', 'check failed', 'write rejected'])('re
   const commands = packageActionCommands({ get, post, confirmReceipt }, async () => ({ user: { role: 'owner' }, sessionGeneration: 1 }))
   const workflow = { review: () => commands.review(target, 1), save: input => commands.save({ ...target, ...input }, 1),
     reconcile: () => commands.reconcile(1), saved: vi.fn().mockResolvedValue() }
-  render(<ActionConfirmationProvider><EditGuardProvider><ApiPackageActionButton recordId={target.packageId} operation={target.operation} workflow={workflow} /></EditGuardProvider></ActionConfirmationProvider>)
+  render(<ActionConfirmationProvider><EditGuardProvider><ReviewState /><ApiPackageActionButton recordId={target.packageId} operation={target.operation} workflow={workflow} /></EditGuardProvider></ActionConfirmationProvider>)
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Deactivate Package' }))
   const dialog = within(screen.getByRole('dialog'))
@@ -77,6 +82,7 @@ it.each(['still missing', 'late receipt', 'check failed', 'write rejected'])('re
   vi.useFakeTimers()
   fireEvent.click(dialog.getByRole('button', { name: 'Deactivate Package' }))
   expect(checkbox).toBeDisabled()
+  expect(screen.getByTestId('package-review')).toHaveTextContent('Deactivate Package')
   expect(dialog.getByRole('button', { name: 'Deactivating' })).toBeDisabled()
   await act(() => vi.advanceTimersByTimeAsync(2000))
   vi.useRealTimers()
@@ -112,6 +118,7 @@ it.each(['still missing', 'late receipt', 'check failed', 'write rejected'])('re
   }
   expect(workflow.saved).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByTestId('package-review')).toHaveTextContent('none')
 })
 
 it('retains the rejected review warning when a refresh removes the stale package action', async () => {

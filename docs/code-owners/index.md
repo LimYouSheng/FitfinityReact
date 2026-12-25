@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 25 December 2026, 15:18 SGT*
+*Documentation review · 25 December 2026, 16:09 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -89,9 +89,9 @@ flowchart TB
 Edit["Feature editor · draft and reviewed values"]
   Edit --> Review["useReviewLifetime.js + ActionConfirmationProvider<br/>Keep review bound to its caller"]
   Review --> Command["apiCommand.js / specialized api*.js<br/>Original body, key and login generation"]
-  Command --> Unknown["Feature Recovery components<br/>Present pending or uncertain outcome"]
-  Unknown --> Check["reconcile / receipt read<br/>Check without creating a new write"]
-  Unknown --> Retry["Explicit retry<br/>Reconcile before reusing original command"]
+  Command --> Unknown["Original action remains busy<br/>Check the original receipt"]
+  Unknown --> Check["Up to three reads in ten seconds<br/>Confirm or show a short banner"]
+  Unknown --> Retry["Same action pressed again<br/>Verify receipt and permission first"]
   Command --> Refresh["Feature route + PortalDataProvider<br/>Refresh after a known commit"]
   Refresh --> Failed["Keep committed status on read failure<br/>Do not turn refresh into a new save"]
 ```

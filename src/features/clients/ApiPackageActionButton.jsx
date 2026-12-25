@@ -3,7 +3,8 @@ import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { formatDate } from '../../utils/date.js'
@@ -17,6 +18,15 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const label = operation === 'deactivate' ? 'Deactivate Package' : 'Delete Upcoming Sessions'
+  const { setActiveEdit } = useEditGuard()
+  const reviewing = Boolean(draft)
+  // An ordinary directory refresh can move the purchase to history before its
+  // receipt arrives. Keep this review mounted while still allowing access revocation.
+  useLayoutEffect(() => {
+    if (!reviewing) return
+    setActiveEdit(label)
+    return () => setActiveEdit(current => current === label ? null : current)
+  }, [reviewing, label, setActiveEdit])
   const close = () => setDraft(null)
   const open = async () => {
     if (locked.current || disabled) return

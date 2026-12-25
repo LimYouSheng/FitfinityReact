@@ -6,6 +6,9 @@ import { formatDate } from './utils/date.js'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
+// Load the real demo adapter with the fixture. Transpiling its lazy imports
+// on the first navigation can consume the entire DOM assertion window.
+import './services/mockPortalAdapter.js'
 import { mockDb } from './services/mockDb.js'
 import { MOCK_SESSION_KEY } from './services/authService.js'
 import { mockAccountPassword } from './data/mockPolicy.js'

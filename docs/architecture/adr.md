@@ -1,6 +1,6 @@
 # Architecture decision records
 
-*Documentation review · 25 December 2026, 15:03 SGT*
+*Documentation review · 25 December 2026, 16:09 SGT*
 
 [Database schema](database-schema.md) maps PostgreSQL tables, keys and domain relationships.
 
@@ -35,9 +35,9 @@ The design prioritizes prototype parity, transactional correctness, maintainable
 
 **Status.** Implemented; live acceptance separate.
 
-**Decision.** React/Vite renders the Owner, Admin and Trainer portal. Feature screens use injected asynchronous services; `PortalDataProvider` owns authorized snapshots and `useAppNavigation` owns account-scoped history. Explicit demo mode uses prototype data and browser storage. API mode uses `apiPortalAdapter` and FastAPI without falling back to mocks. GitHub Pages hosts the separate demo export. A session-scoped recovery panel above the routes exposes uncertain simple-form commands after their editors close; the adapter retains immutable intents and the server owns receipts.
+**Decision.** React/Vite renders the Owner, Admin and Trainer portal. Feature screens use injected asynchronous services; `PortalDataProvider` owns authorized snapshots and `useAppNavigation` owns account-scoped history. Explicit demo mode uses prototype data and browser storage. API mode uses `apiPortalAdapter` and FastAPI without falling back to mocks. GitHub Pages hosts the separate demo export. The original editor owns the action and spinner. The adapter retains the submitted details under the same login, and the server stores the receipt. If a reply is lost, the original action checks for that receipt in the background.
 
-UI drafts, submitted commands and post-save reads have separate lifetimes. The following maps the current implementation; [Business rules](../business-rules.md#current-business-rules) owns the business invariants. `SessionsRoute` selects the session list, permitted detail or pending recovery in the established acknowledgement → summary → outcome → plan → change order. It preserves session-record keys and login-generation recovery keys. `App` retains global navigation, authentication and profile recovery. `apiBackedWorkflows` identifies API orchestration; individual capabilities still gate writes.
+UI drafts, submitted commands and post-save reads have separate lifetimes. [Business rules](../business-rules.md#current-business-rules) defines the business constraints. `SessionsRoute` selects the list or a permitted session and keys the editor by session ID. Each editor looks up its own pending action for that record and login. `App` retains global navigation, authentication and profile recovery. `apiBackedWorkflows` identifies API orchestration; individual capabilities still gate writes.
 
 | Transition | Implementation owner and retained behavior |
 | --- | --- |
@@ -47,7 +47,7 @@ UI drafts, submitted commands and post-save reads have separate lifetimes. The f
 | Editing → confirmation → continue/cancel | `ActionConfirmationProvider` binds each decision to its caller; replacement, unmount, session end or the caller’s abort retires that decision. `EditGuardProvider` owns navigation confirmation and unsaved-draft discard. |
 | Confirmed → submitting → rejected/unknown/committed | Domain service adapters own the command. `reconciledCommand` is the shared owner for matching simple commands, retaining the original body, key and login generation; other domain adapters keep their specialized semantics. Closing UI does not undo a sent command. |
 | Unknown → automatic receipt lookup → confirmed or unresolved | The existing action stays busy during up to three read-only checks within ten seconds. If still unresolved, retain the intent and show a banner. A deliberate repeat of the same action checks the original receipt and current authority before a permitted retry. |
-| Committed → refreshing → displayed / refresh failure | The feature retains successful-save status. A failed follow-up read offers refresh recovery, not another save. `ApiSessionDetailsRoute` owns this boundary for session details. |
+| Committed → refreshing → displayed / refresh failure | The feature retains successful-save status. A failed follow-up read refreshes the view without replaying the write. `ApiSessionDetailsRoute` owns this boundary for session details. |
 | Session ended → UI retired | Login generation and authority guards remove old private UI/commands from the current session. This neither rolls back server commits nor claims recovery across browser restarts. |
 
 Keep those owners separate when extracting routes. Regression evidence spans the confirmation/edit-guard tests, command/recovery tests, session-detail tests and real-API refresh, lost-response and permission scenarios; full CI remains the acceptance gate. The existing shared review guard does not replace record-specific draft retirement or transaction/receipt logic.

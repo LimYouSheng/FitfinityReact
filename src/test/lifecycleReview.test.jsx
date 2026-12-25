@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { render } from './renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from '../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../components/EditGuardProvider.jsx'

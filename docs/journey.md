@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 25 December 2026, 16:00 SGT*
+*Last updated · 25 December 2026, 16:30 SGT*
 
 ## One action for interrupted saves
 
@@ -11,6 +11,8 @@ An interrupted request could replace the original action with a Check or Resume 
 [Admin creation](../backend/app/api/staff.py) has a read-only Owner receipt. [Recording dialogs](../src/features/sessions/ExerciseVideoDialog.jsx) keep the clip when a reply is lost and warn about audio before any unchanged original upload. [UAT-080](uat/owner.md) covers dropped replies. [Focused tests](../src/services/confirmReceipt.test.js) cover a stalled read, denial, a late reply, and a returning editor sharing an ongoing read. The [profile journeys](../tests-api/profile-recovery.spec.js) check the original inputs and request key. A failed form page retries automatically without losing answers. Recovery banners and the original recording warning use one short sentence each.
 
 The first [branch run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51748238846) exposed an alert that disappeared when a stale package action unmounted. The notification now survives the action being removed while remaining scoped to the current workspace. The tests exercise the real rejection and observe the original receipt before asserting success after an interruption. Interrupted postponement covers failed automatic reads followed by a successful read on reopening. Remuneration holds the response while checking the disabled action. The API contract asserts that Admin creation receipts use a read-only staff route. The Progress fixture supplies completion totals and distinct session identities, with a unit check for older data without identifiers.
+
+The [second run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51751929681) caught a phone race. The directory moved a deactivated purchase into history before its receipt arrived. The [package confirmation](../src/features/clients/ApiPackageActionButton.jsx) now holds the existing edit guard until close or removal. The directory defers ordinary refreshes while permission checks remain live. The lifecycle tests mount the notification provider used by the app.
 
 ## Cross-checking app updates, access and daily workflows
 
