@@ -24,6 +24,7 @@ class PreparedRecord(Contract):
     notes: client_notes.NoteView | None = None
     assessments: ClientAssessmentRecords | None = None
     progress: session_progress.ClientProgress | None = None
+    progressDeferred: bool = Field(default=False, exclude_if=lambda v: not v)
     sessions: list[SessionPage] | None = None
     email: PendingEmail | None = None
     assigned: DirectoryPage | None = None
@@ -78,7 +79,7 @@ def prepare_clients(session, principal, identity, value, coaching):
             session, [p.id for group in people.values() for p in group]
         )
     progress = session_progress.read_authorized(
-        session, principal, list(clients), include_counts=True
+        session, principal, list(clients), include_counts=True, prepare=True
     )
     pages = first_pages(session, principal, identity, ids, value.businessDate)
     records = []
@@ -90,6 +91,7 @@ def prepare_clients(session, principal, identity, value, coaching):
                 profile=profile(session, principal, identity, "clients", client, value, allowed),
                 sessions=pages[key],
                 progress=progress.get(key),
+                progressDeferred=allowed and key not in progress,
                 notes=client_notes.project_notes(session, principal, clients[key], people[key])
                 if allowed
                 else None,

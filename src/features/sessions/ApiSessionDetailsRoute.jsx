@@ -16,7 +16,7 @@ import { packageForRecord } from '../../app/clientPackages.js'
 // Versions and booking times may change during a review; authority changes may not
 // carry an old editor into the newly scoped record.
 const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer.status, packageForRecord(client, session)?.trainerId, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
-const uncertainSave = error => Boolean(error.commandPending) || (error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500))
+const uncertainSave = error => error.commandPending ?? (error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500))
 const scopeDenied = error => [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code)
 
 export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved, verifiedDetail, viewScope, readDetail }) {
@@ -30,7 +30,12 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const [outcome, setOutcome] = useState(() => retained?.outcome && { ...retained.outcome, payload: retained.outcome.outcome, uncertain: true })
   const [video, setVideo] = useState(null)
   const [plan, setPlan] = useState(() => retained?.plan && !retained.plan.copySource && { ...retained.plan, uncertain: true })
-  const [booking, setBooking] = useState(null), [saved, setSaved] = useState(null)
+  const [booking, setBooking] = useState(() => {
+    const original = managesOperations(user) && services.peekRecovery?.({ resource: 'booking', sessionId: selectedSession.id })
+    return original?.sessionId === selectedSession.id
+      ? { reviewed: original.reviewed, draft: original.patch, uncertain: true } : null
+  })
+  const [saved, setSaved] = useState(null)
   const [postponement, setPostponement] = useState(null), [postponementNotice, setPostponementNotice] = useState('')
   const [changeNotice, setChangeNotice] = useState('')
   const finishing = useRef(false)
@@ -248,9 +253,10 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }
   }
   const saveSummary = async draft => {
-    const view = await verified(summary, services.reviewSessionSummary, ['clientSummary'])
+    const fields = session.clientSummary ? ['clientSummary'] : ['clientSummary', 'exercisePlan', 'status', 'acknowledgement']
+    const view = await verified(summary, services.reviewSessionSummary, fields)
     return saveSection({ ...view, summary: draft }, setSummary,
-      () => services.sessionService.saveClientSummary({ sessionId: id, reviewed: view.reviewed, summary: draft }),
+      () => services.sessionService.saveClientSummary({ sessionId: id, reviewed: view.reviewed, summary: draft, ...(view.uncertain && { retryOnly: true }) }),
       view.uncertain ? 'Original client summary confirmed.' : 'Client-facing summary saved.')
   }
   const saveOutcome = async draft => {
@@ -260,13 +266,13 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       .filter(row => row.loadKg !== null)
       .map(({ id, name, loadKg, reps, sets }) => ({ id, name, loadKg, reps, sets })) }
     return saveSection({ ...view, payload }, setOutcome,
-      () => services.sessionService.saveOutcome({ sessionId: id, reviewed: view.reviewed, outcome: payload }),
+      () => services.sessionService.saveOutcome({ sessionId: id, reviewed: view.reviewed, outcome: payload, ...(view.uncertain && { retryOnly: true }) }),
       view.uncertain ? 'Original personal notes confirmed.' : 'Personal notes saved.')
   }
   const savePlan = async items => {
     const view = await verified(plan, services.reviewSessionPlan, ['exercisePlan', 'retiredPlanItemIds'])
     return saveSection({ ...view, items }, setPlan,
-      () => services.sessionService.saveExercisePlan({ sessionId: id, reviewed: view.reviewed, items }), 'Exercise plan saved.')
+      () => services.sessionService.saveExercisePlan({ sessionId: id, reviewed: view.reviewed, items, ...(view.uncertain && { retryOnly: true }) }), 'Exercise plan saved.')
   }
   const previewPreviousPlan = async () => {
     const read = () => checkAccess(() => services.sessionService.previousPlanFor({ sessionId: id }))
@@ -279,21 +285,18 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     return next
   }
   const copyPreviousPlan = async viewed => {
-    const result = await checkAccess(() => services.sessionService.copyPreviousPlan({ sessionId: id, reviewed: viewed.target, copySource: viewed.source }))
+    const result = await checkAccess(() => services.sessionService.copyPreviousPlan({ sessionId: id, reviewed: viewed.target, copySource: viewed.source, ...(viewed.uncertain && { retryOnly: true }) }))
     onChangeSaved?.('Previous exercise plan copied.')
     setSaved('portal')
     return result
   }
   const reviewRequest = kind => verified(null, input => services.reviewSessionChange({ ...input, kind }))
   const loadTrainers = () => managesOperations(user) ? verified(null, services.reviewSessionBooking) : reviewRequest('trainer')
-  const original = managesOperations(user) && services.peekRecovery?.({ resource: 'booking' })
-  const retainedBooking = original?.sessionId === id
-    ? { reviewed: original.reviewed, draft: original.patch, uncertain: true }
-    : booking?.reviewed.id === id ? booking : null
+  const retainedBooking = managesOperations(user) && booking?.reviewed.id === id ? booking : null
   const saveDetails = async (patch, choices) => {
     const view = choices && !retainedBooking ? choices : await verified(retainedBooking, services.reviewSessionBooking)
     return saveSection({ ...view, draft: patch }, setBooking,
-      () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch }), 'Session updated.')
+      () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch, ...(view.uncertain && { retryOnly: true }) }), 'Session updated.')
   }
   const previewPostponement = async signal => {
     const viewed = await checkAccess(() => services.sessionService.previewPostponement({ sessionId: id }))

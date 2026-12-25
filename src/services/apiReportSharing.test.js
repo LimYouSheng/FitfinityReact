@@ -40,11 +40,15 @@ it('rejects a response for another purchase before preparing or authorizing a re
   expect(http.get).not.toHaveBeenCalled()
 })
 
-it('only permits background review for direct session sharing and never sends an Admin proposal', async () => {
+it('checks the Admin PDF on the review route without a proposal, and authorizes direct Trainer sharing', async () => {
   const { http, commands } = setup()
   const request = { ...selection, background: true }
-  await expect(commands.prepare(request, 1)).rejects.toMatchObject({ code: 'forbidden' })
-  expect(http.post).not.toHaveBeenCalled()
+  await expect(commands.prepare(request, 1)).resolves.toEqual(reviewed)
+  expect(http.post.mock.calls.map(call => call[0])).toEqual(['/api/report-sharing/review'])
+  expect(http.get).not.toHaveBeenCalled()
+  await expect(commands.prepare({ ...request, kind: 'progress' }, 1)).rejects.toMatchObject({ code: 'forbidden' })
+  expect(http.post).toHaveBeenCalledTimes(1)
+  http.post.mockClear()
   const direct = reportSharingCommands(http, async () => ({ user: { role: 'trainer' }, sessionGeneration: 1 }))
   await expect(direct.prepare(request, 1)).resolves.toEqual(reviewed)
   expect(http.post.mock.calls.map(call => call[0])).toEqual(['/api/report-sharing/review', '/api/report-sharing'])

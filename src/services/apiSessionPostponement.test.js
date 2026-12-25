@@ -63,3 +63,27 @@ it('keeps definitive stale-review errors while permitting a newly reviewed reque
   await expect(services.sessionService.postpone(input('applied'))).rejects.toMatchObject({ status: 409 })
   expect((await services.sessionService.previewPostponement({ sessionId: id(1) })).uncertain).toBe(false)
 })
+
+it('reconciles a committed Open booking when Postpone is opened on a different session', async () => {
+  const other = { ...reviewed('applied'), id: id(7), session: { ...reviewed('applied').session, id: id(7) } }
+  let checks = 0
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('lost response')
+    if (url.endsWith('/api/session-postponements/' + id(6))) return ++checks <= 3 ? failure('not_found', 404) : jsonResponse(saved('applied'))
+    if (url.endsWith('/api/sessions/' + id(7) + '/postponement-review')) return jsonResponse(other)
+    throw new Error('Unexpected request')
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl }).forSession(0)
+  vi.useFakeTimers()
+  try {
+    const timeout = expect(services.sessionService.postpone(input('applied'))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+    await vi.advanceTimersByTimeAsync(10000)
+    await timeout
+  } finally { vi.useRealTimers() }
+  expect(checks).toBe(3)
+  await expect(services.sessionService.previewPostponement({ sessionId: id(7) })).resolves.toMatchObject({ reviewed: other, uncertain: false })
+  expect(checks).toBe(4)
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
+  expect(fetchImpl.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})

@@ -114,13 +114,26 @@ it('shows a session notice once above sign-in and retires it on the next step', 
 })
 
 it('clears the recovery banner on Back without exposing an inline notice', async () => {
-  render(<SignInPage {...props({ onForgotPassword: vi.fn().mockResolvedValue({ message: 'If eligible, check your email.' }) })} />)
+  const actions = props({ onForgotPassword: vi.fn().mockResolvedValue({ message: 'If eligible, check your email.' }) })
+  render(<SignInPage {...actions} />)
   fill('Email', 'owner@example.test')
   fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
   fireEvent.click(screen.getByRole('button', { name: 'Send recovery code' }))
   expect((await screen.findByText('If eligible, check your email.')).closest('.notification-banner')).toHaveAttribute('data-tone', 'info')
   fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
   expect(screen.queryByText('If eligible, check your email.')).toBeNull()
+  // Native email validity is stricter than the historical login contract.
+  const identifier = 'owner@old..example.test'
+  fill('Email', identifier)
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Send recovery code' }))
+  expect(actions.onForgotPassword).toHaveBeenLastCalledWith({ identifier })
+  await screen.findByRole('heading', { name: 'Enter recovery code' })
+  fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
+  fill('Password', 'legacy-password')
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In', exact: true }))
+  expect(actions.onSignIn).toHaveBeenCalledExactlyOnceWith({ identifier, password: 'legacy-password' })
+  await screen.findByLabelText('Authenticator code')
 })
 
 it('recovers by verified email and returns to sign-in without authenticating', async () => {

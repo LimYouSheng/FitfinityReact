@@ -48,8 +48,10 @@ it('retains original dates and key across a missing receipt and refuses replacem
   expect(await services.load()).not.toHaveProperty('clientReactivationPending')
   expect(services.peekRecovery({ resource: 'update' })).toBe(true)
   expect(await services.previewClientReactivation({ id: input.id, expectedVersion: 99 })).toEqual({ reviewed, dates: {}, uncertain: true })
-  await expect(services.previewClientReactivationDates(input)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
-  await expect(services.previewClientReactivation({ id: directoryId(99), expectedVersion: 1 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const other = { ...reviewed, id: directoryId(99) }
+  fetch.mockResolvedValueOnce(jsonResponse(sessionInfo())).mockResolvedValueOnce(jsonResponse(other))
+  expect(await services.previewClientReactivation({ id: other.id, expectedVersion: other.version })).toMatchObject({ reviewed: other, uncertain: false })
+  await expect(services.clientService.reactivate({ ...input, reviewed: { ...reviewed, expected: 'b'.repeat(64) } })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   const retry = { ...input, retryOnly: true }
   expect(await services.clientService.reactivate(retry)).toEqual(result)
   await expect(services.clientService.reactivate(retry)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })

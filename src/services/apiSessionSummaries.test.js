@@ -30,6 +30,49 @@ it('retains an interrupted summary and recovers the original receipt without a s
   expect(service.pendingInput(0)).toBeNull()
 })
 
+it('confirms a lost summary by its private receipt before a fresh review of a different booking', async () => {
+  const other = { ...reviewed(), sessionId: id(2), summary: 'Another booking' }
+  const post = vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Lost'))
+    .mockResolvedValueOnce({ ...saved(), sessionId: id(2), summary: 'Other summary' })
+  const get = vi.fn().mockResolvedValueOnce(saved()).mockResolvedValueOnce(other)
+  const service = sessionSummaryCommands({ post, get }, actor)
+  await expect(service.save(input(), 0)).rejects.toMatchObject({ commandPending: true })
+  const viewed = await service.review({ id: id(2), expectedVersion: 2 }, 0)
+  expect(viewed).toEqual({ reviewed: other, draft: 'Another booking', uncertain: false })
+  expect(service.pendingInput(0)).toBeNull()
+  await service.save({ sessionId: id(2), reviewed: viewed.reviewed, summary: 'Other summary' }, 0)
+  const receipt = '/api/session-summaries/' + post.mock.calls[0][2].idempotencyKey
+  expect(get.mock.calls.map(([path]) => path)).toEqual([receipt, `/api/sessions/${id(2)}/summary-review`])
+  expect(post.mock.calls.map(([path]) => path)).toEqual([1, 2].map(n => `/api/sessions/${id(n)}/summary`))
+})
+
+it('returns a receipt that arrived after reopening the draft without a new summary POST', async () => {
+  const started = Promise.withResolvers(), receipt = Promise.withResolvers()
+  const post = vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Lost'))
+  const get = vi.fn().mockImplementationOnce(() => { started.resolve(); return receipt.promise })
+    .mockResolvedValueOnce({ ...reviewed(), sessionId: id(2) })
+  const service = sessionSummaryCommands({ post, get }, actor)
+  await expect(service.save(input(), 0)).rejects.toMatchObject({ commandPending: true })
+  const other = service.review({ id: id(2), expectedVersion: 2 }, 0)
+  await started.promise
+  const reopened = service.pendingInput(0, id(1))
+  receipt.resolve(saved())
+  await other
+  const retry = { ...reopened, retryOnly: true }
+  expect(await service.save(retry, 0)).toEqual(saved())
+  await expect(service.save(retry, 0)).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(post).toHaveBeenCalledTimes(1)
+  const latest = { ...reviewed(), summary: saved().summary, version: 3, expected: 'b'.repeat(64) }
+  get.mockResolvedValueOnce(latest)
+  const fresh = await service.review({ id: id(1), expectedVersion: 3 }, 0)
+  expect(fresh.uncertain).toBe(false)
+  const updated = { ...saved(), summary: 'A subsequent edit', version: 4 }
+  post.mockResolvedValueOnce(updated)
+  expect(await service.save({ sessionId: id(1), reviewed: fresh.reviewed, summary: updated.summary }, 0)).toEqual(updated)
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(post.mock.calls[1][2].idempotencyKey).not.toBe(post.mock.calls[0][2].idempotencyKey)
+})
+
 it('rejects stale reviews, blank text and changed response identity or text', async () => {
   let result = { ...saved(), sessionId: id(9) }
   const service = sessionSummaryCommands({ get: async () => reviewed(), post: async () => result }, actor)
@@ -69,7 +112,9 @@ it.each(['open detail', 'snapshot refresh', 'missing receipt'])('retires only th
   expect(retained(id(2))).toBeNull()
   const read = subject => services.readPortalView({ view: 'session', subject })
   await expect(read(id(2))).rejects.toMatchObject({ status: 404 })
-  await expect(services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect((await services.reviewSessionSummary({ id: id(2), expectedVersion: 2 })).uncertain).toBe(false)
+  expect(fetchImpl.mock.calls.filter(([url]) => url.endsWith('/api/session-summaries/' + key))).toHaveLength(4)
+  expect(retained(id(1))).toMatchObject({ summary: 'Reviewed summary', reviewed: reviewed() })
   if (trigger === 'open detail') await expect(read(id(1))).rejects.toMatchObject({ status: 404 })
   else if (trigger === 'missing receipt') await expect(services.sessionService.saveClientSummary(input())).rejects.toMatchObject({ status: 404 })
   else expect(await services.load({ resources: [] })).not.toHaveProperty('sessionSummaryPending')

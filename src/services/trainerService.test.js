@@ -114,3 +114,19 @@ describe('trainer creation service', () => {
     expect(matchTrainers(mockDb.read().trainers, preferences).some(item => item.trainer.id === result.id)).toBe(false)
   })
 })
+
+it('rejects a changed demo Trainer login with an empty domain label while allowing edits to an existing legacy account', async () => {
+  const id = mockDb.read().trainers[0].id
+  const email = 'previous@old..example.test'
+  mockDb.mutate(db => {
+    db.trainers.find(row => row.id === id).email = email
+    db.users.find(row => row.trainerId === id).email = email
+  })
+  const before = mockDb.read()
+  await expect(trainerService.update(id, { email: 'replacement@new..example.test' }, owner())).rejects.toThrow('valid email')
+  expect(mockDb.read()).toEqual(before)
+  await trainerService.update(id, { email, name: 'Updated Trainer' }, owner())
+  const after = mockDb.reload()
+  expect(after.users.find(row => row.trainerId === id)).toMatchObject({ name: 'Updated Trainer', email })
+  expect(after.trainers.find(row => row.id === id)).toMatchObject({ name: 'Updated Trainer', email })
+})

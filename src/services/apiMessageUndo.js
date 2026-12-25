@@ -1,3 +1,4 @@
+import { readMessageSubject } from './apiMessages.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand, settledRequest } from './apiCommand.js'
 
@@ -14,6 +15,7 @@ export function messageUndoCommands(http, actionSession) {
     return review
   }
   const save = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.id,
     label: 'Package deletion Undo', roles: ['owner', 'admin'],
     path: input => `/api/package-actions/${input.actionId}/undo`, receiptPath: '/api/package-undos',
     bodyFor: input => ({ expected: input.expected }),
@@ -36,35 +38,30 @@ export function messageUndoCommands(http, actionSession) {
       const current = await actionSession(generation)
       if (!uuid(input?.id)) throw new ApiError('INVALID_REQUEST', 'Choose a message to undo.', 422)
       if (!['owner', 'admin'].includes(current.user.role) || current.user.approvalNeeded?.clientPackages) throw new ApiError('forbidden', 'Package deletion Undo is unavailable.', 403)
-      const pending = save.pendingInput(current.sessionGeneration)
+      const pending = save.pendingInput(current.sessionGeneration, input.id)
       if (pending) {
-        if (pending.id !== input.id) throw new ApiError('SAVE_UNCERTAIN', 'A previous Undo is still unconfirmed.')
         if (!input.receiptOnly) return await save(pending, generation, { retryOnly: true })
-        const recovered = await save.reconcile(generation)
+        const recovered = await save.reconcile(generation, { scope: input.id })
         if (recovered) return recovered.result
-        // Once the Undo button expires there is no deliberate retry left to
-        // release its hold. Only the server can confirm loss of eligibility.
-        if (Date.parse(pending.expiresAt) <= Date.now()) {
-          try { await reviewFor(pending.actionId, pending.id, current.sessionGeneration) }
-          catch (error) {
-            if (!['state_conflict', 'not_found', 'forbidden'].includes(error.code)) throw error
-            save.retireForGrantLoss(current.sessionGeneration)
-            throw new ApiError(error.code, 'This Undo is no longer available.', error.status)
-          }
+        // The button may disappear because someone else restored this batch
+        // before expiry. Only the server can confirm the original is ineligible.
+        try { await reviewFor(pending.actionId, pending.id, current.sessionGeneration) }
+        catch (error) {
+          if (!['state_conflict', 'not_found', 'forbidden'].includes(error.code)) throw error
+          save.retireForGrantLoss(current.sessionGeneration, input.id)
+          throw new ApiError(error.code, 'This Undo is no longer available.', error.status)
         }
         throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the Undo.')
       }
       if (input.retryOnly) throw settledRequest()
       if (input.receiptOnly) throw new ApiError('SAVE_UNCERTAIN', 'The original Undo is no longer available to check.')
-      const messages = await http.get('/api/messages', { expectedGeneration: generation })
-      if (!Array.isArray(messages)) failure()
-      const message = messages.find(row => row.id === input.id)
-      if (message?.undo?.kind !== 'package_deletion' || !uuid(message.undo.id)) throw new ApiError('OPERATION_UNAVAILABLE', 'Undo is unavailable for this message.')
+      const message = await readMessageSubject(http, input.id, current)
+      if (message.undo?.kind !== 'package_deletion' || message.undo.status !== 'available' || !uuid(message.undo.id)) throw new ApiError('OPERATION_UNAVAILABLE', 'Undo is unavailable for this message.')
       const review = await reviewFor(message.undo.id, input.id, generation)
       return await save({ id: input.id, actionId: review.id, expected: review.expected, expiresAt: review.expiresAt }, generation)
     } finally { busy = false }
   }
   // Only the original message may offer recovery, even after an inbox refresh.
-  undo.pendingId = generation => save.pendingInput(generation)?.id
+  undo.pendingId = (generation, id) => save.pendingInput(generation, id)?.id
   return undo
 }

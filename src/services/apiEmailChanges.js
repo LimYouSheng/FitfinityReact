@@ -1,5 +1,5 @@
 import { validVerificationCode } from '../app/staffAuthentication.js'
-import { validContactEmail } from '../app/contact.js'
+import { validStaffEmail } from '../app/contact.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { interruptedWrite } from './confirmReceipt.js'
@@ -26,20 +26,20 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
   }
   const reserve = config => {
     // Each command retains one key across deliberate retries.
-    let key
-    const accepted = (change, _input, generation) => remember(change, generation, config.receiptPath + '/' + key, true)
-    const save = reconciledCommand(http, actionSession, { ...config, keyFor: () => (key = crypto.randomUUID()),
+    const accepted = (change, _input, generation, key) => remember(change, generation, config.receiptPath + '/' + key, true)
+    const save = reconciledCommand(http, actionSession, { ...config, needKey: true,
       committed: accepted, reconciled: accepted })
-    return async (input, generation) => {
-      if (!validContactEmail(input.email)) throw new ApiError('INVALID_REQUEST', 'Enter a valid email address.')
+    const submit = async ({ retryOnly, ...input }, generation) => {
+      if (!validStaffEmail(input.email)) throw new ApiError('INVALID_REQUEST', 'Enter a valid email address.')
       if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the current profile before changing the email address.')
       if (input.supersedes !== undefined) checkedId(input.supersedes)
       if (input.id !== undefined) checkedId(input.id)
-      return save({ ...input, email: input.email.trim().toLowerCase() }, generation)
+      return save({ ...input, email: input.email.trim().toLowerCase() }, generation, { retryOnly })
     }
+    return Object.assign(submit, { recovery: save })
   }
   const request = reserve({
-    label: 'Trainer email', roles: ['owner', 'admin', 'trainer'], path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
+    scopeFor: input => input.id, label: 'Trainer email', roles: ['owner', 'admin', 'trainer'], path: input => `/api/trainers/${input.id}/email-change`, receiptPath: '/api/trainer-email-requests',
     bodyFor: ({ id: _id, ...body }) => body,
     validate(value, input) {
       const state = emailChangeState(value)
@@ -60,7 +60,7 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     return id
   }
   const requestManagedAdminEmailChange = reserve({
-    label: 'Admin login email', roles: ['owner'],
+    scopeFor: input => input.id, label: 'Admin login email', roles: ['owner'],
     path: input => `/api/staff/admins/${checkedId(input.id)}/email-change`,
     receiptPath: '/api/managed-admin-email-requests',
     bodyFor: ({ id: _id, ...body }) => body,
@@ -128,11 +128,11 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
     },
     requestOwnerEmailChange: personalEmail('owner', 'Owner email'),
     requestAdminEmailChange: personalEmail('admin', 'Admin email'),
-    request({ id, patch, expectedVersion }, generation) {
+    request: Object.assign(({ id, patch, expectedVersion, retryOnly }, generation) => {
       if (!patch || !Object.keys(patch).every(key => ['email', 'supersedes'].includes(key)) || typeof patch.email !== 'string' || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the new email and reload the trainer before saving.')
       const correction = patch.supersedes === undefined ? {} : { supersedes: checkedId(patch.supersedes) }
-      return request({ id: checkedId(id), email: patch.email, expectedVersion, ...correction }, generation)
-    },
+      return request({ id: checkedId(id), email: patch.email, expectedVersion, ...correction, retryOnly }, generation)
+    }, { recovery: request.recovery }),
     pendingEmailForSession: (session, readPriority) => pendingForSession({}, session, false, readPriority),
     pendingEmailChange: async (input, generation) => pendingForSession(input, await readSession(generation)),
     pendingTrainerEmailChange: async (input, generation) => pendingForSession(input, await readSession(generation), true),

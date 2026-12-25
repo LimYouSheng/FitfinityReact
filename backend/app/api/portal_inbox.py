@@ -115,13 +115,41 @@ def booking_search_text(principal):
     first = func.split_part(Message.body, "\n", 1)
     previous = func.split_part(first, " → ", 1)
     following = func.split_part(first, " → ", 2)
-    # Date plus start time, excluding an end-time-only correction.
+    # Use the same persisted slot fragments as the recipient's booking copy.
+    before_date, after_date = func.left(previous, 10), func.left(following, 10)
+    before_start, after_start = func.substr(previous, 14, 5), func.substr(following, 14, 5)
+    before_end, after_end = func.substr(previous, 20, 5), func.substr(following, 20, 5)
+    same_start = (before_date == after_date) & (before_start == after_start)
     verb = case(
         (previous == "Open", "scheduled"),
         (following == "Open", "postponed"),
         (following == "", "updated"),
-        (func.left(previous, 18) == func.left(following, 18), "changed the end of"),
+        (same_start, "changed the end of"),
         else_="moved",
+    )
+    timing = case(
+        (previous == "Open", func.concat(" for ", after_date, " at ", after_start, ".")),
+        (following == "Open", " without setting a new date."),
+        (following == "", "."),
+        (
+            before_date != after_date,
+            func.concat(
+                " from ",
+                before_date,
+                " at ",
+                before_start,
+                " to ",
+                after_date,
+                " at ",
+                after_start,
+                ".",
+            ),
+        ),
+        (
+            same_start,
+            func.concat(" on ", after_date, " from ", before_end, " to ", after_end, "."),
+        ),
+        else_=func.concat(" from ", before_start, " to ", after_start, " on ", after_date, "."),
     )
     heading = case((previous == "Open", "Session scheduled"), else_="Session updated")
     actor = case((Message.actor_id == principal.user_id, "You"), else_=Message.actor_name)
@@ -142,7 +170,7 @@ def booking_search_text(principal):
         (
             (Message.kind == "session_update")
             & Message.title.startswith("Session details saved: "),
-            func.concat(heading, " ", actor, " ", verb, " ", client, "’s session"),
+            func.concat(heading, " ", actor, " ", verb, " ", client, "’s session", timing),
         ),
         else_="",
     )

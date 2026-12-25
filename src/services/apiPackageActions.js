@@ -9,7 +9,9 @@ const path = input => `/api/clients/${input.id}/purchases/${input.packageId}`
 
 // Keep the reviewed target, checkbox and original command together through uncertain responses.
 export function packageActionCommands(http, actionSession) {
+  const scopeFor = input => [input.id, input.packageId, input.operation].join('/')
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     roles: ['owner', 'admin', 'trainer'],
     label: 'Package action', path: input => `${path(input)}/actions`, receiptPath: '/api/package-actions',
     bodyFor: input => ({ operation: input.operation, expected: input.reviewed.expected, deleteUpcomingSessions: input.deleteUpcomingSessions }),
@@ -28,9 +30,8 @@ export function packageActionCommands(http, actionSession) {
       const current = await actionSession(generation)
       if (!['owner', 'admin'].includes(current.user.role) && !(current.user.role === 'trainer' && uuid(current.user.trainerId))) throw new ApiError('forbidden', 'Package actions are unavailable for this account.', 403)
       if (!uuid(input.id) || !uuid(input.packageId) || !['deactivate', 'delete_sessions'].includes(input.operation)) throw new ApiError('INVALID_REQUEST', 'Choose a package action.')
-      const pending = save.pendingInput(generation)
+      const pending = save.pendingInput(generation, scopeFor(input))
       if (pending) {
-        if (pending.id !== input.id || pending.packageId !== input.packageId || pending.operation !== input.operation) throw new ApiError('SAVE_UNCERTAIN', 'The previous package change is still unconfirmed.')
         return { ...pending, uncertain: true }
       }
       const reviewed = await http.get(`${path(input)}/action-review?operation=${input.operation}`, { expectedGeneration: generation })
@@ -45,7 +46,7 @@ export function packageActionCommands(http, actionSession) {
         || input.reviewed.operation !== input.operation || typeof input.deleteUpcomingSessions !== 'boolean') throw new ApiError('INVALID_REQUEST', 'Review the package action first.')
       return save(input, generation, { retryOnly }).catch(error => {
         // A failed receipt lookup can return the same HTTP status as a rejected write.
-        if (error instanceof Error) error.packageActionPending = save.hasPending(generation)
+        if (error instanceof Error) error.packageActionPending = save.hasPending(generation, scopeFor(input))
         throw error
       })
     },

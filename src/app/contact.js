@@ -17,8 +17,14 @@ export function validContactEmail(value) {
   return validText(email, 320) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
-export function validPhoneNumber(phone) {
+// Keep historical contacts readable when introducing a new staff login.
+export function validStaffEmail(value) {
+  return validContactEmail(value) && value.trim().split('@')[1].split('.').every(Boolean)
+}
+
+export function validPhoneNumber(phone, { optional = false } = {}) {
   if (!COUNTRY_CODES.includes(phone?.countryCode) || !validText(phone.number, 32)) return false
+  if (optional && !phone.number.trim()) return true
   const digits = phone.number.replace(/\D/g, '').length
   return /^[\d ()-]+$/.test(phone.number) && digits >= 6 && digits + phone.countryCode.length - 1 <= 15
 }

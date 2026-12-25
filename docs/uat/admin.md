@@ -1,6 +1,6 @@
 # Admin — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 16:13 SGT*
+*Documentation review · 25 December 2026, 21:14 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -380,3 +380,14 @@ Follow [the return diagnostic procedure](../runbook.md#installed-app-return-diag
 | Report remains available after return/restart; no private account data in report | | |
 | Stop and clear removes retained evidence | | |
 | Weightlifting mark reveals colour left to right, or stays static with reduced motion | | |
+
+## Independent actions and delayed responses
+
+Use designated test accounts with the required permissions. Arrange interruptions with the organiser. Leave results blank until tested.
+
+| Concurrent action | Expected outcome | Result |
+| --- | --- | --- |
+| View a client with historical multiline answers and edit only one partner’s contact information. | The profile opens. The other partner and any newer shared note retain their saved values. | |
+| Export mixed Chinese and English answers, inspect the print preview, edit in a form-capable viewer and import. | Both visible appearances and imported text match the intended answers. Selecting another file cannot confirm an older import. | |
+| Share a session summary with no recordings while a colleague updates the plan. | The PDF uses the reviewed wording. Changed source details require review before sharing. | |
+| Change an email address on one device and complete verification on another. | The previous pending address disappears on refresh. A superseded code cannot replace the newer choice. | |

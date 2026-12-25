@@ -1,6 +1,7 @@
 import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
+import { pendingSession } from './sessionRecovery.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const keys = (v, fields) => v && Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k))
@@ -12,6 +13,7 @@ const fail = () => { throw new ApiError('API_RESPONSE', 'The summary save could 
 /** Keep reviewed summary intent frozen until its original command is resolved. */
 export function sessionSummaryCommands(http, actionSession) {
   const command = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Client summary', roles: ['owner', 'admin', 'trainer'],
     path: v => `/api/sessions/${v.sessionId}/summary`, receiptPath: '/api/session-summaries',
     bodyFor: v => ({ expected: v.reviewed.expected, summary: v.summary }),
@@ -23,10 +25,10 @@ export function sessionSummaryCommands(http, actionSession) {
   return {
     async review({ id, expectedVersion }, generation) {
       if (!uuid(id) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) invalid()
-      const { sessionGeneration } = await actionSession(generation)
-      const pending = command.pendingInput(sessionGeneration)
+      const session = await actionSession(generation)
+      const { sessionGeneration } = session
+      const pending = await pendingSession(command, session, id)
       if (pending) {
-        if (pending.sessionId !== id) throw new ApiError('SAVE_UNCERTAIN', 'A client summary is still pending in another session.')
         return { reviewed: pending.reviewed, draft: pending.summary, uncertain: true }
       }
       const viewed = await http.get(`/api/sessions/${id}/summary-review`, { expectedGeneration: sessionGeneration })
@@ -36,7 +38,7 @@ export function sessionSummaryCommands(http, actionSession) {
     },
     async save(input, generation) {
       if (!validReview(input?.reviewed) || input.sessionId !== input.reviewed.sessionId || !validText(input.summary, 20000, { required: true, multiline: true })) invalid()
-      return command({ sessionId: input.sessionId, reviewed: input.reviewed, summary: input.summary.trim() }, generation)
+      return command({ sessionId: input.sessionId, reviewed: input.reviewed, summary: input.summary.trim() }, generation, { retryOnly: input.retryOnly })
     },
     pendingInput: command.pendingInput,
   }

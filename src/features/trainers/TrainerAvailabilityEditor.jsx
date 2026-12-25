@@ -7,15 +7,15 @@ import { availabilityBlockError } from '../../app/availability.js'
 import { availabilityBlocks, validateAvailability } from '../../app/scheduleChanges.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 
-export default function TrainerAvailabilityEditor({ policy, availability, onSave, onCancel, saveDisabled = false }) {
+export default function TrainerAvailabilityEditor({ policy, availability, recovery, onSave, onCancel, saveDisabled = false }) {
   const confirm = useActionConfirmation()
   const beginReview = useReviewLifetime(saveDisabled)
-  const [blocks, setBlocks] = useState(() => availabilityBlocks(availability))
+  const [blocks, setBlocks] = useState(() => recovery?.blocks ?? availabilityBlocks(availability))
   const [days, setDays] = useState([])
   const [from, setFrom] = useState(policy.availability.from)
   const [to, setTo] = useState(policy.availability.to)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const [pending, setPending] = useState(Boolean(recovery))
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   const reset = () => { setBlocks([]); setDays([]); setFrom(policy.availability.from); setTo(policy.availability.to); setError('') }
@@ -32,7 +32,7 @@ export default function TrainerAvailabilityEditor({ policy, availability, onSave
         confirmLabel: 'Save Availability' }, async () => {
         if (!isCurrent()) return
         setBusy(true)
-        await onSave(blocks)
+        await onSave(blocks, pending)
       })
     } catch (failure) { setPending(Boolean(failure.commandPending)); setError(failure.message) }
     finally { locked.current = false; setBusy(false) }

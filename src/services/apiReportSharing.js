@@ -22,14 +22,15 @@ export function reportSharingCommands(http, actionSession) {
       const { user } = await actionSession(generation)
       // Admin commands may submit an approval request. Never start one from an effect.
       if (background) {
-        const adminReview = user.role === 'admin' && selection.videoIds?.length && Number.isSafeInteger(selection.recordingVersion) && selection.recordingVersion > 0
+        const adminReview = user.role === 'admin' && (selection.videoIds?.length === 0 ||
+          selection.videoIds?.length && Number.isSafeInteger(selection.recordingVersion) && selection.recordingVersion > 0)
         if (selection.kind !== 'session' || (!adminReview && !['owner', 'trainer'].includes(user.role))) throw new ApiError('forbidden', 'Review this report before sharing.', 403)
         const post = (path, body) => http.post(path, body, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: generation })
         const review = await post('/api/report-sharing/review', selection)
         const input = { ...selection, expected: review?.expected, at: new Date().toISOString() }
         verified(review, input)
         if (adminReview) {
-          if (typeof review.directRecordingShare !== 'boolean') throw new ApiError('API_RESPONSE', 'Recording permission could not be verified.')
+          if (selection.videoIds.length && typeof review.directRecordingShare !== 'boolean') throw new ApiError('API_RESPONSE', 'Recording permission could not be verified.')
           return review
         }
         // Owner/Trainer authorization only validates immutable content and has no receipt.

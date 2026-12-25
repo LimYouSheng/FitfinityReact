@@ -14,6 +14,13 @@ function event(value) {
 
 /** Audit the browser's completed launch once; recovery never launches a second file or share. */
 export function progressReportCommands(http, actionSession) {
+  // Sharing has already happened by the time this service runs. Keep the
+  // launch ID even if /me fails before the history POST can acquire its key.
+  let launch = null
+  const forget = entry => {
+    if (launch === entry) launch = null
+    entry.release?.()
+  }
   const command = reconciledCommand(http, actionSession, {
     label: 'Report history', roles: ['owner', 'admin', 'trainer'],
     path: v => `/api/clients/${v.id}/report-actions`, receiptPath: '/api/report-actions',
@@ -28,7 +35,30 @@ export function progressReportCommands(http, actionSession) {
   return {
     async record(input, generation) {
       if (!uuid(input?.id) || !uuid(operationId(input.action)) || !uuid(input.action.packageId) || !kinds.slice(0, 3).includes(input.action.kind)) invalid()
-      return command({ id: input.id, action: { id: `report-${operationId(input.action)}`, packageId: input.action.packageId, kind: input.action.kind } }, generation)
+      const value = { id: input.id, action: { id: `report-${operationId(input.action)}`, packageId: input.action.packageId, kind: input.action.kind } }
+      if (http.generation && generation !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your session changed.')
+      if (launch && launch.generation !== generation) forget(launch)
+      if (launch && JSON.stringify(launch.value) !== JSON.stringify(value)) {
+        throw new ApiError('SAVE_UNCERTAIN', 'Confirm the previous report share first.')
+      }
+      if (launch?.busy) throw new ApiError('SAVE_PENDING', 'Report history is still saving.')
+      const entry = launch ?? { value, generation }
+      if (!launch) entry.release = http.holdUpdate?.(() => forget(entry))
+      launch = entry
+      entry.busy = true
+      try {
+        const saved = await command(value, generation)
+        forget(entry)
+        return saved
+      } catch (error) {
+        // The device already opened Share. A daily check or throttle can
+        // interrupt either preflight or the history write within this login.
+        const terminal = error.status >= 400 && error.status < 500 &&
+          error.status !== 429 && error.code !== 'DAILY_MFA_REQUIRED'
+        if (command.hasPending(generation) || terminal ||
+          ['SESSION_CHANGED', 'SESSION_EXPIRED'].includes(error.code)) forget(entry)
+        throw error
+      } finally { entry.busy = false }
     },
     async history({ id, packageId }, generation) {
       if (!uuid(id) || (packageId !== undefined && !uuid(packageId))) invalid()
@@ -40,6 +70,8 @@ export function progressReportCommands(http, actionSession) {
       if (new Set(result.map(r => r.id)).size !== result.length || result.some(r => r.clientId !== id || (packageId !== undefined && r.packageId !== packageId))) fail()
       return result
     },
-    pendingInput: command.pendingInput,
+    pendingInput(generation) {
+      return command.pendingInput(generation) ?? (launch?.generation === generation ? structuredClone(launch.value) : null)
+    },
   }
 }

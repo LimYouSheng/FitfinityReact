@@ -41,6 +41,9 @@ it('requires identical input when an absent receipt permits explicit retry', asy
   await expect(adapter.invoke(request())).rejects.toMatchObject({ status: 503 })
   const changed = input(); changed.draft.reviewed.expected = 'b'.repeat(64)
   await expect(adapter.invoke(request(changed))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const other = { ...assignmentReview(), id: directoryId(90) }
+  fetch.mockResolvedValueOnce(jsonResponse(sessionInfo())).mockResolvedValueOnce(jsonResponse(other))
+  expect(await adapter.previewClientAssignment({ id: other.id, expectedVersion: other.version })).toMatchObject({ reviewed: other, uncertain: false })
   expect(await adapter.invoke(request())).toEqual(saved)
   const posts = fetch.mock.calls.filter(([, o]) => o.method === 'POST')
   expect(posts).toHaveLength(2)

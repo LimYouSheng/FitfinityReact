@@ -1,3 +1,5 @@
+import useConflictReview from '../../hooks/useConflictReview.js'
+import { ContactReview } from '../../components/ConflictReview.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import useReadRetention from '../../hooks/useReadRetention.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
@@ -25,6 +27,14 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
   const confirm = useActionConfirmation()
+  const conflict = useConflictReview(user.id, () => services.ownerService.getProfile({ fresh: true }), setRecord)
+  const begin = () => {
+    const pending = services.peekRecovery?.({ resource: 'ownerProfile', id: user.id })
+    const details = pending?.details ?? record
+    conflict.reset()
+    setErrors({}); setError(''); setAttempt(pending ?? null)
+    setDraft({ ...details, version: pending?.expectedVersion ?? record.version, phone: phoneDraft(staffProfilePhone(details), details.phone_country_code) })
+  }
   const { activeEdit, setActiveEdit } = useEditGuard()
   useEffect(() => {
     if (cachedProfile !== undefined && revision === 0) { setRecord(cachedProfile); return }
@@ -41,29 +51,32 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   }, [editing, setActiveEdit])
   const save = async event => {
     event.preventDefault()
-    if (busy) return
-    const invalid = adminErrors(draft, today)
+    if (busy || conflict.needsRead()) return
+    const invalid = adminErrors(draft, today, { existing: true })
     setErrors(invalid)
     if (Object.keys(invalid).length) {
       setError(Object.values(invalid)[0])
       return
     }
-    const input = attempt ?? { id: user.id, expectedVersion: draft.version, details: adminPayload(draft) }
+    const current = conflict.latest
+    const details = adminPayload(current ? { ...draft, email: current.email } : draft)
+    const input = attempt ?? { id: user.id, expectedVersion: current?.version ?? draft.version, details }
     const commit = async () => {
       setBusy(true); setError(''); setAttempt(input)
       try {
-        const result = await services.ownerService.saveProfile(input)
-        setRecord(result); setAttempt(null); setDraft(null)
+        const result = await services.ownerService.saveProfile(attempt ? { ...input, retryOnly: true } : input)
+        setRecord(previous => previous?.version > result.version ? previous : result); setAttempt(null); setDraft(null)
         notify({ tone: 'success', message: 'Profile updated.' })
         try { await onSaved() } catch { setRevision(value => value + 1) }
       } catch (reason) {
         setError(reason.message)
-        if (reason.status === 409) setRevision(value => value + 1)
-        if (!reason.commandPending && reason.status >= 400 && reason.status < 500) setAttempt(null)
+        await conflict.rejected(reason, input.expectedVersion)
+        if (!(reason.commandPending ?? (!reason.status || reason.status >= 500))) setAttempt(null)
       } finally { setBusy(false) }
     }
     if (attempt) await commit()
-    else await confirm({ title: 'Save Owner details?', message: 'Update your contact profile. Login email is changed separately through verification.', confirmLabel: 'Save Changes' }, commit)
+    else await confirm({ title: 'Save Owner details?', message: 'Update your contact details without changing your login email?',
+      detail: current && <ContactReview saved={current} draft={details} />, confirmLabel: 'Save Changes' }, commit)
   }
   return <>
     <div className="page-head profile-identity-card">
@@ -71,7 +84,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
       <div className="profile-card-statuses" aria-label="Account status"><StatusBadge tone={user.status === 'inactive' ? 'neutral' : 'green'}>{user.status === 'inactive' ? 'Inactive' : 'Active'}</StatusBadge></div>
     </div>
     <Panel className={draft || activeEdit ? 'detail-surface editing-section' : 'detail-surface'}>
-      <div className="section-head"><h2>General Information</h2>{!draft && <button data-action-size="edit" type="button" className="text-action" disabled={!record || Boolean(activeEdit)} onClick={() => { setErrors({}); setError(''); setDraft({ ...record, phone: phoneDraft(staffProfilePhone(record), record.phone_country_code) }) }}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => { setError(''); setDraft(null) }}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>}</div>
+      <div className="section-head"><h2>General Information</h2>{!draft && <button data-action-size="edit" type="button" className="text-action" disabled={!record || Boolean(activeEdit)} onClick={begin}>Edit</button>}{draft && <div className="exercise-edit-actions"><button data-action-size="form" className="secondary-button" type="button" disabled={busy || Boolean(attempt)} onClick={() => { setError(''); setDraft(null) }}>Cancel</button><button data-action-size="form" className="primary-button" type="submit" form="owner-general-information" disabled={busy} aria-label={busy ? 'Saving' : 'Save'}>{busy ? <SavingLabel /> : 'Save'}</button></div>}</div>
       {error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading={!record} retained />}
       {draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => { setErrors({}); setError(''); setDraft(value => ({ ...value, ...patch })) }} /></div></fieldset>
         </form> : <ProfileInformation role="Owner" record={record} loading={!record}

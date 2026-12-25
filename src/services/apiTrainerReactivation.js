@@ -9,7 +9,7 @@ const validReview = value => value && uuid(value.id) && version(value.version)
 
 export function trainerReactivationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
-    label: 'Trainer reactivation',
+    scopeFor: input => input.id, label: 'Trainer reactivation',
     path: input => `/api/trainers/${input.id}/reactivation`, receiptPath: '/api/trainer-reactivations',
     bodyFor: ({ reviewed }) => ({ expectedVersion: reviewed.version, expectedAccountId: reviewed.accountId, expectedAccountVersion: reviewed.accountVersion }),
     validate(value, input) {
@@ -18,13 +18,13 @@ export function trainerReactivationCommands(http, actionSession) {
     },
   })
   return {
+    recovery: save,
     async review({ id, expectedVersion }, generation) {
       const { user, sessionGeneration } = await actionSession(generation)
       if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Trainer reactivation is unavailable for this account.', 403)
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload and review the trainer before continuing.')
-      const pending = save.pendingInput(sessionGeneration)
+      const pending = save.pendingInput(sessionGeneration, id)
       if (pending) {
-        if (pending.id !== id) throw new ApiError('SAVE_UNCERTAIN', 'The previous Trainer reactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, uncertain: true }
       }
       const reviewed = await http.get(`/api/trainers/${id}/reactivation`, { expectedGeneration: sessionGeneration })
@@ -34,7 +34,8 @@ export function trainerReactivationCommands(http, actionSession) {
     },
     async save(input, generation) {
       if (!validReview(input.reviewed) || input.reviewed.id !== input.id) throw new ApiError('INVALID_REQUEST', 'Review the trainer account before reactivating.')
-      return save(input, generation)
+      const { retryOnly, ...intent } = input
+      return save(intent, generation, { retryOnly })
     },
   }
 }

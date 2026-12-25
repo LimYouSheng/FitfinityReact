@@ -46,7 +46,7 @@ it('reopens the original copy in Previous Plan and submits only the declared inp
   expect(copyPreviousPlan).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Replace Plan' }))
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
-  expect(copyPreviousPlan).toHaveBeenCalledExactlyOnceWith({ sessionId, reviewed: {}, copySource: pending.copySource })
+  expect(copyPreviousPlan).toHaveBeenCalledExactlyOnceWith({ sessionId, reviewed: {}, copySource: pending.copySource, retryOnly: true })
 })
 
 it('reopens a pending clear in the plan editor and saves the original empty replacement', async () => {
@@ -58,5 +58,5 @@ it('reopens a pending clear in the plan editor and saves the original empty repl
   expect(saveExercisePlan).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
-  expect(saveExercisePlan).toHaveBeenCalledExactlyOnceWith(pending)
+  expect(saveExercisePlan).toHaveBeenCalledExactlyOnceWith({ ...pending, retryOnly: true })
 })

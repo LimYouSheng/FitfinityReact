@@ -38,3 +38,9 @@ describe('optional profile dates', () => {
     expect(weekday('2026-02-28')).toBe('Saturday')
   })
 })
+
+it.each(['0001', '0090', '0100', '1990'])('preserves the four-digit year %s in dates and monthly headings', year => {
+  expect(formatDate(year + '-01-02')).toBe('02/01/' + year)
+  expect(formatMonth(year + '-01-02')).toBe('Jan ' + year)
+  expect(weekday('0001-01-01')).toBe('Monday')
+})

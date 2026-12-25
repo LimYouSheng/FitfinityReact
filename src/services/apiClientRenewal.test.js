@@ -97,14 +97,16 @@ it('keeps an absent receipt uncertain until an explicit retry with the same requ
   expect(fetch.mock.calls.filter(([, o]) => o.method === 'POST').map(([, o]) => o.headers['Idempotency-Key'])).toEqual([id(30), id(30)])
 })
 
-it('blocks replacing an uncertain draft or opening another renewal preview', async () => {
+it('preserves an uncertain renewal while allowing a different client’s preview', async () => {
   const fetch = vi.fn(async url => { if (url.endsWith('/me')) return jsonResponse(sessionInfo()); throw new Error('offline') })
   const adapter = createApiPortalAdapter({ fetchImpl: fetch })
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   await expect(adapter.invoke(request({ ...draft(), startDate: '2027-06-14' }))).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   await expect(adapter.previewClientRenewalMatches({ id: id(20), draft: draft() })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
   expect(await adapter.reviewClientRenewal({ id: id(20), expectedVersion: 8 })).toEqual({ pending: draft() })
-  await expect(adapter.reviewClientRenewal({ id: id(21), expectedVersion: 8 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const other = { ...review(), id: id(21) }
+  fetch.mockResolvedValueOnce(jsonResponse(sessionInfo())).mockResolvedValueOnce(jsonResponse(other))
+  expect(await adapter.reviewClientRenewal({ id: other.id, expectedVersion: other.version })).toMatchObject(other)
   expect(fetch.mock.calls.filter(([, o]) => o.method === 'POST')).toHaveLength(1)
 })
 
@@ -131,7 +133,7 @@ const action = { id: id(20), packageId: purchase, name: 'Client', version: 8, ex
 const deactivate = { service: 'clientService', operation: 'deactivatePackage', input: { id: id(20), options: { packageId: purchase, deleteUpcomingSessions: true,
   reviewed: { clientId: id(20), purchaseId: purchase, operation: 'deactivate', status: 'active', name: 'Trial', expected: action.expected, eligible: [{ id: id(11), version: 1 }] } } } }
 
-function interruptedPurchase(command, receiptPath, receipt, role = 'trainer') {
+function interruptedPurchase(command, receiptPath, receipt, role = 'trainer', outage = false) {
   const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role, trainerId: role === 'trainer' ? id(1) : undefined } }
   const context = { ...portalContextData(identity), canManagePackages: true, personalMessages: true, clientOnboardingPolicy: onboardingPolicy, clientRenewalWrites: true, packageReactivationWrites: true, packageActionWrites: true }
   const writes = [], checks = []
@@ -148,11 +150,12 @@ function interruptedPurchase(command, receiptPath, receipt, role = 'trainer') {
     }
     if (path.startsWith('/api/' + receiptPath + '/')) {
       checks.push(path.split('/').pop())
+      if (outage && checks.length <= 4) return failure('service_unavailable', 503)
       if (receipt && checks.length > 3) return jsonResponse(receipt)
     }
     return failure('not_found', 404)
   } })
-  const load = () => adapter.load({ path: 'clients/' + id(20), resources: ['directory'], fresh: true, passive: true })
+  const load = (path = 'clients/' + id(20)) => adapter.load({ path, resources: ['directory'], fresh: true, passive: true })
   return { context, writes, checks, load, adapter, held: () => adapter.peekRecovery({ resource: 'update' }), send: () => adapter.invoke(command) }
 }
 
@@ -188,5 +191,19 @@ it('distinguishes a missing package grant from confirmed loss after an interrupt
   expect(await flow.load()).not.toHaveProperty('packageActionPending')
   expect(flow.held()).toBe(false)
   await expect(flow.send()).rejects.toMatchObject({ code: 'forbidden' })
+  expect(flow.writes).toHaveLength(1)
+})
+
+it('allows unrelated navigation during a receipt outage and confirms the original purchase later', async () => {
+  const receipt = { id: id(32), clientId: id(20), purchaseId: purchase, purchaseVersion: 2, status: 'inactive', deletedSessionIds: [id(11)], messageId: null, undoUntil: null }
+  const flow = interruptedPurchase(deactivate, 'package-actions', receipt, 'owner', true)
+  await flow.load()
+  await expect(flow.send()).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(flow.checks).toHaveLength(3)
+  await flow.load('trainers')
+  expect(flow.held()).toBe(true)
+  await flow.load()
+  expect(flow.held()).toBe(false)
+  expect(flow.checks).toHaveLength(5)
   expect(flow.writes).toHaveLength(1)
 })

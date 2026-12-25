@@ -1,6 +1,7 @@
 import { mockPolicy } from '../data/mockPolicy.js'
 import { useEffect, useState } from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { render } from '../test/renderWithNotifications.jsx'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProfileNavigation from './ProfileNavigation.jsx'

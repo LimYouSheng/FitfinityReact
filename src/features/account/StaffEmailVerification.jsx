@@ -17,6 +17,19 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const { notify } = useNotifications()
   const [active, setActive] = useState(null)
   const [interrupted, setInterrupted] = useState(change.state)
+  // A verified transition can arrive while this reservation stays open.
+  // Seeing "pending" twice cannot establish delivery of a resend.
+  const [published, setPublished] = useState(initialChange.state)
+  if (!active && published !== initialChange.state) {
+    setPublished(initialChange.state)
+    const sending = published === 'requested' && initialChange.state === 'sending'
+    const ready = ['requested', 'sending'].includes(published) && initialChange.state === 'pending'
+    if (initialChange.id === change.id && change.state === published && (sending || ready)) {
+      setChange(initialChange)
+      setInterrupted(initialChange.state)
+      setError(null)
+    }
+  }
   const uncertain = ['sending', 'verifying'].includes(interrupted)
   const verifying = interrupted === 'verifying'
   const running = useRef(false)

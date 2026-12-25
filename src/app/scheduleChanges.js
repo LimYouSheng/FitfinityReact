@@ -72,7 +72,7 @@ export function weeklyScheduleChanges(db, client, nextSlots, now = new Date()) {
     if (isOpenSession(session) || session.acknowledgement) return false
     if (session.clientId !== client.id || sessionIsInactive(client, session) || ['completed', 'cancelled'].includes(session.status)) return false
     const purchased = packageForRecord(client, session)
-    if ((client.additionalPackages ?? []).some(item => item.id === purchased?.id)) return false
+    if (!purchased || purchased.id !== client.package?.id) return false
     return session.date > clock.date || (session.date === clock.date && session.from > clock.time)
   }).sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from) || a.id.localeCompare(b.id)).map(session => {
     const day = weekday(session.date)

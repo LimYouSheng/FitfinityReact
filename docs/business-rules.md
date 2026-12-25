@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 25 December 2026, 18:09 SGT*
+*Documentation review · 25 December 2026, 21:14 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -76,6 +76,8 @@ First sign-in shows the setup key directly. Tap the key or use Enter to copy it.
 <a id="br-009"></a>
 
 **BR-009** — A reviewed command binds its exact intent, current versions and actor-scoped idempotency key. Validate conflicts and authority again at commit; commit business records, version changes, history/notices and durable receipt atomically where the command requires them. A definitive rejection changes nothing. A lost response is an unknown outcome: reconcile the original receipt and retain the original intent/key; never automatically issue a replacement write. A failed refresh after a committed save does not turn that save into a failure. Ordinary same-client background versions must not discard an active editor: retain its reviewed snapshot and enforce stale-write checks, while changed identity, assignment or active status immediately retires private state. Cancelling a notes, client-information, Trainer-information/rates/permission or package-setup editor does not cancel an already-sent command. Same-login recovery remains available across routes after editing ends. Keep one primary action for each operation. During an uncertain submission, disable it and keep its inline spinner while checking the original receipt automatically. Keep the background still. Never add a Check, Retry or Resume action or take over the page. For commands with a receipt, try at most three reads within ten seconds after the interrupted response. Show the usual success only after confirmation. A definitive rejection explains why the change failed. If the outcome is still unknown, show one banner and keep the original intent and key. A later deliberate press of the same action must check the receipt and permissions again before resubmission. Only a confirmed absence permits an identical retry. A resumable upload or invitation may continue its existing operation under the original key after a deliberate press. Keep each recovery banner or warning to one short sentence. Background reads may reconcile after leaving the editor. An active editor owns its result. Native sharing, provider verification and sign-off retain their explicit consent requirements.
+
+A pending action belongs to the signed-in user, the operation and its target. Work on another client, package, booking, message or partner may proceed independently. A confirmed receipt can settle the matching editor while it is open. A missing or temporarily unreadable receipt leaves the original action unresolved. After a conflicting edit, retain the proposed values, obtain current authorised data and require a new decision when the saved values being replaced have changed.
 
 <a id="br-010"></a>
 
@@ -167,6 +169,8 @@ The same purple person with a curved arrow marks cover for both Trainers. Align 
 <a id="br-027"></a>
 
 **BR-027** — Report audit writes record PDF export/share or legacy WhatsApp opening, never delivery or receipt by a client. The browser performs the explicit device action once; saving or recovering its audit must not repeat a download/share. Each new action has a stable UUID, explicit client/purchase membership and server-derived actor/time. Reusing an action ID with different intent or another actor conflicts without disclosing the prior private receipt. Audit and its internal notice commit together. Historical/inactive report access remains distinct from current coaching-write authority.
+
+After the device opens a progress report share, even an interruption before the audit request must retain the original action for that login. Confirm its history on the same package without reopening the share sheet. The PDF preview and generated session summary must use the same reviewed text, including for an Admin sharing a PDF alone.
 
 <a id="br-028"></a>
 

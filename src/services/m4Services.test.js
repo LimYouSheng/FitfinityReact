@@ -180,6 +180,9 @@ describe('M4 persisted frontend records', () => {
     await clientService.update(client.id, { people }, mockDb.read().users.find(user => user.role === 'owner'))
     const after = mockDb.reload(), result = after.clients.find(item => item.id === client.id)
     expect(result).toMatchObject({ name: 'Daniel Wong & Mei Wong', gender: 'Couple', email: people[0].email, people, healthNotes: 'Updated shared coaching notes' })
+    people[1].healthNotes = 'Revised shoulder limitation'
+    await clientService.update(client.id, { people }, owner())
+    expect(mockDb.reload().clients.find(item => item.id === client.id)).toMatchObject({ people, healthNotes: 'Updated shared coaching notes' })
     expect(result.package).toEqual(client.package)
     expect(after.sessions).toEqual(before.sessions)
     expect(after.packageCreditTransactions).toEqual(before.packageCreditTransactions)

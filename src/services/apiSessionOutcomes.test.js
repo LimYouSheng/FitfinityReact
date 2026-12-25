@@ -33,6 +33,30 @@ it('freezes an unknown outcome and reconciles the original measured values witho
   expect(http.post).toHaveBeenCalledTimes(1)
 })
 
+it('preserves two interrupted note drafts independently and confirms the other booking by receipt only', async () => {
+  const next = { ...reviewed(), sessionId: id(4), rows: [], draftRows: [] }
+  const post = vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Lost'))
+  const get = vi.fn().mockRejectedValueOnce(new ApiError('unavailable', 'Offline', 503))
+    .mockResolvedValueOnce(next)
+    .mockResolvedValueOnce(saved())
+  const service = sessionOutcomeCommands({ post, get }, actor)
+  await expect(service.save(input(), 0)).rejects.toMatchObject({ commandPending: true })
+  const other = await service.review({ id: id(4), expectedVersion: 2 }, 0)
+  expect(other).toMatchObject({ reviewed: next, draft: { trainerComments: '' }, uncertain: false })
+  const outcome = { trainerComments: 'Other notes', exerciseResults: [] }
+  await expect(service.save({ sessionId: id(4), reviewed: other.reviewed, outcome }, 0)).rejects.toMatchObject({ commandPending: true })
+  const reopened = service.pendingInput(0, id(1))
+  expect(reopened.outcome.trainerComments).toBe('Measured')
+  expect(service.pendingInput(0, id(4)).outcome).toEqual(outcome)
+  expect(await service.review({ id: id(4), expectedVersion: 2 }, 0)).toEqual({ reviewed: next, draft: outcome, uncertain: true })
+  expect(service.pendingInput(0, id(1))).toBeNull()
+  expect(await service.save({ ...reopened, retryOnly: true }, 0)).toEqual(saved())
+  expect(service.pendingInput(0, id(4)).outcome).toEqual(outcome)
+  const receipt = '/api/session-outcomes/' + post.mock.calls[0][2].idempotencyKey
+  expect(get.mock.calls.map(([path]) => path)).toEqual([receipt, `/api/sessions/${id(4)}/outcome-review`, receipt])
+  expect(post.mock.calls.map(([path]) => path)).toEqual([1, 4].map(n => `/api/sessions/${id(n)}/outcome`))
+})
+
 it('blank load removes a measurement while zero remains a real measured value', async () => {
   let result = { ...saved(), rows: [{ ...row(), resultId: id(3) }] }
   const http = { post: vi.fn(async () => result) }, service = sessionOutcomeCommands(http, actor)
@@ -99,4 +123,19 @@ it('blocks oversized notes and malformed or excessive measurements before submit
     await expect(service.save(value, 0)).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
   }
   expect(post).not.toHaveBeenCalled()
+})
+
+it.each(['complete', 'changed', 'repeated', 'missing'])('requires a complete, consistent history across progress pages when page two is %s', async scenario => {
+  const points = Array.from({ length: 2001 }, (_, i) => ({ id: id(i + 1), sessionId: id(1), packageId: id(4), date: '2026-10-01', load: 25, reps: 8, sets: 3 }))
+  const exercise = { id: id(1), name: 'Squat' }
+  const completedByPackage = { [id(4)]: 200 }
+  const page = (number, batch) => ({ clientId: id(5), completedByPackage: number === 1 ? completedByPackage : {}, exercises: [{ ...exercise, points: batch }],
+    window: { page: number, total: 2001, packageTotal: 1, revision: (scenario === 'changed' && number === 2 ? 'b' : 'a').repeat(64) } })
+  const second = scenario === 'missing' ? [] : scenario === 'repeated' ? [points[0]] : points.slice(2000)
+  const get = vi.fn().mockResolvedValueOnce(page(1, points.slice(0, 2000))).mockResolvedValueOnce(page(2, second))
+  const result = readClientProgress({ get }, actor, { id: id(5), includeCounts: true }, 0)
+  if (scenario === 'complete') await expect(result).resolves.toEqual({ exercises: [{ ...exercise, points }], completedByPackage })
+  else await expect(result).rejects.toThrow()
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(get.mock.calls[1][0]).toBe('/api/clients/' + id(5) + '/progress?include_counts=true&page=2')
 })

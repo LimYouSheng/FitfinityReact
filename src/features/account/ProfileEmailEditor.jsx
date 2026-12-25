@@ -1,4 +1,4 @@
-import { validContactEmail } from '../../app/contact.js'
+import { validStaffEmail } from '../../app/contact.js'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -16,7 +16,8 @@ export default function ProfileEmailEditor({
 }) {
   // Background checks pause submission. Only leaving this account retires the review.
   const beginReview = useReviewLifetime(false, trainer.id)
-  const peek = useContext(PortalData)?.services?.peekRead
+  const services = useContext(PortalData)?.services
+  const peek = services?.peekRead
   const managedAdmin = !self && accountRole === 'Admin'
   const key = managedAdmin ? null : self ? 'ownEmail' : `details/trainers/${trainer.id}/email-change`
   const cached = key && !recordLoading && peek?.({ key })
@@ -35,7 +36,14 @@ export default function ProfileEmailEditor({
   const active = useRef(false)
   useEffect(() => {
     if (recordLoading) return
-    if (!revision && cachedChange !== undefined) return
+    if (!revision && cachedChange !== undefined) {
+      // A bound account snapshot can overtake the editor's first status request.
+      setPending(cachedChange)
+      setLoading(false)
+      setReadError(null)
+      setSubmitted(false)
+      return
+    }
     let current = true
     setReadError(null)
     setLoading(Boolean(revision) || !key || !peek?.({ key }))
@@ -52,15 +60,17 @@ export default function ProfileEmailEditor({
   const retry = () => { setReadError(null); setLoading(true); setPending(null); setRevision(value => value + 1) }
   const begin = change => {
     if (readError) retry()
-    setCorrecting(Boolean(change))
-    review.current = { version: trainer.version, supersedes: change?.id, isCurrent: beginReview() }
-    setError(null); setEmail(change?.email ?? ''); setUncertain(false); onEdit()
+    const resource = managedAdmin ? 'adminEmail' : accountRole === 'Owner' ? 'ownerEmail' : accountRole === 'Admin' ? 'personalAdminEmail' : 'trainerEmail'
+    const original = services?.peekRecovery?.({ resource, id: trainer.id })
+    setCorrecting(Boolean(change || original?.supersedes))
+    review.current = { version: original?.expectedVersion ?? trainer.version, supersedes: original?.supersedes ?? change?.id, isCurrent: beginReview() }
+    setError(null); setEmail(original?.email ?? change?.email ?? ''); setUncertain(Boolean(original)); onEdit()
   }
   const reviewAddress = event => {
     event.preventDefault()
     if (active.current || saveDisabled || recordLoading) return
     if (uncertain) return submit()
-    if (!validContactEmail(email)) { setError(new Error('Enter a valid email address.')); return }
+    if (!validStaffEmail(email)) { setError(new Error('Enter a valid email address.')); return }
     if (review.current.needsReview) {
       review.current = { version: trainer.version, supersedes: correcting ? pending?.id : undefined, isCurrent: beginReview() }
     }
@@ -73,9 +83,16 @@ export default function ProfileEmailEditor({
     const { version, supersedes } = review.current
     const address = email.trim().toLowerCase()
     try {
-      const value = await onRequest({ email: address, ...(supersedes ? { supersedes } : {}) }, version)
+      const value = await onRequest({ email: address, ...(supersedes ? { supersedes } : {}) }, version, ...(uncertain ? [true] : []))
       if (!review.current.isCurrent()) return
       setPending(value); setUncertain(false); setCorrecting(false); setSubmitted(false)
+      if (value.state === 'completed' || value.state === 'superseded') {
+        close()
+        if (value.state === 'superseded') retry()
+        // The receipt establishes the outcome even if the subsequent read fails.
+        const refresh = value.state === 'completed' ? onCompleted : onStaleProfile
+        try { await refresh?.() } catch { retry() }
+      }
     } catch (reason) {
       if (!review.current.isCurrent()) return
       if (['state_conflict', 'EMAIL_CHANGE_PENDING', 'EMAIL_CHANGE_SUPERSEDED'].includes(reason.code)) {
@@ -91,7 +108,7 @@ export default function ProfileEmailEditor({
       } else if (reason.code === 'APPROVAL_PENDING') {
         setSubmitted(true); setPending({ email: address, state: 'requested' }); setUncertain(false); setCorrecting(false)
       } else {
-        setError(reason.message); setUncertain(Boolean(reason.commandPending) || !reason.status || reason.status >= 500)
+        setError(reason.message); setUncertain(reason.commandPending ?? (!reason.status || reason.status >= 500))
       }
     } finally { active.current = false; setBusy(false); setConfirming(false) }
   }
@@ -130,7 +147,7 @@ export default function ProfileEmailEditor({
     {error && <FailureFeedback error={error} />}
   </>
   return <>
-    <form autoComplete="off" className="email-change-form" onSubmit={reviewAddress}>
+    <form autoComplete="off" className="email-change-form" onSubmit={reviewAddress} noValidate>
       <div><span>Current email</span><strong>{trainer.email}</strong></div>
       <div><div className="mail-label"><span>New email</span>{cancelButton}</div><EmailChangeFields label={accountRole ? `New ${accountRole} login email` : 'New trainer login email'} email={email} disabled={busy || uncertain} onChange={event => { setEmail(event.target.value); setError(null) }} action={
         <button className="secondary-button email-verify-arrow" aria-label={requiresApproval ? 'Request approval' : 'Send code'} disabled={busy || saveDisabled || recordLoading} type="submit">{busy && !confirming ? <BusyLabel /> : <svg width="21" height="21" strokeWidth="1.8" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>}</button>

@@ -1,7 +1,11 @@
+import { assessmentCommands } from '../../services/apiAssessments.js'
+import { ApiError } from '../../services/apiClient.js'
+import { directoryId } from '../../test/directory.js'
+import { assessmentRevision } from '../../test/assessmentApi.js'
 import { File as NodeFile } from 'node:buffer'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import ClientAssessmentWorkspace from './ClientAssessmentWorkspace.jsx'
 
@@ -187,4 +191,34 @@ it('resumes the selected partner’s own draft when both saves are interrupted',
   expect(screen.getByLabelText('Eyes open — trial 1 (seconds)')).toHaveTextContent('4')
   fireEvent.click(screen.getByRole('button', { name: 'Save as Draft' }))
   await waitFor(() => expect(services.clientService.saveAssessment).toHaveBeenCalledExactlyOnceWith({ ...pendingForms[1], retryOnly: true }))
+})
+
+it.each(['Complete', 'Save as Draft'])('keeps an editable answer and requires a real discard if %s fails before POST', async label => {
+  const subject = { ...client, id: directoryId(7), people: [{ ...client.people[0], id: directoryId(3) }] }
+  const check = vi.fn().mockRejectedValueOnce(new ApiError('unavailable', 'Unable to verify access.', 503))
+    .mockResolvedValue({ user: viewer, sessionGeneration: 1 })
+  const saved = assessmentRevision({ answers: { eyes_open_1: 42 },
+    ...(label === 'Complete' ? {} : { revision: 1, previous_revision: null, event: 'draft', status: 'draft' }) })
+  const post = vi.fn().mockResolvedValue(saved)
+  const commands = assessmentCommands({ post }, check)
+  const services = { readClientAssessments: vi.fn().mockResolvedValue({ ...records, people: subject.people }),
+    clientService: { saveAssessment: vi.fn(input => commands.save(input, 1)) } }
+  render(<ActionConfirmationProvider><ClientAssessmentWorkspace client={subject} viewer={viewer} services={services}
+    generation={1} timeZone="Asia/Singapore" onEditChange={vi.fn()} /></ActionConfirmationProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Not filled' }))
+  const field = () => screen.getByLabelText('Eyes open — trial 1 (seconds)')
+  fireEvent.change(field(), { target: { value: '42' } })
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  await screen.findByText('Unable to verify access.')
+  expect(post).not.toHaveBeenCalled()
+  expect(commands.hasPending(subject.id, 1)).toBe(false)
+  expect(field()).toHaveValue(42)
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  const discard = await screen.findByRole('dialog', { name: 'Discard form changes?' })
+  fireEvent.click(within(discard).getByRole('button', { name: 'Cancel' }))
+  expect(field()).toHaveValue(42)
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(post.mock.calls[0][1]).toMatchObject({ answers: saved.answers, event: saved.event })
 })

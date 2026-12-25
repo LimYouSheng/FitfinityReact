@@ -126,7 +126,7 @@ export const trainerService = {
       }
       const changes = { ...patch }
       if (profileFields.some(key => Object.hasOwn(changes, key))) {
-        const errors = trainerStepErrors(trainerProfileDraft({ ...trainer, ...changes }, db.settings), 'general', { requireComplete: false })
+        const errors = trainerStepErrors(trainerProfileDraft({ ...trainer, ...changes }, db.settings), 'general', { requireComplete: false, existingEmail: trainer.email })
         if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
         if (Object.hasOwn(changes, 'email')) {
           changes.email = normalizeTrainerEmail(changes.email)

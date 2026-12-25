@@ -181,3 +181,26 @@ it('does not infer a successful resend from unchanged or unrelated pending email
     expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
   } finally { vi.useRealTimers() }
 })
+
+it('isolates a missing email request by Trainer and recovers with the original key after changing profiles', async () => {
+  const first = { ...input, patch: { email: 'first@example.test' } }
+  const second = { ...input, id: directoryId(2) }
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith('/api/trainers/' + first.id + '/email-change')) throw new Error('Interrupted')
+    if (options.method === 'POST') return jsonResponse(change)
+    return jsonResponse({ ...change, id: directoryId(91), email: first.patch.email })
+  })
+  const adapter = make(fetch)
+  await expect(adapter.invoke({ ...update, input: first })).rejects.toMatchObject({ commandPending: true })
+  expect(await adapter.invoke({ ...update, input: second })).toEqual(change)
+  expect((await adapter.invoke({ ...update, input: { ...first, retryOnly: true } })).email).toBe(first.patch.email)
+  const posts = fetch.mock.calls.filter(([, options]) => options.method === 'POST')
+  expect(posts).toHaveLength(2)
+  expect(fetch.mock.calls.at(-1)[0]).toContain('/trainer-email-requests/' + posts[0][1].headers['Idempotency-Key'])
+})
+it('rejects consecutive domain dots before requesting a new staff address', async () => {
+  const fetch = vi.fn()
+  await expect(make(fetch).invoke({ ...update, input: { ...input, patch: { email: 'new@staff..example' } } })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(fetch).not.toHaveBeenCalled()
+})

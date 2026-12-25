@@ -3,7 +3,7 @@
 import hashlib
 import json
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 from uuid import UUID
 
 from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
@@ -23,6 +23,7 @@ from app.models.people import StaffUser
 
 
 class ContentDraft(Contract):
+    stored_title: ClassVar[bool] = False
     key: StrictStr = Field(max_length=120, pattern=r"^[a-z0-9]+(?:[-/][a-z0-9]+)*$")
     title: StrictStr = Field(min_length=1, max_length=180)
     body: StrictStr = Field(min_length=1, max_length=20000)
@@ -32,12 +33,16 @@ class ContentDraft(Contract):
     @classmethod
     def required_text(cls, value, info):
         body = info.field_name == "body"
-        if not valid_text(value, 20000 if body else 180, required=True, multiline=body):
+        # Older single-line titles accepted pasted tabs. Read the original value
+        # verbatim for the previous snapshot and receipt without relaxing writes.
+        checked = value.replace("\t", " ") if cls.stored_title and not body else value
+        if not valid_text(checked, 20000 if body else 180, required=True, multiline=body):
             raise ValueError("Content title and body are required")
         return value.strip()
 
 
 class ContentState(ContentDraft):
+    stored_title = True
     id: UUID
     version: StrictInt = Field(ge=1)
     created_at: datetime

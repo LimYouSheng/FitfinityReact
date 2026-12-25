@@ -83,9 +83,13 @@ export function validateExercisePlan(items, savedItems = []) {
     }
     const details = item.customDetails ?? []
     if (!Array.isArray(details) || details.length > 100) return `Use up to 100 details for exercise ${index + 1}.`
+    const original = item.id && savedItems.find(saved => saved.id === item.id)
     for (const [position, detail] of details.entries()) {
       const value = typeof detail === 'string' ? detail : detail?.value
-      if (typeof value !== 'string' || !validText(value, 10000, { required: Boolean(value.trim()) })) return `Enter up to 10,000 characters for detail ${position + 1} in exercise ${index + 1}.`
+      // Only the unchanged, reviewed detail can retain legacy tabs and line breaks.
+      const retained = detail?.id && original?.customDetails?.some(saved => saved.id === detail.id && saved.value === value)
+      if (!retained && typeof value === 'string' && /[\t\r\n]/.test(value)) return `Use one line without tabs for detail ${position + 1} in exercise ${index + 1}.`
+      if (typeof value !== 'string' || !validText(value, 10000, { required: Boolean(value.trim()), multiline: retained })) return `Enter up to 10,000 characters for detail ${position + 1} in exercise ${index + 1}.`
     }
   }
   return null
@@ -97,10 +101,13 @@ export function normalizeExercisePlan(items) {
     name: item.name.trim(),
     weight: item.weight?.trim() ?? '',
     customDetails: (item.customDetails ?? [])
-      .map((detail, detailIndex) => ({
-        id: detail.id || `detail-${item.id || index}-${detailIndex + 1}`,
-        value: (typeof detail === 'string' ? detail : detail.value)?.trim() ?? '',
-      }))
+      .map((detail, detailIndex) => {
+        const value = (typeof detail === 'string' ? detail : detail.value) ?? ''
+        return {
+          id: detail.id || `detail-${item.id || index}-${detailIndex + 1}`,
+          value: /[\t\r\n]/.test(value) ? value : value.trim(),
+        }
+      })
       .filter(detail => detail.value),
     reps: item.reps?.trim() ?? '',
     rounds: item.rounds?.trim() ?? '',

@@ -5,7 +5,8 @@ import { clientProfileDraft } from '../app/clientOnboarding.js'
 import { weeklyInput, weeklyReview } from '../test/clientWeeklySchedule.js'
 import { weeklySlots } from '../services/apiClientWeeklySchedule.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
+import { render } from '../test/renderWithNotifications.jsx'
 import { seed } from '../data/seed.js'
 import { ActionConfirmationProvider } from '../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../components/EditGuardProvider.jsx'
@@ -203,4 +204,24 @@ it('rate edits retain the reviewed version and close before reload while general
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Rates', exact: true }))
   await waitFor(() => expect(save).toHaveBeenCalledWith({ rates: { offPeak: String(props.trainer.rates.offPeak), peak: '65.43' } }, 1))
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+})
+
+it('validates a changed demo Trainer login while retaining an existing legacy address for unrelated edits', async () => {
+  const trainer = { ...seed.trainers[0], email: 'previous@old..example.test' }
+  const onUpdate = vi.fn().mockResolvedValue()
+  render(<TrainerProfilePage trainer={trainer} viewer={owner} trainers={seed.trainers} clients={seed.clients}
+    sessions={seed.sessions} policy={seed.settings} onUpdate={onUpdate} />, { wrapper: Wrapper })
+  fireEvent.click(general().getByRole('button', { name: 'Edit', exact: true }))
+  const email = screen.getByLabelText('Trainer email')
+  fireEvent.change(email, { target: { value: 'replacement@new..example.test' } })
+  fireEvent.click(general().getByRole('button', { name: 'Save' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(email).toHaveFocus()
+  expect(onUpdate).not.toHaveBeenCalled()
+  fireEvent.change(email, { target: { value: trainer.email } })
+  fireEvent.change(screen.getByLabelText('Trainer name'), { target: { value: 'Updated Trainer' } })
+  fireEvent.click(general().getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Save trainer information?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(onUpdate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Updated Trainer', email: trainer.email })))
 })

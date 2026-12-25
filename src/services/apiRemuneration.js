@@ -40,6 +40,7 @@ export function remunerationCommands(http, actionSession, reconciled = () => {})
     return session
   }
   const approve = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.reviews ? input.cycle : `${input.cycle}/${input.trainerId}`,
     reconciled: (saved, input, generation) => reconciled({ result: saved, input }, generation),
     label: 'Remuneration approval', allowed: canManageRemuneration, path: input => input.reviews ? `/api/remuneration/${input.cycle}/approval` : `/api/remuneration/${input.cycle}/${input.trainerId}/approval`,
     receiptPath: input => input.reviews ? '/api/remuneration-batches' : '/api/remuneration-approvals',
@@ -80,12 +81,13 @@ export function remunerationCommands(http, actionSession, reconciled = () => {})
     async approveAll(input, generation) {
       const reviews = Object.entries(input?.reviews ?? {})
       if (!validPayCycle(input?.cycle) || !reviews.length || reviews.length > 2000 || !reviews.every(([id, row]) => uuid(id) && hash(row?.revision) && Object.keys(row).length === 1)) invalid()
-      return approve({ cycle: input.cycle, reviews: input.reviews }, generation)
+      return approve({ cycle: input.cycle, reviews: input.reviews }, generation, { retryOnly: input.retryOnly })
     },
     async approve(input, generation) {
       if (!validPayCycle(input?.cycle) || !uuid(input.trainerId) || !hash(input.revision)) invalid()
-      return approve({ cycle: input.cycle, trainerId: input.trainerId, revision: input.revision }, generation)
+      return approve({ cycle: input.cycle, trainerId: input.trainerId, revision: input.revision }, generation, { retryOnly: input.retryOnly })
     },
+    recovery: approve,
     pendingInput: approve.pendingInput,
   }
 }

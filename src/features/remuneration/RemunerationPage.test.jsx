@@ -1,9 +1,13 @@
+import { createApiPortalAdapter } from '../../services/apiPortalAdapter.js'
+import { createPortalServices } from '../../services/portalService.js'
+import { jsonResponse, sessionInfo } from '../../test/api.js'
+import { directoryId } from '../../test/directory.js'
 import { PortalData } from '../../hooks/usePortalData.js'
 import ApiRemunerationRoute from './ApiRemunerationRoute.jsx'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { cycleTrainers, remunerationCycles, payCycle } from '../../app/remuneration.js'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
@@ -247,7 +251,7 @@ it('checks uncertain API approval with the original review without a second conf
   await userEvent.click(await screen.findByRole('button', { name: 'Approve Remuneration', exact: true }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(approve).toHaveBeenCalledTimes(2)
-  expect(approve.mock.calls[1]).toEqual(approve.mock.calls[0])
+  expect(approve.mock.calls[1]).toEqual([...approve.mock.calls[0], true])
 })
 
 it('keeps a confirmed approval disabled while its canonical refresh is unavailable', async () => {
@@ -391,4 +395,147 @@ it('rechecks the cycle without approving when the reviewed amount changed', asyn
   expect(revalidatePage).toHaveBeenCalledOnce()
   expect(onApproveAll).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+function payOverview() {
+  const data = payFixture()
+  const [record] = cycleTrainers(data, '2026-09', owner, new Date('2026-09-10T00:00:00Z'))
+  const row = { ...record, revision: undefined }
+  return { record, row, view: { cycle: record.cycle, key: '2026-09', trainers: [row] } }
+}
+
+it('opens the standard decision immediately, isolates the page, and ignores a cancelled late pay read after Hide', async () => {
+  const { record, view } = payOverview()
+  const held = Promise.withResolvers()
+  const readDetail = vi.fn(() => held.promise), onApproveAll = vi.fn()
+  show({ views: [view], readDetail, onApproveAll })
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  const dialog = screen.getByRole('dialog', { name: 'Approve all remuneration?' })
+  const confirm = within(dialog).getByRole('button', { name: 'Confirm' })
+  expect(confirm).toBeDisabled()
+  expect(confirm.querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  const hide = screen.getByRole('button', { name: 'Hide remuneration amounts' })
+  expect(hide.closest('[inert]')).not.toBeNull()
+  await userEvent.click(confirm)
+  expect(onApproveAll).not.toHaveBeenCalled()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  await userEvent.click(hide)
+  await act(async () => held.resolve(record))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.body).not.toHaveTextContent(/80\.00/)
+  expect(onApproveAll).not.toHaveBeenCalled()
+})
+
+it('invalidates a changed review, verifies again and enables the next eligible batch on the same page', async () => {
+  const { record, view, row } = payOverview()
+  const revised = { ...row, amountCents: row.amountCents + 100 }
+  const detail = { ...revised, revision: 'new-revision' }
+  const readDetail = vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(detail)
+  const held = Promise.withResolvers()
+  const onApproveAll = vi.fn(() => held.promise)
+  const node = trainers => pageFor({ views: [{ ...view, trainers }], onApproveAll, readDetail })
+  const screenView = render(node([row]))
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  screenView.rerender(node([revised]))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onApproveAll).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  expect(screen.getByRole('dialog')).toHaveTextContent('81.00')
+  expect(readDetail).toHaveBeenLastCalledWith({ cycle: view.key, trainerId: row.trainerId, fresh: true })
+  await userEvent.click(confirm)
+  expect(confirm).toBeDisabled()
+  expect(confirm.querySelector('.saving-spinner')).toBeVisible()
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  expect(onApproveAll).toHaveBeenCalledExactlyOnceWith({ cycle: view.key, reviews: { [row.trainerId]: { revision: detail.revision } } })
+  await act(async () => held.resolve([]))
+  expect(screen.queryByRole('button', { name: 'Approve All' })).toBeNull()
+  const approved = { ...revised, status: 'Approved' }
+  screenView.rerender(node([approved]))
+  screenView.rerender(node([approved, { ...row, trainerId: 't2', trainerName: 'Rachel' }]))
+  expect(screen.getByRole('button', { name: 'Approve All' })).toBeEnabled()
+})
+
+it('closes failed pay preparation with one banner and lets the next tap check current amounts', async () => {
+  const { record, view } = payOverview()
+  const readDetail = vi.fn().mockRejectedValueOnce(new Error('Pay details are unavailable.')).mockResolvedValueOnce(record)
+  const onApproveAll = vi.fn()
+  show({ views: [view], readDetail, onApproveAll })
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Pay details are unavailable.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  expect(onApproveAll).not.toHaveBeenCalled()
+})
+
+it('checks a reopened individual approval with the submitted revision until a background receipt retires it', async () => {
+  const { record, view } = payOverview()
+  const onApprove = vi.fn()
+  const original = { cycle: view.key, trainerId: record.trainerId, revision: 'original-revision' }
+  const node = recovery => pageFor({ views: [{ ...view, trainers: [{ ...record, status: 'Approved' }] }], trainerId: record.trainerId, recovery, apiApprovalRecovery: true, onApprove })
+  const rendered = render(node(original))
+  const approve = screen.getByRole('button', { name: 'Approve Remuneration' })
+  expect(onApprove).not.toHaveBeenCalled()
+  rendered.rerender(node(null))
+  expect(approve).not.toBeInTheDocument()
+  expect(onApprove).not.toHaveBeenCalled()
+  rendered.unmount()
+  render(node(original))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve Remuneration' }))
+  expect(onApprove).toHaveBeenCalledExactlyOnceWith(view.key, record.trainerId, original.revision, true)
+})
+
+it('requires a fresh confirmation for a newly eligible batch after a reopened batch settles', async () => {
+  const { record, row, view } = payOverview()
+  const original = { cycle: view.key, reviews: { t2: { revision: 'original-revision' } } }
+  const onApproveAll = vi.fn(), readDetail = vi.fn().mockResolvedValue(record)
+  const node = recovery => pageFor({ recovery, views: [{ ...view, trainers: [{ ...row, trainerId: 't2', status: 'Approved' }, row] }], onApproveAll, readDetail })
+  const rendered = render(node(original))
+  expect(onApproveAll).not.toHaveBeenCalled()
+  rendered.rerender(node(null))
+  await userEvent.click(screen.getByRole('button', { name: 'Show remuneration amounts' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  expect(onApproveAll).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  rendered.unmount()
+  render(node(original))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve All' }))
+  expect(onApproveAll).toHaveBeenCalledExactlyOnceWith({ ...original, retryOnly: true })
+})
+
+it('reopens Approve All before the cancelled response returns and uses only the newer reviewed revision', async () => {
+  const { record, view } = payOverview()
+  const trainerId = directoryId(80)
+  const report = revision => jsonResponse({ ...record, trainerId, revision: revision.repeat(64), changed: false,
+    current: null, approvedBy: null, approvedAt: null,
+    rows: [{ ...record.rows[0], sessionId: directoryId(82), clientId: directoryId(83), source: revision.repeat(64) }] })
+  const held = Promise.withResolvers()
+  const detail = vi.fn().mockReturnValueOnce(held.promise).mockResolvedValueOnce(report('b'))
+  const fetchImpl = vi.fn(async url => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.endsWith(`/api/remuneration/${view.key}/${trainerId}`)) return detail()
+    throw new Error('Unexpected request')
+  })
+  const { remunerationService } = createPortalServices(createApiPortalAdapter({ fetchImpl }))
+  const onApproveAll = vi.fn()
+  show({ views: [{ ...view, trainers: [{ ...view.trainers[0], trainerId }] }], readDetail: remunerationService.detail, onApproveAll })
+  const button = name => screen.getByRole('button', { name })
+  await userEvent.click(button('Show remuneration amounts'))
+  await userEvent.click(button('Approve All'))
+  await waitFor(() => expect(detail).toHaveBeenCalledOnce())
+  expect(button('Confirm')).toBeDisabled()
+  await userEvent.click(button('Cancel'))
+  await userEvent.click(button('Approve All'))
+  await waitFor(() => expect(button('Confirm')).toBeEnabled())
+  expect(detail).toHaveBeenCalledTimes(2)
+  await act(async () => held.resolve(report('a')))
+  expect(onApproveAll).not.toHaveBeenCalled()
+  await userEvent.click(button('Confirm'))
+  expect(onApproveAll).toHaveBeenCalledExactlyOnceWith({ cycle: view.key, reviews: { [trainerId]: { revision: 'b'.repeat(64) } } })
 })

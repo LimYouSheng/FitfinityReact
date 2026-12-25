@@ -45,6 +45,6 @@ it('checks an uncertain request using the retained review without another confir
   expect(screen.queryByRole('button', { name: /Check Reactivation/ })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Reactivate Trainer' }))
   await waitFor(() => expect(onReactivate).toHaveBeenCalledTimes(2))
-  expect(onReactivate.mock.calls[1]).toEqual([reviewed])
+  expect(onReactivate.mock.calls[1]).toEqual([reviewed, true])
   await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
 })

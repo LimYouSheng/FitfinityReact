@@ -10,5 +10,5 @@ export default function PersonalEmailEditor({ role, auth, version, currentEmail,
   return <ProfileEmailEditor accountRole={role} self auth={auth} trainer={{ email: currentEmail, version }} editing={editing} cachedChange={cachedChange} canCorrect={canCorrect}
     onEdit={() => { setActiveEdit(label); setEditing(true) }}
     onClose={() => { setActiveEdit(value => value === label ? null : value); setEditing(false) }}
-    onRequest={(patch, expectedVersion) => request({ ...patch, expectedVersion })} onStaleProfile={onStaleProfile} onCompleted={onCompleted} />
+    onRequest={(patch, expectedVersion, retryOnly) => request({ ...patch, expectedVersion, ...(retryOnly && { retryOnly }) })} onStaleProfile={onStaleProfile} onCompleted={onCompleted} />
 }

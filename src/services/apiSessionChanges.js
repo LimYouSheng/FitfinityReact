@@ -1,3 +1,4 @@
+import { pendingSession } from './sessionRecovery.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { bookingDraft, validBookingPosition, validBookingReview } from './apiSessionBooking.js'
@@ -15,6 +16,7 @@ const draftFor = review => review.kind === 'time' ? (({ date, from, to }) => ({ 
 /** One original command across both request kinds, including loss after reassignment. */
 export function sessionChangeCommands(http, actionSession) {
   const command = reconciledCommand(http, actionSession, {
+    scopeFor: input => input.sessionId,
     label: 'Trainer session change', roles: ['trainer'], path: v => `/api/sessions/${v.sessionId}/${v.kind}-change`, receiptPath: '/api/session-changes',
     bodyFor: v => v.kind === 'time' ? { expected: v.reviewed.expected, date: v.patch.date, startsAt: v.patch.from, endsAt: v.patch.to } : { expected: v.reviewed.expected, trainerId: v.patch.replacementTrainerId },
     validate(value, input) {
@@ -42,11 +44,12 @@ export function sessionChangeCommands(http, actionSession) {
   return {
     async review({ id, kind, expectedVersion }, generation) {
       if (!uuid(id) || !['time', 'trainer'].includes(kind) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Reload this session before requesting a change.')
-      const { user, sessionGeneration } = await actionSession(generation)
+      const session = await actionSession(generation)
+      const { user, sessionGeneration } = session
       if (user.role !== 'trainer') throw new ApiError('forbidden', 'Only the assigned Trainer can request this change.', 403)
-      const pending = command.pendingInput(sessionGeneration)
+      const pending = await pendingSession(command, session, id)
       if (pending) {
-        if (pending.sessionId !== id || pending.kind !== kind) throw new ApiError('SAVE_UNCERTAIN', 'Your previous session change is still pending.')
+        if (pending.kind !== kind) throw new ApiError('SAVE_UNCERTAIN', 'Your previous session change is still pending.')
         return { reviewed: pending.reviewed, draft: pending.patch, uncertain: true }
       }
       const reviewed = await http.get(`/api/sessions/${id}/change-review?kind=${kind}`, { expectedGeneration: sessionGeneration })

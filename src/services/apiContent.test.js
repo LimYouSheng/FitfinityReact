@@ -26,6 +26,7 @@ it('reconciles an interrupted committed save on read without another POST', asyn
   const result = await services.readContent()
   expect(result.entries).toHaveLength(1)
   expect(result.pending).toBeNull()
+  expect(await services.contentService.save({ draft: contentDraft, retryOnly: true })).toEqual(contentRecord(contentState()))
   await expect(services.contentService.save({ draft: contentDraft, retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
   expect(writes).toBe(1)
 })
@@ -112,4 +113,22 @@ it.each([[1, false], [3, false], [1, true], [3, true]])('revalidates cached v%s 
   expect((await services.readContentPage({ subject: current.id })).items[0].version).toBe(Math.max(2, cachedVersion))
   expect(directReads).toBe(2)
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
+it('reads legacy pasted tabs in titles without admitting them on a new save', async () => {
+  const historical = contentState({ title: 'Studio\tHours' })
+  const { body, ...summary } = historical
+  const fetch = vi.fn(async url => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (url.includes('/api/portal/content?')) return jsonResponse({
+      identity: sessionInfo(), subject: null, page: 1, pageCount: 1, total: 1, query: '', status: '', items: [summary],
+    })
+    return jsonResponse([historical])
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch }))
+  await services.readContent({ recoveryOnly: true })
+  expect((await services.readContentPage({})).items[0].title).toBe(historical.title)
+  expect((await services.readContent()).entries[0]).toMatchObject({ title: historical.title, body })
+  await expect(services.contentService.save({ draft: { ...contentDraft, title: historical.title } })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  expect(fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
 })

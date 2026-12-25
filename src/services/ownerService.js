@@ -16,7 +16,7 @@ export const ownerService = {
     let result
     mockDb.mutate(db => {
       const user = owner(db, actor)
-      if (!validStaffDetails(input.details, businessClock(new Date(), db.settings.timeZone).date)) throw new Error('Review the Owner profile details.')
+      if (!validStaffDetails(input.details, businessClock(new Date(), db.settings.timeZone).date, { existing: true })) throw new Error('Review the Owner profile details.')
       if (input.id !== user.id || input.expectedVersion !== (user.version ?? 1) || input.details.email !== user.email) throw staleRecord('Owner details changed.')
       const draft = { ...input.details, phone: { countryCode: input.details.phone_country_code, number: input.details.phone_number } }
       Object.assign(user, { name: draft.name.trim(), phone: draft.phone, birthday: draft.birthday, gender: draft.gender, version: (user.version ?? 1) + 1 })

@@ -24,13 +24,13 @@ export default function useReportSharing(selection, source, prepare) {
       const message = selection.kind === 'progress' ? 'Tap Share again to send or save your PDF.'
         : selection.recordingVersion ? 'Tap Share files to send your approved report.'
           : 'Review your report, then tap Share PDF.'
-      if (mounted.current && current.current.key === key && current.current.services === services) setState({ key, services, file, message })
+      if (mounted.current && current.current.key === key && current.current.services === services) setState({ key, services, file, summary: value.inputs.summary, message })
     } catch (error) {
       if (mounted.current && current.current.key === key && current.current.services === services) setState({ key, services, pending: error.code === 'APPROVAL_PENDING',
         retry: error.code === 'SAVE_UNCERTAIN', failed: error.code !== 'APPROVAL_PENDING', message: error.code === 'APPROVAL_PENDING' ? 'Waiting for Owner approval.' : error.message })
     } finally { acting.current = false }
   }
-  return { enabled, file: result?.file, busy: Boolean(result?.busy), message: result?.message,
+  return { enabled, file: result?.file, summary: result?.summary, busy: Boolean(result?.busy), message: result?.message,
     pending: result?.pending, retry: result?.retry, failed: result?.failed, authorize,
     reset: () => setState(null) }
 }

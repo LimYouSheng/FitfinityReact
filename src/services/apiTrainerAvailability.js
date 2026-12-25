@@ -21,10 +21,11 @@ export function trainerAvailabilityCommands(http, actionSession) {
     },
   })
   return {
-    save(input, generation) {
+    recovery: save,
+    save({ retryOnly, ...input }, generation) {
       if (!uuid(input.id) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Reload the Trainer before editing availability.')
       validateAvailability(input.blocks)
-      return save(input, generation)
+      return save(input, generation, { retryOnly })
     },
     async recover(generation) {
       if (save.hasPending(generation)) await save.reconcile(generation)

@@ -44,9 +44,13 @@ const emptyPerson = policy => ({
   assessments: {},
 })
 
-// Re-verification interrupts the request, including preflight before the first POST.
-const releaseSubmission = error => !error.commandPending && error.code !== 'DAILY_MFA_REQUIRED' &&
-  error.status >= 400 && error.status < 500 ? { submitted: null } : {}
+// Only an outstanding purchase can enter retry-only mode. Client creation
+// retains its separately confirmed input across daily verification.
+function releaseSubmission(error, addingPackage) {
+  if (addingPackage && error.commandPending !== undefined) return error.commandPending ? {} : { submitted: null }
+  return !error.commandPending && error.code !== 'DAILY_MFA_REQUIRED' &&
+    error.status >= 400 && error.status < 500 ? { submitted: null } : {}
+}
 
 const emptyDraft = policy => ({
   type: 'Individual',
@@ -91,8 +95,8 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   const packages = choices.items
   const beginReview = useReviewLifetime(saveDisabled || loading || (!pendingOnly && choices.pending))
   useEffect(() => {
-    if (!draft.packageId && choices.defaultId && !addingPackage) updateCreation(current => ({ draft: { ...current.draft, packageId: choices.defaultId }, initialDraft: { ...current.initialDraft, packageId: choices.defaultId } }))
-  }, [addingPackage, draft.packageId, choices.defaultId, updateCreation])
+    if (!pendingOnly && !draft.packageId && choices.defaultId && !addingPackage) updateCreation(current => ({ draft: { ...current.draft, packageId: choices.defaultId }, initialDraft: { ...current.initialDraft, packageId: choices.defaultId } }))
+  }, [addingPackage, pendingOnly, draft.packageId, choices.defaultId, updateCreation])
   const setDraft = setter('draft'), setStepIndex = setter('stepIndex'), setReturningToReview = setter('returningToReview')
   const setActivePerson = setter('activePerson'), setSelectedDays = setter('selectedDays')
   const setFrom = setter('from'), setTo = setter('to'), setErrors = setter('errors')
@@ -112,7 +116,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
 
   const currentMinimum = today ? addDays(today, 1) : draft.minimumStartDate || addDays(businessClock(new Date(), policy.timeZone).date, 1)
   const minimumStartDate = draft.minimumStartDate && draft.minimumStartDate > currentMinimum ? draft.minimumStartDate : currentMinimum
-  const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate }, key, { today }),
+  const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate, packageDefinition: packages.find(item => item.id === value.packageId) }, key, { today }),
     ...(key === 'package' && !packages.some(item => item.id === value.packageId && item.status === 'active') ? { packageId: 'Choose an active PT package.' } : {}) })
   const step = formSteps[stepIndex]
   const reviewing = step.key === 'review'
@@ -175,7 +179,9 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
 
   // An open confirmation is valid only for the displayed client, package,
   // trainer and schedule. Never cancel an already submitted request here.
-  const reviewScope = JSON.stringify([user?.id, user?.trainerId, packageDraft?.clientId, draft, step.key,
+  const reviewScope = JSON.stringify(pendingOnly
+    ? [user?.id, user?.trainerId, draft.type, draft.people, draft.remarks]
+    : [user?.id, user?.trainerId, packageDraft?.clientId, draft, step.key,
     selectedPack?.id, selectedPack?.version, selectedPack?.total, selectedPack?.validityDays,
     completeDraft.trainerId, completeDraft.trainerVersion, completeDraft.trainerName, fixedWeeklySchedule])
   useLayoutEffect(() => {
@@ -244,7 +250,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
         const result = addingPackage ? await onCreate(submitted, true) : await onCreate(submitted)
         updateCreation({ created: result, submitted: null, saving: false }, version)
       } catch (error) {
-        updateCreation({ saving: false, errors: { save: error.message }, ...releaseSubmission(error) }, version)
+        updateCreation({ saving: false, errors: { save: error.message }, ...releaseSubmission(error, addingPackage) }, version)
       } finally { submissionPending.current = false }
       return
     }
@@ -288,7 +294,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
           updateCreation({ created: result, submitted: null, saving: false }, version)
         })
       } catch (error) {
-        updateCreation({ saving: false, errors: { save: error.message }, ...releaseSubmission(error) }, version)
+        updateCreation({ saving: false, errors: { save: error.message }, ...releaseSubmission(error, addingPackage) }, version)
       } finally { submissionPending.current = false }
       return
     }
@@ -327,7 +333,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
         updateCreation({ created: result, submitted: null, saving: false }, creationVersion)
       })
     } catch (error) {
-      updateCreation({ saving: false, errors: { save: error instanceof Error ? error.message : 'We couldn’t create the client.' }, ...releaseSubmission(error) }, creationVersion)
+      updateCreation({ saving: false, errors: { save: error instanceof Error ? error.message : 'We couldn’t create the client.' }, ...releaseSubmission(error, addingPackage) }, creationVersion)
     } finally {
       submissionPending.current = false
     }

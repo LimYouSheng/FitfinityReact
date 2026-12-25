@@ -85,3 +85,10 @@ it.each([['approved', 'Approve Request', 'Check Approval', 'Reject Request'], ['
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: opposite })).not.toBeInTheDocument()
 })
+
+it('explains that individual schedule corrections also move when a weekly change is approved', () => {
+  const original = { id: 'slot', day: 'Monday', from: '10:00', to: '11:00' }
+  const request = { type: 'fixed_weekly_schedule', oldSlots: [original], newSlots: [{ ...original, day: 'Tuesday' }] }
+  render(<ActionConfirmationProvider><RequestReview message={{ ...message, request }} trainers={[]} sessions={[]} onResolve={vi.fn()} /></ActionConfirmationProvider>)
+  expect(screen.getByText(/including individually rescheduled sessions/)).toBeVisible()
+})

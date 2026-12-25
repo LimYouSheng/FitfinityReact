@@ -630,18 +630,18 @@ const hasValue = value => value != null && (typeof value !== 'string' || value.t
 const validDate = value => typeof value === 'string' && !value.startsWith('0000') && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
 
-export function assessmentErrors(id, draft, { completed = true } = {}) {
+export function assessmentErrors(id, draft, { completed = true, persisted = false } = {}) {
   const definition = assessmentForm(id)
   if (!definition || !draft || typeof draft !== 'object') return { form: 'Choose a supported assessment form.' }
   const errors = {}
   if (!validDate(draft.date)) errors.date = 'Enter a valid assessment date.'
   if (typeof draft.assessor !== 'string' || !draft.assessor.trim()) errors.assessor = 'Enter the assessor’s name.'
-  return { ...errors, ...assessmentAnswerErrors(definition, draft.answers, completed) }
+  return { ...errors, ...assessmentAnswerErrors(definition, draft.answers, completed, persisted) }
 }
 
 const numericAnswer = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
-export function assessmentAnswerErrors(definition, answers, completed) {
+export function assessmentAnswerErrors(definition, answers, completed, persisted = false) {
   const errors = {}
   const fields = assessmentFields(definition)
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return { ...errors, answers: 'Record at least one answer or observation.' }
@@ -659,12 +659,16 @@ export function assessmentAnswerErrors(definition, answers, completed) {
     } else if (field.type === 'text' || field.type === 'textarea') {
       const multiline = field.type === 'textarea'
       const limit = multiline ? 4000 : 500
-      if (!validText(value, limit, { multiline, required: true })) errors[field.id] = `Enter up to ${limit} characters without unsupported control characters.`
+      // Version 1 originally admitted tabs and other non-NUL controls in text.
+      // Preserve those answers verbatim on reads; edits must meet today's rules.
+      const valid = persisted ? !value.includes('\0') && !/\p{Cs}/u.test(value) && Array.from(value).length <= limit
+        : validText(value, limit, { multiline, required: true })
+      if (!valid) errors[field.id] = `Enter up to ${limit} characters without unsupported control characters.`
     }
   }
   if (!Object.keys(errors).length) {
     // The API counts UTF-8 bytes with a space after each colon and comma.
-    const normalized = normalizedAnswers(definition, answers)
+    const normalized = persisted ? answers : normalizedAnswers(definition, answers)
     const count = Object.keys(normalized).length
     const size = new TextEncoder().encode(JSON.stringify(normalized)).length + Math.max(0, count * 2 - 1)
     if (size > 65536) errors.answers = 'Shorten the answers to fit the 64 KiB form limit.'
@@ -685,12 +689,18 @@ export function saveAssessment(id, draft, savedAt = new Date().toISOString(), { 
   return { formId: id, version: definition.version, status: completed ? 'filled' : 'draft', date: draft.date, assessor: draft.assessor.trim(), savedAt, answers }
 }
 
-export function normaliseAssessments(records = {}) {
+export function normaliseAssessments(records = {}, { persisted = false } = {}) {
   if (!records || typeof records !== 'object' || Array.isArray(records)) throw new Error('Review the assessment records.')
   return Object.fromEntries(Object.entries(records).map(([id, record]) => {
     if (record?.formId !== id || record.version !== assessmentForm(id)?.version || !['filled', 'draft'].includes(record.status)
       || typeof record.savedAt !== 'string' || !Number.isFinite(Date.parse(record.savedAt))) throw new Error('Review the assessment record version and status.')
-    const saved = saveAssessment(id, record, record.savedAt, { completed: record.status === 'filled' })
+    const completed = record.status === 'filled'
+    if (persisted) {
+      const errors = assessmentErrors(id, record, { completed, persisted: true })
+      if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
+      return [id, structuredClone(record)]
+    }
+    const saved = saveAssessment(id, record, record.savedAt, { completed })
     if (record.assessmentId) {
       const { assessmentId, revision, revisionId, clientName, clientBirthday } = record
       Object.assign(saved, { assessmentId, revision, revisionId, clientName, clientBirthday })

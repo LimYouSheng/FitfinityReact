@@ -23,7 +23,7 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
     return () => { mounted.current = false; clearTimeout(timer); window.removeEventListener('focus', update) }
   }, [expiresAt])
   const portal = useContext(PortalData)
-  const pending = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo' })?.pendingId === message.id
+  const pending = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo', id: message.id })?.pendingId === message.id
   const undone = done || undo.status === 'undone'
   const expired = undo.status === 'expired' || !Number.isFinite(expiresAt) || now >= expiresAt
   // A refreshed, settled message has no Undo action. Only its own unresolved

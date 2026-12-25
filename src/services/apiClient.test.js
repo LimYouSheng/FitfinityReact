@@ -245,3 +245,22 @@ it.each([
     expect(fetch).toHaveBeenCalledTimes(1)
   } finally { vi.useRealTimers() }
 })
+
+it('bounds an unresponsive pay detail body at the existing read deadline without replay', async () => {
+  vi.useFakeTimers()
+  try {
+    const fetch = vi.fn(async (_, { signal }) => ({
+      headers: new Headers({ 'content-type': 'application/json' }),
+      json: () => new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason))),
+    }))
+    const http = make(fetch)
+    http.remember(sessionInfo())
+    const result = http.get('/api/remuneration/2026-11/trainer')
+    const rejected = expect(result).rejects.toMatchObject({ code: 'NETWORK_ERROR', requestMethod: 'GET' })
+    await vi.advanceTimersByTimeAsync(14999)
+    expect(fetch.mock.calls[0][1].signal?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await rejected
+    expect(fetch).toHaveBeenCalledOnce()
+  } finally { vi.useRealTimers() }
+})

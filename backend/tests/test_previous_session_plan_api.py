@@ -380,3 +380,32 @@ def test_copy_six_exercises_keeps_order_details_and_new_identities(
         assert new == {**old, "id": new["id"], "videoAttached": False}
     assert review(api, target)["items"] == result
     assert review(api, source)["items"] == original.json()["items"]
+
+
+def test_legacy_multiline_details_survive_copy_and_edit_but_cannot_be_injected(
+    api, domain_db, graph
+):
+    source, target = graph["session_id"], graph["second_session_id"]
+    note = "\tBreathe\tthen\nbrace\n"
+    with domain_db.transaction() as session:
+        session.add(ExercisePlanItem(session_id=source, name="Squat", position=1, notes=note))
+    viewed = preview(api, target)
+    copied = confirm(api, target, viewed)
+    assert copied.status_code == 200, copied.text
+    original = viewed["source"]["items"][0]
+    for identity in (source, target):
+        before = review(api, identity)
+        edited = item(before["items"][0]["id"])
+        edited["customDetails"] = original["customDetails"]
+        response = save(api, identity, {"expected": before["expected"], "items": [edited]})
+        assert response.status_code == 200, response.text
+        current = review(api, identity)
+        assert current["items"][0]["customDetails"][0]["value"] == note
+        for change in (
+            {"id": "draft-added"},
+            {"customDetails": [{"id": "different", "value": note}]},
+            {"customDetails": [dict(edited["customDetails"][0], value="New\nline")]},
+        ):
+            body = {"expected": current["expected"], "items": [edited | change]}
+            assert save(api, identity, body).status_code == 422
+            assert review(api, identity) == current

@@ -56,11 +56,11 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
   }
   const prepare = useCallback(async ({ selection, input }) => {
     // Opening an Admin dialog can check access but must never submit a request.
-    const reviewed = services?.prepareReportSharing && (!admin || selection.recordingVersion)
-      ? await services.prepareReportSharing({ ...selection, background: true }) : null
+    const reviewed = await services?.prepareReportSharing?.({ ...selection, background: true })
+    const inputs = reviewed?.inputs ?? input
     try {
-      const pdf = await reportService.sessionFile(reviewed?.inputs ?? input)
-      return { pdf, direct: !admin || reviewed?.directRecordingShare === true }
+      const pdf = await reportService.sessionFile(inputs)
+      return { pdf, summary: inputs.summary, direct: !admin || Boolean(selection.recordingVersion && reviewed?.directRecordingShare === true) }
     }
     catch (error) { throw new Error('Could not prepare the session PDF. ' + error.message, { cause: error }) }
   }, [admin, services, reportService])
@@ -68,6 +68,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
   const report = usePreparedReport(prepare, { selection, input }, hasExportSelection)
   const sharing = useReportSharing(selection, input, reportService.sessionFile)
   const file = sharing.file ?? report.file?.pdf
+  const preview = includeClientSummary ? sharing.summary ?? report.file?.summary : displayedSummary
   const demoBlocked = admin && !sharing.enabled && portal?.snapshot?.user?.approvalNeeded?.sessionPdfSharing
   const authorized = sharing.enabled ? !admin || Boolean(report.file?.direct || sharing.file) : !demoBlocked
   const includeFiles = withVideos && authorized
@@ -137,7 +138,7 @@ function ExportDialog({ client, session, displayedSummary, dateError, checkTrain
           <span><strong>Client summary</strong></span>
         </label> : <span>Client summary</span>}
         <button type="button" aria-label="Preview client summary" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}><ControlIcon name="chevron"/></button></div>
-        {expanded && <div className="review-preview">{displayedSummary}</div>}
+        {expanded && <div className="review-preview">{preview}</div>}
       </div>}
       {recordedVideos.length > 0 && <fieldset className="export-summary-section" disabled={busy} aria-label="Selected Videos">
         <legend><span>{attach ? 'Videos to share' : 'Video captions'}</span><small>{selectedVideos.length} selected</small></legend>

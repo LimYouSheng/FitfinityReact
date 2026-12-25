@@ -4,7 +4,7 @@ const contract = (fields, access, result, api = false) => Object.freeze({ fields
 export const PORTAL_CONTRACTS = Object.freeze({
   ownerService: Object.freeze({
     getProfile: contract({ 'fresh?': 'boolean' }, 'owner', 'OwnerProfile', true),
-    saveProfile: contract({ id: 'string', expectedVersion: 'number', details: 'object' }, 'owner', 'OwnerProfile', true),
+    saveProfile: contract({ id: 'string', expectedVersion: 'number', details: 'object', 'retryOnly?': 'boolean' }, 'owner', 'OwnerProfile', true),
   }),
   staffService: Object.freeze({
     getAll: contract({}, 'owner', 'Admin[]', true),
@@ -34,7 +34,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
   }),
   trainerService: Object.freeze({
     create: contract({ 'draft': 'object' }, 'trainerCreate', 'Trainer | TrainerCreated', true),
-    saveAvailability: contract({ 'id': 'string', 'blocks': 'array', 'expectedVersion?': 'number' }, 'assignedTrainer', 'ScheduleResult<Trainer> | AvailabilityState', true),
+    saveAvailability: contract({ 'id': 'string', 'blocks': 'array', 'expectedVersion?': 'number', 'retryOnly?': 'boolean' }, 'assignedTrainer', 'ScheduleResult<Trainer> | AvailabilityState', true),
     getAll: contract({}, 'authenticated', 'Trainer[]', true),
     getActive: contract({}, 'authenticated', 'Trainer[]', true),
     getById: contract({ 'id': 'string' }, 'authenticated', 'Trainer | null', true),
@@ -42,7 +42,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
     update: contract({ 'id': 'string', 'patch': 'object', 'expectedVersion?': 'number', 'retryOnly?': 'boolean' }, 'trainerEdit', 'TrainerEditState', true),
     updateAutonomy: contract({ 'id': 'string', 'approvalNeeded': 'object', 'expectedVersion?': 'number', 'retryOnly?': 'boolean' }, 'trainerPermissions', 'TrainerApprovalState', true),
     deactivate: contract({ 'id': 'string', 'replacements?': 'object', 'reviewed?': 'object' }, 'operations', 'Trainer | TrainerDeactivationState', true),
-    reactivate: contract({ 'id': 'string', 'reviewed?': 'object' }, 'operations', 'TrainerReactivationState', true),
+    reactivate: contract({ 'id': 'string', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operations', 'TrainerReactivationState', true),
   }),
   sessionService: Object.freeze({
     previewPostponement: contract({ 'sessionId': 'string' }, 'session', 'PostponementPreview', true),
@@ -50,14 +50,14 @@ export const PORTAL_CONTRACTS = Object.freeze({
     loadVideo: contract({ 'sessionId': 'string', 'exerciseId': 'string', 'forExport?': 'boolean', 'expectedVersion?': 'number' }, 'session', 'Blob | { blob, expiresAt } | null', true),
     saveVideo: contract({ 'sessionId': 'string', 'exerciseId': 'string', 'file': 'blob', 'metadata': 'object', 'reviewed?': 'object' }, 'session', 'MediaReference | SessionMediaSaved', true),
     removeVideo: contract({ 'sessionId': 'string', 'exerciseId': 'string', 'reviewed?': 'object' }, 'session', 'void | SessionMediaSaved', true),
-    updateDetails: contract({ 'sessionId': 'string', 'patch': 'object', 'reviewed?': 'object' }, 'operationsSession', 'Session | SessionBookingState', true),
+    updateDetails: contract({ 'sessionId': 'string', 'patch': 'object', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operationsSession', 'Session | SessionBookingState', true),
     requestTimeChange: contract({ 'sessionId': 'string', 'patch': 'object', 'reviewed?': 'object' }, 'session', 'ScheduleResult<Session> | SessionChangeState', true),
     requestTrainerChange: contract({ 'sessionId': 'string', 'replacementTrainerId': 'string', 'reviewed?': 'object' }, 'session', 'ScheduleResult<Session> | SessionChangeState', true),
-    saveExercisePlan: contract({ 'sessionId': 'string', 'items': 'array', 'reviewed?': 'object' }, 'session', 'Session | PlanSaved', true),
+    saveExercisePlan: contract({ 'sessionId': 'string', 'items': 'array', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'session', 'Session | PlanSaved', true),
     previousPlanFor: contract({ 'sessionId': 'string' }, 'session', 'ExercisePlanItem[] | PreviousPlan', true),
-    copyPreviousPlan: contract({ 'sessionId': 'string', 'reviewed?': 'object', 'copySource?': 'object' }, 'session', 'Session | PlanCopied', true),
-    saveOutcome: contract({ 'sessionId': 'string', 'outcome': 'object', 'reviewed?': 'object' }, 'session', 'Session | OutcomeSaved', true),
-    saveClientSummary: contract({ 'sessionId': 'string', 'summary': 'string', 'reviewed?': 'object' }, 'session', 'Session | SummarySaved', true),
+    copyPreviousPlan: contract({ 'sessionId': 'string', 'reviewed?': 'object', 'copySource?': 'object', 'retryOnly?': 'boolean' }, 'session', 'Session | PlanCopied', true),
+    saveOutcome: contract({ 'sessionId': 'string', 'outcome': 'object', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'session', 'Session | OutcomeSaved', true),
+    saveClientSummary: contract({ 'sessionId': 'string', 'summary': 'string', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'session', 'Session | SummarySaved', true),
     markWhatsAppOpened: contract({ 'sessionId': 'string' }, 'session', 'Session | SessionHandoffState', true),
     signoff: contract({ 'sessionId': 'string', 'signoff': 'object', 'reviewed?': 'object' }, 'session', 'SessionSignoff', true),
     acknowledge: contract({ 'sessionId': 'string', 'acknowledgement': 'object', 'reviewed?': 'object' }, 'session', 'AcknowledgementResult | AcknowledgementSaved', true),
@@ -82,17 +82,17 @@ export const PORTAL_CONTRACTS = Object.freeze({
   }),
   remunerationService: Object.freeze({
     list: contract({}, 'remuneration', 'RemunerationCycle[]', true),
-    detail: contract({ 'cycle': 'string', 'trainerId': 'string' }, 'remuneration', 'RemunerationRecord', true),
-    approveAll: contract({ cycle: 'string', reviews: 'object' }, 'approveRemuneration', 'RemunerationApproval[]', true),
-    approve: contract({ 'cycle': 'string', 'trainerId': 'string', 'revision': 'string' }, 'approveRemuneration', 'RemunerationApproval', true),
+    detail: contract({ 'cycle': 'string', 'trainerId': 'string', 'fresh?': 'boolean' }, 'remuneration', 'RemunerationRecord', true),
+    approveAll: contract({ cycle: 'string', reviews: 'object', 'retryOnly?': 'boolean' }, 'approveRemuneration', 'RemunerationApproval[]', true),
+    approve: contract({ 'cycle': 'string', 'trainerId': 'string', 'revision': 'string', 'retryOnly?': 'boolean' }, 'approveRemuneration', 'RemunerationApproval', true),
   }),
 })
 
 export const AUTH_CONTRACTS = Object.freeze({
-  requestAdminEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
-  requestManagedAdminEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
+  requestAdminEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string', 'retryOnly?': 'boolean' }), result: 'EmailChange', adapter: 'api' }),
+  requestManagedAdminEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', email: 'string', expectedVersion: 'number', 'supersedes?': 'string', 'retryOnly?': 'boolean' }), result: 'EmailChange', adapter: 'api' }),
   pendingManagedAdminEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),
-  requestOwnerEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string' }), result: 'EmailChange', adapter: 'api' }),
+  requestOwnerEmailChange: Object.freeze({ fields: Object.freeze({ email: 'string', expectedVersion: 'number', 'supersedes?': 'string', 'retryOnly?': 'boolean' }), result: 'EmailChange', adapter: 'api' }),
   pendingEmailChange: Object.freeze({ fields: Object.freeze({ 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),
   pendingTrainerEmailChange: Object.freeze({ fields: Object.freeze({ id: 'string', 'fresh?': 'boolean' }), result: 'EmailChange | null', adapter: 'api' }),
   sendEmailCode: Object.freeze({ fields: Object.freeze({ id: 'string' }), result: 'EmailChange', adapter: 'api' }),

@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const BROWSER_CASES = 1203
+export const BROWSER_CASES = 1206
 
 const fail = message => { throw new Error(message) }
 
 export function verifyUnitTotals(files, tests) {
-  if (files !== 208 || tests !== 2372) fail('Unit totals must be exactly 2372 passed / 2372 in 208 passed / 208 files.')
+  if (files !== 211 || tests !== 2525) fail('Unit totals must be exactly 2525 passed / 2525 in 211 passed / 211 files.')
 }
 
 export function verifyTestResults(kind, logPath) {
@@ -25,7 +25,7 @@ export function verifyTestResults(kind, logPath) {
     const passed = [...text.matchAll(/(?:^|\n)\s*(\d+) passed(?:\s|$)/g)].at(-1)
     if (!passed || passed[1] !== expected || /\bError:|\b(?:Timed out waiting|No tests found)\b/.test(text)) fail(`${kind} gate must finish with exactly ${expected} passed and no errors.`)
   }
-  console.log(`\u001b[32m${kind === 'unit' ? '2372/2372 unit tests in 208 files' : kind === 'api-browser' ? `${API_BROWSER_CASES}/${API_BROWSER_CASES} real API browser cases` : `${BROWSER_CASES}/${BROWSER_CASES} browser cases`} confirmed.\u001b[0m`)
+  console.log(`\u001b[32m${kind === 'unit' ? '2525/2525 unit tests in 211 files' : kind === 'api-browser' ? `${API_BROWSER_CASES}/${API_BROWSER_CASES} real API browser cases` : `${BROWSER_CASES}/${BROWSER_CASES} browser cases`} confirmed.\u001b[0m`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

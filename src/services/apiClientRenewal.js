@@ -31,7 +31,9 @@ export function renewalMatchBody(draft) {
 }
 
 export function clientRenewalCommands(http, actionSession) {
+  const scopeFor = input => input.id
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     roles: ['owner', 'admin', 'trainer'],
     label: 'Package addition', path: input => `/api/clients/${input.id}/packages`, receiptPath: '/api/client-renewals',
     keyFor: input => input.draft.requestId,
@@ -51,9 +53,8 @@ export function clientRenewalCommands(http, actionSession) {
     async review({ id, expectedVersion }, generation) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload the client before adding a package.')
-      const pending = save.pendingInput(current)
-      if (pending?.id === id) return { pending: pending.draft }
-      if (pending) throw new ApiError('SAVE_UNCERTAIN', 'A package addition for another client is still unconfirmed.')
+      const pending = save.pendingInput(current, id)
+      if (pending) return { pending: pending.draft }
       const value = await http.get(`/api/clients/${id}/renewal-review`, { expectedGeneration: current })
       if (!validRenewalReview(value) || value.id !== id) throw new ApiError('API_RESPONSE', 'Package renewal details could not be verified.')
       if (value.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This client changed. Reload before adding a package.', 409)
@@ -62,7 +63,7 @@ export function clientRenewalCommands(http, actionSession) {
     async preview({ id, draft }, generation) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !digest(draft?.expected ?? draft?.renewalExpected)) throw new ApiError('INVALID_REQUEST', 'Review the client before matching trainers.')
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous package addition is still unconfirmed.')
+      if (save.pendingInput(current, id)) throw new ApiError('SAVE_UNCERTAIN', 'The previous package addition is still unconfirmed.')
       checkPurchaseDraft(draft)
       const query = renewalMatchBody(draft)
       return decodeClientMatches(await http.post(`/api/clients/${id}/renewal-matches?include_trainer_names=true`, query, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), query)

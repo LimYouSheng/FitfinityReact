@@ -23,6 +23,7 @@ it('retains the original review after an unknown save and reads its receipt with
   const fetch = vi.fn(async (url, options) => {
     if (url.endsWith('/me')) return jsonResponse(sessionInfo())
     if (options.method === 'POST') { writes++; throw new Error('offline') }
+    if (url.endsWith('/reactivation')) return jsonResponse({ ...reviewed, id: directoryId(4) })
     if (++receipts === 1) return failure('DAILY_MFA_REQUIRED', 423)
     return jsonResponse(state)
   })
@@ -31,7 +32,9 @@ it('retains the original review after an unknown save and reads its receipt with
   const recovery = await adapter.previewTrainerReactivation({ id: reviewed.id, expectedVersion: 3 })
   expect(recovery).toEqual({ reviewed, uncertain: true })
   expect(fetch.mock.calls.filter(([url, options]) => url.endsWith('/reactivation') && options.method === 'GET')).toHaveLength(0)
-  await expect(adapter.previewTrainerReactivation({ id: directoryId(4), expectedVersion: 2 })).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  expect(await adapter.previewTrainerReactivation({ id: directoryId(4), expectedVersion: 2 })).toEqual({
+    reviewed: { ...reviewed, id: directoryId(4) }, uncertain: false,
+  })
   await expect(adapter.invoke(request)).rejects.toMatchObject({ code: 'DAILY_MFA_REQUIRED', commandPending: true })
   expect(await adapter.previewTrainerReactivation({ id: reviewed.id, expectedVersion: 3 })).toEqual({ reviewed, uncertain: true })
   expect(await adapter.invoke(request)).toEqual(state)

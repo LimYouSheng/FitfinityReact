@@ -296,16 +296,14 @@ export const clientService = {
         })
         const errors = clientStepErrors(draft, 'general', { requireComplete: false })
         if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
-        changes = { ...changes, ...clientPersonalDetails(draft, db.settings) }
-        // Coaching notes can be updated independently. A contact-only edit must
-        // not replace them with an older per-person summary on couple records.
-        const previousPeople = clientProfileDraft(client, db.settings).people
-        if (client.type === 'Couple' && changes.people.every((person, index) => person.healthNotes === previousPeople[index].healthNotes)) changes.healthNotes = client.healthNotes
+        changes = { ...changes, ...clientPersonalDetails(draft, db.settings, { persisted: true }) }
+        // A couple's shared note is edited separately from either person's limitations.
+        if (client.type === 'Couple' && client.healthNotes != null) changes.healthNotes = client.healthNotes
       } else if (client.type === 'Individual' && ['name', 'phone', 'email', 'birthday', 'gender', 'emergencyContact', 'healthNotes'].some(key => Object.hasOwn(changes, key))) {
         const draft = clientProfileDraft({ ...client, ...changes }, db.settings)
         const errors = clientStepErrors(draft, 'general', { requireComplete: false })
         if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
-        changes = { ...changes, ...clientPersonalDetails(draft, db.settings) }
+        changes = { ...changes, ...clientPersonalDetails(draft, db.settings, { persisted: true }) }
       }
       if (Object.hasOwn(changes, 'name')) {
         if (typeof changes.name !== 'string' || !changes.name.trim()) throw new Error('Enter a client name.')

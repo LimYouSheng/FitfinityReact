@@ -21,7 +21,10 @@ it('recovers a lost response without a second write and preserves the original c
   const api = packageActionCommands(http, auth)
   await expect(api.save(draft, 1)).rejects.toThrow('lost')
   expect(await api.review(input, 1)).toMatchObject({ uncertain: true, deleteUpcomingSessions: true, reviewed })
-  await expect(api.review({ ...input, packageId: id(20) }, 1)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+  const next = { ...input, packageId: id(20) }
+  http.get.mockResolvedValueOnce({ ...reviewed, purchaseId: next.packageId, clientVersion: 1, purchaseVersion: 1 })
+  expect(await api.review(next, 1)).toMatchObject({ ...next, uncertain: false })
+  expect(await api.review(input, 1)).toMatchObject({ uncertain: true, deleteUpcomingSessions: true, reviewed })
   expect((await api.reconcile(1)).result).toEqual(result)
   expect(http.post).toHaveBeenCalledTimes(1)
 })

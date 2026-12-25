@@ -717,3 +717,21 @@ it('shows a current recovery failure and allows an explicit retry', async () => 
   await screen.findByLabelText('Recovery code')
   expect(services.auth.forgotPassword).toHaveBeenCalledTimes(2)
 })
+
+it('reports a concurrent renewal accurately when dismissal loses the race', async () => {
+  show()
+  await screen.findByRole('heading', { name: 'Calendar' })
+  click('Open Renewal follow-up · Nadia Koh')
+  const dialog = await screen.findByRole('dialog', { name: 'Renewal follow-up · Nadia Koh' })
+  fireEvent.click(within(dialog).getByRole('button', { name: /Delete .*Nadia Koh from renewals/ }))
+  const confirm = await screen.findByRole('dialog', { name: 'Delete renewal follow-up?' })
+  mockDb.mutate(db => {
+    const client = db.clients.find(item => item.id === 'c3')
+    client.additionalPackages = [{ ...client.package, id: 'other', used: 0, startDate: '2099-01-01', endDate: '2099-03-31' }]
+  })
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(confirm).not.toBeInTheDocument())
+  expect(mockDb.read().messages.find(item => item.id === 'm3').renewalDismissal).toBeUndefined()
+  expect(screen.queryByText('Renewal follow-up removed.')).toBeNull()
+  expect(await screen.findByText('This package was already renewed.')).toBeVisible()
+})

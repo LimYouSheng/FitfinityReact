@@ -1,3 +1,4 @@
+import { parseDateOnly } from '../utils/date.js'
 import { validBirthday, validText } from '../utils/validation.js'
 import { normaliseAssessments } from './assessmentForms.js'
 import { freeGymEligible } from './packages.js'
@@ -15,13 +16,13 @@ const DAY_INDEX = {
 const clone = value => JSON.parse(JSON.stringify(value))
 
 function parseIsoDate(value) {
-  const [year, month, day] = String(value || '').split('-').map(Number)
-  if (!year || !month || !day) return null
-  return new Date(Date.UTC(year, month - 1, day))
+  const date = parseDateOnly(value)
+  return Number.isFinite(date.getTime()) ? date : null
 }
 
 function isoDate(date) {
-  return date.toISOString().slice(0, 10)
+  const year = date.getUTCFullYear()
+  return year >= 1 && year <= 9999 ? date.toISOString().slice(0, 10) : ''
 }
 
 export function addDays(dateString, days) {
@@ -203,8 +204,8 @@ export function clientStepErrors(draft, step, { requireComplete = true, today } 
       const person = people[index] ?? {}
       const key = field => `people.${index}.${field}`
       if ((requireComplete || person.phone?.countryCode || person.phone?.number) && !COUNTRY_CODES.includes(person.phone?.countryCode)) errors[key('phoneCountryCode')] = 'Choose a phone country code.'
-      if (blank(person.phone?.number)) { if (requireComplete) errors[key('phoneNumber')] = 'Phone number is required.' }
-      else if (!validPhoneNumber(person.phone)) errors[key('phoneNumber')] = 'Enter a valid phone number.'
+      if (requireComplete && blank(person.phone?.number)) errors[key('phoneNumber')] = 'Phone number is required.'
+      else if (person.phone?.number !== undefined && !validPhoneNumber(person.phone, { optional: !requireComplete })) errors[key('phoneNumber')] = 'Enter a valid phone number.'
       if (person.email !== undefined && (!validText(person.email, 320) || !blank(person.email) && !validContactEmail(person.email))) errors[key('email')] = 'Enter a valid email address.'
       if (person.birthday == null || person.birthday === '') { if (requireComplete) errors[key('birthday')] = 'Birthday is required.' }
       else if (!validBirthday(person.birthday, today)) errors[key('birthday')] = 'Choose a valid birthday on or before today.'
@@ -213,8 +214,8 @@ export function clientStepErrors(draft, step, { requireComplete = true, today } 
       else if (emergency.name !== undefined && !validText(emergency.name, 200, { required: requireComplete })) errors[key('emergencyName')] = 'Enter an emergency contact name of 200 characters or fewer.'
       if ((requireComplete || emergency.relationship) && !RELATIONSHIPS.includes(emergency.relationship)) errors[key('emergencyRelationship')] = 'Choose an emergency contact relationship.'
       if ((requireComplete || emergency.countryCode || emergency.number) && !COUNTRY_CODES.includes(emergency.countryCode)) errors[key('emergencyCountryCode')] = 'Choose an emergency contact country code.'
-      if (blank(emergency.number)) { if (requireComplete) errors[key('emergencyNumber')] = 'Emergency contact phone number is required.' }
-      else if (!validPhoneNumber(emergency)) errors[key('emergencyNumber')] = 'Enter a valid emergency contact phone number.'
+      if (requireComplete && blank(emergency.number)) errors[key('emergencyNumber')] = 'Emergency contact phone number is required.'
+      else if (emergency.number !== undefined && !validPhoneNumber(emergency, { optional: !requireComplete })) errors[key('emergencyNumber')] = 'Enter a valid emergency contact phone number.'
       if (person.healthNotes !== undefined && !validClientNote(person.healthNotes)) errors[key('healthNotes')] = 'Enter health notes of 10,000 characters or fewer.'
     }
     if (draft.remarks !== undefined && !validClientNote(draft.remarks)) errors.remarks = 'Enter remarks of 10,000 characters or fewer.'
@@ -234,8 +235,10 @@ export function clientStepErrors(draft, step, { requireComplete = true, today } 
   if (step === 'package') {
     const date = parseIsoDate(draft.startDate)
     if (!draft.startDate) errors.startDate = 'Choose an availability date.'
-    else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.startDate) || !date || !Number.isFinite(date.getTime()) || isoDate(date) !== draft.startDate) {
+    else if (!date) {
       errors.startDate = 'Choose a valid availability date.'
+    } else if (draft.packageDefinition && !addDays(draft.startDate, draft.packageDefinition.validityDays - 1)) {
+      errors.startDate = 'Choose an earlier date so the package ends by 31/12/9999.'
     } else if (draft.minimumStartDate && draft.startDate < draft.minimumStartDate) {
       errors.startDate = `Choose ${draft.minimumStartDate} or later.`
     }
@@ -278,7 +281,7 @@ export function validateClientDraft(draft) {
     ...Object.values(clientStepErrors(draft, 'assessments'))]
 }
 
-function normalisePerson(person, policy) {
+function normalisePerson(person, policy, persisted = false) {
   return {
     name: person?.name?.trim() ?? '',
     phone: {
@@ -290,18 +293,18 @@ function normalisePerson(person, policy) {
     gender: person?.gender ?? '',
     emergencyContact: {
       name: person?.emergencyContact?.name?.trim() ?? '',
-      relationship: person?.emergencyContact?.relationship ?? policy.defaultRelationship,
+      relationship: person?.emergencyContact?.relationship ?? (persisted ? '' : policy.defaultRelationship),
       countryCode: person?.emergencyContact?.countryCode ?? policy.defaultCountryCode,
       number: person?.emergencyContact?.number?.trim() ?? '',
     },
     healthNotes: person?.healthNotes?.trim() ?? '',
-    assessments: normaliseAssessments(person?.assessments),
+    assessments: normaliseAssessments(person?.assessments, { persisted }),
   }
 }
 
-export function clientPersonalDetails(draft, policy) {
+export function clientPersonalDetails(draft, policy, { persisted = false } = {}) {
   const isCouple = draft.type === 'Couple'
-  const people = (isCouple ? draft.people.slice(0, 2) : draft.people.slice(0, 1)).map(person => normalisePerson(person, policy))
+  const people = (isCouple ? draft.people.slice(0, 2) : draft.people.slice(0, 1)).map(person => normalisePerson(person, policy, persisted))
   const primary = people[0]
   const displayName = isCouple
     ? people.map(person => person.name).filter(Boolean).join(' & ')
@@ -315,9 +318,9 @@ export function clientPersonalDetails(draft, policy) {
 
 export function clientProfileDraft(client, policy) {
   const primary = normalisePerson({ ...client, assessments: client.people?.[0]?.assessments, phone: phoneDraft(client.phone, policy.defaultCountryCode),
-    gender: client.type === 'Couple' ? '' : client.gender }, policy)
+    gender: client.type === 'Couple' ? '' : client.gender }, policy, true)
   const people = client.type === 'Couple'
-    ? (client.people?.length === 2 ? client.people.map(person => normalisePerson(person, policy)) : [primary, normalisePerson({}, policy)])
+    ? (client.people?.length === 2 ? client.people.map(person => normalisePerson(person, policy, true)) : [primary, normalisePerson({}, policy)])
     : [primary]
   return { ...client, people }
 }
@@ -354,7 +357,7 @@ export function buildClientSessions(client) {
   const target = client.package?.total ?? 0
   const start = parseIsoDate(client.package?.startDate)
   const validityDays = client.package?.validityDays ?? 0
-  if (!start || !schedule.length || !target) return []
+  if (!start || !schedule.length || !target || !addDays(client.package.startDate, validityDays - 1)) return []
 
   const candidates = []
   for (let offset = 0; offset < validityDays; offset += 1) {

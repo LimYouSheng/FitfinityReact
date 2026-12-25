@@ -128,3 +128,13 @@ it('checks short and multiline answers, total UTF-8 bytes and numeric literals b
   expect(check({ stress: '0' }).stress).toBeTruthy()
   expect(check({ stress: '1', sleep_hours: '5.5' })).toEqual({})
 })
+
+it('preserves a v1 single-line tab during contact edits while enforcing the current write rules', async () => {
+  const legacy = { ...record(), formId: 'health_history', answers: { physician_visit: 'Annual\tcheck' } }
+  mockDb.mutate(db => { db.clients[0].people = [{ ...clientProfileDraft(db.clients[0], db.settings).people[0], assessments: { health_history: legacy } }] })
+  const before = mockDb.read()
+  const updated = await clientService.update(before.clients[0].id, { name: 'Updated name' }, before.users.find(user => user.role === 'owner'))
+  expect(updated.people[0].assessments.health_history).toEqual(legacy)
+  expect(() => saveAssessment('health_history', legacy)).toThrow(/control characters/)
+  expect(() => normaliseAssessments({ health_history: legacy })).toThrow(/control characters/)
+})

@@ -77,3 +77,22 @@ it.each(['owner', 'admin'])('blocks %s impersonation before sending domain reque
   await expect(command.save(input('time'), 0)).rejects.toMatchObject({ status: 403 })
   expect(http.get).not.toHaveBeenCalled(); expect(http.post).not.toHaveBeenCalled()
 })
+
+it('keeps a lost handoff separate from another booking and releases it when the private receipt becomes available', async () => {
+  const release = vi.fn()
+  const other = { ...review('time'), id: id(9), session: { ...position(), id: id(9) } }
+  const http = { holdUpdate: () => release, post: vi.fn().mockRejectedValue(new Error('Lost')),
+    get: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Offline')).mockResolvedValueOnce(other)
+      .mockResolvedValueOnce({ ...result('trainer', 'applied'), session: { id: id(1), version: 3 } }).mockResolvedValueOnce(other) }
+  const command = sessionChangeCommands(http, trainer)
+  const transfer = input('trainer', 'applied')
+  await expect(command.save(transfer, 0)).rejects.toThrow('Lost')
+  const open = () => command.review({ id: id(9), kind: 'time', expectedVersion: 2 }, 0)
+  await expect(open()).resolves.toMatchObject({ reviewed: other, uncertain: false })
+  expect(command.pendingInput(0, id(1))).toEqual(transfer)
+  expect(release).not.toHaveBeenCalled()
+  await expect(open()).resolves.toMatchObject({ reviewed: other, uncertain: false })
+  expect(command.pendingInput(0, id(1))).toBeNull()
+  expect(release).toHaveBeenCalledOnce()
+  expect(http.post).toHaveBeenCalledOnce()
+})

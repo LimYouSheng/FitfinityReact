@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 25 December 2026, 19:45 SGT*
+*Documentation review · 25 December 2026, 21:14 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -92,6 +92,12 @@ Check --> Retain["Retain uncertainty or explicit original retry"]
 
 Evidence: [apiCommand.test.js](../../src/services/apiCommand.test.js), [offline-recovery.spec.js](../../tests-api/offline-recovery.spec.js), [profile-recovery.spec.js](../../tests-api/profile-recovery.spec.js).
 
+### Matching a late result to an editor
+
+[Scoped commands](../../src/services/scopedCommands.js) isolate outstanding writes by login and the relevant client, purchase, person, booking or message. A failure to confirm one target keeps its original request pending while independent reads can complete. The [one-use result](../../src/services/confirmedCommands.js) bridges a receipt arriving after Edit and before Confirm. It must match the login, target and exact draft after a fresh authority check. It expires after one minute, is limited to eight results per command and clears on sign-out. For restored booking details, plans, copies, outcomes and summaries, the editor marks the operation as a retry. If the receipt has already settled, only the matching verified result can finish the save. Expiry cannot turn that retry into another write. A new submission bypasses that result. Recovery can read an in-memory draft with portal caching off, subject to the same login, expiry and MFA checks.
+
+The [conflict review](../../src/hooks/useConflictReview.js) keeps proposed changes through an interrupted refresh. Where the saved values differ, the existing confirmation compares saved and proposed fields. A definitive access loss retires the action. The [profile regression](../../src/components/ProfileSaveRecovery.test.jsx) checks a receipt arriving both before and during confirmation.
+
 ## 3. HTTP entry, authentication and transaction authority
 
 Rules: BR-003–008, BR-030–031 in [Business rules](../business-rules.md).
@@ -122,6 +128,8 @@ The [Admin API](../../backend/app/api/admin_management.py) applies versioned Own
 [Transaction locks](../../backend/app/api/transaction_locks.py) deduplicate advisory acquisitions within the current transaction or savepoint. Ordinary decisions can reuse the locked proposal and actor-scoped receipt while that transaction stays open. Publication and Undo reacquire authority after external verification. [Staff provisioning](../../backend/app/api/staff_provisioning.py) checks the locked request key, address and hourly quota together. Only a matching actor and request fingerprint can reuse an invitation.
 
 ## 4. Clients, Trainers and package lifecycle
+
+Treat birthdays as calendar dates. Preserve all four digits of the year through editing and in every health form header. For example, the date `0090-02-01` displays as `01/02/0090`. The [export formatter](../../backend/app/api/assessment_pdf_exchange.py) pads the year explicitly across platforms.
 
 [PortalDataProvider](../../src/components/PortalDataProvider.jsx) advances the business date from the server timestamp and local time elapsed since receipt. It checks the boundary during the last minute of the day. On a visible dashboard, a date change starts one passive read. Keep the loaded range until its replacement is known and show pending days while the new calendar read is outstanding. A draft with an expired start date can return to the date field. A submitted request retains its original date for receipt recovery.
 
@@ -234,6 +242,10 @@ Content["Content editor"] --> Version["Versioned save and receipt"]
 
 Evidence: [remuneration.spec.js](../../tests-api/remuneration.spec.js), [request-resolution.spec.js](../../tests-api/request-resolution.spec.js), [records.spec.js](../../tests-api/records.spec.js).
 
+A quiet socket wake rechecks session pages, calendars and booking details even if the inbox has no new messages. Trainer access changes also invalidate affected record links. A failed read retains the refresh request for reconnect. [Undo](../../src/services/apiMessageUndo.js) checks a single current inbox subject. Opening and closing a second message remains independent of a pending read-state change.
+
+Approve All opens its confirmation immediately. The background stays inert. Confirm remains disabled until all required amounts are verified. Cancelling and reopening starts a fresh amount check with a 15-second deadline. A late response from the cancelled review cannot replace newer amounts. Ordinary reads still share requests. After a decision, eligibility follows the latest ready rows. Review [remuneration coverage](../../tests-api/remuneration.spec.js) for the held-response and repeat-use cases.
+
 ## 8. Assessments, reports and private media
 
 [PDF exchange](../../src/features/clients/AssessmentPdfExchange.jsx) distinguishes a temporary access check when the app regains focus from a confirmed loss of access. Block sharing, download and import during the check. Preserve the prepared files for an unchanged authorized record. A revoked permission removes the control and a different login or form revision cannot reuse its files.
@@ -275,6 +287,10 @@ Attach --> Cleanup["Leased expiry/deletion cleanup"]
 | [claim / finish / run_once](../../backend/app/session_media_cleanup.py) | Claims cleanup work and records its storage result using durable lifecycle evidence. | Lease/version ownership, original expiry and retained deletion/Undo rules. | Storage failure must not fabricate deletion; reconcile the leased work rather than expose expired media. |
 
 Evidence: [progress-reports.spec.js](../../tests-api/progress-reports.spec.js), [report-sharing.spec.js](../../tests-api/report-sharing.spec.js), [session-media.spec.js](../../tests-api/session-media.spec.js), [exercise-library.spec.js](../../tests-api/exercise-library.spec.js), [records.spec.js](../../tests-api/records.spec.js).
+
+[PDF appearances](../../backend/app/assessment_pdf_text.py) and the [demo worker](../../src/services/assessmentPdfText.js) use the bundled GNU Unifont 16.0.04 BMP glyph data under the [SIL Open Font License](../../backend/app/assessment_assets/unifont-LICENSE.txt). The original editable value remains Unicode. A missing glyph uses a visible code point label. A PDF viewer may regenerate its own appearance when editing. Run `npm run verify:assessments` to verify the pinned data and mirrored licence. Check the visible print output and the imported answers independently.
+
+A progress export uses the complete selected package history. [Report action recovery](../../src/services/apiProgressReports.js) retains the original launch identifier, client, purchase and action type through a failed preflight. It never retains the PDF as an audit receipt.
 
 ## 9. Persistence, diagnostics and future observability
 

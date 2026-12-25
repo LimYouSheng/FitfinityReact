@@ -112,18 +112,34 @@ def test_portal_inbox_pages_filter_receipts_before_limit_and_allow_direct_item(
             "title": "Session postponed · Amanda",
             "body": "28/12/2026 · 14:00–15:00 → Open\nPostponed by Owner",
         }
+        corrected = notice(
+            session,
+            graph,
+            **{**change, "body": "28/12/2026 · 14:00–15:00 → 28/12/2026 · 14:00–15:30"},
+        )
+        rescheduled = notice(
+            session,
+            graph,
+            **{**change, "body": "28/12/2026 · 14:00–15:00 → 30/12/2026 · 16:00–17:00"},
+        )
         postponed = notice(session, graph, **postponement)
         notice(session, graph, [graph["user_id"]], **postponement)
     for term, expected in (
         ("You postponed Amanda", postponed),
         ("Amanda’s session without setting a new date.", postponed),
-        ("Session updated", moved),
-        ("You moved Amanda", moved),
+        ("You moved Amanda’s session from 14:00 to 16:00", moved),
+        ("from 15:00 to 15:30", corrected),
+        ("28/12/2026 at 14:00 to 30/12/2026 at 16:00", rescheduled),
+        ("for 28/12/2026 at 14:00", scheduled),
         ("Session scheduled", scheduled),
     ):
         filtered = api.get("/api/portal/inbox", params={"query": term}).json()
         assert filtered["total"] == 1
         assert filtered["items"][0]["id"] == str(expected)
+    for term in ("Session updated", "You moved Amanda"):
+        filtered = api.get("/api/portal/inbox", params={"query": term}).json()
+        expected_ids = [moved, rescheduled] + ([corrected] if term == "Session updated" else [])
+        assert {row["id"] for row in filtered["items"]} == {str(key) for key in expected_ids}
     assert api.get("/api/portal/inbox", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
 
 

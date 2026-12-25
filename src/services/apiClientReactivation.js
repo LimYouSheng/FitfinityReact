@@ -34,7 +34,9 @@ function reactivationCommands(http, actionSession, packageMode) {
     return value
   }
   const roles = packageMode ? ['owner', 'admin', 'trainer'] : ['owner', 'admin']
+  const scopeFor = input => packageMode ? input.id + '/' + input.packageId : input.id
   const save = reconciledCommand(http, actionSession, {
+    scopeFor,
     roles,
     label, path: input => `${targetPath(input)}/reactivation`, receiptPath: packageMode ? '/api/package-reactivations' : '/api/client-reactivations',
     bodyFor: ({ reviewed, dates }) => ({ expected: reviewed.expected, dates }),
@@ -57,9 +59,8 @@ function reactivationCommands(http, actionSession, packageMode) {
     async review({ id, expectedVersion, packageId }, generation) {
       const current = await sessionFor(generation)
       if (!uuid(id) || !version(expectedVersion) || packageMode && !uuid(packageId)) throw new ApiError('INVALID_REQUEST', 'Reload the client before reactivating.')
-      const pending = save.pendingInput(current)
+      const pending = save.pendingInput(current, scopeFor({ id, packageId }))
       if (pending) {
-        if (pending.id !== id || packageMode && pending.packageId !== packageId) throw new ApiError('SAVE_UNCERTAIN', 'The previous client reactivation is still unconfirmed.')
         return { reviewed: pending.reviewed, dates: pending.dates, uncertain: true }
       }
       const reviewed = await http.get(`${targetPath({ id, packageId })}/reactivation-review`, { expectedGeneration: current })
@@ -70,7 +71,7 @@ function reactivationCommands(http, actionSession, packageMode) {
     async preview(input, generation) {
       inputFor(input)
       const current = await sessionFor(generation)
-      if (save.pendingInput(current)) throw new ApiError('SAVE_UNCERTAIN', 'The previous reactivation is still unconfirmed.')
+      if (save.pendingInput(current, scopeFor(input))) throw new ApiError('SAVE_UNCERTAIN', 'The previous reactivation is still unconfirmed.')
       return validate(await http.post(`${targetPath(input)}/reactivation-review`, { expected: input.reviewed.expected, dates: input.dates }, { csrf: true, idempotencyKey: crypto.randomUUID(), expectedGeneration: current }), input)
     },
     save: ({ retryOnly, ...input }, generation) => save(inputFor(input), generation, { retryOnly }),

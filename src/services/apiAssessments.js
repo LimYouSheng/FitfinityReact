@@ -72,7 +72,14 @@ export function assessmentCommands(http, actionSession, readSession = actionSess
         if (!forClient(person.id)) continue
         // A refreshing directory may temporarily lack the write grant. Let the
         // receipt endpoint check access without weakening the grant on writes.
-        await commands.reconcile(current, person.id, { receiptSession: readSession, retireDeniedReceipt: true })
+        try {
+          await commands.reconcile(current, person.id, { receiptSession: readSession, retireDeniedReceipt: true })
+        } catch (error) {
+          // A temporary outage checking one person's command must not deny the
+          // other partner's forms. The pending input still locks its own save.
+          const temporary = error.status >= 500 || ['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code)
+          if (!temporary || client.people.length < 2 || !forClient(person.id)) throw error
+        }
       }
       const value = await http.get(`/api/clients/${client.id}/assessment-records`, { expectedGeneration: current })
       const data = clientAssessmentRecords(value, client)

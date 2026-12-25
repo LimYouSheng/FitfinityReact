@@ -27,6 +27,11 @@ export default function ApiContentWorkspace({ readOnly, services, readPage, revi
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading entries={[]} detailId={detailId} onNavigate={onNavigate} onBack={onBack} /></>
   return <>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain retained={ready.value.pending}
+    readCurrent={direct?.revalidateProfile ?? (async () => {
+      const value = await services.readContent()
+      setResult({ generation, detailId, value })
+      return value.entries.find(entry => entry.id === detailId)
+    })}
     onSave={async options => {
       const result = await runAction(() => services.contentService.save(options), options.id ? { message: 'Content saved.' } : null)
       return options.id ? result : creationReturn.prepare('content', result)

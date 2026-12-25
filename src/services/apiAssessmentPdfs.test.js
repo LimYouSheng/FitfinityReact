@@ -228,3 +228,40 @@ it('scopes interrupted PDF imports, file selections and late receipts to each pa
   expect(reads).toEqual([writes[1].key, writes[0].key, writes[1].key, writes[0].key])
   expect(writes).toHaveLength(2)
 })
+
+it.each(['filename', 'bytes', 'review'])('never adopts different %s as a pending import for the same person', async difference => {
+  const http = {
+    post: vi.fn().mockRejectedValueOnce(new ApiError('NETWORK_ERROR', 'Response lost')).mockResolvedValue(saved),
+    get: vi.fn().mockRejectedValueOnce(new ApiError('service_unavailable', 'Receipt unavailable', 503))
+      .mockRejectedValue(new ApiError('not_found', 'No receipt', 404)),
+  }
+  const session = async () => ({ user: { role: 'owner' }, sessionGeneration: 1 })
+  const commands = assessmentPdfCommands(http, session, session)
+  await expect(commands.import(input, 1)).rejects.toMatchObject({ assessmentImportPending: true })
+  const changed = structuredClone(input)
+  if (difference === 'filename') changed.files[0].filename = files[1].filename
+  if (difference === 'bytes') changed.files[0].content = btoa('%PDF-different')
+  if (difference === 'review') changed.expected = 'b'.repeat(64)
+  await expect(commands.recover(1, personId)).rejects.toMatchObject({ status: 503 })
+  await expect(commands.import(changed, 1)).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: false, assessmentImportPending: false })
+  expect(http.post).toHaveBeenCalledOnce()
+  expect((await commands.recover(1, personId)).pending).toEqual(input)
+  await expect(commands.import({ ...input, retryOnly: true }, 1)).resolves.toEqual(saved)
+  expect(http.post.mock.calls[1]).toEqual(http.post.mock.calls[0])
+})
+
+it('marks only the identical same-person files as pending while the original import is in flight', async () => {
+  const result = Promise.withResolvers()
+  const http = { post: vi.fn().mockReturnValue(result.promise) }
+  const session = async () => ({ user: { role: 'owner' }, sessionGeneration: 1 })
+  const commands = assessmentPdfCommands(http, session, session)
+  const original = commands.import(input, 1)
+  await vi.waitFor(() => expect(http.post).toHaveBeenCalledOnce())
+  await expect(commands.import(input, 1)).rejects.toMatchObject({ code: 'SAVE_PENDING', commandPending: true, assessmentImportPending: true })
+  await expect(commands.import({ ...input, files: [files[1]] }, 1)).rejects.toMatchObject({
+    code: 'SAVE_UNCERTAIN', commandPending: false, assessmentImportPending: false,
+  })
+  result.resolve(saved)
+  await expect(original).resolves.toEqual(saved)
+  expect(http.post).toHaveBeenCalledOnce()
+})

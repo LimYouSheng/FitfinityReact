@@ -239,3 +239,36 @@ it('checks answers and correction reasons before submitting a clinical write', a
   }
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(0)
 })
+
+it('retains historical tabs on reads without permitting them in a new single-line answer', async () => {
+  const revision = assessmentRevision({ form_id: 'health_history', answers: { physician_visit: 'Annual\tcheck' } })
+  const http = { get: vi.fn().mockResolvedValue({ items: [revision], offset: 0, limit: 25, hasMore: false }), post: vi.fn() }
+  const commands = assessmentCommands(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 1 }))
+  const page = await commands.history({ personId: assessment.personId, formId: revision.form_id }, 1)
+  expect(page.items[0].answers).toEqual(revision.answers)
+  expect(() => commands.save({ ...input, assessment: { ...assessment, formId: revision.form_id, record: { answers: revision.answers } } }, 1)).toThrow()
+  expect(http.post).not.toHaveBeenCalled()
+})
+
+it('reads the other partner’s forms through a temporary receipt failure without resending the first save', async () => {
+  const partner = { ...client.people[0], id: directoryId(212), name: 'Partner' }
+  const couple = { ...client, people: [...client.people, partner] }
+  let receiptAvailable = false
+  const records = assessmentSnapshot(couple)
+  records.people[1].records.push(assessmentRevision({ answers: { eyes_open_1: 18 } }))
+  const http = { post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Lost response')), get: vi.fn(async path => {
+    if (path.endsWith('/assessment-records')) return records
+    if (receiptAvailable) return assessmentRevision()
+    throw new ApiError('service_unavailable', 'Temporarily unavailable', 503)
+  }) }
+  const commands = assessmentCommands(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 1 }))
+  await expect(commands.save(input, 1)).rejects.toMatchObject({ commandPending: true })
+  const read = await commands.read(couple, 1)
+  expect(read.pendingForms).toHaveLength(1)
+  expect(read.pendingForms[0].assessment.personId).toBe(assessment.personId)
+  expect(read.people[1].assessments.balance.answers).toEqual({ eyes_open_1: 18 })
+  receiptAvailable = true
+  records.people[0].records.push(assessmentRevision())
+  expect((await commands.read(couple, 1)).pendingForms).toEqual([])
+  expect(http.post).toHaveBeenCalledTimes(1)
+})

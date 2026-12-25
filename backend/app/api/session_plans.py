@@ -65,7 +65,7 @@ class PlanItem(Contract):
             raise ValueError("Every exercise needs distinct detail identities")
         for detail in self.customDetails:
             if not valid_text(detail.id, 200, required=True) or not valid_text(
-                detail.value, 10000, required=True
+                detail.value, 10000, required=True, multiline=True
             ):
                 raise ValueError("Details need an identity and text")
         return self
@@ -216,6 +216,19 @@ def save(session, principal, identity, key, body):
     viewed, booking, rows, details = inspect(session, principal, identity)
     if viewed.expected != body.expected:
         raise conflict()
+    # Previous Plan copies trusted, reviewed text. Ordinary edits can carry the
+    # same legacy value only on its original exercise and detail identity.
+    originals = {
+        (str(item.id), detail.id): detail.value
+        for item in viewed.items
+        for detail in item.customDetails
+    }
+    for item in body.items:
+        for detail in item.customDetails:
+            if originals.get((item.id, detail.id)) != detail.value and not valid_text(
+                detail.value, 10000, required=True
+            ):
+                raise AuthError("invalid_detail", "Enter each new detail on one line.", 422)
     if not body.items and not rows:
         raise AuthError("empty_plan", "Add at least one exercise before saving.", 422)
     return apply_plan(
@@ -283,16 +296,22 @@ def apply_plan(
             if detail.detail_key not in wanted:
                 session.delete(detail)
         for index, detail in enumerate(item.customDetails, 1):
+            # Keep reviewed legacy line breaks, including those at either edge.
+            value = (
+                detail.value
+                if any(char in detail.value for char in "\r\n\t")
+                else detail.value.strip()
+            )
             target = current.get(detail.id)
             if target is None:
                 target = ExercisePlanDetail(
                     plan_item_id=row.id,
                     detail_key=detail.id,
                     position=index,
-                    value=detail.value.strip(),
+                    value=value,
                 )
                 session.add(target)
-            target.position, target.value = index, detail.value.strip()
+            target.position, target.value = index, value
             saved_details.setdefault(row.id, []).append(
                 {"id": target.detail_key, "value": target.value}
             )

@@ -1,3 +1,4 @@
+import TrainerAssignedClients from '../trainers/TrainerAssignedClients.jsx'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import ClientsPage from './ClientsPage.jsx'
@@ -61,4 +62,37 @@ it('uses verified creation permission without requiring the own Trainer in a pag
   expect(add).toHaveBeenCalledTimes(1)
   view.rerender(<ClientsPage {...props} creationAllowed={false} />)
   expect(screen.queryByRole('button', { name: 'Add Client' })).toBeNull()
+})
+
+it.each(['active', 'inactive', 'pending'])('suggests only clients matching the %s filter and opens a matching result', status => {
+  const clients = [
+    { id: 'a', status: 'active', name: 'Annabella', type: 'Individual' },
+    { id: 'b', status: 'inactive', name: 'Annamarie', type: 'Individual' },
+    { id: 'c', status: 'active', intakePending: true, name: 'Annabel', type: 'Individual' },
+  ]
+  const onOpen = vi.fn()
+  render(<ClientsPage user={staff} clients={clients} trainers={[]} onOpen={onOpen} />)
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  fireEvent.change(screen.getByLabelText('Filter clients by status'), { target: { value: status } })
+  fireEvent.change(screen.getByLabelText('Search client'), { target: { value: 'Anna' } })
+  const client = clients.find(row => (row.intakePending ? 'pending' : row.status) === status)
+  const list = screen.getByRole('listbox', { name: 'Client search suggestions' })
+  expect(list.querySelectorAll('[role=option]')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('option', { name: new RegExp(client.name) }))
+  expect(screen.getByLabelText('Search client')).toHaveValue(client.name)
+  fireEvent.click(screen.getByLabelText('View ' + client.name))
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(client.id)
+})
+
+it('finds an assigned couple by the second email without including other assignments', () => {
+  const first = { id: 'c1', status: 'active', type: 'Couple', name: 'Ana & Dan', trainerId: 'trainer',
+    email: 'ana@example.test', people: [{ email: 'ana@example.test' }, { email: 'dan@example.test' }] }
+  const onOpenClient = vi.fn()
+  render(<TrainerAssignedClients trainer={{ id: 'trainer' }} clients={[first, { ...first, name: 'Other', id: 'c2', trainerId: 'other' }]}
+    sessions={[]} weeklyFrequencies={[1, 2]} onOpenClient={onOpenClient} />)
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  fireEvent.change(screen.getByLabelText('Search assigned clients'), { target: { value: ' DAN@EXAMPLE.TEST ' } })
+  expect(screen.queryByLabelText('View Other')).toBeNull()
+  fireEvent.click(screen.getByLabelText('View Ana & Dan'))
+  expect(onOpenClient).toHaveBeenCalledExactlyOnceWith('c1')
 })

@@ -1,6 +1,6 @@
 import { prepareSessionSignatures } from '../test/sessionSignatures.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AUTH_CONTRACTS, PORTAL_CONTRACTS, portalRequest } from './portalContracts.js'
+import { AUTH_CONTRACTS, PORTAL_CONTRACTS, authRequest, portalRequest } from './portalContracts.js'
 import { createPortalServices } from './portalService.js'
 import { mockPortalAdapter } from './mockPortalAdapter.js'
 import { mockPortalOperations } from './mockPortalOperations.js'
@@ -141,4 +141,20 @@ it('returns the approved remuneration record without exposing the entire databas
   expect(result).not.toHaveProperty('users')
   expect(result).not.toHaveProperty('clients')
   expect(mockDb.read().remunerationApprovals).toContainEqual(result)
+})
+
+it.each([
+  ['ownerService', 'saveProfile', { id: 'owner', expectedVersion: 2, details: {}, retryOnly: true }],
+  ['trainerService', 'saveAvailability', { id: 't1', blocks: [], expectedVersion: 2, retryOnly: true }],
+  ['trainerService', 'reactivate', { id: 't1', reviewed: {}, retryOnly: true }],
+  ['remunerationService', 'detail', { cycle: '2026-09', trainerId: 't1', fresh: true }],
+  ['remunerationService', 'approve', { cycle: '2026-09', trainerId: 't1', revision: 'abc', retryOnly: true }],
+  ['remunerationService', 'approveAll', { cycle: '2026-09', reviews: {}, retryOnly: true }],
+])('routes verified reads and recovery through %s.%s', (service, operation, input) => {
+  expect(portalRequest(request(service, operation, input), 'api').input).toEqual(input)
+})
+
+it.each(['requestAdminEmailChange', 'requestManagedAdminEmailChange', 'requestOwnerEmailChange'])('routes %s recovery for the original request', operation => {
+  const input = { ...(operation === 'requestManagedAdminEmailChange' && { id: 'u1' }), email: 'next@example.test', expectedVersion: 2, retryOnly: true }
+  expect(authRequest({ operation, input }, 'api').input).toEqual(input)
 })

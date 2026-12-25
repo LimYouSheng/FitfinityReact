@@ -145,7 +145,7 @@ it('setting availability to unavailable does not move or cancel booked sessions'
   expect(mockDb.read().sessions).toEqual(before.sessions)
 })
 
-it('updates off-weekday legacy bookings and explicit slot bookings across packages, and derives their duration', async () => {
+it('updates off-weekday and explicit slots on this purchase, derives durations and preserves separate purchases', async () => {
   mockDb.mutate(db => {
     const client = db.clients.find(item => item.id === 'c1')
     const future = db.sessions.find(item => item.id === 'future')
@@ -156,7 +156,9 @@ it('updates off-weekday legacy bookings and explicit slot bookings across packag
   const before = mockDb.read()
   await clientService.saveFixedWeeklySchedule('c1', nextSlots.map(slot => ({ ...slot, to: '19:45' })), owner)
   const after = mockDb.reload()
-  for (const id of ['future', 'ad-hoc', 'expired', 'replacement']) {
+  const separate = db => db.sessions.find(item => item.id === 'ad-hoc')
+  expect(separate(after)).toEqual(separate(before))
+  for (const id of ['future', 'expired', 'replacement']) {
     const updated = after.sessions.find(item => item.id === id), original = before.sessions.find(item => item.id === id)
     expect(updated).toEqual({ ...original, date: id === 'future' ? '2026-09-07' : original.date, sessionNumber: after.sessions.filter(item => item.clientId === original.clientId && item.packageId === original.packageId).sort((a, b) => `${a.date}T${a.from}|${a.id}`.localeCompare(`${b.date}T${b.from}|${b.id}`)).findIndex(item => item.id === id) + 1, from: '19:00', to: '19:45', outcome: { ...original.outcome, durationMinutes: 45 } })
   }
@@ -189,4 +191,14 @@ it('applies changed weekdays to individually rescheduled bookings directly', asy
   expect(db.sessions.find(row => row.id === 'ad-hoc')).toMatchObject({date: '2026-09-30', from: '19:00', to: '20:00'})
   expect(db.sessions.find(row => row.id === 'replacement')).toMatchObject({date: '2026-10-07', trainerId: 't2'})
   expect(db.sessions.find(row => row.id === 'completed').date).toBe('2026-09-14')
+})
+
+it('never applies an old weekly approval to a later purchase with matching slots', async () => {
+  const oldSlots = mockDb.read().clients.find(row => row.id === 'c1').fixedWeeklySchedule
+  const request = historicalSchedule('fixed_weekly_schedule', {
+    clientPackageId: 'previous-purchase', clientId: 'c1', oldSlots, newSlots: nextSlots,
+  })
+  const before = mockDb.read()
+  await expect(requestService.resolve(request.id, 'approved', owner)).rejects.toThrow('changed')
+  expect(mockDb.read()).toEqual(before)
 })

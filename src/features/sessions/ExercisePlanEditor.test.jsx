@@ -154,3 +154,15 @@ it('shows a stored-video loading failure without enabling edits and still lets t
   expect(props.onSaveVideo).not.toHaveBeenCalled()
   expect(props.onRemoveVideo).not.toHaveBeenCalled()
 })
+
+it('shows every line of an original detail during edits and preserves it when only reps change', async () => {
+  const detail = { id: 'legacy', value: 'Brace\tfirst\nthen lift' }
+  const item = { ...exercise, customDetails: [detail] }
+  const { props } = show({ canEdit: true, editing: true, items: [item] })
+  expect(screen.getByLabelText('Exercise 1 details 1')).toHaveValue(detail.value)
+  fireEvent.change(screen.getByLabelText('Exercise 1 reps'), { target: { value: '12' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Save exercise plan?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(props.onSave).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ reps: '12', customDetails: [detail] })]))
+})

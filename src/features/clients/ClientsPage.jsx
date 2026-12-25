@@ -40,18 +40,6 @@ export default function ClientsPage({ user, clients, trainers, onOpen, onAdd, cr
     return [...assigned.values()].sort((a, b) => a.name.localeCompare(b.name))
   }, [base, assignedTrainers, remote])
 
-  const suggestions = useMemo(() => {
-    const value = query.trim().toLowerCase()
-    if (!value) return []
-
-    return base
-      .filter(client =>
-        client.name.toLowerCase().includes(value) ||
-        trainerName(client).toLowerCase().includes(value)
-      )
-      .slice(0, 6)
-  }, [base, query, trainerName])
-
   const effectiveStatus = statusFilter
   const effectiveTrainer = managesOperations(user) ? trainerFilter : ''
 
@@ -75,6 +63,9 @@ export default function ClientsPage({ user, clients, trainers, onOpen, onAdd, cr
     })
   }, [base, effectiveStatus, effectiveTrainer, query, typeFilter, trainerName, assignedTrainers])
 
+  // Remote rows already reflect server-side filters; the demo must apply the same
+  // filters to suggestions as it applies to its list before pagination.
+  const suggestions = query.trim() ? (remote ? base : visible).slice(0, 6) : []
   const pagination = usePagination(
     visible,
     resetKey, 'pagination', remote, arrival,

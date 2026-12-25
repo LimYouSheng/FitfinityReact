@@ -180,12 +180,38 @@ it('keeps Admin approval scoped to the selected recordings and shares only on a 
 })
 
 it('keeps PDF-only sharing when an Admin deselects all clips', async () => {
-  const { share } = setup(undefined, 'admin')
+  const { share, services, service } = setup(undefined, 'admin')
   for (const name of ['Row', 'Squat', 'Curl']) toggle('Include video for ' + name)
   await waitFor(() => expect(button('Share PDF')).toBeEnabled())
+  fireEvent.click(button('Preview client summary'))
+  expect(screen.getByText('Reviewed')).toBeVisible()
+  services.prepareReportSharing.mockResolvedValueOnce({ inputs: { summary: 'Updated before approval', videos: [] } })
   fireEvent.click(button('Share PDF'))
   await screen.findByText(/Review your report, then tap Share PDF/)
+  expect(screen.getByText('Updated before approval')).toBeVisible()
+  expect(service.sessionFile).toHaveBeenLastCalledWith({ summary: 'Updated before approval', videos: [] })
   expect(share).not.toHaveBeenCalled()
   fireEvent.click(button('Share PDF'))
   expect(share).toHaveBeenCalledWith({ files: [pdf] })
+})
+
+it.each(['owner', 'trainer', 'admin'])('previews and downloads the same reviewed PDF-only text for %s', async role => {
+  const session = { id: 's', version: 3, packageId: 'p', exercisePlan: [], date: '2026-10-01', from: '10:00', to: '11:00' }
+  const client = { id: 'c', name: 'Alex' }
+  const reportService = { ...browserReportService, sessionFile: vi.fn(async () => pdf), download: vi.fn() }
+  const inputs = { session, client, summary: 'Current reviewed summary', videos: [] }
+  const services = { reportService, prepareReportSharing: vi.fn(async () => ({ inputs })) }
+  render(<PortalData.Provider value={{ services }}>
+    <SessionSummaryExport session={session} client={client} displayedSummary="Previous summary" role={role}
+      checkTrainingDate={() => true} setSaving={vi.fn()} />
+  </PortalData.Provider>)
+  fireEvent.click(button('Export Summary'))
+  await waitFor(() => expect(button('Download PDF')).toBeEnabled())
+  fireEvent.click(button('Preview client summary'))
+  expect(services.prepareReportSharing).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ background: true, videoIds: [] }))
+  expect(screen.getByText('Current reviewed summary')).toBeVisible()
+  expect(screen.queryByText('Previous summary')).toBeNull()
+  expect(reportService.sessionFile).toHaveBeenCalledExactlyOnceWith(inputs)
+  fireEvent.click(button('Download PDF'))
+  expect(reportService.download).toHaveBeenCalledExactlyOnceWith(pdf)
 })

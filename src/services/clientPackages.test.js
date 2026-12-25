@@ -725,3 +725,22 @@ it('defaults Add Package to the first future saved weekly slot independently of 
   expect(packageDraftForClient(source, db.sessions, db.packages, '2026-09-13', '2026-09-14'))
     .toMatchObject({ minimumStartDate: '2026-09-14', startDate: '2026-09-14' })
 })
+
+it('preserves future bookings on a separate active purchase held in legacy history during a weekly edit', async () => {
+  vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
+  mockDb.mutate(db => { db.sessions = db.sessions.filter(item => item.clientId === 'c1') })
+  await renew()
+  const purchase = addedPurchase().id
+  mockDb.mutate(db => {
+    const target = db.clients.find(c => c.id === 'c1')
+    const bought = target.additionalPackages.pop()
+    target.packageHistory = [...(target.packageHistory ?? []), { ...bought, status: 'active' }]
+  })
+  const before = mockDb.read()
+  const slots = client().fixedWeeklySchedule.map(item => ({ ...item, from: '19:00', to: '20:15' }))
+  await clientService.saveFixedWeeklySchedule('c1', slots, owner())
+  const sessions = db => db.sessions.filter(item => item.packageId === purchase)
+  expect(sessions(before)).toHaveLength(12)
+  expect(sessions(mockDb.reload())).toEqual(sessions(before))
+  expect(client().fixedWeeklySchedule).toEqual(slots)
+})

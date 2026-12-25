@@ -150,3 +150,24 @@ it('rejects invalid and oversized content without silently discarding pasted tex
   expect(options.onSave).not.toHaveBeenCalled()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it('reads current content after a rejection and requires review before replacing a concurrent edit', async () => {
+  const changed = { ...saved, body: 'Published elsewhere', version: 8 }
+  const readPage = vi.fn().mockResolvedValueOnce({ items: [saved] }).mockResolvedValue({ items: [changed] })
+  const save = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Content changed.' })
+    .mockResolvedValueOnce({ ...changed, body: 'Typed here', version: 9 })
+  const services = { readContent: vi.fn().mockResolvedValue({}), contentService: { save } }
+  render(wrap(<ApiContentWorkspace generation={0} detailId={saved.id} services={services} readPage={readPage} onNavigate={vi.fn()} />))
+  fireEvent.change(await screen.findByDisplayValue(saved.body), { target: { value: 'Typed here' } })
+  await submit()
+  await screen.findByRole('alert')
+  expect(readPage).toHaveBeenLastCalledWith({ subject: saved.id, revalidate: true })
+  expect(screen.getByLabelText('Content body')).toHaveValue('Typed here')
+  fireEvent.click(screen.getByRole('button', { name: 'Save Content' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveTextContent(changed.body)
+  expect(dialog).toHaveTextContent('Typed here')
+  expect(save).toHaveBeenCalledOnce()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(save).toHaveBeenLastCalledWith({ id: saved.id, expectedVersion: 8, draft: { ...contentDraft, body: 'Typed here' } }))
+})

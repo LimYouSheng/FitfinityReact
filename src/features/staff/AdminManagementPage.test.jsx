@@ -231,3 +231,32 @@ it('restores interrupted Admin details on the matching profile with the original
   expect(update.mock.calls[1][0]).toEqual({ ...update.mock.calls[0][0], retryOnly: true })
   expect(update.mock.calls[1][0].body.expectedVersion).toBe(1)
 })
+
+it.each(['details', 'approvals'])('checks the newer Admin profile before the next %s decision', async operation => {
+  const record = { id: 'admin', role: 'admin', version: 1, status: 'active',
+    details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
+    approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([area]) => [area, false])),
+  }
+  const current = { ...record, version: 3, details: { ...record.details, name: 'Other admin' } }
+  const update = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Review changes.' }).mockResolvedValue({ ...current, version: 4 })
+  const getById = vi.fn().mockResolvedValueOnce(record).mockResolvedValue(current)
+  render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId="admin" today="2026-10-31"
+    services={{ staffService: { getById, update } }} /></EditGuardProvider></ActionConfirmationProvider>)
+  const click = name => fireEvent.click(screen.getByRole('button', { name, exact: true }))
+  await screen.findByRole('heading', { name: record.details.name })
+  if (operation === 'approvals') click('Permissions')
+  click('Edit')
+  if (operation === 'approvals') {
+    click('Library & Content')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Manage Content' }))
+  } else fireEvent.change(screen.getByLabelText('Admin name'), { target: { value: 'Draft name' } })
+  click('Save')
+  click('Confirm')
+  await screen.findByRole('alert')
+  expect(getById).toHaveBeenLastCalledWith({ id: 'admin', fresh: true })
+  expect(update).toHaveBeenCalledOnce()
+  click('Save')
+  expect(screen.getByRole('dialog')).toHaveTextContent(operation === 'approvals' ? 'Manage Content' : current.details.name)
+  await act(async () => click('Confirm'))
+  expect(update.mock.calls[1][0].body).toEqual({ ...update.mock.calls[0][0].body, expectedVersion: 3 })
+})

@@ -158,3 +158,70 @@ it('keeps a replacement attempt when an old receipt denial arrives late', async 
   expect(http.hasUnconfirmedSave()).toBe(true)
   expect(http.post).toHaveBeenCalledTimes(2)
 })
+
+it('separates pending saves by record, shares verification of a session and drops only the revoked booking', async () => {
+  const intents = []
+  const http = {
+    trackSessionIntent: intent => intents.push(intent),
+    post: vi.fn().mockRejectedValue(new ApiError('NETWORK_ERROR', 'Offline')),
+    get: vi.fn().mockResolvedValue({ ok: true }),
+  }
+  const save = reconciledCommand(http, async () => ({ user: { role: 'trainer' }, sessionGeneration: 1 }), {
+    label: 'Booking', roles: ['trainer'], path: () => '/book', receiptPath: '/checks',
+    validate: value => value, scopeFor: input => input.sessionId, keyFor: input => input.sessionId,
+  })
+  const send = sessionId => save({ sessionId }, 1)
+  for (const id of ['A', 'B']) await expect(send(id)).rejects.toMatchObject({ commandPending: true })
+  expect(intents).toHaveLength(1)
+  expect(intents[0].subjects(1)).toEqual(['A', 'B'])
+  expect(save.pendingInputs(1)).toEqual([{ sessionId: 'A' }, { sessionId: 'B' }])
+  expect(save.pendingInput(2, 'B')).toBeNull()
+  await intents[0].retire('A', 1)
+  expect(save.pendingInput(1, 'A')).toBeNull()
+  expect(save.pendingInput(1, 'B')).toEqual({ sessionId: 'B' })
+  expect(await save.reconcile(1, { scope: 'B' })).toEqual({ input: { sessionId: 'B' }, result: { ok: true } })
+  expect(http.get).toHaveBeenCalledExactlyOnceWith('/checks/B', expect.anything())
+  expect(http.post).toHaveBeenCalledTimes(2)
+  expect(save.hasPending(1)).toBe(false)
+})
+
+it('distinguishes a failed first verification and a committed response arriving before a matching retry', async () => {
+  const verify = vi.fn().mockRejectedValueOnce(new ApiError('service_unavailable', 'Offline', 503))
+    .mockImplementation(async generation => ({ user: { role: 'owner' }, sessionGeneration: generation }))
+  const http = { post: vi.fn().mockRejectedValue(new Error('missing response')), get: vi.fn().mockResolvedValue({ version: 2 }) }
+  const save = reconciledCommand(http, verify, { label: 'Notes', path: () => '/notes', receiptPath: '/checks', validate: value => value })
+  const draft = { id: 'a', notes: 'Keep me' }
+  await expect(save(draft, 1)).rejects.toMatchObject({ commandPending: false })
+  expect(http.post).not.toHaveBeenCalled()
+  await expect(save(draft, 1)).rejects.toMatchObject({ commandPending: true })
+  await save.reconcile(1)
+  expect(save.hasPending(1)).toBe(false)
+  await expect(save({ ...draft, id: 'b' }, 1, { retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  await expect(save(draft, 1, { retryOnly: true })).resolves.toEqual({ version: 2 })
+  await expect(save(draft, 2, { retryOnly: true })).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(http.post).toHaveBeenCalledTimes(1)
+})
+
+it('lets a second target settle during a receipt outage and returns each passive result once in its own login', async () => {
+  const offline = new ApiError('SAVE_UNCERTAIN', 'Offline')
+  const http = {
+    post: vi.fn().mockRejectedValue(new Error('Lost')),
+    get: vi.fn().mockRejectedValueOnce(offline).mockResolvedValueOnce('b').mockResolvedValueOnce('a'),
+    onSessionClear: vi.fn(),
+  }
+  const save = reconciledCommand(http, async () => ({ user: { role: 'owner' }, sessionGeneration: 1 }), {
+    scopeFor: input => input.id, keyFor: input => input.id,
+    label: 'Review', path: input => '/review/' + input.id, receiptPath: '/checks', validate: value => value,
+  })
+  for (const id of ['a', 'b']) await expect(save({ id }, 1)).rejects.toMatchObject({ commandPending: true })
+  await expect(save.reconcile(1)).resolves.toEqual({ input: { id: 'b' }, result: 'b' })
+  expect(save.pendingInputs(1)).toEqual([{ id: 'a' }])
+  await save.reconcile(1)
+  save.retireForGrantLoss(1, 'unrelated')
+  const retry = id => save({ id }, 1, { retryOnly: true })
+  await expect(retry('b')).resolves.toBe('b')
+  await expect(retry('b')).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  http.onSessionClear.mock.calls[0][0]()
+  await expect(retry('a')).rejects.toMatchObject({ code: 'SAVE_SETTLED' })
+  expect(http.post).toHaveBeenCalledTimes(2)
+})

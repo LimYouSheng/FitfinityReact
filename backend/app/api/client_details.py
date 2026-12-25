@@ -226,11 +226,10 @@ def save(session, principal, client_id, key, body):
         person.emergency_number = draft.emergencyContact.number
         person.version += 1
     if notes_changed:
-        client.health_notes = "\n".join(
-            f"{p.name}: {p.health_notes}" if client.kind == "couple" else p.health_notes
-            for p in people
-            if p.health_notes
-        )
+        # A couple's separately saved coaching note belongs to the account.
+        # project_notes derives a summary only if that shared note has never been set.
+        if client.kind == "individual":
+            client.health_notes = people[0].health_notes
         from app.api.client_notes import audit
 
         audit(session, principal, client.id, "save")

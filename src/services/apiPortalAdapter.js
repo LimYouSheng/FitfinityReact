@@ -2,7 +2,7 @@ import { validAdminUpdate, validStaffDetails } from '../app/adminOnboarding.js'
 import { validLoginEmail, validCurrentPassword, validNewPassword, validRecoveryCode, validVerificationCode } from '../app/staffAuthentication.js'
 import { interruptedWrite } from './confirmReceipt.js'
 import { reconciledCommand } from './apiCommand.js'
-import { adminAllows, managesOperations, canResetAuthenticator, canViewRemuneration, canEditTrainerRates, canManageTrainerGrants } from '../app/permissions.js'
+import { adminAllows, managesOperations, canResetAuthenticator, canManageRemuneration, canViewRemuneration, canEditTrainerRates, canManageTrainerGrants } from '../app/permissions.js'
 import { initialRead } from './portalInitialRead.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { createSessionPagePreparation } from './portalSessionPagePreparation.js'
@@ -173,12 +173,12 @@ export function createApiPortalAdapter(options = {}) {
     }
     return value
   }
-  const retainedIdentity = () => {
+  const retainedIdentity = (forRecovery = false) => {
     const elapsed = Date.now() - identityValidatedAt
     const identity = currentIdentity
     const serverNow = Date.parse(identity?.dailyMfa?.serverTime) + elapsed
     const now = Number.isFinite(serverNow) ? serverNow : Date.now()
-    if (identity?.readCaching === true && identity.sessionGeneration === http.generation() && identityAuthority === authorityRevision
+    if (identity && (forRecovery || identity.readCaching === true) && identity.sessionGeneration === http.generation() && identityAuthority === authorityRevision
       && elapsed >= 0 && now < Date.parse(identity.expiresAt)
       && (!identity.dailyMfa || identity.dailyMfa.state === 'ready' && now < Date.parse(identity.dailyMfa.nextCheckAt))) return identity
     return null
@@ -314,7 +314,17 @@ export function createApiPortalAdapter(options = {}) {
       throw error
     }
   }
+  const additionalRecovery = {
+    ownerProfile: { label: 'Owner Profile', command: ownerProfile.save },
+    trainerReactivation: { label: 'Trainer Reactivation', command: trainerReactivation.recovery },
+    remuneration: { label: 'Remuneration', command: remuneration.recovery },
+    trainerEmail: { label: 'Trainer Email', command: requestEmailChange.recovery },
+    adminEmail: { label: 'Admin Email', command: emailMethods.requestManagedAdminEmailChange.recovery },
+    ownerEmail: { label: 'Owner Email', command: emailMethods.requestOwnerEmailChange.recovery },
+    personalAdminEmail: { label: 'Admin Email', command: emailMethods.requestAdminEmailChange.recovery },
+  }
   const profileRecovery = profileRecoveryCommands({
+    ...additionalRecovery,
     admins: { label: 'Admin Account', command: adminManagement.update },
     notes: { label: 'Notes', command: saveClientNotes.recovery },
     clientDetails: { label: 'Client Information', command: saveClientDetails.recovery },
@@ -432,7 +442,22 @@ export function createApiPortalAdapter(options = {}) {
     peekRecovery({ resource, id, sessionId }, { expectedGeneration = http.generation() } = {}) {
       if (resource === 'update') return expectedGeneration === http.generation() && http.hasUnconfirmedSave()
       if (resource === 'progressReportPending') return expectedGeneration === http.generation() && Boolean(progressReports.pendingInput(expectedGeneration))
-      if (expectedGeneration !== http.generation() || !retainedIdentity()) return null
+      if (expectedGeneration !== http.generation() || !retainedIdentity(true)) return null
+      const actor = currentIdentity.user
+      if (Object.hasOwn(additionalRecovery, resource)) {
+        const manager = managesOperations(actor)
+        const allowed = {
+          ownerProfile: actor.role === 'owner', ownerEmail: actor.role === 'owner',
+          adminEmail: id && actor.role === 'owner', personalAdminEmail: actor.role === 'admin',
+          trainerEmail: id && (actor.trainerId === id || (manager && adminAllows(actor, 'trainerDetails'))),
+          trainerReactivation: id && manager && adminAllows(actor, 'trainerLifecycle'),
+          remuneration: id && canManageRemuneration(actor),
+        }
+        return allowed[resource] ? additionalRecovery[resource].command.pendingInput(expectedGeneration, id) : null
+      }
+      if (resource === 'trainerAvailability' && actor.role === 'trainer' && actor.trainerId === id) {
+        return trainerAvailability.recovery.pendingInput(expectedGeneration, id)
+      }
       if (id && managesOperations(currentIdentity.user)) {
         const user = currentIdentity.user
         const retained = command => {
@@ -450,7 +475,7 @@ export function createApiPortalAdapter(options = {}) {
         return pending?.id === id ? pending : null
       }
       if (resource === 'weeklySchedule' && id) {
-        const pending = clientWeeklySchedule.pendingInput(expectedGeneration)
+        const pending = clientWeeklySchedule.pendingInput(expectedGeneration, id)
         return pending?.id === id ? pending : null
       }
       if (resource === 'progressReport' && id) {
@@ -459,7 +484,7 @@ export function createApiPortalAdapter(options = {}) {
       }
       if (resource === 'session' && sessionId) {
         const retained = command => {
-          const input = command.pendingInput(expectedGeneration)
+          const input = command.pendingInput(expectedGeneration, sessionId)
           return input?.sessionId === sessionId ? input : null
         }
         return {
@@ -467,9 +492,9 @@ export function createApiPortalAdapter(options = {}) {
           change: currentIdentity.user.role === 'trainer' ? retained(sessionChanges) : null,
         }
       }
-      if (resource === 'messageUndo' && ['owner', 'admin', 'trainer'].includes(currentIdentity.user.role)) return { pendingId: messageUndo.pendingId(expectedGeneration) }
+      if (resource === 'messageUndo' && ['owner', 'admin', 'trainer'].includes(currentIdentity.user.role)) return { pendingId: messageUndo.pendingId(expectedGeneration, id) }
       if (!['owner', 'admin'].includes(currentIdentity.user.role)) return null
-      if (resource === 'booking') return sessionBooking.pendingInput(expectedGeneration)
+      if (resource === 'booking') return sessionBooking.pendingInput(expectedGeneration, sessionId)
       if (resource === 'exerciseDraft' || resource === 'packageDraft') {
         const draft = (resource === 'exerciseDraft' ? exerciseLibrary : savePackage).pendingInput(expectedGeneration)
         return draft && (draft.id ?? 'new') === id ? draft : null
@@ -489,16 +514,16 @@ export function createApiPortalAdapter(options = {}) {
     retainReads({ owner, keys }, { expectedGeneration = http.generation() } = {}) { reads.retain(owner, keys, expectedGeneration) },
     async readCataloguePage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readCatalogue(query, expectedGeneration, { force: revalidate === true }) },
     async readPayPage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readPay(query, expectedGeneration, { force: revalidate === true }) },
-    async readPayDetail(query, { expectedGeneration = http.generation() } = {}) { return readPayDetail(query, expectedGeneration) },
-    async readContentPage(query, { expectedGeneration = http.generation() } = {}) { return readContentPage(query, expectedGeneration) },
-    async readAdminPage(query, { expectedGeneration = http.generation() } = {}) { return readAdmins(query, expectedGeneration) },
+    async readPayDetail({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readPayDetail(query, expectedGeneration, { force: revalidate === true }) },
+    async readContentPage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readContentPage(query, expectedGeneration, { force: revalidate === true }) },
+    async readAdminPage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readAdmins(query, expectedGeneration, { force: revalidate === true }) },
     async readMessageAlerts({ cursor, recheckAssignments }, { expectedGeneration = http.generation() } = {}) {
       if (!cursor && alertBaseline?.generation === expectedGeneration && expectedGeneration === http.generation()) return alertBaseline.page
       const result = await http.get('/api/portal/alerts' + (cursor ? '?' + new URLSearchParams({ cursor }) : ''), { expectedGeneration, sessionBound: true })
       if (http.generation() !== expectedGeneration || !Array.isArray(result?.messages) || !result.cursor) throw new ApiError('API_RESPONSE', 'Check your messages.')
       alertBaseline = { generation: expectedGeneration, page: { ...result, messages: [] } }
       const assignment = currentIdentity?.user.role === 'trainer' && (recheckAssignments || result.messages.length > 0)
-      if (result.messages.length || assignment) {
+      if (result.messages.length || recheckAssignments) {
         // A quiet wake can revoke a booking even when the recipient's inbox
         // has no new rows. Do not wait for a draft to close to check access.
         writeRevision++
@@ -750,24 +775,30 @@ export function createApiPortalAdapter(options = {}) {
             }
             return { error }
           }
-          await guarded(() => clientWeeklySchedule.reconcile(sessionGeneration))
-          await guarded(() => trainerDeactivation.reconcile(sessionGeneration))
-          await guarded(() => clientAssignment.reconcile(sessionGeneration))
-          await guarded(() => recoverPurchase(packageReactivation, sessionGeneration))
-          await guarded(() => recoverPurchase(packageActions, sessionGeneration))
-          const clientRenewalRecovered = await guarded(() => recoverPurchase(clientRenewal, sessionGeneration))
+          // A temporary receipt outage cannot establish a write outcome. Keep the
+          // intent, but let unrelated authorised resources refresh normally.
+          const checkPending = task => guarded(task).catch(error => {
+            if (error.code !== 'SAVE_UNCERTAIN') throw error
+            return null
+          })
+          await checkPending(() => clientWeeklySchedule.reconcile(sessionGeneration))
+          await checkPending(() => trainerDeactivation.reconcile(sessionGeneration))
+          await checkPending(() => clientAssignment.reconcile(sessionGeneration))
+          await checkPending(() => recoverPurchase(packageReactivation, sessionGeneration))
+          await checkPending(() => recoverPurchase(packageActions, sessionGeneration))
+          const clientRenewalRecovered = await checkPending(() => recoverPurchase(clientRenewal, sessionGeneration))
           if (user.role === 'trainer' && verifiedSession.readCaching) {
             // Recheck access before a detail route can restore a retained draft.
-            const subjects = new Set(sessionIntents.map(intent => intent.subject(sessionGeneration)).filter(Boolean))
+            const subjects = new Set(sessionIntents.flatMap(intent => intent.subjects?.(sessionGeneration) ?? intent.subject(sessionGeneration)).filter(Boolean))
             for (const subject of subjects) {
               try { await guarded(() => sessionHttp.verifySessionAccess(subject, sessionGeneration)) }
               catch (error) { if (!error.resourceDenied) throw error }
             }
           }
-          await guarded(() => trainerAvailability.recover(sessionGeneration))
-          await guarded(() => clientReactivation.recover(sessionGeneration))
-          await guarded(() => clientDeactivation.recover(sessionGeneration))
-          if (verifiedSession.readCaching) await guarded(() => personalMessages.reconcileForSession(verifiedSession))
+          await checkPending(() => trainerAvailability.recover(sessionGeneration))
+          await checkPending(() => clientReactivation.recover(sessionGeneration))
+          await checkPending(() => clientDeactivation.recover(sessionGeneration))
+          if (verifiedSession.readCaching) await checkPending(() => personalMessages.reconcileForSession(verifiedSession))
           // Start independent account values immediately after verified authentication.
           // The negotiated session capability avoids querying older server projections.
           if (verifiedSession.readCaching === true && !passive) {
@@ -1027,7 +1058,7 @@ export function createApiPortalAdapter(options = {}) {
       if (service === 'sessionService' && operation === 'copyPreviousPlan') return sessionPlans.copy(input, expectedGeneration)
       if (service === 'sessionService' && operation === 'markWhatsAppOpened') return sessionHandoffs.mark(input, expectedGeneration)
       if (service === 'remunerationService' && operation === 'list') return remuneration.list(expectedGeneration)
-      if (service === 'remunerationService' && operation === 'detail') return (await readPayDetail(input, expectedGeneration)).items[0]
+      if (service === 'remunerationService' && operation === 'detail') return (await readPayDetail(input, expectedGeneration, { force: input.fresh === true })).items[0]
       if (service === 'remunerationService' && operation === 'approveAll') return remuneration.approveAll(input, expectedGeneration)
       if (service === 'remunerationService' && operation === 'approve') return remuneration.approve(input, expectedGeneration)
       if (service === 'clientService' && operation === 'recordProgressReportAction') return progressReports.record(input, expectedGeneration)
@@ -1081,8 +1112,9 @@ export function createApiPortalAdapter(options = {}) {
       }
       if (service === 'ownerService' && operation === 'getProfile') return cachingEnabled(expectedGeneration) ? ownProfile(expectedGeneration, input?.fresh === true) : ownerProfile.read(expectedGeneration)
       if (service === 'ownerService' && operation === 'saveProfile') {
-        if (!validStaffDetails(input.details) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the Owner profile details.', 422)
-        return ownerProfile.save(input, expectedGeneration)
+        if (!validStaffDetails(input.details, undefined, { existing: true }) || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Review the Owner profile details.', 422)
+        const { retryOnly, ...original } = input
+        return ownerProfile.save(original, expectedGeneration, { retryOnly })
       }
       if (service === 'staffService' && operation === 'getAll') return adminManagement.read(null, expectedGeneration)
       if (service === 'staffService' && operation === 'getById') return cachedDetail(`details/admins/${JSON.stringify(input.id)}`, expectedGeneration, () => adminManagement.read(input.id, expectedGeneration), input.fresh)

@@ -1,6 +1,6 @@
 # Trainer — Developer AWS acceptance worksheet
 
-*Documentation review · 25 December 2026, 16:13 SGT*
+*Documentation review · 25 December 2026, 21:14 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -371,3 +371,14 @@ Follow [the return diagnostic procedure](../runbook.md#installed-app-return-diag
 | Report remains available after return/restart; no private account data in report | | |
 | Stop and clear removes retained evidence | | |
 | Weightlifting mark reveals colour left to right, or stays static with reduced motion | | |
+
+## Independent actions and delayed responses
+
+Use designated test accounts with the required permissions. Arrange interruptions with the organiser. Leave results blank until tested.
+
+| Concurrent action | Expected outcome | Result |
+| --- | --- | --- |
+| Have the organiser interrupt confirmation for one partner’s form save. Open the second partner, save a different answer and return to the first. | The second save is independent. The original draft and its outcome belong only to the first partner. | |
+| Leave a booking open while another user changes it without generating a message. Repeat after reconnecting. | Session details, the list and calendar refresh. An active draft remains protected while authorised. If access ends the booking becomes unavailable. | |
+| Leave one message action pending, open another unread message and close it. Repeat after marking the original on another device. | Each message reflects its own read state. Undo checks only the selected message and its current eligibility. | |
+| Review a fixed weekly schedule that includes a manually moved session and a separate purchase. | The confirmation explains manual moves. Only future bookings on the reviewed purchase move. | |

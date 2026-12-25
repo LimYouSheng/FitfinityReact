@@ -77,9 +77,9 @@ function DialogContents({
                   className={danger ? 'danger-button' : 'primary-button'}
                   disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
                   onClick={onConfirm}
-                  aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel)} aria-label={confirmDescription ? confirmLabel : busyLabel || preparingLabel || confirmLabel}
+                  aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel || preparingLabel)} aria-label={confirmDescription ? confirmLabel : busyLabel || preparingLabel || confirmLabel}
                 >
-                  {confirmDescription ? <span className="confirmation-label">{confirmLabel}{busyLabel && <BusyLabel />}</span> : busyLabel || preparingLabel ? busyTextOnly ? <span role="status">{busyLabel || preparingLabel}</span> : <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
+                  {confirmDescription ? <span className="confirmation-label">{confirmLabel}{(busyLabel || preparingLabel) && <BusyLabel />}</span> : busyLabel || preparingLabel ? busyTextOnly ? <span role="status">{busyLabel || preparingLabel}</span> : <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
                 </button>
               )}
             </div></div>

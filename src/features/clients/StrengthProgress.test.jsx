@@ -1,3 +1,6 @@
+import { progressReportCommands } from '../../services/apiProgressReports.js'
+import { ApiError } from '../../services/apiClient.js'
+import { directoryId } from '../../test/directory.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -333,4 +336,46 @@ it('guards a second package while a native share is open and while the first his
   await waitFor(() => expect(save).toHaveBeenCalledTimes(3))
   expect(share).toHaveBeenCalledTimes(2)
   expect(save.mock.calls[2][0].packageId).toBe('second')
+})
+
+it.each([
+  ['preflight', 503], ['write', 503], ['preflight', 423], ['write', 423],
+])('reopens after a failed %s (%s) and confirms the audit without reopening the system share sheet', async (stage, status) => {
+  const interrupted = () => status === 423
+    ? new ApiError('DAILY_MFA_REQUIRED', 'Verify your authenticator.', 423)
+    : new ApiError('service_unavailable', 'Unavailable', 503)
+  const share = nativeShare()
+  const id = directoryId(7)
+  const packageId = directoryId(4)
+  let offline = true
+  const post = vi.fn(async (_path, body, { idempotencyKey }) => {
+    if (offline) throw interrupted()
+    return { id: idempotencyKey, clientId: id, packageId: body.purchaseId, kind: body.kind,
+      at: new Date().toISOString(), by: { id: directoryId(1), name: 'Owner' } }
+  })
+  const history = progressReportCommands({
+    get: async () => { throw new ApiError('not_found', 'No receipt', 404) }, post,
+  }, async () => {
+    if (offline && stage === 'preflight') throw interrupted()
+    return { user: owner, sessionGeneration: 0 }
+  })
+  const services = { peekRecovery: ({ resource }) => resource === 'progressReportPending'
+    ? Boolean(history.pendingInput(0)) : history.pendingInput(0)?.action }
+  const record = vi.fn(action => history.record({ id, action }, 0))
+  const view = key => <PortalData value={{ services, snapshot: { user: owner } }}>
+    <StrengthProgress key={key} client={{ ...client, id, reportPackageId: packageId }} user={owner} onRecordAction={record} />
+  </PortalData>
+  const { rerender } = render(view('initial'))
+  fireEvent.click(await prepareShare())
+  await screen.findByText(/PDF share opened, but its history could not be saved/)
+  expect(post).toHaveBeenCalledTimes(stage === 'write' ? 1 : 0)
+  expect(history.pendingInput(0)?.action.id).toBe(record.mock.calls[0][0].id)
+  expect(history.pendingInput(1)).toBeNull()
+  rerender(view('reopened'))
+  offline = false
+  fireEvent.click(await prepareShare())
+  await waitFor(() => expect(record).toHaveBeenCalledTimes(2))
+  expect(share).toHaveBeenCalledOnce()
+  expect(post.mock.calls.at(-1)[2].idempotencyKey).toBe(record.mock.calls[0][0].id.replace('report-', ''))
+  expect(history.pendingInput(0)).toBeNull()
 })
