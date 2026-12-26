@@ -1,6 +1,6 @@
 # Owner — Developer AWS acceptance worksheet
 
-*Documentation review · 26 December 2026, 00:12 SGT*
+*Documentation review · 26 December 2026, 18:14 SGT*
 
 | Test session | Fill in |
 | --- | --- |
@@ -195,7 +195,20 @@ Check **Manage Health Forms** separately from **Add and Edit Clients**. With for
 | UAT-072 | Attach an allowed image/video. Try empty, unsupported and over-50-MiB files. Save, refresh and open the attachment. Reopen from a fresh sign-in or second permitted device on the developer website. | Allowed JPEG/PNG/WebP/MP4/WebM/MOV within the limit works. Invalid files are rejected, not shown as successfully saved. | | |
 | UAT-073 | With assistance: Replace/remove a library attachment. Try opening the old attachment and try as someone without access. Interrupt an upload. Check from a second browser using the developer website; do not manually remove stored files. | Removed or private attachments cannot be newly opened. Interrupted saving can be checked without creating duplicate attachments. | | |
 | UAT-074 | On Samsung, iPad and desktop, open Record and check the in-app preview. Try Cancel, deny access, interrupt capture, then record again. Stop manually and test the one-minute automatic stop separately. Verify one automatic save without switching to the native camera. Test Attach with a saved file as well. Play the result from a fresh sign-in or second permitted device. Use separate records for replacement/removal. Try a clip with sound with Include original audio unchecked, then checked; listen to the preview and saved clip. | The deployed app saves and retrieves the correct permitted recording across devices. Converted unchecked clips are silent; checked clips retain original sound if present. An unavailable conversion warns that the original audio is unchanged. Exercise/credit records stay unchanged. Picture, sound and playback are usable; record any delay or failure. | | |
-| UAT-075 | Use prepared developer-site recordings that are recent, expired or intentionally unavailable. Try edits after completion/inactivity; with a manager, remove access while a recording loads. Do not change device time or storage settings yourself. | Expired/missing or newly restricted recordings do not play as if available. Restricted edits are blocked. Editing or Undo does not extend original expiry. | | |
+| UAT-075 | Use prepared developer-site recordings that are recent, expired or intentionally unavailable. Try edits after completion/inactivity; with a manager, remove access while a recording loads. Do not change device time or storage settings yourself. | Expired or missing clips cannot be opened. An open preview may finish after ordinary expiry. Closing it prevents reopening. Revoking viewing access closes it immediately. Restricted edits are blocked. Editing or Undo does not extend original expiry. | | |
+
+## Shared rule checks
+
+Run these checks for each applicable role on the developer site. Use only permitted actions and prepared test records. Record each role and screen separately. A blank result means untested.
+
+| Scenario | What to do | Expected result | Result | Remarks |
+| --- | --- | --- | --- | --- |
+| [Ordinary edit](../business-rules.md#br-067) | Open Edit, change a value and restore it. Then leave. | Save is disabled for unchanged values. Leaving needs no discard prompt. | | |
+| [Creation](../business-rules.md#results-and-navigation) | Apply a search and filters. Create a record that sorts onto a later page. Repeat with Cancel. | Success clears destination filters and search, shows the correct page, outlines the row and gives one banner. Cancel preserves the filters. | | |
+| [Search](../business-rules.md#search-and-displayed-values) | Search for a permitted two-word name with single and repeated spaces. | Both queries return the same matching record. The displayed name stays unchanged. | | |
+| [Confirmation](../business-rules.md#confirmation-and-cancellation) | Switch apps before Confirm. Check Cancel on return, then repeat and confirm once. Include the Owner’s Reactivate Admin flow. | During the return check Confirm pauses and Cancel retains the form. After Confirm, the popup locks with one inline spinner, the background remains still and only one result appears. | | |
+| [Edit access](../business-rules.md#access-and-identity) | While an Admin or Trainer reviews a change, have the Owner withdraw only the ordinary editing permission. Confirm from the open review. Repeat with loss of viewing access. | The API refuses the unauthorised edit. Close the obsolete review, refresh and explain once. Loss of viewing access immediately conceals the restricted data. | | |
+| [Changed record](../business-rules.md#changed-records) | Submit an older review after another person saves a different field on that record. | The earlier save stands. The obsolete popup closes and one banner explains that the later edit was not saved. Show the latest permitted details. | | |
 
 ## Two users editing and interrupted actions
 

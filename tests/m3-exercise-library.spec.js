@@ -21,7 +21,7 @@ async function save(page, name) {
   const dialog = page.getByRole('dialog', { name: `${name}?`, exact: true })
   await expect(dialog).toBeVisible()
   if (name === 'Create Exercise') await confirmCreation(page)
-  else await button(dialog, 'Confirm').click()
+  else await button(dialog, name === 'Deactivate Exercise' ? name : 'Confirm').click()
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.library-form fieldset[disabled]')).toHaveCount(0)
   const errors = await page.getByRole('alert').allTextContents()

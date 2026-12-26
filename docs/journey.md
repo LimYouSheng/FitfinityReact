@@ -1,6 +1,94 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 13:45 SGT*
+*Last updated · 26 December 2026, 18:14 SGT*
+
+## Business rule baseline after PR 261
+
+*26 December 2026*
+
+Compared the [rules on main at #261](https://github.com/LimYouSheng/FitfinityReact/blob/bf5018e8890000ece406ce6f27d91fb6e11553cd/docs/business-rules.md) with the deactivation commit `bb73d441`. Both had the same rule file and 66 numbered rules. The local review added only [BR-067](business-rules.md#br-067). The earlier review of BR-001 through BR-007 reconfirmed existing decisions. The seven preliminary items below were discussion prompts, not seven new requirements. Earlier plans to request approval for unchanged rules are superseded.
+
+The [inventory](business-rule-inventory.md) now pairs each recoverable report with the applicable rule and a specific acceptance check. It covers the 117 earlier entries for documentation purposes only. Earlier deferral of changes through #260 still applies to implementation. Two of the 279 entries lack a recoverable scenario (C12 and C17). C03 and S06 remain traceable to 261.9 and R13b respectively. No policy follows from missing evidence. The daily verification hold, absence of an extra storage deadline, pay-list read count and initial Create state alone establish no defect.
+
+**Reconciliation.** Separated target-specific activation history from the authentication policy. Aligned role-specific profile fields, directory badges, existing Admin grants, explicit creation filter reset, search spacing and return checks. Distinguished stale reads from refused writes, permission loss from loss of visibility and expired previews from revoked access. The [email provider](../backend/app/email_provider.py) sends HTML with a plain-text alternative. Staff invitations use Cognito. The [Trainer worksheet](uat/trainer.md) now checks self-edit and visibility without marking the test passed.
+
+**Documentation scope.** [PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) includes the deactivation changes and the documentation baseline. Cross-checked the rule index, API and code ownership notes, recording lifecycle and all three role worksheets. Use the [shared checks](uat/owner.md#shared-rule-checks) to assess observable results across roles. The worksheets remain unexecuted in this review.
+
+**Evidence boundary.** Earlier comparisons of main and deactivation with experimental edits do not verify the worker branch or establish a current defect count. For example, the cached individual pay refusal kept its dialog during a delayed detail read. Compare this with BR-009. The separate observation of additional list reads did not show a repeated approval. Implementation, live checks, fresh screenshots and repeated tests of these reported cases remain separate.
+
+## Business rule decisions
+
+*26 December 2026*
+
+[BR-001](business-rules.md#br-001) approved. In the live app the API determines the saved result and permission to act. The UI cannot treat cached data as authorisation or switch to demo data on failure. Keep the technical service contract intact. Demo removal remains separate after shipping.
+
+Decision 1 of 7 approved for [access changes](business-rules.md#access-and-identity). Recheck viewing rights even during edits, preserve independently authorised work and apply the appropriate fallback without waiting for navigation. The branch currently defers some refreshes during edits and can leave an empty panel after loss of Health & Assessments. Approval records intended behaviour only. Application changes and regression verification remain pending.
+
+Decision 2 of 7 approved for [filters after creation](business-rules.md#results-and-navigation). All seven creation flows clear the destination search and all filters on confirmed success, even when they match. Keep normal order, the actual page and the existing simultaneous banner and outline. This is a documentation decision. Application verification remains pending.
+
+Item 3 of 7 uses the [existing conflict rule](business-rules.md#br-009). The first valid change accepted by the API stands. Reject later conflicting submissions with one banner. No separate decision about retaining or clearing selections is needed. The seven review items remain separate from the numbered rules.
+
+**Evidence for items 4–7.** These checks compare existing behaviour with the review. The preliminary review left the original 66 rules unchanged.
+
+| Item | Evidence | Conclusion |
+| --- | --- | --- |
+| 4 · Return checks | The [access contract](api-contract/clients-and-packages.md#directory-visibility-and-private-notes) and [client permission tests](../src/features/clients/ClientProfilePermissions.test.jsx) pause Confirm while checking. The tests keep Cancel available and verify that resuming does not save. | A failed check has not verified access. Wait for a successful check before allowing confirmation. No new retry control or automatic submission. |
+| 5 · Form validation | [Oracle](../tests/visual/oracle/screens.json) states 46 and 97 show Create on incomplete Client and Exercise forms. The [package](../src/features/setup/PackagesPage.test.jsx) and [exercise](../src/features/exercises/ExerciseLibraryPage.test.jsx) tests press Create with a missing name and expect a field error without a write. [Content](../src/features/content/ContentManagementPage.jsx) disables Create while untouched and focuses the first invalid field after input. | The existing pattern for a ready creation form is validation on tap. Content differs. No change to confirmation, loading, eligibility or submission checks is implied. |
+| 6 · Unsaved changes | [Oracle state 35](../tests/visual/oracle/profiles.js) changes a date before requesting Leave. [Package setup](../src/features/setup/PackagesPage.jsx) starts its guard on Edit. [Exercise](../src/features/exercises/ExerciseLibraryPage.jsx) and Content check for actual changes and normally disable unchanged Save. | Approved [BR-067](business-rules.md#br-067) as a standalone rule. Save and Leave use the same comparison with the original values. Implementation and verification remain pending. |
+| 7 · Search | The [directory API](../backend/app/api/portal_directory.py) trims the query. [Clients](../src/features/clients/ClientsPage.jsx) can still mark whitespace as an active filter. The [input helper](../src/utils/validation.js) replaces pasted tabs but preserves repeated spaces. | Approved [app-wide search spacing](business-rules.md#search-and-displayed-values). Compare both sides using single spaces between words. A blank query clears only the search indicator. Implementation and verification remain pending. |
+
+All seven preliminary items are settled.
+
+[BR-002](business-rules.md#br-002) approved. Test authentication and authorised Sessions and Calendar reads separately. Local selection does not reserve a slot. The API resolves competing bookings at save time. Replaced the outdated count of 55 with a link to the [inventory](api-contract/index.md#domain-operation-inventory), which matched the 62 [service definitions](../src/services/portalContracts.js) at review.
+
+[BR-003](business-rules.md#br-003) approved, including the wording correction. The [Reactivate Admin confirmation](../src/features/staff/AdminManagementPage.jsx) still refers to approval requirements. The [API](../backend/app/api/admin_management.py) preserves existing permissions when changing account status. Approved text for the later reconciliation pass is “This Admin must sign in again. Existing permissions will be retained.” Record decisions during the review and defer implementation and verification until afterwards.
+
+[BR-004](business-rules.md#br-004) approved as written. Manage Health Forms is independent of Add and Edit Clients. A current cover assignment alone permits reading saved answers. Preserve any separate eligible assignment. A future purchase can grant form access before the Trainer qualifies for coaching notes and remarks. Only the Owner and Admins can view report history.
+
+[BR-005](business-rules.md#br-005) approved as written. The Owner manages all 15 Admin permissions. The [frontend configuration](../src/app/adminApprovals.js) lists nine enabled defaults, two disabled Library & Content controls and four disabled Danger Zone grants. A change to any Danger Zone grant ends the affected Admin’s sessions on all devices. Package reassignment and changing the Trainer for one session use separate permissions.
+
+[BR-006](business-rules.md#br-006) approved. Add and Edit Trainers covers starting and correcting a managed Trainer email change. The Owner, originating Admin or affected Trainer can enter the code from the new inbox. A Trainer may also initiate their own change. Resuming a pending request does not resend a code. Cancellation before verification preserves the login. Successful completion ends only the affected Trainer’s sessions. Keep the Trainer’s notice private and omit both addresses and the code.
+
+[BR-007](business-rules.md#br-007) confirmed during the full review. The sign-in and recovery rules were already recorded in [PR #239](https://github.com/LimYouSheng/FitfinityReact/pull/239). Separate the agreed sign-in rule from deployment status during later reconciliation. The developer check on 18 December 2026 recorded daily verification and matching 87,600-hour session and refresh lifetimes. The general rollout wording still says pending. This review did not recheck the live environment.
+
+All 91 focused Vitest cases passed in six files covering client profile permissions, package setup, Exercise Library, Content, Admin creation and resource pages. The Oracle checks used stored screenshots and scenarios. The run did not exercise every screen, failed reconnect or new proposal. No browser or deployment run was performed.
+
+## Behaviour review sources
+
+*26 December 2026 · Documentation review*
+
+The [business-rule review](business-rules.md#cross-screen-behaviour-review) accompanies the six deactivation flows only. The separate worker implementation remains under review. No worker code, trial fixes or new Oracle states are part of this documentation change.
+
+**Deferred through #260.** The original 43 Client, 30 Session and 32 Staff references give 105 references to 104 distinct entries. Client and Staff both cite 257.149. Another 13 earlier references give 117 historical entries. Preserve these as context. Do not reopen their implementation or require retrospective fixes in this review. Deferral does not certify the past behaviour.
+
+**Current review.** The other 162 entries comprise 13 references from #261, 40 provisional entries and 109 observations from rounds 1–19. They include repeated observations, checks and unverified reports. The table assigns 158 of them to one primary category each. C12 and C17 lack a recoverable scenario. Staff14 described an intentional daily verification hold. Staff15 did not establish a storage timeout requirement. Those four entries are accounted for separately. The total of 279 source entries is not a bug count.
+
+**Two inventory checks.** The first compared the source entries with the review, including the four exceptions above. The second compared the questions with published rules, the latest decisions and their application to other screens. The 31 draft references are retained below for traceability only. The earlier draft labels 067–097 were local to the worksheet. Draft 067 covered return checks. The permanent [BR-067](business-rules.md#br-067) covers Save and Leave. The original 23 questions included duplicates and questions already answered, including reset status in BR-008, an interrupted save in BR-009 and the open message in Editing and confirmation. Conversely, showing a newly created row was agreed but handling an excluding filter was still open. The [baseline](#business-rule-baseline-after-pr-261) supersedes the original review sequence. The seven questions were prompts within that review.
+
+**Earlier wording checks.** The baseline resolves the directory wording under BR-039 and Trainer self-view under BR-037. The start date shown with the client details belongs to the client. BR-057 already limits gym membership to Yes or No. No implementation was reopened through #260.
+
+**Reading the table.** A label such as 259.40 identifies a PR and review entry. C, S and Staff refer to provisional client, session and staff observations, distinct from the screen key. A slash joins IDs already grouped in one entry. R04f means observation f from round 4. Each source is placed under its primary behaviour independently of its old draft heading. For example, R04l concerns confirming an obsolete invitation after resetting a form. It now sits under Changed records. C03 overlaps 261.9 and S06 overlaps R13b. R04d and R04f are counted once under return checks even though they concern messages and pay. The later checks of background version changes and failed or cached return reads belong to Changed records and Return and reconnect. This classification does not establish that a suspected defect was reproduced.
+
+| Behaviour | Earlier draft headings | Current references | Deferred through #260 |
+| --- | --- | --- | --- |
+| [Return and reconnect](business-rules.md#return-and-reconnect) | 067, 073, 085 | S07, R01b, R02a, R04a, R02c, R04b, R04d, R04e, R04f, R04h, R04i, R04n, R04o, R05e, R05f, R09a, R09b, R09c, R10a, Staff13 | 257.143, 257.145, 257.146, 259.30, 260.23, 260.30 |
+| [Access and identity](business-rules.md#access-and-identity) | 071, 072, 086 | 261.11, C08, C09/C14, Staff01, Staff09, Staff16, R05g, R12a, R12c, R17d, R18a, R18b, R18c, R18d1, R18d2, R18d3, R18d4, R18d5, R18d6, R18d7, R18d8, R18d9, R18e, R18f, R19e, R19f, R19g | 257.149, 257.150, 257.152, 258.K, 260.22, 260.27 |
+| [Changed records](business-rules.md#changed-records) | 068, 069, 070, 088, 092 | 261.5, 261.9, C01/C06/C10, C03, S02/S12, Staff05, Staff10, R01c, R02b, R04j, R04k, R04l, R05a, R05b, R05c, R05d, R05h, R06a, R06b, R07b, R07c, R07d, R08b | 258.C, 259.10, 259.28, 259.40, 259.41, 259.42, 260.31, 260.32, 260.33, 260.37 |
+| [Confirmation and cancellation](business-rules.md#confirmation-and-cancellation) | 074, 075, 080 | 261.1, 261.2, 261.3, 261.4, 261.6, 261.12, Staff11, R04c, R04m, R10b, R10c, R10d, R14b, R19a | 257.127, 257.157, 257.160, 259.46, 260.39a, 260.41a, 260.41c |
+| [Interrupted actions](business-rules.md#interrupted-actions) | 077, 078, 087 | C02, S03, S14, Staff02, Staff04, R11c, R12b, R19d, R19n | 257.129, 257.147, 257.158, 258.B, 258.E, 258.J, 259.11, 259.13, 259.14, 259.15, 259.16, 259.17, 259.20, 259.27, 259.39, 259.44, 260.20, 260.24, 260.25, 260.26, 260.28, 260.29, 260.36 |
+| [Results and navigation](business-rules.md#results-and-navigation) | 076, 079, 097 | 261.8, S01, S09, S10, Staff03, R08c, R13c, R13d, R13e, R14e, R17a, R17f, R17g, R19b, R19c | 257.131, 257.133, 257.156, 257.167, 259.31, 259.35, 259.36, 259.7, 260.39c |
+| [Unsaved work](business-rules.md#unsaved-work) | 081 | R19h, R19i, R19l, R19m | 260.15, 260.39d |
+| [Input validation](business-rules.md#input-validation) | 082 | C13, C15, R02d, R19j, R19k | 258.D, 258.V, 259.21, 259.25, 259.26, 259.3, 259.4, 259.43, 259.45, 259.5, 259.6, 259.9 |
+| [Loading and presentation](business-rules.md#loading-and-presentation) | 083 | 261.10, Staff12, R15c, R16b, R17b, R17c, R17e, R18g | 257.144, 257.153, 257.162, 257.163, 257.164, 257.165, 257.166, 257.170, 259.22, 260.41b |
+| [Search and displayed values](business-rules.md#search-and-displayed-values) | 084 | 261.7, C04, S13, R01d, R03b, R11a, R14c, R14f, R15a, R15b | 257.151, 257.155, 257.168, 257.169, 258.A, 258.H, 259.24, 259.38 |
+| [Changes to linked information](business-rules.md#changes-to-linked-information) | 089, 090, 091, 096 | 261.13, C05, C16, C18, S08, R03a, R04g, R07a, R08a | 257.154, 257.159, 257.161, 258.G, 259.32, 259.33, 259.47, 259.8, 260.16, 260.21, 260.34, 260.35, 260.39b |
+| [Files and sharing](business-rules.md#files-and-sharing) | 093, 094, 095 | C07, C11, S05, S06, S15, R01a, R03c, R03d, R11b, R13a, R13b, R14a, R14d, R16a | 257.148, 257.171, 258.F, 258.I, 259.12, 259.18, 259.19, 259.29, 259.37, 260.13, 260.14 |
+
+## Deactivation across six flows
+
+The [deactivation review](code-owners/technical-behavior.md#deactivation-across-five-screens) covers five task screens. A Client profile has two separate actions. The purchased package reference is Oracle state 309 in both themes. Check a zero count, a single eligible booking and a batch before accepting a change.
+
+A local browser run with an isolated database exposed two different feedback problems. Returning to a list cleared the Trainer or Client result. Editing an exercise outside the loaded list could announce creation. The corrected redirects retain their banner and the catalogue now distinguishes an edit from a status change without depending on list membership. The exercise and template checks both submitted through the original API contract.
 
 ## Confirmation review after #260
 

@@ -150,7 +150,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
         {deletePackage && <p>{deletionReviewText(deletionCount, deletePackage.name ?? `${deletePackage.total} Session${deletePackage.total === 1 ? '' : 's'}`)}</p>}
         {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
-      <ConfirmDialog open={Boolean(deactivateOpen)} title="Deactivate Package?" busyLabel={deactivating && 'Deactivating'} confirmLabel={'Deactivate Package'} danger
+      <ConfirmDialog open={Boolean(deactivateOpen)} title="Deactivate Package?" busyLabel={deactivating && 'Deactivating'} confirmLabel="Deactivate Package" deactivation
         confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeactivateOpen(null) }} onConfirm={async () => {
           if (deactivating || !deactivateOpen) return
           setSubmittedCount(deletionCount)
@@ -160,7 +160,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
         }}>
         <p>{deactivateOpen?.name ?? `${deactivateOpen?.total} Sessions`} · {formatDate(deactivateOpen?.startDate)} – {formatDate(deactivateOpen?.endDate)}</p>
         {deletionCount > 0 && <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={deleteUpcoming} disabled={deactivating}
-          onChange={event => setDeleteUpcoming(event.target.checked)} />Delete upcoming sessions too (24-hour Undo restores both)</label>}
+          onChange={event => setDeleteUpcoming(event.target.checked)} />Delete upcoming sessions too ({deletionCount} {deletionCount === 1 ? 'session' : 'sessions'}). Undo restores both within 24 hours.</label>}
         {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
     </div>

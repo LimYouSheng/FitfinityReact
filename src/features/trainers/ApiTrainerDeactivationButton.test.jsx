@@ -23,6 +23,33 @@ async function choose(workflow) {
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeEnabled())
   return dialog
 }
+it.each(['Leave', 'Stay'])('keeps Cancel available during a replacement check and honours %s', async choice => {
+  const check = Promise.withResolvers(), save = Promise.withResolvers()
+  const workflow = workflowFor({ preview: vi.fn(() => check.promise), save: vi.fn(() => save.promise) })
+  show(workflow)
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate Trainer' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(await dialog.findByLabelText('Reassign API Client'), { target: { value: reviewed.sessions[0].choices[0].id } })
+  expect(workflow.preview).toHaveBeenCalledOnce()
+  expect(dialog.getByRole('button', { name: 'Checking' })).toBeDisabled()
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+  await act(async () => fireEvent.click(await screen.findByRole('button', { name: choice })))
+  if (choice === 'Stay') expect(dialog.getByRole('button', { name: 'Checking' })).toBeDisabled()
+  else expect(screen.queryByRole('dialog')).toBeNull()
+  await act(async () => check.resolve(reviewed))
+  expect(workflow.save).not.toHaveBeenCalled()
+  if (choice === 'Stay') {
+    fireEvent.click(dialog.getByRole('button', { name: 'Deactivate Trainer' }))
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(dialog.getByRole('button', { name: 'Deactivating' })).toBeDisabled()
+    expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeDisabled()
+    expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+    await act(async () => save.resolve({}))
+    expect(workflow.save).toHaveBeenCalledOnce()
+  }
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it('checks the batch and releases its edit guard before refresh', async () => {
   const workflow = workflowFor({ saved: vi.fn().mockRejectedValue(new Error('refresh unavailable')) })
   show(workflow)

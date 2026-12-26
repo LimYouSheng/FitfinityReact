@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
+import useOpeningReview from '../../hooks/useOpeningReview.js'
 import usePagination from '../../hooks/usePagination.js'
 import { remainingTrainerSessions } from '../../app/status.js'
 import { availableReplacementTrainers } from '../../app/bookingAvailability.js'
@@ -17,7 +18,9 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
   const [preview, setView] = useState(null)
   const replacements = selection ?? initialReplacements
   const view = preview ?? reviewed
-  const [busy, setBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const checking = useOpeningReview(!deactivateOpen, trainer.id)
+  const busy = saving || checking.pending
   const [error, setError] = useState(null)
   const remaining = useMemo(
     () => view ? view.sessions.map(row => ({ ...row, from: row.startsAt, to: row.endsAt })) : remainingTrainerSessions(trainer.id, sessions, clients),
@@ -33,25 +36,24 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
     <ConfirmDialog explicitClose={remaining.length > 0}
       open={deactivateOpen}
       title={`Deactivate ${trainer.name}?`}
-      busyLabel={busy && 'Checking'} confirmLabel="Deactivate Trainer"
-      danger
+      deactivation busyLabel={saving && 'Deactivating'} preparingLabel={checking.pending && 'Checking'} confirmLabel="Deactivate Trainer"
       confirmDisabled={saveDisabled || opening?.pending || !allAssigned || busy || Boolean(error && !error.retryable && !uncertain)}
       onCancel={() => {
         if (opening?.pending) return opening.cancel()
-        if (busy) return
-        const close = () => { setDeactivateOpen(false); setReplacements({}) }
+        if (saving) return
+        const close = () => { checking.cancel(); setDeactivateOpen(false); setReplacements({}) }
         if (view) guardNavigation(close)
         else close()
       }}
       onConfirm={async () => {
         if (busy || saveDisabled) return
-        setBusy(true); setError(null)
+        setSaving(true); setError(null)
         try {
           await onDeactivate(replacements, view)
           setDeactivateOpen(false)
           setReplacements({})
         } catch (failure) { if (view) setError({ message: failure.message, retryable: lifecycleFailure(failure).retryable }) }
-        finally { setBusy(false) }
+        finally { setSaving(false) }
       }}
     >
       <p>
@@ -81,10 +83,10 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
                       else delete next[session.id]
                       setReplacements(next); setError(null)
                       if (onPreview) {
-                        setBusy(true)
-                        try { setView(await onPreview({ reviewed: view, replacements: next })) }
-                        catch (failure) { setError(failure) }
-                        finally { setBusy(false) }
+                        try {
+                          const current = await checking.read(() => onPreview({ reviewed: view, replacements: next }))
+                          if (current) setView(current)
+                        } catch (failure) { setError(failure) }
                       }
                     }}
                   >

@@ -1,6 +1,6 @@
 # Identity and staff
 
-*Documentation review · 26 December 2026, 00:12 SGT*
+*Documentation review · 26 December 2026, 18:14 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -115,9 +115,9 @@ The reset POST has a 30-second browser deadline. The separate gateway limit is 2
 
 Owner profile GET/POST and actor-private save receipts use `/api/owner-profile`. Contact saves bind `expectedVersion` and `details`. Email must match the current account. `/api/owner-profile/email-change` reserves an address and initiates a Cognito code for the current Owner, with receipts at `/api/owner-email-requests/{key}`. Shared `/auth/email-change` send/verify/reconcile operations retain the existing Cognito identity, switch locally only after verified provider readback, and revoke sessions on completion.
 
-The portal context includes `adminContact` only for the signed-in Admin with a contact record. It provides the current account ID, mobile number, birthday and gender for My Profile. The browser verifies the ID and role before using these fields. The Owner-only management and approval settings stay separate.
+The portal context includes `adminContact` only for the signed-in Admin with a contact record. It provides the current account ID, mobile number, birthday and gender for My Profile. The browser verifies the ID and role before using these fields. Only the Owner manages Admin accounts and their permissions.
 
-If a fresh profile shows that an Admin became inactive during an edit, keep the draft visible and disable further saves. A decision still awaiting confirmation closes when its profile version or eligibility changes.
+If an Admin becomes inactive while the Owner edits that profile, the Owner can still view the entries but cannot save them against the inactive account. Reject a stale submission under the [changed record rule](../business-rules.md#changed-records). Deactivation ends the affected Admin’s sessions. It does not sign out the Owner.
 
 An Admin starts a login email change from My Profile using the signed-in user’s `adminEmailVersion` as `expectedVersion`. The server binds the request and recovery receipt to that Admin. The request accepts no target user ID. The existing address stays active until verification succeeds. Continue with [email verification](#email-verification) for code delivery, confirmation and recovery.
 

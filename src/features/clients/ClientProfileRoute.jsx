@@ -190,7 +190,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       }}
       onDeactivate={async (reviewed, retryOnly) => {
         await runAction(() => submitClient(() => clientService.deactivate({ id: selectedClient.id, ...(apiMode ? { reviewed } : {}), ...(retryOnly && { retryOnly: true }) })), { tone: 'warning', message: 'Client deactivated.' })
-        navigate('clients', { replace: true })
+        navigate('clients', { replace: true, preserveNotification: true })
         await reload()
       }}
       onReactivate={async ({ dates, expected }) => {

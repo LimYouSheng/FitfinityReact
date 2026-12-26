@@ -34,14 +34,17 @@ export default function ClientDeactivationButton({ clientName, recordId, disable
       setDraft({ ...result, current })
     } catch { /* The route reports the review failure. */ }
   }
-  const count=draft?.reviewed.purchases.filter(p=>p.status==='active').length
+  const count = draft?.reviewed.purchases.filter(p=>p.status==='active').length
   if (saved) return null
   return <>
     <DeactivateMenuItem label="Deactivate Client" disabled={disabled || opening.pending || Boolean(draft)} onClick={open} />
     <ConfirmDialog open={opening.pending || Boolean(draft)} title={`Deactivate ${draft?.reviewed.name ?? clientName ?? 'Client'}?`}
-      danger confirmLabel="Deactivate Client" busyLabel={saving && 'Deactivating'} confirmDisabled={!draft || disabled || saveDisabled}
+      deactivation confirmLabel="Deactivate Client" busyLabel={saving && 'Deactivating'} confirmDisabled={!draft || disabled || saveDisabled}
       onCancel={() => { opening.cancel(); setDraft(null) }} onConfirm={() => commit(draft)}>
-      <p>{draft ? (count ? `This will deactivate ${count} active package${count===1?'':'s'}. ` : 'There are no active packages. ') : <LoadingIndicator label="Loading active purchased packages…" />}Sessions and credits stay unchanged.{draft?.reviewed.trainerId && ' The assigned trainer can still view this client.'}</p>
+      {draft ? <p>
+        {count ? `This also deactivates ${count} active package${count === 1 ? '' : 's'}` : 'There are no active packages'},
+        {' '}and {draft.reviewed.trainerId ? 'sessions, credits and the assigned trainer’s viewing access' : 'sessions and credits'} stay unchanged.
+      </p> : <LoadingIndicator label="Loading active purchased packages…" />}
     </ConfirmDialog>
   </>
 }

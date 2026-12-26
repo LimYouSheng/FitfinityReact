@@ -94,7 +94,7 @@ it('retains the reviewed edit version across refresh and uses current terms for 
   await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   rerender(view([{ ...original, version: 3, name: 'Latest terms', total: 36 }]))
   await user.click(screen.getByRole('button', { name: 'Deactivate Package', exact: true }))
-  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Deactivate Package', exact: true }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Package', exact: true }))
   expect(onSave.mock.calls[1][0]).toMatchObject({ expectedVersion: 3, draft: { name: 'Latest terms', total: 36, status: 'inactive' } })
 })
 
@@ -140,7 +140,7 @@ it('shows the original package terms when a delayed lifecycle save and a newer v
   const dialog = screen.getByRole('dialog')
   expect(dialog).toHaveTextContent('Original terms')
   expect(dialog).toHaveTextContent('24 sessions over 120 days')
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Package' }))
   await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...retained, retryOnly: true }))
 })
 
@@ -153,7 +153,7 @@ it.each(['permission', 'status'])('retires a package decision after the %s chang
   </EditGuardProvider></ActionConfirmationProvider>
   const app = render(node(false))
   fireEvent.click(screen.getByRole('button', { name: 'Deactivate Package' }))
-  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Package' })
   app.rerender(node(true))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Deactivate Package' })).toBeNull()

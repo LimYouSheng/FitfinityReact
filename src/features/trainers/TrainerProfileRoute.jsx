@@ -27,8 +27,8 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       deactivationWorkflow={apiMode && snapshot.capabilities?.trainerDeactivationWrites ? {
         review: () => runAction(() => reviewProfile(expectedVersion => services.reviewTrainerDeactivation({ id: trainer.id, expectedVersion }))),
         preview: input => runAction(() => services.previewTrainerDeactivation({ id: trainer.id, ...input })),
-        save: input => runAction(() => submitTrainer(() => trainerService.deactivate({ id: trainer.id, ...input })), { tone: 'warning', message: 'Account deactivated.' }),
-        saved: async () => { const result = await reload(); if (result) navigate('trainers', { replace: true }); return result },
+        save: input => runAction(() => submitTrainer(() => trainerService.deactivate({ id: trainer.id, ...input })), { tone: 'warning', message: 'Trainer deactivated.' }),
+        saved: async () => { const result = await reload(); if (result) navigate('trainers', { replace: true, preserveNotification: true }); return result },
       } : undefined}
       availabilityReadOnly={apiMode && !snapshot.capabilities?.trainerAvailabilityWrites}
       onAvailabilitySaved={reload}

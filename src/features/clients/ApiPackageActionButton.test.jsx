@@ -83,7 +83,7 @@ it.each(['still missing', 'late receipt', 'check failed', 'write rejected'])('re
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Deactivate Package' }))
   const dialog = within(screen.getByRole('dialog'))
-  const checkbox = dialog.getByRole('checkbox')
+  const checkbox = dialog.getByRole('checkbox', { name: /1 session\).*24 hours/ })
   await user.click(checkbox)
   vi.useFakeTimers()
   fireEvent.click(dialog.getByRole('button', { name: 'Deactivate Package' }))
