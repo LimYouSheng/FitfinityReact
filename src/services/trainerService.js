@@ -3,14 +3,22 @@ import { canManageTrainerGrants, managesOperations, canEditTrainerRates } from '
 import { adminProjection } from '../app/adminProjection.js'
 import { sessionIsInactive } from '../app/clientPackages.js'
 import { requireActiveActor, sameAvailability, validateAvailability } from '../app/scheduleChanges.js'
-import { delay, mockDb, requireDemoAuthenticatorSetup, trainerPermissions } from './mockDb.js'
+import { delay, mockDb, requireDemoAuthenticatorSetup, staleRecord, trainerPermissions } from './mockDb.js'
 import { activeTrainers, trainerSelectableForAvailability } from '../app/status.js'
 import { appendSavedEditMessage, savedFields } from './editMessage.js'
 import { buildTrainerRecord, nextTrainerId, normalizeTrainerEmail, trainerProfileDraft, trainerStepErrors, validateTrainerDraft } from '../app/trainerOnboarding.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
 import { TRAINER_PERMISSIONS, APPROVAL_FIELDS, isTrainerGrant } from '../app/constants.js'
 
-const profileFields = ['name', 'phone', 'email', 'birthday', 'gender', 'trainerType', 'qualifications', 'publicProfile']
+const selfFields = ['phone', 'birthday', 'gender', 'trainerType', 'qualifications']
+const profileFields = [...selfFields, 'name', 'email', 'publicProfile']
+
+// Legacy demo profiles begin at revision one. Compare inside the same mutation as the save.
+function advanceProfile(trainer, expectedVersion) {
+  const version = trainer.version ?? 1
+  if (expectedVersion !== undefined && expectedVersion !== version) throw staleRecord('Trainer details changed.')
+  trainer.version = version + 1
+}
 
 function messageId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -68,7 +76,7 @@ export const trainerService = {
     return actor.role === 'admin' ? adminProjection(created, state.users.find(user => user.id === actor.id)) : created
   },
 
-  async saveAvailability(id, blocks, actor) {
+  async saveAvailability(id, blocks, actor, expectedVersion) {
     await delay(180)
     const nextAvailability = validateAvailability(blocks)
     let outcome = 'applied'
@@ -78,6 +86,7 @@ export const trainerService = {
       if (stored.role !== 'trainer' || stored.trainerId !== id || trainer?.status !== 'active') {
         throw new Error('Only the active trainer can change their own availability.')
       }
+      advanceProfile(trainer, expectedVersion)
       if (sameAvailability(trainer.availability, nextAvailability)) throw new Error('Change your availability before saving.')
       if (trainer.approvalNeeded?.availability !== false) throw new Error('Manage Schedules is disabled.')
       const describe = availability => Object.entries(availability).flatMap(([day, slots]) => slots.map(([from, to]) => `${day} ${from}–${to}`)).join(', ') || 'None'
@@ -109,7 +118,7 @@ export const trainerService = {
     return trainerSelectableForAvailability(trainer)
   },
 
-  async update(id, patch, actor) {
+  async update(id, patch, actor, expectedVersion) {
     await delay(180)
     const state = mutateSessionRecords(actor, 'trainer.update', db => {
       const staff = requireActiveActor(db, actor)
@@ -121,9 +130,10 @@ export const trainerService = {
       }
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
-      if (!managesOperations(staff) && (staff.trainerId !== id || trainer.status !== 'active' || Object.hasOwn(patch, 'name'))) {
+      if (!managesOperations(staff) && (staff.role !== 'trainer' || staff.trainerId !== id || trainer.status !== 'active' || Object.keys(patch).some(field => !selfFields.includes(field)))) {
         throw new Error('Only the active assigned trainer can edit their profile; name changes require the owner or Admin.')
       }
+      advanceProfile(trainer, expectedVersion)
       const changes = { ...patch }
       if (profileFields.some(key => Object.hasOwn(changes, key))) {
         const errors = trainerStepErrors(trainerProfileDraft({ ...trainer, ...changes }, db.settings), 'general', { requireComplete: false, existingEmail: trainer.email })
@@ -158,7 +168,7 @@ export const trainerService = {
     return actor?.role === 'admin' ? adminProjection(updated, state.users.find(user => user.id === actor.id)) : updated
   },
 
-  async updateAutonomy(id, approvalNeeded, actor) {
+  async updateAutonomy(id, approvalNeeded, actor, expectedVersion) {
     await delay(180)
     const state = mutateSessionRecords(actor, 'trainer.updateAutonomy', db => {
       const staff = requireActiveActor(db, actor)
@@ -167,6 +177,7 @@ export const trainerService = {
           APPROVAL_FIELDS.some(([field]) => typeof approvalNeeded[field] !== 'boolean')) throw new Error('Set all Trainer permissions.')
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
+      advanceProfile(trainer, expectedVersion)
       const previous = trainerPermissions(trainer.approvalNeeded)
       trainer.approvalNeeded = trainerPermissions(approvalNeeded)
       const details = TRAINER_PERMISSIONS.filter(([key]) => previous[key] !== trainer.approvalNeeded[key])
@@ -223,6 +234,7 @@ export const trainerService = {
           body: `Assigned by ${staff.name}\nReview your upcoming sessions.`, kind: 'assignment', readBy: {} })
       }
 
+      advanceProfile(trainer)
       trainer.status = 'inactive'
       trainer.deactivatedAt = new Date().toISOString()
 
@@ -253,6 +265,7 @@ export const trainerService = {
       const trainer = db.trainers.find(item => item.id === id)
       if (!trainer) throw new Error('Trainer not found')
 
+      advanceProfile(trainer)
       trainer.status = 'active'
       delete trainer.deactivatedAt
 

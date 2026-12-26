@@ -23,6 +23,28 @@ async function choose(workflow) {
   await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeEnabled())
   return dialog
 }
+it('retains replacement choices during a recheck and retires a changed Trainer review', async () => {
+  const workflow = workflowFor(), onEditing = vi.fn()
+  const view = (version, saveDisabled = false) => <ActionConfirmationProvider><EditGuardProvider>
+    <ApiTrainerDeactivationButton trainer={{ ...reviewed, version }} workflow={workflow} onEditing={onEditing} saveDisabled={saveDisabled} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(1))
+  const dialog = await choose(workflow)
+  const confirm = within(dialog).getByRole('button', { name: 'Deactivate Trainer' })
+  rerender(view(1, true))
+  expect(confirm).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  rerender(view(1))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(within(dialog).getByLabelText('Reassign API Client')).toHaveValue(reviewed.sessions[0].choices[0].id)
+  expect(confirm).toBeEnabled()
+  rerender(view(2))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onEditing).toHaveBeenLastCalledWith(false)
+  fireEvent.click(confirm)
+  expect(workflow.save).not.toHaveBeenCalled()
+})
+
 it.each(['Leave', 'Stay'])('keeps Cancel available during a replacement check and honours %s', async choice => {
   const check = Promise.withResolvers(), save = Promise.withResolvers()
   const workflow = workflowFor({ preview: vi.fn(() => check.promise), save: vi.fn(() => save.promise) })

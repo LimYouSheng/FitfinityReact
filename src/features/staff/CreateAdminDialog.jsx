@@ -28,7 +28,6 @@ export function AdminCreationRecovery({ creation }) {
 }
 
 export default function CreateAdminDialog({ today, realAuthentication, creation, onCreate, onClose, onCreated }) {
-  const confirm = useActionConfirmation()
   const { activeEdit } = useEditGuard()
   const returned = useRef(false)
   const { draft, errors, saving, submitted, created } = useCreation(creation)
@@ -40,6 +39,7 @@ export default function CreateAdminDialog({ today, realAuthentication, creation,
   const form = useRef(null)
   const [reviewVersion, setReviewVersion] = useState(null)
   const version = creation.version()
+  const confirm = useActionConfirmation(JSON.stringify([creation.ownerId, version]))
   const reviewing = reviewVersion === version || Boolean(submitted)
   const rows = [
     ['Admin name', draft.name], ['Email', draft.email], ['Phone', draft.phone.countryCode + ' ' + draft.phone.number],

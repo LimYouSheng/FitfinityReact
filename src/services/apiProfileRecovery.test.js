@@ -167,3 +167,23 @@ it('retires only the explicitly denied profile receipt and checks the other pend
   expect(keys).toHaveLength(3)
   expect(new Set(keys).size).toBe(3)
 })
+
+it('reads an interrupted Admin status without a replacement write or consuming a different intent', async () => {
+  const [, , service, operation, input, saved] = staffRows.find(([kind]) => kind === 'admins')
+  let available = false
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'POST') throw new Error('Interrupted transmission')
+    if (url.includes('/changes/')) return available ? jsonResponse(saved) : failure('not_found', 404)
+    return jsonResponse(sessionInfo())
+  })
+  const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch })
+  const read = statusChange => adapter.recoverProfileSaves({ kind: 'admins', statusChange })
+  await expect(adapter.invoke({ service, operation, input })).rejects.toMatchObject({ commandPending: true })
+  const before = fetch.mock.calls.length
+  await expect(read({ ...input, body: { ...input.body, operation: 'reactivate' } })).resolves.toEqual({ recovered: false })
+  expect(fetch).toHaveBeenCalledTimes(before)
+  await expect(read(input)).resolves.toEqual({ recovered: false })
+  available = true
+  await expect(read(input)).resolves.toEqual({ recovered: true })
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})

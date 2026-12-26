@@ -140,6 +140,8 @@ def test_verified_switch_is_atomic_and_revokes_sessions(api, graph, email_flow, 
     assert api.get("/me").json()["user"]["email"] == NEW_EMAIL
     closed = api.get(subject).json()["items"][0]
     assert closed["kind"] == "trainer_email_completed" and closed["read"]
+    result = api.get("/api/portal/inbox", params={"query": "Login email changed"}).json()
+    assert [item["id"] for item in result["items"]] == [closed["id"]]
     assert post(api, change, "reconcile").json()["state"] == "completed"
     assert email_flow["sent"] == email_flow["verified"] == 1
 

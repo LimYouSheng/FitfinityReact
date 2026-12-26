@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
+import { ConfirmationChecking } from '../../hooks/useDialogReturn.js'
 import AuthenticatorSecurity from './AuthenticatorSecurity.jsx'
 
 afterEach(cleanup)
 async function review(role, onReset) {
   const props = { role, onReset, readStatus: async () => 'available', profileId: 'person', name: 'Jamie', email: 'jamie@example.test' }
-  const view = render(<AuthenticatorSecurity {...props} />)
+  const view = render(<ConfirmationChecking value={false}><AuthenticatorSecurity {...props} /></ConfirmationChecking>)
   const registered = await screen.findByRole('button', { name: 'Authenticator registered' })
   const reset = screen.getByRole('button', { name: 'Reset' })
   expect(reset.closest('.section-head')).toBeNull()
@@ -21,7 +22,8 @@ async function review(role, onReset) {
   const confirm = dialog.getByRole('button', { name: 'Reset' })
   expect(confirm).toBeDisabled()
   fireEvent.change(input, { target: { value: '123456' } })
-  return { props, view, dialog, confirm, input }
+  const rerender = (element, checking = false) => view.rerender(<ConfirmationChecking value={checking}>{element}</ConfirmationChecking>)
+  return { props, rerender, dialog, confirm, input }
 }
 
 it.each(['admin', 'trainer'])('submits one reviewed %s and discards the code', async role => {
@@ -36,13 +38,33 @@ it.each(['admin', 'trainer'])('submits one reviewed %s and discards the code', a
   expect(screen.getByRole('button', { name: 'Setup pending' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
 })
-it('blocks stale reviews and cancels without sending a code', async () => {
+it('withdraws an invalid review and clears the code when the staff identity changes', async () => {
   const onReset = vi.fn()
-  const { view, props, dialog, confirm } = await review('admin', onReset)
-  view.rerender(<AuthenticatorSecurity {...props} email="changed@example.test" />)
-  expect(confirm).toBeDisabled()
-  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+  const { rerender, props, confirm } = await review('admin', onReset)
+  rerender(<AuthenticatorSecurity {...props} email="changed@example.test" />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByText('Staff details changed — check the current email before starting a new reset.')).toBeVisible()
+  fireEvent.click(confirm)
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+  expect(screen.getByLabelText('Owner authenticator code')).toHaveValue('')
   expect(onReset).not.toHaveBeenCalled()
+})
+
+it.each(['admin', 'trainer'])('pauses only Reset while checking the same %s and guards Enter', async role => {
+  const onReset = vi.fn().mockResolvedValue({ completedAt: new Date().toISOString() })
+  const { rerender, props, dialog, confirm, input } = await review(role, onReset)
+  rerender(<AuthenticatorSecurity {...props} authorityPending={role === 'trainer'} />, role === 'admin')
+  expect(confirm).toBeDisabled()
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  expect(dialog.queryByRole('alert')).toBeNull()
+  expect(input).toHaveValue('123456')
+  fireEvent.submit(input.form)
+  rerender(<AuthenticatorSecurity {...props} />)
+  expect(confirm).toBeEnabled()
+  expect(onReset).not.toHaveBeenCalled()
+  fireEvent.click(confirm)
+  await screen.findByRole('button', { name: 'Setup pending' })
+  expect(onReset).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: '123456' }))
 })
 it('prevents a second attempt after a lost reset response', async () => {
   const onReset = vi.fn().mockRejectedValue(new Error('Lost response'))
@@ -83,16 +105,30 @@ it('keeps a pending reset disabled on return until the staff member has enrolled
   await screen.findByText('This staff member has set up their authenticator.')
 })
 
+it.each(['admin', 'trainer'])('explains a rejected reset when the latest %s profile is unavailable', async role => {
+  const reset = vi.fn().mockRejectedValue({ code: 'STALE_PROFILE', status: 409 })
+  const refresh = vi.fn().mockRejectedValue({ status: 503 })
+  const { rerender, props, confirm } = await review(role, reset)
+  rerender(<AuthenticatorSecurity {...props} onStaleProfile={refresh} />)
+  fireEvent.click(confirm)
+  await screen.findByText('The authenticator wasn’t reset and the latest staff details couldn’t be loaded — try again later.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(reset).toHaveBeenCalledOnce()
+  expect(screen.getByRole('button', { name: 'Reset' })).toBeDisabled()
+})
+
 it('refreshes a changed email and discards the old confirmation and authenticator code', async () => {
   const reset = vi.fn().mockRejectedValue({ code: 'STALE_PROFILE', status: 409 })
   const refresh = vi.fn()
-  const { view, props, confirm } = await review('admin', reset)
-  view.rerender(<AuthenticatorSecurity {...props} onStaleProfile={refresh} />)
+  const { rerender, props, confirm } = await review('admin', reset)
+  rerender(<AuthenticatorSecurity {...props} onStaleProfile={refresh} />)
   fireEvent.click(confirm)
-  await waitFor(() => expect(refresh).toHaveBeenCalledOnce())
+  await screen.findByText('The authenticator wasn’t reset — check the current staff email before trying again.')
+  expect(refresh).toHaveBeenCalledOnce()
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(reset).toHaveBeenCalledOnce()
-  view.rerender(<AuthenticatorSecurity {...props} email="updated@example.test" onStaleProfile={refresh} />)
+  rerender(<AuthenticatorSecurity {...props} email="updated@example.test" onStaleProfile={refresh} />)
   await screen.findByRole('button', { name: 'Authenticator registered' })
   fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
   expect(screen.getByLabelText('Owner authenticator code')).toHaveValue('')

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
+import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import usePortalData, { PortalData } from '../../hooks/usePortalData.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { directoryQuery, directoryPageKey } from '../../services/apiPortalDirectory.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
+import { ConfirmationCheckScope } from '../../components/ConfirmDialog.jsx'
 import TrainerProfileRoute from './TrainerProfileRoute.jsx'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
@@ -33,11 +35,15 @@ export default function ApiTrainerProfileEntry({ subject, ownerMode, navigate, o
       trainerAvailabilityWrites: snapshot.capabilities.trainerAvailabilityWrites && scope.ownAvailability,
     } : snapshot.capabilities,
   } }), [portal, snapshot, selected, subject, scope])
-  if (remote.error?.resourceDenied || remote.error?.status === 403) return <p>This trainer is unavailable for your account.</p>
+  const denied = useReturnAfterCoverLoss(subject, false, remote.error, navigate, selected && ownerMode && 'trainers')
+  if (denied) return <p>This trainer is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <TrainerProfileRoute revalidate={remote.revalidateProfile} key={`${subject}/${scope?.authority ?? 'pending'}`} trainer={selected ?? empty} loading={!selected}
-      onPermissionsSaved={result => setReceipt({ scopeKey, result })}
-      authorityPending={remote.authorityPending && !saved} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
+    {/* A receipt can seed the next edit immediately, but cannot validate its confirmation. */}
+    <ConfirmationCheckScope pending={remote.authorityPending}>
+      <TrainerProfileRoute revalidate={remote.revalidateProfile} key={JSON.stringify([snapshot.sessionGeneration, snapshot.user.id, snapshot.user.role, subject, selected?.status])} trainer={selected ?? empty} loading={!selected}
+        onPermissionsSaved={result => setReceipt({ scopeKey, result })}
+        authorityPending={remote.authorityPending && !saved} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
+    </ConfirmationCheckScope>
   </PortalData>
 }

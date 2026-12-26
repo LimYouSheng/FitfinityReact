@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
 import { useActionConfirmation } from './ActionConfirmationProvider.jsx'
@@ -8,6 +8,7 @@ const EditGuardContext = createContext(null)
 export function EditGuardProvider({ children }) {
   const confirmAction = useActionConfirmation()
   const [activeEdit, setActiveEdit] = useState(null)
+  const [sectionOpen, setSectionOpen] = useState(false)
   const navigationPending = useRef(null)
 
   useEffect(() => {
@@ -58,9 +59,27 @@ export function EditGuardProvider({ children }) {
     }
   }, [activeEdit, confirmAction])
 
-  const value = useMemo(() => ({ activeEdit, setActiveEdit, guardNavigation }), [activeEdit, guardNavigation])
+  // The shell isolates an open section immediately. Only changed input
+  // participates in Leave, beforeunload and interrupted-draft handling.
+  const value = useMemo(() => ({
+    activeEdit, setActiveEdit, guardNavigation, setSectionOpen,
+    isolateEditor: sectionOpen || Boolean(activeEdit),
+  }), [activeEdit, guardNavigation, sectionOpen])
 
   return <EditGuardContext.Provider value={value}>{children}</EditGuardContext.Provider>
+}
+
+// The active page owns one section at a time. Release the background
+// before paint on Cancel, save, navigation or loss of the section.
+export function useSectionEditGuard(open) {
+  const guard = useEditGuard()
+  const { setSectionOpen } = guard
+  useLayoutEffect(() => {
+    if (!open) return
+    setSectionOpen(true)
+    return () => setSectionOpen(false)
+  }, [open, setSectionOpen])
+  return guard
 }
 
 export function useEditGuard() {

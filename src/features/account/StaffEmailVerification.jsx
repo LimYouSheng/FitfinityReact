@@ -59,7 +59,7 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
       } else if (['SESSION_CHANGED', 'SESSION_EXPIRED'].includes(reason.code)) await onCompleted()
       else {
         setError(reason)
-        if (!reason.status || reason.status >= 500 || reason.code === 'AUTH_BUSY') setInterrupted(operation === 'sendEmailCode' ? 'sending' : 'verifying')
+        if (reason.commandPending ?? (!reason.status || reason.status >= 500 || reason.code === 'AUTH_BUSY')) setInterrupted(operation === 'sendEmailCode' ? 'sending' : 'verifying')
       }
     } finally { running.current = false; setActive(null) }
   }

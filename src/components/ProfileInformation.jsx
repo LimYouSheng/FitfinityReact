@@ -2,7 +2,7 @@ import { profilePhone, staffProfilePhone } from '../app/contact.js'
 import { formatDate } from '../utils/date.js'
 import LoadingIndicator from './LoadingIndicator.jsx'
 
-export default function ProfileInformation({ record, role, loading, hidden, emailEditor, phone, children }) {
+export default function ProfileInformation({ record, role, loading, hidden, emailEditor, phone, showPublicProfile = false, children }) {
   const mobile = phone ?? staffProfilePhone(record)
   const field = (label, value, className = 'info-row') => (
     <div className={className}>
@@ -24,7 +24,7 @@ export default function ProfileInformation({ record, role, loading, hidden, emai
     {role === 'Trainer' && <>
       {field('Trainer type', record.trainerType)}
       {field('Qualifications', record.qualifications)}
-      {field('Public profile', record.publicProfile)}
+      {showPublicProfile && field('Public profile', record.publicProfile)}
     </>}
     {children}
   </div>

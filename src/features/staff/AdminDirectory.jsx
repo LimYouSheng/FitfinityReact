@@ -5,6 +5,7 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { adminPageQuery, adminPageKey } from '../../services/apiPortalAdmins.js'
+import { DirectoryStatusBadge } from '../../components/StatusBadge.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import DirectorySearch from '../../components/DirectorySearch.jsx'
 import RecordPanel from '../../components/RecordPanel.jsx'
@@ -48,7 +49,7 @@ export default function AdminDirectory({ loading = false, records: initialRecord
       <div className="compact-list" aria-label="Admin list">
         <div className="compact-list-head trainer-compact-grid"><span>Admin</span><span>Email</span><span>View</span></div>
         {pagination.items.map(record => <RecordRow recordId={record.id} className={`compact-list-row trainer-compact-grid ${record.status === 'inactive' ? 'inactive-row' : ''}`.trim()} key={record.id} onOpen={() => onNavigate(`admins/${record.id}`)}>
-          <div className="compact-name-wrap"><strong className="compact-primary">{record.details.name}</strong>{record.status === 'inactive' && <span className="inline-inactive">Inactive</span>}</div>
+          <div className="compact-name-wrap"><strong className="compact-primary">{record.details.name}</strong><DirectoryStatusBadge inactive={record.status === 'inactive'} /></div>
           <span className="compact-secondary">{record.details.email}</span>
           <RecordLink className="compact-view" aria-label={`View ${record.details.name}`} onClick={() => onNavigate(`admins/${record.id}`)} />
         </RecordRow>)}
