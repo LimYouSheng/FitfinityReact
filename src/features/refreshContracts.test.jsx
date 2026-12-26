@@ -215,6 +215,12 @@ it('preserves another demo edit to the Trainer rates until the Owner reviews it'
   const refresh = vi.fn(async () => ({ data: mockDb.read() }))
   const view = value => <PortalData value={{ snapshot, services, refresh }}><TrainerProfileRoute trainer={value} ownerMode /></PortalData>
   const app = render(view(trainer), { wrapper: Wrapper })
+  const emailAction = () => screen.queryByRole('button', { name: 'Change Login Email' })
+  expect(emailAction()).toBeNull()
+  // The Oracle supplies managed email on this route independently of other API features.
+  snapshot.capabilities = { ...snapshot.capabilities, trainerEmailWrites: true, trainerEmailVerification: true }
+  app.rerender(view(trainer))
+  expect(emailAction()).toBeEnabled()
   const panel = within(screen.getByRole('heading', { name: 'Training & Rates' }).closest('.panel'))
   fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
   fireEvent.change(screen.getByLabelText('Peak rate'), { target: { value: '145' } })

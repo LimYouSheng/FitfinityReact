@@ -29,7 +29,7 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import ProfileNavigation from '../../components/ProfileNavigation.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
-import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+import { useSectionEditGuard } from '../../components/EditGuardProvider.jsx'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
@@ -77,7 +77,6 @@ export default function TrainerProfilePage({
   const readAfterRejection = onStaleProfile && (() => onStaleProfile({ afterRejection: true }))
   const conflict = useConflictReview('trainer', trainer.id, readAfterRejection)
   const profileVersion = trainer.version ?? (demo ? 1 : undefined)
-  const { guardNavigation, setActiveEdit } = useEditGuard()
   const canEditRates = canEditTrainerRates(viewer)
   const isManager = managesOperations(viewer)
   const canManageDetails = isManager && adminAllows(viewer, 'trainerDetails')
@@ -98,6 +97,7 @@ export default function TrainerProfilePage({
   ]
   const tab = tabs.some(([key]) => key === savedTab) ? savedTab : 'overview'
   const [activeEditor, setActiveEditor] = useState(null)
+  const { guardNavigation, setActiveEdit } = useSectionEditGuard(Boolean(activeEditor))
   // Only losing the view retires a draft. A read-only profile still owns an
   // earlier confirmation and the server checks that request on submission.
   if ((activeEditor === 'rates' && !canViewTrainerRates(viewer)) ||

@@ -1,4 +1,5 @@
-import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+import { useState } from 'react'
+import { useSectionEditGuard } from '../../components/EditGuardProvider.jsx'
 import PersonalEmailEditor from './PersonalEmailEditor.jsx'
 import { staffRoleLabel } from '../../app/permissions.js'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
@@ -7,7 +8,8 @@ import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 
 export default function StaffAccountPage({ user, adminContact, emailAuth, canCorrectEmail, cachedEmailChange, onSaved }) {
-  const { activeEdit } = useEditGuard()
+  const [editingEmail, setEditingEmail] = useState(false)
+  useSectionEditGuard(editingEmail)
   return <>
     <div className="page-head profile-identity-card">
       <div className="profile-identity-main">
@@ -20,11 +22,11 @@ export default function StaffAccountPage({ user, adminContact, emailAuth, canCor
         </StatusBadge>
       </div>
     </div>
-    <Panel className={activeEdit ? 'detail-surface editing-section' : 'detail-surface'}>
+    <Panel className={editingEmail ? 'detail-surface editing-section' : 'detail-surface'}>
       <div className="section-head"><h2>General Information</h2></div>
       <ProfileInformation role={staffRoleLabel(user)} record={{ ...user, ...adminContact }}
         emailEditor={emailAuth && Number.isSafeInteger(user.adminEmailVersion) && user.adminEmailVersion > 0 &&
-          <PersonalEmailEditor role="Admin" auth={emailAuth} version={user.adminEmailVersion} currentEmail={user.email}
+          <PersonalEmailEditor role="Admin" onEditingChange={setEditingEmail} auth={emailAuth} version={user.adminEmailVersion} currentEmail={user.email}
             canCorrect={canCorrectEmail} cachedChange={cachedEmailChange} onCompleted={onSaved} />}
       />
     </Panel>

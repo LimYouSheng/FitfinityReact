@@ -1,3 +1,4 @@
+import AppShell from '../../components/AppShell.jsx'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
@@ -7,7 +8,7 @@ import { ActionConfirmationProvider } from '../../components/ActionConfirmationP
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 
 const record = { id: 'owner', version: 1, name: 'Owner Original', email: 'owner@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Other' }
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 function show(saveProfile, emailAuth) {
   const onSaved = vi.fn().mockResolvedValue(undefined)
   render(<ActionConfirmationProvider><EditGuardProvider><OwnerProfilePage user={{ id: 'owner', role: 'owner', name: record.name }} services={{ ownerService: { getProfile: vi.fn().mockResolvedValue(record), saveProfile } }} today="2026-11-27" emailAuth={emailAuth} onSaved={onSaved} /></EditGuardProvider></ActionConfirmationProvider>)
@@ -233,8 +234,20 @@ it('reviews the changed Owner details on the next Save after an interrupted deci
 
 it('only guards an Owner edit with user changes and ignores an unchanged keyboard submission', async () => {
   const save = vi.fn()
-  show(save)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  const owner = { id: record.id, role: 'owner', name: record.name }
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <AppShell user={owner} userId={owner.id} users={[owner]} messages={[]} route="owner-profile">
+      <button type="button">Outside editor</button>
+      <OwnerProfilePage user={owner} cachedProfile={record} today="2026-11-27"
+        services={{ ownerService: { saveProfile: save } }} onSaved={vi.fn()} />
+    </AppShell>
+  </EditGuardProvider></ActionConfirmationProvider>)
+  const outside = screen.getByRole('button', { name: 'Outside editor' })
+  const main = screen.getByRole('main')
   await click('Edit')
+  expect(main).toHaveClass('edit-active')
+  expect(outside).toHaveAttribute('inert')
   const guarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
   const phone = screen.getByLabelText('Owner phone number')
   const initial = phone.value
@@ -250,4 +263,10 @@ it('only guards an Owner edit with user changes and ignores an unchanged keyboar
   fireEvent.submit(phone.form)
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(save).not.toHaveBeenCalled()
+  expect(main).toHaveClass('edit-active')
+  expect(outside).toHaveAttribute('inert')
+  await click('Cancel')
+  expect(main).not.toHaveClass('edit-active')
+  expect(outside).not.toHaveAttribute('inert')
+  expect(guarded()).toBe(false)
 })

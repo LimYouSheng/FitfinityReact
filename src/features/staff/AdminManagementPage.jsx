@@ -24,7 +24,7 @@ import StatusBadge from '../../components/StatusBadge.jsx'
 import StaffPersonalFields from '../../components/StaffPersonalFields.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import ApprovalSetting from '../../components/ApprovalSetting.jsx'
-import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+import { useSectionEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { DEFAULT_PERMISSION_GROUPS, LIBRARY_CONTENT_FIELDS, DANGER_ZONE, emptyDangerZone } from '../../app/adminApprovals.js'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
@@ -129,7 +129,7 @@ function AdminProfile({ readCurrent, onProfileDenied, demo, emailAuth, canCorrec
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState({})
   const [attempt, setAttempt] = useState(null)
-  const { setActiveEdit, guardNavigation } = useEditGuard()
+  const { setActiveEdit, guardNavigation } = useSectionEditGuard(Boolean(editor))
   const pendingStatus = useStatusReceipt('admins', record, !busy && attempt ? { id: record.id, body: attempt } : null, () => {
     setAttempt(null)
     setErrors({})

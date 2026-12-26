@@ -14,6 +14,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
   const reviewProfile = useProfileReview('trainers', trainer, revalidate)
   const submitTrainer = save => submitReviewed(() => profileCommand(save, reload), revalidate ? () => revalidate({ afterRejection: true }) : reload, 'trainer')
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
+  const emailEnabled = snapshot.capabilities?.trainerEmailWrites === true
   const { trainerService } = services
   return (
     <TrainerProfilePage
@@ -42,8 +43,8 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       generalReadOnly={apiMode && !snapshot.capabilities?.trainerPersonalWrites}
       onGeneralSaved={reload}
       ratesReadOnly={apiMode && !snapshot.capabilities?.trainerRateWrites}
-      emailVerification={apiMode && (user.role === 'trainer' ? user.trainerId === trainer.id : ['owner', 'admin'].includes(user.role)) ? {
-        enabled: Boolean(snapshot.capabilities?.trainerEmailWrites),
+      emailVerification={(apiMode || emailEnabled) && (user.role === 'trainer' ? user.trainerId === trainer.id : ['owner', 'admin'].includes(user.role)) ? {
+        enabled: emailEnabled,
         auth: services.auth, self: user.role === 'trainer', onCompleted: reload,
         requiresApproval: snapshot.capabilities.trainerEmailApproval, managed: snapshot.capabilities.trainerEmailVerification === true,
         cachedChange: user.role === 'trainer' ? snapshot.accountReads?.emailChange : undefined, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion, retryOnly) => profileCommand(() => trainerService.update({ id: trainer.id, patch, expectedVersion, ...(retryOnly && { retryOnly }) }), reload) } : undefined}

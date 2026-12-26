@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 01:17 SGT*
+*Last updated · 27 December 2026, 01:41 SGT*
 
 ## Staff profiles and account changes
 
@@ -11,6 +11,8 @@
 An active Trainer can edit five fields on My Profile without schedule permission. Only managers see Public profile. Keep staff confirmations with the original account and reviewed changes through app return and interrupted replies. If the account holder cancels an email change, an older correction requires a new review even when the profile version is unchanged. A rejected staff change refreshes the authorised record without repeating the write.
 
 **Local evidence.** The focused run passed 288 unit tests in 22 files after the Add Admin test waited for the completed React update. All 53 focused PostgreSQL tests passed. Discovery counted 2,844 unit tests in 223 files and 1,781 backend tests in 110 files. The 12 updated Trainer profile references cover both themes on phone, iPad and desktop in the two schedule states. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
+
+**Staff interaction checks.** The [visual comparison](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51981414178) caught the missing background dimming when a staff editor had no changes. It also caught the missing Trainer email pencil in a view with email enabled separately. Both failures reproduced in unit tests. The shell now isolates an open section independently of the unsaved-changes prompt. The Trainer route respects the supplied email capability and the viewer’s grant. All 332 focused tests in 26 files passed. The browser checks now exercise the Trainer’s personal Edit button and make an actual rate change before expecting Leave.
 
 ## Search and Messages
 

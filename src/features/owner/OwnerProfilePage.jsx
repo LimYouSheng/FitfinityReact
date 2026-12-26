@@ -11,7 +11,7 @@ import Panel from '../../components/Panel.jsx'
 import ProfileAvatar from '../../components/ProfileAvatar.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import StaffPersonalFields from '../../components/StaffPersonalFields.jsx'
-import { useEditGuard } from '../../components/EditGuardProvider.jsx'
+import { useSectionEditGuard } from '../../components/EditGuardProvider.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { adminErrors, adminPayload } from '../../app/adminOnboarding.js'
 import { phoneDraft, staffProfilePhone } from '../../app/contact.js'
@@ -44,7 +44,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
     setInitial(values)
     setDraft(values)
   }
-  const { activeEdit, setActiveEdit } = useEditGuard()
+  const { activeEdit, setActiveEdit } = useSectionEditGuard(Boolean(draft || editingEmail))
   useLayoutEffect(() => {
     // A retry is for a missing profile. A later account check supplies the
     // current version before the previous confirmation can resume.
