@@ -38,12 +38,32 @@ def test_shared_text_preserves_valid_unicode_and_multiline_content():
     ],
 )
 def test_list_queries_reject_control_characters_and_preserve_the_limit(handler, limit):
-    query = TypeAdapter(get_type_hints(handler, include_extras=True)["query"])
-    assert query.validate_python("") == ""
-    assert query.validate_python("李" * limit) == "李" * limit
-    for invalid in ("A\x00B", "A\tB", "A\nB", "A\x7fB", "a" * (limit + 1)):
+    """BR-051 treats pasted tabs as search separators, never as exact filter values."""
+    hints = get_type_hints(handler, include_extras=True)
+    query = TypeAdapter(hints["query"])
+    for valid in ("", "李" * limit, "A\tB", "A \t B", "🏋" * (limit - 2) + "\tB"):
+        assert query.validate_python(valid) == valid
+
+    controls = [chr(code) for code in (*range(32), *range(127, 160))]
+    for control in controls:
+        if control != "\t":
+            with pytest.raises(ValidationError):
+                query.validate_python(f"A{control}B")
+    for invalid in ("a" * (limit + 1), "李" * (limit - 1) + "\tB"):
         with pytest.raises(ValidationError):
             query.validate_python(invalid)
+
+    filters = {
+        portal_directory.read_page: ("kind", "gender"),
+        portal_admins.read_admins: ("gender",),
+        portal_catalogue.catalogue: ("category",),
+    }
+    for field in filters.get(handler, ()):
+        exact = TypeAdapter(hints[field])
+        assert exact.validate_python("A B") == "A B"
+        for control in controls:
+            with pytest.raises(ValidationError):
+                exact.validate_python(f"A{control}B")
 
 
 def test_new_staff_addresses_reject_empty_domain_labels_without_blocking_existing_contacts():
