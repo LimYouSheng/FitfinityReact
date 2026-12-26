@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 26 December 2026, 00:34 SGT*
+*Documentation review · 26 December 2026, 10:12 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -48,7 +48,7 @@ In the Trainer’s Assigned Clients list, request the clients page with `assigne
 
 [Client notes](../../src/features/clients/useClientNotes.js) must match the profile and individual versions. A superseded read can repeat once. A newer version for the same client or person triggers one profile refresh. Only a matching read under current access can display those notes. A second conflict stops automatic recovery. A denial removes retained notes.
 
-An interrupted Save belongs to the same login and client. Health / Limitation Notes and Remarks each retain their own field, reviewed version and key. Reopening one panel restores only its matching request. Other panels and clients remain usable. A combined patch must wait for any overlapping save. The server still checks the shared client version on every write and rejects stale edits.
+An interrupted Save belongs to the same login and client. Health / Limitation Notes and Remarks each retain their own field, reviewed version and key. Reopening one panel restores only its matching request. Other panels and clients remain usable. A combined patch must wait for any overlapping save. The server still checks the shared client version on every write and rejects stale edits. After a version rejection, the editor keeps the proposed contact details or note. The next confirmation compares the proposal with a fresh authorised read of the same client and people.
 
 During a profile access check, keep the review and original values visible with Confirm disabled and Cancel available. Resume the same decision when the check confirms unchanged permission. An explicit loss of access closes the affected editor, withdraws its unsubmitted confirmation and removes its retained request. A submitted Save can finish once. A late receipt check cannot resubmit after access is revoked. Omitting a grant from a response or failing to read a receipt does not establish a permission change. Restoring access requires a new review.
 
@@ -117,6 +117,8 @@ Use the reviewed package’s `templateId` for renewal even if the catalogue page
 ## Assessment exchange
 
 The person, form version and occasion identify the answers. Short text accepts up to 500 characters and multiline text up to 4,000. Validate dates, numeric bounds and allowed options before saving. Keep zero values distinct from blank answers. The answer payload must fit 65,536 bytes. A couple shares a profile, while each person has independent pending saves and imports.
+
+A version rejection closes the submitted form or import and refreshes the authorised records. Recheck the saved answers even when the client and person versions are unchanged. Ordinary visits can reuse a fresh read.
 
 An interrupted save belongs to one login, client and person. Check the original receipt only for that pair. A temporary failure keeps the attempt available. A definitive denial on the receipt retires that attempt and the separate saved-form read still checks current assignment. Opening another client must never offer the previous client’s draft. Retrying the same PDF preparation for the same person and revision reuses the original request ID while the toolbar remains mounted and eligible.
 
@@ -220,7 +222,7 @@ Package drafts accept an explicit `validityDays` from 1 to 3650. Omitting it pre
 
 If an Undo reply is lost, check its receipt first. A deliberate retry must still match the original review. A missing receipt alone cannot establish that an Undo expired. Once the server confirms ineligibility, release that action so another eligible message can be used.
 
-[Package actions](../../backend/app/api/package_action_review.py) check ownership of every remaining booking. Review and commit enforce the same scope. The purchase field `has_unfinished_cover` considers every outstanding session, including bookings outside the loaded calendar. After an interrupted deactivation or deletion, the app reads the receipt automatically. If still unresolved, pressing the original action again checks the receipt first. Only confirmed absence permits submitting the same details and key again. A failed receipt read keeps the details locked. A definitive rejection of the write releases the request.
+[Package actions](../../backend/app/api/package_action_review.py) check ownership of every remaining booking. If no sessions qualify for deletion, the confirmation stays disabled and offers no Undo. Deactivation remains available without the deletion option. Review and commit enforce the same scope. The purchase field `has_unfinished_cover` considers every outstanding session, including bookings outside the loaded calendar. After an interrupted deactivation or deletion, the app reads the receipt automatically. If still unresolved, pressing the original action again checks the receipt first. Only confirmed absence permits submitting the same details and key again. A failed receipt read keeps the details locked. A definitive rejection of the write releases the request.
 
 The server issues one Undo on the message for an actual deletion batch. Within 24 hours, the Owner or an Admin with Manage Client Packages can restore every deleted session together. A combined deactivation and deletion also reactivates the purchase. A separate deletion leaves it inactive. Review current access, booking conflicts, expiry, credits and original media before committing. Recover an interrupted response with the same private key.
 

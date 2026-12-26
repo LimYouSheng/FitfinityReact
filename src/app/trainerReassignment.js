@@ -1,3 +1,4 @@
+import { staleEdit } from './rejectedReview.js'
 import { isOpenSession } from './sessionRules.js'
 import { businessClock } from './clock.js'
 import { clientPackages, requireActiveClient, sessionIsInactive, packageForRecord } from './clientPackages.js'
@@ -39,7 +40,7 @@ export function trainerReassignmentAvailabilityError(client, trainer, sessions, 
 function validateTrainerReassignment(db, client, draft) {
   requireActiveClient(client)
   const expected = trainerReassignmentSnapshot(client, db.sessions, db.packageCreditTransactions ?? [], businessClock(new Date(), db.settings.timeZone), draft.purchaseId)
-  if (JSON.stringify(expected) !== JSON.stringify(draft.expected)) throw new Error('The client assignment, packages or upcoming sessions changed. Reopen Reassign Trainer to review them.')
+  if (JSON.stringify(expected) !== JSON.stringify(draft.expected)) throw staleEdit('The trainer, packages or upcoming sessions changed')
   const trainer = db.trainers.find(item => item.id === draft.trainerId)
   const availabilityError = trainerReassignmentAvailabilityError(client, trainer, expected.sessions, draft.purchaseId)
   if (availabilityError) throw new Error(availabilityError)

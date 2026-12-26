@@ -1,6 +1,5 @@
 import useClientReviewGuard from './useClientReviewGuard.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
-import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import { useEffect, useRef, useState } from 'react'
@@ -39,7 +38,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
   if (saved) return null
   return <>
 
-    <button type="button" className="pencil-button" aria-label={busy ? 'Checking Trainers' : 'Reassign Trainer'} disabled={disabled || busy} onClick={async () => {
+    <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={disabled || busy || Boolean(draft)} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true); setError('')
       try {
@@ -48,7 +47,7 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
         setDraft(reviewed)
       } catch (failure) { setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
-    }}>{busy ? <BusyLabel /> : <ControlIcon name="pencil" />}</button>
+    }}><ControlIcon name="pencil" /></button>
     {(opening.pending || draft) && <ReassignTrainerDialog opening={opening} client={client} purchaseId={draft?.reviewed.purchases[0].id} trainers={[]} sessions={[]} timeZone={timeZone}
       saveDisabled={saveDisabled}
       reviewed={draft?.reviewed} initialTrainerId={draft?.trainerId} uncertain={draft?.uncertain}

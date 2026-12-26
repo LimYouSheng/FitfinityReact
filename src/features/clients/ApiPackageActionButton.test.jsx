@@ -27,7 +27,13 @@ it('holds an open package confirmation during authority revalidation without los
   expect(action.querySelector('svg')).toBeInTheDocument()
   expect(action).toHaveTextContent(/^$/)
   await user.click(action)
+  expect(action).toBeDisabled()
+  expect(action.querySelector('svg')).toBeInTheDocument()
+  expect(action.querySelector('.saving-spinner')).toBeNull()
   const dialog = await screen.findByRole('dialog')
+  await within(dialog).findByText(/Reviewed purchase/)
+  expect(within(dialog).queryByRole('checkbox')).toBeNull()
+  expect(dialog).not.toHaveTextContent('Undo')
   view.rerender(page(true))
   const confirm = within(dialog).getByRole('button', { name: 'Deactivate Package' })
   expect(confirm).toBeDisabled()
@@ -154,4 +160,33 @@ it('keeps a committed package change separate from a failed follow-up read', asy
   expect(await screen.findByRole('alert')).toHaveTextContent('The package was updated, but its latest details couldn’t load.')
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(workflow.save).toHaveBeenCalledTimes(1)
+})
+
+it('does not promise an Undo or report a deletion when no upcoming sessions qualify', async () => {
+  const reviewed = { name: 'Inactive purchase', eligible: [] }
+  const workflow = { review: vi.fn().mockResolvedValue({ reviewed }), save: vi.fn(), saved: vi.fn() }
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <ApiPackageActionButton recordId="package" operation="delete_sessions" workflow={workflow} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Upcoming Sessions' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText(/No upcoming sessions are eligible/)).toBeVisible()
+  expect(dialog).not.toHaveTextContent('Undo')
+  const confirm = within(dialog).getByRole('button', { name: 'Delete Sessions' })
+  expect(confirm).toBeDisabled()
+  fireEvent.click(confirm)
+  expect(workflow.save).not.toHaveBeenCalled()
+  expect(workflow.saved).not.toHaveBeenCalled()
+})
+
+it.each([[1, 'session'], [2, 'sessions']])('uses the correct noun for %i in the delete confirmation', async (count, word) => {
+  const reviewed = { name: 'Trial', eligible: Array.from({ length: count }, (_, i) => i) }
+  const workflow = { review: vi.fn().mockResolvedValue({ reviewed }), save: vi.fn() }
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <ApiPackageActionButton recordId="package" operation="delete_sessions" workflow={workflow} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Upcoming Sessions' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText(`Delete ${count} unacknowledged upcoming ${word} from Trial? Undo is available in Messages for 24 hours.`)).toBeVisible()
+  expect(workflow.save).not.toHaveBeenCalled()
 })

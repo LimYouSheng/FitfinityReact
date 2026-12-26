@@ -78,9 +78,18 @@ for (const screen of themeScreens(theme)) {
       if (state === 325 && test.info().project.name === 'ipad') {
         // Chromium can collapse the viewport while capturing a full page.
         const viewport = page.viewportSize()
-        await page.setViewportSize({ ...viewport, height: 1 })
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
-        await page.setViewportSize(viewport)
+        // A width collapse also closes the inline profile navigation. Its
+        // restoration must not leave the tooltip over the icon.
+        for (const width of [viewport.width, 1]) {
+          await page.setViewportSize({ width, height: 1 })
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())))
+          await page.setViewportSize(viewport)
+          await expect(page.locator('.profile-menu .profile-tabs')).toBeVisible()
+          await expect.poll(() => info.evaluate(button => {
+            const icon = button.querySelector('svg').getBoundingClientRect()
+            return document.getElementById(button.getAttribute('aria-describedby'))?.getBoundingClientRect().top - icon.bottom
+          })).toBeCloseTo(12, 0)
+        }
       }
       await expect(info).toHaveAttribute('aria-expanded', 'true')
       await expect(page.getByRole('tooltip')).toBeVisible()

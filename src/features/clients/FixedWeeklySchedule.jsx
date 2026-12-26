@@ -57,7 +57,7 @@ export default function FixedWeeklySchedule({
     setError('')
     setSaving(Boolean(!uncertain && onReviewSave))
     try {
-      const message = !uncertain && onReviewSave ? await onReviewSave(draft, isCurrent) : null
+      const review = !uncertain && onReviewSave ? await onReviewSave(draft, isCurrent) : null
       if (!isCurrent()) return
       setSaving(false)
       isCurrent = beginDecision()
@@ -75,7 +75,8 @@ export default function FixedWeeklySchedule({
       if (uncertain) await commit()
       else await confirmAction({
         title: 'Save fixed weekly schedule?',
-        message: message ?? 'Apply the new weekly schedule to all upcoming bookings, including manually changed dates and times?',
+        detail: review?.detail,
+        message: review?.message ?? 'Apply the new weekly schedule to all upcoming bookings, including manually changed dates and times?',
         confirmLabel: 'Save Schedule',
       }, commit)
     } catch (failure) {

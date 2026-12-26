@@ -1,3 +1,4 @@
+import { rejectedInlineEdit } from '../app/rejectedReview.js'
 import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import ControlIcon from './ControlIcon.jsx'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -128,13 +129,15 @@ export function NotificationProvider({ children }) {
   }, [])
 
   // Call only after confirmation and validation. A rejected operation never emits success.
-  const runAction = useCallback(async (operation, outcome) => {
+  const runAction = useCallback(async (operation, outcome, { inlineReview = false } = {}) => {
     const startedIn = scope.current
     let result
     try {
       result = await operation()
     } catch (error) {
-      if (scope.current === startedIn && !(error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET')) notify({ tone: error?.code === 'APPROVAL_PENDING' ? 'info' : 'error', connectionError: error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET', message: error?.message || 'Could not complete this action. Try again.' })
+      // Inline editors report one outcome after checking the same record.
+      const reviewing = inlineReview && rejectedInlineEdit(error)
+      if (scope.current === startedIn && !reviewing && !(error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET')) notify({ tone: error?.code === 'APPROVAL_PENDING' ? 'info' : 'error', connectionError: error?.code === 'NETWORK_ERROR' && error?.requestMethod === 'GET', message: error?.message || 'Could not complete this action. Try again.' })
       if (scope.current === startedIn) window.dispatchEvent(new CustomEvent(PORTAL_ACTION_FAILED, { detail: error }))
       throw error
     }

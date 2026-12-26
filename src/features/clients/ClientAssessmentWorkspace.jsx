@@ -9,7 +9,7 @@ import AssessmentRecordDialog from './AssessmentRecordDialog.jsx'
 import { coverOnly } from '../../app/permissions.js'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
-export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
+export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, revalidate, timeZone, disabled, saveDisabled = false, onEditChange, loading = false }) {
   useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
   const { reload } = usePortalActions()
   const returnTo = useRef(null)
@@ -37,15 +37,16 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
   const editable = !coverOnly(viewer, client) && active && (viewer.role === 'owner' || viewer.healthFormExchange === true)
   // A successful import stays committed even if reading its updated cards fails.
   // Superseded reads cannot update a different client or release a newer refresh.
-  const readForms = useCallback(async (afterWrite = false) => {
+  const readForms = useCallback(async (afterWrite = false, revalidate = false) => {
     const request = {}
     latestRead.current = request
     if (afterWrite) setRefreshing(true)
     try {
-      const value = await services.readClientAssessments(reviewedClient)
+      const value = await services.readClientAssessments(revalidate ? { ...reviewedClient, revalidate: true } : reviewedClient)
       if (request !== latestRead.current) return
       setResult({ source, generation, value })
       if (afterWrite) setSavedRevision(previous => previous + 1)
+      return value
     } catch (error) {
       if (request === latestRead.current) setResult({ source, generation, error })
     } finally {
@@ -66,6 +67,26 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
     void reload()
   }, [confirmedImport, editing, loading, refreshing, generation, reviewedClient, readForms, reload])
   const retry = () => { setResult(null); void readForms() }
+  const refreshForms = async () => {
+    if (revalidate) {
+      const fresh = await revalidate().catch(() => null)
+      if (!fresh) return
+      // A changed profile starts its own scoped read. The old profile can
+      // no longer validate a response for the new person version.
+      if (clientReadKey('assessments', fresh) !== clientReadKey('assessments', reviewedClient)) return fresh
+    }
+    return readForms(true, true)
+  }
+  const saveAssessment = async (assessment, retryOnly) => {
+    try {
+      return await services.clientService.saveAssessment({ id: client.id, assessment, ...(retryOnly && { retryOnly: true }) })
+    } catch (error) {
+      // A demo rejection refreshes the directory, but answers can change
+      // without changing the person's name, birthday or profile version.
+      if (error.code === 'STALE_DEMO_RECORD') await readForms(true, true)
+      throw error
+    }
+  }
   const afterSave = formId => {
     setConfirmedImport(null)
     returnTo.current = formId
@@ -84,7 +105,7 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
   return <>
     {editable && services.exportAssessmentPdfs && <AssessmentPdfExchange
       key={exchangeKey} person={person} autoPrepare={savedRevision === 0}
-      services={services} disabled={disabled || refreshing || Boolean(pending)} verifying={saveDisabled} onSaved={afterSave} onRecovered={importConfirmed} onEditChange={editChanged} />}
+      services={services} disabled={disabled || refreshing || Boolean(pending)} verifying={saveDisabled} onRejected={refreshForms} onSaved={afterSave} onRecovered={importConfirmed} onEditChange={editChanged} />}
     {editable && !data.people[activePerson]?.birthday && <p className="onboarding-hint">Add this client’s date of birth in General Information before starting or resuming an assessment.</p>}
     {editable && pending && <FailureFeedback error={`Open ${assessmentForm(pending.assessment.formId).title} to check the unconfirmed save for ${person.name}.`} />}
     <ClientAssessments returnTo={refreshing ? undefined : returnTo} people={data.people} activePerson={activePerson} setActivePerson={setActivePerson}
@@ -93,8 +114,7 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
       renderForm={context => <AssessmentRecordDialog {...context} key={[context.person.id, context.definition.id, editable].join("-")}
         businessDate={data.businessDate} viewer={viewer} timeZone={timeZone} services={services} editable={editable} exchange={editable} saveDisabled={disabled} verifying={saveDisabled}
         pending={editable && pending?.assessment.formId === context.definition.id ? pending.assessment : null}
-        onUnconfirmedClose={() => readForms(true)}
-        onEditChange={editChanged} onRecovered={importConfirmed} onSaved={() => afterSave(context.definition.id)} onSave={(assessment, retryOnly) =>
-          services.clientService.saveAssessment({ id: client.id, assessment, ...(retryOnly && { retryOnly: true }) })} />} />
+        onRejected={refreshForms} onUnconfirmedClose={() => readForms(true)}
+        onEditChange={editChanged} onRecovered={importConfirmed} onSaved={() => afterSave(context.definition.id)} onSave={saveAssessment} />} />
   </>
 }

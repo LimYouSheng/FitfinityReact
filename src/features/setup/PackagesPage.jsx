@@ -25,7 +25,7 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
   const remote = useResourcePage({ created: arrival, resource: 'packages', ...(selectedId ? { subject: selectedId } : {}) }, `packages/${selectedId ?? ''}`, selectedId === 'new' ? undefined : readPage, revision, catalogueQuery, catalogueKey)
   const records = remote ? remote.items : packages
   const selected = records.find(item => item.id === selectedId)
-  const conflict = useConflictReview(selected?.id, remote?.revalidateProfile ?? readCurrent)
+  const conflict = useConflictReview('package', selected?.id, remote?.revalidateProfile ?? readCurrent)
   const current = conflict.latest?.version > selected?.version ? conflict.latest : selected
   const confirm = useActionConfirmation(JSON.stringify([selectedId, current?.version, current?.status, readOnly]))
   const { activeEdit, setActiveEdit } = useEditGuard()
@@ -80,8 +80,8 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
           const result = await onSave(original ? { ...original, retryOnly: true } : input)
           conflict.reset(); setInterrupted(null); setEditing(false); setSaved(result)
         } catch (error) {
-          await conflict.rejected(error.code === 'STALE_DEMO_RECORD' ? { status: 409 } : error, expectedVersion)
-          throw error
+          if (await conflict.rejected(error, expectedVersion)) setInterrupted(null)
+          else throw error
         }
       })
     } catch (error) {

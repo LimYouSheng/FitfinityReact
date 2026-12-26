@@ -1,12 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 26 December 2026, 00:12 SGT*
+*Last updated · 26 December 2026, 13:45 SGT*
 
 ## Current work
 
-[PR #259](https://github.com/LimYouSheng/FitfinityReact/pull/259) merged into main at [bd64250a](https://github.com/LimYouSheng/FitfinityReact/commit/bd64250a07315f5d72a7d9cee5075a1a1c468242). [Main visuals](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51805224559) passed. Check [main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51805224568) for the desktop runner retry.
-
-The [follow-up review](docs/journey.md#follow-up-review-of-interrupted-work) records 41 of 45 previous fixes holding, four partial cases and 18 additional findings. Verify the follow-up branch on GitHub, including interrupted saves, changing authority, current pay amounts, package review and Health Forms completion. Repeat the independent review before shipping. The agreed target is at most three new findings and no release blockers. The 19 proposed couple screens remain outside the approved Oracle.
+[PR #260](https://github.com/LimYouSheng/FitfinityReact/pull/260) merged at `97caca49`. The [confirmation review](docs/journey.md#confirmation-review-after-260) covers full-width confirmation pairs, stable progress, deletion counts and feedback for rejected edits. The review also keeps permission help attached after layout changes. [PR #261](https://github.com/LimYouSheng/FitfinityReact/pull/261) also distinguishes a refreshed profile under changed access from a failed read. Verify the corrected head in GitHub. The wider audit and approved Trainer self-edit are on a separate branch. Verify each merge before a combined developer deployment. The 19 proposed couple screens remain outside the approved Oracle.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

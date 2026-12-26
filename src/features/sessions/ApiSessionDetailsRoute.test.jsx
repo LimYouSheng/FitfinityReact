@@ -87,13 +87,42 @@ it('keeps the reviewed postponement dialog mounted through a background detail r
 })
 
 
-async function beginTrainerChange(kind, setup) {
+it('keeps one rejection banner when the latest booked time replaces a stale Postpone review', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-13T06:00:00Z'))
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  data.session = { ...data.session, date: '2026-10-20', from: '10:00', to: '11:00', status: 'scheduled' }
+  const changed = { ...data, session: { ...data.session, version: data.session.version + 1, to: '11:30' } }
+  const preview = value => ({ expected: 'review-' + value.session.version, changes: [{ sessionId: value.session.id, before: value.session, next: { scheduleState: 'open' } }] })
+  const sessionService = {
+    previewPostponement: vi.fn().mockResolvedValueOnce(preview(data)).mockResolvedValue(preview(changed)),
+    postpone: vi.fn().mockRejectedValue(Object.assign(new Error('Booking changed.'), { status: 409, code: 'state_conflict' })),
+  }
+  const readPortalView = vi.fn().mockResolvedValueOnce({ data, scope: conditionalScope }).mockResolvedValue({ data: changed, scope: conditionalScope })
+  show({ readPortalView, sessionService }, { conditional: true, capabilities: { sessionPostponementWrites: true } })
+  const open = async () => {
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Postpone', exact: true })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
+    return within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
+  }
+  const first = await open()
+  await waitFor(() => expect(first.getByRole('button', { name: 'Confirm' })).toBeEnabled())
+  await act(async () => fireEvent.click(first.getByRole('button', { name: 'Confirm' })))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.querySelector('.session-overview-panel')).toHaveTextContent('11:30')
+  expect(screen.getByRole('alert')).toHaveTextContent('The session changed and your edits weren’t saved')
+  expect((await open()).getByRole('table')).toHaveTextContent('11:30')
+  expect(sessionService.postpone).toHaveBeenCalledTimes(1)
+  expect(readPortalView).toHaveBeenCalledTimes(2)
+})
+
+async function beginTrainerChange(kind, setup, conditional = false) {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-13T06:00:00Z'))
   const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
   value.session = { ...value.session, date: '2026-10-20', status: 'scheduled' }
   const replacement = { id: directoryId(99), name: 'Replacement', version: 1 }
   const services = setup(value, replacement)
-  show(services, { user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionChangeWrites: true } })
+  show(services, { conditional, user: { ...staff, role: 'trainer', trainerId: value.session.trainerId }, capabilities: { sessionChangeWrites: true } })
   const edit = () => within(document.querySelector('.session-overview-panel')).getByRole('button', { name: 'Edit', exact: true })
   await waitFor(() => expect(edit()).toBeEnabled())
   fireEvent.click(edit())
@@ -114,6 +143,80 @@ async function beginTrainerChange(kind, setup) {
   const confirmation = await screen.findByRole('dialog', { name: kind === 'time' ? 'Change session time?' : 'Change session trainer?', exact: true })
   return { panel, services, confirmation }
 }
+
+it('refreshes the manager booking review after the selected trainer was rejected', async () => {
+  const value = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  value.session = { ...value.session, date: '2026-10-20', status: 'scheduled' }
+  const replacement = { id: directoryId(99), name: 'Replacement', version: 1 }
+  const updateDetails = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Booking changed.'), { status: 409, code: 'state_conflict' }))
+    .mockResolvedValue({})
+  let version = 0
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValue(value),
+    reviewSessionBooking: vi.fn(async () => ({ reviewed: { trainers: [replacement], expected: ++version } })),
+    sessionService: { updateDetails },
+  }
+  show(services, { capabilities: { sessionBookingWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.session-overview-panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  fireEvent.keyDown(panel.getByLabelText('Session trainer'), { key: 'ArrowDown' })
+  fireEvent.click(await within(screen.getByRole('listbox')).findByRole('option', { name: replacement.name }))
+  const submit = async () => {
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  }
+  await submit()
+  expect(await screen.findByRole('alert')).toHaveTextContent('The session changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(updateDetails).toHaveBeenCalledOnce()
+  await submit()
+  await waitFor(() => expect(updateDetails).toHaveBeenCalledTimes(2))
+  expect(updateDetails.mock.calls.map(([input]) => [input.reviewed.expected, input.patch.trainerId])).toEqual([[1, replacement.id], [2, replacement.id]])
+})
+
+it('keeps the chosen trainer but takes a new review after definitive rejection', async () => {
+  let version = 0
+  const save = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Booking changed.'), { status: 409, code: 'state_conflict' }))
+    .mockResolvedValue({ outcome: 'applied' })
+  const { panel, services, confirmation } = await beginTrainerChange('trainer', (value, replacement) => ({
+    readSessionDetails: vi.fn().mockResolvedValue(value),
+    reviewSessionChange: vi.fn(async ({ kind }) => ({ reviewed: { kind, expected: ++version, trainers: [replacement] } })),
+    sessionService: { requestTrainerChange: save },
+  }))
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The session changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(save).toHaveBeenCalledOnce()
+  expect(services.readSessionDetails).toHaveBeenLastCalledWith({ id: directoryId(30), revalidate: true })
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  const second = await screen.findByRole('dialog', { name: 'Change session trainer?' })
+  fireEvent.click(within(second).getByRole('button', { name: 'Confirm' }))
+  await screen.findByText('Session updated.')
+  expect(save.mock.calls.map(([input]) => [input.reviewed.expected, input.replacementTrainerId])).toEqual([[1, directoryId(99)], [2, directoryId(99)]])
+})
+
+it.each(['time', 'trainer'])('revalidates the booked time on Cancel after the assigned Trainer’s rejected %s change', async kind => {
+  const save = vi.fn().mockRejectedValue(Object.assign(new Error('Booking changed.'), { status: 409, code: 'state_conflict' }))
+  const { panel, services, confirmation } = await beginTrainerChange(kind, (value, replacement) => {
+    const moved = { ...value, session: { ...value.session, version: value.session.version + 1, to: '11:30' } }
+    return {
+      readPortalView: vi.fn().mockResolvedValueOnce({ data: value, scope: conditionalScope })
+        .mockResolvedValue({ data: moved, scope: conditionalScope }),
+      reviewSessionChange: vi.fn().mockResolvedValue({ reviewed: { kind, trainers: [replacement] } }),
+      sessionService: { requestTimeChange: save, requestTrainerChange: save },
+    }
+  }, true)
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Confirm' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The session changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(services.readPortalView).toHaveBeenCalledTimes(2)
+  await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Cancel' })))
+  expect(services.readPortalView).toHaveBeenCalledTimes(3)
+  expect(services.readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: directoryId(30), revalidate: true })
+  expect(document.querySelector('.session-overview-panel')).toHaveTextContent('11:30')
+  expect(save).toHaveBeenCalledOnce()
+})
 
 it.each(['time', 'trainer'])('keeps the reviewed %s intent frozen after an uncertain response', async kind => {
   const save = vi.fn().mockRejectedValueOnce(new Error('Lost committed response')).mockResolvedValue({ outcome: 'applied' })
@@ -797,7 +900,7 @@ it('rechecks one visible session without polling hidden tabs, overlapping reads 
   } finally { hidden.mockRestore() }
 })
 
-it.each(['slow', 'failed', 'stale', 'conditional', 'preflight'])('holds a 55 second recording through %s reads until the detail confirms the tick', async outcome => {
+it.each(['slow', 'failed', 'stale', 'conditional', 'preflight', 'rejected'])('holds a 55 second recording through %s reads until the detail confirms the tick', async outcome => {
   vi.spyOn(recording, 'openCamera').mockImplementation(({ status, complete }) => {
     status('ready')
     return {
@@ -824,6 +927,7 @@ it.each(['slow', 'failed', 'stale', 'conditional', 'preflight'])('holds a 55 sec
   const preflight = outcome === 'preflight'
   const submit = vi.fn(input => saveVideo(input))
   if (preflight) submit.mockRejectedValueOnce(Object.assign(new Error('Session check failed.'), { code: 'NETWORK_ERROR', requestMethod: 'GET' }))
+  if (outcome === 'rejected') submit.mockRejectedValueOnce(Object.assign(new Error('Booking changed.'), { code: 'state_conflict', status: 409 }))
   const conditional = outcome === 'conditional'
   const result = data => conditional ? { data, scope: conditionalScope } : data
   const read = vi.fn().mockResolvedValue(result(value))
@@ -834,11 +938,28 @@ it.each(['slow', 'failed', 'stale', 'conditional', 'preflight'])('holds a 55 sec
     resumeSessionMedia: vi.fn(),
     refresh: vi.fn(),
   }
+  if (outcome === 'rejected') {
+    services.reviewSessionMedia.mockResolvedValueOnce({ reviewed: { media: null, expected: 'before' } })
+      .mockResolvedValue({ reviewed: { media: null, expected: 'after' } })
+  }
   show(services, { conditional, capabilities: { sessionMediaWorkflows: true } })
   fireEvent.click(await screen.findByRole('button', { name: 'Manage video for ' + item.name }))
   fireEvent.click(await screen.findByRole('button', { name: 'Record new video for ' + item.name }))
   fireEvent.click(await screen.findByRole('button', { name: 'Start', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: 'Stop', exact: true }))
+  if (outcome === 'rejected') {
+    expect(await screen.findByRole('alert')).toHaveTextContent('The session changed and your edits weren’t saved')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(read).toHaveBeenLastCalledWith({ id: value.session.id, revalidate: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Manage video for ' + item.name }))
+    const confirm = await screen.findByRole('button', { name: 'Save Video' })
+    expect(submit).toHaveBeenCalledOnce()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(2))
+    expect(submit.mock.calls.map(([input]) => input.reviewed.expected)).toEqual(['before', 'after'])
+    expect(submit.mock.calls[1][0].file).toBe(submit.mock.calls[0][0].file)
+    expect(services.resumeSessionMedia).not.toHaveBeenCalled()
+  }
   if (preflight) {
     expect(await screen.findByRole('alert')).toHaveTextContent('Session check failed.')
     expect(saveVideo).not.toHaveBeenCalled()
@@ -866,7 +987,7 @@ it.each(['slow', 'failed', 'stale', 'conditional', 'preflight'])('holds a 55 sec
   expect(camera.querySelector('.exercise-video-saved-badge')).toBeVisible()
   expect(saveVideo).toHaveBeenCalledTimes(1)
   expect(services.refresh).not.toHaveBeenCalled()
-  expect(read).toHaveBeenCalledTimes(retryNeeded ? 3 : 2)
+  expect(read).toHaveBeenCalledTimes(retryNeeded || outcome === 'rejected' ? 3 : 2)
   if (conditional) {
     const latest = structuredClone(newer)
     latest.session.version++
@@ -1105,6 +1226,33 @@ it('shows the winning summary after cancelling a conflict following a successful
   expect(readPortalView).toHaveBeenCalledTimes(4)
   expect(readPortalView).toHaveBeenLastCalledWith({ view: 'session', subject: data.session.id, revalidate: true })
   expect(saveClientSummary).toHaveBeenCalledOnce()
+})
+
+it.each([false, true])('retains a single rejection banner when a conflicting signoff refresh remounts the session (conditional %s)', async conditional => {
+  const data = sessionDetail(sessionDetailData(), directoryId(30), staff)
+  data.session.date = '2026-01-01'
+  const updated = { ...data, session: { ...data.session, version: data.session.version + 1, status: 'cancelled' } }
+  let cancelled = false
+  const services = {
+    readSessionDetails: vi.fn(async () => cancelled ? updated : data),
+    readPortalView: vi.fn(async () => cancelled
+      ? { data: updated, scope: { ...conditionalScope, authority: 'b'.repeat(64) } }
+      : { data, scope: conditionalScope }),
+    reviewSessionAcknowledgement: vi.fn().mockResolvedValue({ reviewed: { signoffs: [] } }),
+    sessionService: { signoff: vi.fn(async () => {
+      cancelled = true
+      throw Object.assign(new Error('Booking changed'), { code: 'state_conflict', status: 409 })
+    }) },
+  }
+  show(services, { conditional, capabilities: { sessionAcknowledgementWrites: true } })
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Client Sign' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
+  await signWhenReady('Draw client signature')
+  fireEvent.click(screen.getByRole('button', { name: 'Save Signature' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The session changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Client Sign' })).toBeNull()
+  expect(services.sessionService.signoff).toHaveBeenCalledOnce()
 })
 
 it('requires fresh review when another device changes signing evidence', async () => {

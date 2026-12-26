@@ -1,7 +1,8 @@
+import { deletionReviewText } from '../../app/clientPackages.js'
+import { rejectedReview } from '../../app/rejectedReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LifecycleAction from '../../components/LifecycleAction.jsx'
-import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
@@ -38,8 +39,9 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
     } catch (failure) { setError(failure.message) }
     finally { locked.current = false; setBusy(false) }
   }
+  const emptyDeletion = operation === 'delete_sessions' && draft?.reviewed.eligible.length === 0
   const save = async () => {
-    if (locked.current || saveDisabled) return
+    if (locked.current || saveDisabled || emptyDeletion) return
     locked.current = true; setBusy(true); setError('')
     try {
       const { reviewed, deleteUpcomingSessions } = draft
@@ -55,7 +57,7 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
       try { await workflow.saved() }
       catch { setError('The package was updated, but its latest details couldn’t load.') }
     } catch (failure) {
-      if (failure.code === 'state_conflict' && !failure.packageActionPending) {
+      if (rejectedReview(failure)) {
         close()
         return
       }
@@ -68,16 +70,16 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
   return <>
 
     {operation === 'deactivate'
-      ? <LifecycleAction label={label} disabled={disabled || busy} busy={busy && !draft} onClick={open} />
-      : <button data-action-size="package" type="button" className="danger-button" aria-label={label} disabled={disabled || busy} onClick={open}>{busy && !draft ? <BusyLabel /> : 'Delete Sessions'}</button>}
+      ? <LifecycleAction label={label} disabled={disabled || busy || Boolean(draft)} onClick={open} />
+      : <button data-action-size="package" type="button" className="danger-button" aria-label={label} disabled={disabled || busy || Boolean(draft)} onClick={open}>Delete Sessions</button>}
     {!draft && error && <FailureFeedback error={error} />}
-    {(opening.pending || draft) && <ConfirmDialog open title={`${label}?`} danger busyLabel={busy && !opening.pending && (operation === 'deactivate' ? 'Deactivating' : 'Deleting')} confirmLabel={operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={!draft || busy || saveDisabled} onConfirm={save} onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) close() }}>
+    {(opening.pending || draft) && <ConfirmDialog open title={`${label}?`} danger busyLabel={busy && !opening.pending && (operation === 'deactivate' ? 'Deactivating' : 'Deleting')} confirmLabel={operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={!draft || busy || saveDisabled || emptyDeletion} onConfirm={save} onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) close() }}>
       {!draft ? <div>Eligible upcoming sessions<LoadingIndicator label="Loading affected sessions…" /></div>
         : operation === 'deactivate' ? <>
           <p>{draft.reviewed.name}{purchase && <> · {formatDate(purchase.startDate)} – {formatDate(purchase.endDate)}</>}</p>
           {draft.reviewed.eligible.length > 0 && <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain}
             onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} />Delete upcoming sessions too (24-hour Undo restores both)</label>}
-        </> : <p>Delete {draft.reviewed.eligible.length} unacknowledged upcoming sessions from {draft.reviewed.name}? Undo is available in Messages for 24 hours.</p>}
+        </> : <p>{deletionReviewText(draft.reviewed.eligible.length, draft.reviewed.name)}</p>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}
   </>

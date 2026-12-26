@@ -62,3 +62,18 @@ it('denies trainer actor spoofing at the adapter and keeps couple records indepe
   expect(people[0]).toEqual(original)
   expect(people[1].assessments.balance.answers.eyes_open_1).toBe(0)
 })
+
+it.each(['1993-02-10', ''])('keeps the completed identity when correcting after a changed birthday of %j', async birthday => {
+  const initial = await save()
+  mockDb.mutate(db => {
+    const client = db.clients.find(item => item.id === 'c1')
+    client.name = 'Updated Name'
+    client.birthday = birthday
+  })
+  vi.setSystemTime(new Date('2026-09-22T04:00:00Z'))
+  const correction = await save({ ...request(), assessmentId: initial.assessmentId, expectedVersion: initial.revision,
+    event: 'correction', reason: 'Correct answer', record: { answers: { eyes_open_1: 15 } } })
+  expect(correction).toMatchObject({ date: '2026-09-22', status: 'filled', clientName: initial.clientName,
+    clientBirthday: initial.clientBirthday, answers: { eyes_open_1: 15 } })
+  expect(mockDb.reload().clients.find(row => row.id === 'c1').people[0].assessments.balance).toEqual(correction)
+})

@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import { useCreationReturn } from '../../hooks/useCreationReturn.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
@@ -52,8 +53,10 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
         try {
           const result = retryOnly ? await onSave(draft, true) : await onSave(draft)
           return result ?? { id: client.id }
-        }
-        finally { setSaving(false) }
+        } catch (error) {
+          if (rejectedReview(error)) onClose()
+          throw error
+        } finally { setSaving(false) }
       }} />}
   </CreationDialog>
 }

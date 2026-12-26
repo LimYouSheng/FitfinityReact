@@ -1,3 +1,4 @@
+import { unsavedEdits } from './rejectedReview.js'
 import { packageForRecord, requireActiveSessionClient } from './clientPackages.js'
 import { businessClock } from './clock.js'
 import { hasSessionDebit, isOpenSession, sessionScheduleError } from './sessionRules.js'
@@ -34,7 +35,7 @@ export function sessionPostponement(db, sessionId, now = new Date(), ignoredRequ
 
 export function applySessionPostponement(db, sessionId, expected, ignoredRequestId) {
   const preview = sessionPostponement(db, sessionId, new Date(), ignoredRequestId)
-  if (preview.expected !== expected) throw new Error('The schedule changed. Review postponement again.')
+  if (preview.expected !== expected) throw new Error(unsavedEdits('The schedule changed'))
   Object.assign(db.sessions.find(item => item.id === sessionId), preview.changes[0].next, { detailsUpdatedAt: new Date().toISOString() })
   return preview
 }

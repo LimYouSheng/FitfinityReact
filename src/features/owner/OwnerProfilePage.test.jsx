@@ -104,10 +104,10 @@ it('preserves an interrupted Owner contact draft when returning and checks only 
   expect(await screen.findByRole('heading', { name: 'Reviewed name' })).toBeVisible()
 })
 
-it('requires a new review of a concurrent Owner change and keeps the typed name', async () => {
+it.each(['state_conflict', 'STALE_DEMO_RECORD'])('requires a new review of a concurrent Owner change and keeps the typed name (%s)', async code => {
   const newer = { ...record, version: 4, name: 'Other device' }
   const getProfile = vi.fn().mockResolvedValueOnce(record).mockResolvedValue(newer)
-  const saveProfile = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict', message: 'Review changes.' })
+  const saveProfile = vi.fn().mockRejectedValueOnce({ status: 409, code, message: 'Review changes.' })
     .mockImplementation(async input => ({ ...newer, ...input.details, version: 5 }))
   profile({ ownerService: { getProfile, saveProfile } })
   await click('Edit')
@@ -115,6 +115,7 @@ it('requires a new review of a concurrent Owner change and keeps the typed name'
   await click('Save')
   await click('Confirm')
   await screen.findByRole('heading', { name: newer.name })
+  expect(screen.getByRole('alert')).toHaveTextContent('The Owner profile changed and your edits weren’t saved — review the latest details before trying again.')
   expect(getProfile).toHaveBeenLastCalledWith({ fresh: true })
   expect(screen.getByLabelText('Owner name')).toHaveValue('Owner Original draft')
   await click('Save')

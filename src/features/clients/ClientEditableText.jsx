@@ -1,3 +1,4 @@
+import ConflictReview from '../../components/ConflictReview.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -7,7 +8,7 @@ import { PortalData } from '../../hooks/usePortalData.js'
 import Panel from '../../components/Panel.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function ClientEditableText({ title, value, editable, loading = false, saveDisabled = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey, pendingNote }) {
+export default function ClientEditableText({ title, conflict, field, value, editable, loading = false, saveDisabled = false, multiline = false, editing, editDisabled, onBeginEdit, onEndEdit, onSave, version, onSaved, recoveryKey, pendingNote }) {
   const recovery = useContext(PortalData)?.draftRecovery
   const confirmAction = useActionConfirmation(JSON.stringify([recoveryKey, editable]), loading || saveDisabled)
   const beginReview = useReviewLifetime(!editable, recoveryKey)
@@ -31,6 +32,7 @@ export default function ClientEditableText({ title, value, editable, loading = f
     if (recoveryKey) recovery?.set(recoveryKey, { draft: event.target.value, reviewed: reviewed.current })
   }
   const begin = () => {
+    conflict?.reset()
     const retained = recoveryKey && recovery?.get(recoveryKey)
     const pending = pendingNote?.()
     reviewed.current = pending ? { expectedVersion: pending.expectedVersion } : retained?.reviewed ?? { expectedVersion: version }
@@ -39,23 +41,27 @@ export default function ClientEditableText({ title, value, editable, loading = f
     onBeginEdit()
   }
   const save = async () => {
-    if (invalid || busy || loading || saveDisabled || !editable) return
+    if (invalid || busy || loading || saveDisabled || !editable || conflict?.needsRead()) return
+    const latest = conflict?.latest
+    const proposal = latest ? { expectedVersion: latest.version } : reviewed.current
     const isCurrent = beginReview()
     await confirmAction({
       title: `Save ${title.toLowerCase()}?`,
       message: `This will replace the client’s current ${title.toLowerCase()}.`,
       confirmLabel: 'Save Changes',
+      detail: latest && <ConflictReview fields={[[title, latest[field], draft]]} />,
     }, async () => {
       if (!isCurrent()) return
       try {
         setBusy(true)
-        await onSave(draft, uncertain ? { ...reviewed.current, retryOnly: true } : reviewed.current)
+        await onSave(draft, uncertain ? { ...proposal, retryOnly: true } : proposal)
         recovery?.remove(recoveryKey)
         onEndEdit()
         setSaved(true)
       } catch (error) {
         // A receipt lookup can fail with a client error while the write remains unresolved.
         setUncertain(error.commandPending === true)
+        if (isCurrent()) await conflict?.rejected(error, proposal.expectedVersion)
       }
       finally { setBusy(false) }
     })

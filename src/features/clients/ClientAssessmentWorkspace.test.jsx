@@ -1,3 +1,4 @@
+import { staleEdit } from '../../app/rejectedReview.js'
 import { assessmentCommands } from '../../services/apiAssessments.js'
 import { ApiError } from '../../services/apiClient.js'
 import { directoryId } from '../../test/directory.js'
@@ -258,5 +259,41 @@ it('keeps the worksheet under one busy confirmation until the updated assessment
   expect(screen.getByRole('button', { name: 'Static Balance — Filled' })).toBe(card)
   expect(grid).toBeInTheDocument()
   expect(document.querySelector('.saving-spinner,.resource-loading,.loading-indicator')).toBeNull()
+  expect(saveAssessment).toHaveBeenCalledOnce()
+})
+
+it.each(['API', 'demo'])('retires a rejected %s health form and opens a fresh record on the next decision', async mode => {
+  const failure = mode === 'API' ? new ApiError('state_conflict', 'Changed', 409) : staleEdit('Client details changed')
+  const saveAssessment = vi.fn().mockRejectedValue(failure)
+  const draft = { status: 'draft', clientName: 'Client', clientBirthday: '1990-01-01', revision: 2,
+    revisionId: 'new', answers: { eyes_open_1: 19 }, date: records.businessDate }
+  const services = { readClientAssessments: vi.fn().mockResolvedValueOnce(records).mockResolvedValueOnce({
+    ...records, people: [{ ...records.people[0], assessments: { balance: draft } }],
+  }), clientService: { saveAssessment } }
+  const revalidate = mode === 'API' ? vi.fn().mockResolvedValue(client) : undefined
+  const view = value => <ActionConfirmationProvider><ClientAssessmentWorkspace client={value} viewer={viewer} revalidate={revalidate}
+    services={services} generation={1} onEditChange={vi.fn()} /></ActionConfirmationProvider>
+  const { rerender } = render(view(client))
+  // Demo refreshes the portal snapshot on rejection. Its person identity is
+  // unchanged when only the answers were updated by another editor.
+  if (mode === 'demo') saveAssessment.mockImplementationOnce(async () => {
+    rerender(view({ ...client, people: [{ ...client.people[0], assessments: { balance: draft } }] }))
+    throw failure
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Not filled' }))
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' }), { target: { value: '11' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Complete' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByRole('alert')).toHaveTextContent(mode === 'API'
+    ? 'The health form changed and your edits weren’t saved — review the latest details before trying again.'
+    : failure.message)
+  expect(saveAssessment).toHaveBeenCalledOnce()
+  if (revalidate) expect(revalidate).toHaveBeenCalledOnce()
+  expect(services.readClientAssessments).toHaveBeenCalledTimes(2)
+  expect(services.readClientAssessments).toHaveBeenLastCalledWith(expect.objectContaining({ id: client.id, revalidate: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Static Balance — Draft' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Resume Draft' }))
+  expect(screen.getByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })).toHaveValue(19)
   expect(saveAssessment).toHaveBeenCalledOnce()
 })

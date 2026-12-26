@@ -31,14 +31,14 @@ export function portalClientReads(http, reads, readSession, revision, assessment
       })
       return withClientNotes(client, value)
     },
-    async assessments(client, generation) {
+    async assessments(client, generation, revalidate = false) {
       validateClient(client)
       const key = clientReadKey('assessments', client)
       // Receipt recovery may invalidate this domain. Finish it before claiming a
       // cache entry, so it cannot retire the read which is checking that receipt.
       const pending = assessments.hasPending(client.id, generation)
       const recovered = pending ? await assessments.read(client, generation) : null
-      const value = await read(key, generation, () => recovered ?? assessments.read(client, generation), pending)
+      const value = await read(key, generation, () => recovered ?? assessments.read(client, generation), pending || revalidate)
       // Missing receipts must remain checkable; caching a pending result would hide later completion.
       if (value.pending) reads.remove(key, generation)
       return value

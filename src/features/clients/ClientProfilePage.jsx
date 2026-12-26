@@ -36,6 +36,7 @@ export default function ClientProfilePage({
   personalReadOnly = readOnly,
   notesReadOnly = readOnly,
   notesPending = false,
+  conflict,
   onNotesSaved,
   onUpdateGeneral,
   onGeneralSaved,
@@ -189,7 +190,7 @@ export default function ClientProfilePage({
 
       {tab === 'overview' && <>
       <div className="profile-overview-stack">
-        <ClientGeneralInformation activePerson={activePerson} setActivePerson={setActivePerson} membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
+        <ClientGeneralInformation conflict={conflict} activePerson={activePerson} setActivePerson={setActivePerson} membership={activity.membership} client={client} trainer={trainer} trainers={trainers} policy={policy}
           loading={loading} saveDisabled={authorityPending}
           pendingDetails={() => pendingClientSave?.('clientDetails')} ownerEditable={ownerEditable} personalEditable={personalEditable} contactOnly={user.role === 'trainer'} activeEditor={activeEditor} setActiveEditor={setActiveEditor} onUpdate={onUpdateGeneral ?? onUpdate} onSaved={onGeneralSaved} />
 
@@ -210,7 +211,7 @@ export default function ClientProfilePage({
 
       <div className="stack-gap">
         {(client.healthNotes || client.notesAvailable || notesPending) && <ClientEditableText
-          title="Health / Limitation Notes"
+          title="Health / Limitation Notes" conflict={conflict} field="healthNotes"
           loading={notesPending}
           saveDisabled={loading || authorityPending}
           pendingNote={() => pendingNote('healthNotes')} recoveryKey={`client/${client.id}/health`}
@@ -227,7 +228,7 @@ export default function ClientProfilePage({
         />}
 
         <ClientEditableText
-          title="Remarks"
+          title="Remarks" conflict={conflict} field="remarks"
           loading={notesPending}
           saveDisabled={loading || authorityPending}
           pendingNote={() => pendingNote('remarks')} recoveryKey={`client/${client.id}/remarks`}
@@ -250,7 +251,7 @@ export default function ClientProfilePage({
           <div className="section-head"><h2>Health & Assessments</h2></div>
           <ClientAssessmentWorkspace activePerson={activePerson} setActivePerson={setActivePerson} client={client} viewer={user} services={assessmentApi.services}
             loading={loading}
-            generation={assessmentApi.generation} timeZone={timeZone} onEditChange={onAssessmentEditChange}
+            generation={assessmentApi.generation} revalidate={assessmentApi.revalidate} timeZone={timeZone} onEditChange={onAssessmentEditChange}
             saveDisabled={authorityPending} disabled={Boolean(activeEditor) && activeEditor !== 'assessment'} />
         </Panel>}
       </>}

@@ -119,6 +119,16 @@ async function availability({ id, page, open, data, tab, click, field }) {
   }
   await click('Edit')
   await expect(page.locator('.availability-editor-fields')).toBeVisible()
+  const actions = page.locator('.detail-surface .exercise-edit-actions')
+  const pair = actions.locator('button[data-action-size="form"]')
+  await expect(pair).toHaveText(['Cancel', 'Save'])
+  const [cancel, save] = await pair.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+  expect(cancel.height).toBe(34)
+  expect(cancel.width).toBeGreaterThanOrEqual(page.viewportSize().width <= 420 ? 54 : 64)
+  expect(save.width).toBe(cancel.width)
+  expect(save.height).toBe(cancel.height)
+  expect(save.y).toBe(cancel.y)
+  expect(save.x).toBeGreaterThan(cancel.right)
   if (id !== 45) return
   await click('Remove Friday 18:00–20:00')
   await click('Friday')

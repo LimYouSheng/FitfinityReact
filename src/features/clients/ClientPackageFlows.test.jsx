@@ -530,6 +530,44 @@ it('matches a replacement trainer to their own available time when the saved ren
   expect(client.fixedWeeklySchedule[0]).toMatchObject({ day: 'Monday', from: '18:00', to: '19:00' })
 })
 
+it('offers a combined deactivation and Undo only while a session qualifies for deletion', async () => {
+  const client = seed.clients[0]
+  const onDeactivate = vi.fn().mockResolvedValue(client)
+  const page = sessions => <ClientProfilePage client={client} user={owner} trainers={seed.trainers} sessions={sessions}
+    policy={seed.settings} packages={seed.packages} today="2026-09-09" onDeactivatePackage={onDeactivate} />
+  const session = { id: 'upcoming', packageId: client.package.id, clientId: client.id, date: '2099-09-09', from: '18:00', to: '19:00', status: 'planned' }
+  const view = render(page([session]), { wrapper: Wrapper })
+  fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate Package' }))
+  const dialog = screen.getByRole('dialog', { name: 'Deactivate Package?' })
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: /Delete upcoming sessions too/ }))
+  view.rerender(page([]))
+  expect(within(dialog).queryByRole('checkbox')).toBeNull()
+  expect(dialog).not.toHaveTextContent('Undo')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Package' }))
+  await waitFor(() => expect(onDeactivate).toHaveBeenCalledExactlyOnceWith({ packageId: client.package.id, deleteUpcomingSessions: false }))
+})
+
+it('blocks an open deletion when its last upcoming session no longer qualifies', () => {
+  const client = { ...seed.clients[0], package: { ...seed.clients[0].package, status: 'inactive' } }
+  const onDelete = vi.fn()
+  const page = sessions => <ClientProfilePage client={client} user={owner} trainers={seed.trainers} sessions={sessions}
+    policy={seed.settings} packages={seed.packages} today="2026-09-09" onDeletePackageSessions={onDelete} />
+  const session = { id: 'upcoming', packageId: client.package.id, clientId: client.id, date: '2099-09-09', from: '18:00', to: '19:00', status: 'planned' }
+  const view = render(page([session]), { wrapper: Wrapper })
+  fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Upcoming Sessions (1)' }))
+  const dialog = screen.getByRole('dialog', { name: 'Delete Upcoming Package Sessions?' })
+  const confirm = within(dialog).getByRole('button', { name: 'Delete Sessions' })
+  expect(confirm).toBeEnabled()
+  view.rerender(page([]))
+  expect(confirm).toBeDisabled()
+  expect(dialog).toHaveTextContent('No upcoming sessions are eligible')
+  expect(dialog).not.toHaveTextContent('Undo')
+  fireEvent.click(confirm)
+  expect(onDelete).not.toHaveBeenCalled()
+})
+
 it('offers late session cleanup to the owner on an inactive client and shows its timestamped history', async () => {
   const client = { ...seed.clients[0], status: 'inactive', package: { ...seed.clients[0].package, status: 'inactive',
     deactivatedAt: '2026-09-09T04:00:00Z', deactivatedBy: owner,
@@ -540,10 +578,11 @@ it('offers late session cleanup to the owner on an inactive client and shows its
     render(<ClientProfilePage client={client} user={user} trainer={seed.trainers[0]} trainers={seed.trainers}
       sessions={sessions} policy={seed.settings} packages={seed.packages} today="2026-09-09" onDeletePackageSessions={onDelete} />, { wrapper: Wrapper })
     fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
-    expect(screen.getByText(/1 upcoming sessions deleted/)).toHaveTextContent(owner.name)
+    expect(screen.getByText(/1 upcoming session deleted/)).toHaveTextContent(owner.name)
     if (user.role === 'owner') {
       fireEvent.click(screen.getByRole('button', { name: 'Delete Upcoming Sessions (1)' }))
       const dialog = screen.getByRole('dialog', { name: 'Delete Upcoming Package Sessions?' })
+      expect(dialog).toHaveTextContent('Delete 1 unacknowledged upcoming session from')
       expect(onDelete).not.toHaveBeenCalled()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Sessions' }))
       await waitFor(() => expect(onDelete).toHaveBeenCalledWith({ packageId: client.package.id }))

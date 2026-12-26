@@ -1,3 +1,4 @@
+import { staleEdit } from '../app/rejectedReview.js'
 import { validText } from '../utils/validation.js'
 import { canCoachBooking, canSeeBooking } from '../app/sessionCover.js'
 import { mutateSessionRecords, requireMutationActor } from './sessionMutation.js'
@@ -14,7 +15,7 @@ import { formatDate } from '../utils/date.js'
 import { appendRenewalMessage } from '../app/renewals.js'
 import { sessionTimeChangeError } from '../app/scheduleChanges.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
-import { delay, mockDb, staleRecord } from './mockDb.js'
+import { delay, mockDb } from './mockDb.js'
 import { appendSavedEditMessage } from './editMessage.js'
 import { loadExerciseVideoBlob, saveExerciseVideoBlob, removeExerciseVideoBlob } from './exerciseVideoStore.js'
 import { flushExerciseVideoDeletions, pruneExpiredExerciseVideos, queueExerciseVideoDeletion } from './exerciseVideoRetention.js'
@@ -71,7 +72,7 @@ function requireAcknowledgementTransition(previous, input) {
 
 function requireAcknowledgementRevision(session, acknowledgement) {
   const reversal = session.acknowledgementReversals?.at(-1)
-  if (reversal && acknowledgement.reversalId !== reversal.operationId) throw staleRecord('The session was reopened.')
+  if (reversal && acknowledgement.reversalId !== reversal.operationId) throw staleEdit('The session was reopened')
 }
 
 function previousPlan(db, session, actor) {
@@ -197,7 +198,7 @@ export const sessionService = {
         return
       }
       const preview = sessionPostponement(db, sessionId, new Date())
-      if (preview.expected !== expected) throw new Error('The schedule changed. Review postponement again.')
+      if (preview.expected !== expected) throw staleEdit('The schedule changed')
       const trainer = db.trainers.find(item => item.id === session.trainerId)
       if (!managesOperations(staff) && trainer.approvalNeeded?.sessionTime !== false) throw new Error('Manage Schedules is disabled.')
       const client = db.clients.find(item => item.id === session.clientId)
@@ -255,7 +256,7 @@ export const sessionService = {
         const currentSession = requireEditableSession(db, sessionId)
         requireSessionActor(db, currentSession, actor)
         const current = currentSession.exercisePlan?.find(item => item.id === exerciseId)
-        if (!current || JSON.stringify(current.video ?? null) !== previous) throw staleRecord('The exercise video changed.')
+        if (!current || JSON.stringify(current.video ?? null) !== previous) throw staleEdit('The recording changed')
         if (current.videoAttached) queueExerciseVideoDeletion(db, sessionId, exerciseId, current.video?.id)
         current.videoAttached = true
         current.video = { ...metadata, id: mediaId, type: file.type, size: file.size, attachedAt, expiresAt }
@@ -429,7 +430,7 @@ export const sessionService = {
       if (!source) throw new Error('No previous exercise plan is available.')
 
       if (reviewed && JSON.stringify(reviewed.items) !== JSON.stringify(source.exercisePlan)) {
-        throw Object.assign(new Error('The previous plan changed. Review it again.'), { status: 409 })
+        throw staleEdit('The previous plan changed')
       }
       const before = session.exercisePlan ?? []
       session.exercisePlan = clone(source.exercisePlan).map((item, index) => ({
@@ -509,7 +510,7 @@ export const sessionService = {
       const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
       const previous = currentSessionSignoffs(session).find(row => row.kind === signoff.kind)
       if (previous?.signerName === signerName && JSON.stringify(previous.signature) === JSON.stringify(signoff.signature)) { result = previous; return }
-      if (previous && signoff.kind === 'client') throw staleRecord('The client has already signed.')
+      if (previous && signoff.kind === 'client') throw staleEdit('The client has already signed')
       result = { id: messageId('signature'), kind: signoff.kind, signerName, signature: structuredClone(signoff.signature),
         content: sessionSigningContent(session), recordedAt: new Date().toISOString(), recordedBy: staff }
       session.signoffHistory = [...(session.signoffHistory ?? []), result]

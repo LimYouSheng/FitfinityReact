@@ -75,9 +75,10 @@ it('keeps a confirmed save after failed refresh and never invites another write'
   expect(workflow.save).toHaveBeenCalledTimes(1)
 })
 
-it('edits and cancels locally and blocks save when stored times changed', async () => {
+it('blocks a stale draft and presents saved times on a fresh decision', async () => {
   const slots = weeklySlots(weeklyReview())
-  const workflow = workflowFor({ review: vi.fn().mockResolvedValue({ slots: slots.map(row => ({ ...row, from: '09:01' })) }) })
+  const reviewed = { ...weeklyReview(), expected: 'b'.repeat(64) }
+  const workflow = workflowFor({ review: vi.fn().mockResolvedValue({ reviewed, slots: slots.map(row => ({ ...row, from: '09:01' })) }) })
   show(workflow)
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.change(screen.getByLabelText('Monday from'), { target: { value: '12:00' } })
@@ -88,6 +89,14 @@ it('edits and cancels locally and blocks save when stored times changed', async 
   expect(screen.getByLabelText('Monday from')).toHaveValue('12:00')
   expect(workflow.preview).not.toHaveBeenCalled()
   expect(workflow.save).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent('09:01–11:00')
+  expect(dialog).toHaveTextContent('12:00–13:00')
+  expect(workflow.preview).toHaveBeenCalledExactlyOnceWith({ reviewed, slots: weeklyInput().slots })
+  expect(workflow.save).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(workflow.save).toHaveBeenCalledExactlyOnceWith({ reviewed, slots: weeklyInput().slots }))
 })
 
 it('previews the edited weekday with the original slot ID and discloses manual changes', async () => {

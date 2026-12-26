@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { rejectedReview, unsavedEdits } from '../../app/rejectedReview.js'
+import ConflictReview from '../../components/ConflictReview.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import FixedWeeklySchedule from './FixedWeeklySchedule.jsx'
+
+const describe = slot => `${slot.day} · ${slot.from}–${slot.to}`
 
 export default function ApiFixedWeeklySchedule({ client, workflow, editable, editing, disabled, onEditing, loading = false, saveDisabled = false }) {
   const { activeEdit } = useEditGuard()
@@ -30,31 +34,45 @@ export default function ApiFixedWeeklySchedule({ client, workflow, editable, edi
     editing={editing} editDisabled={disabled} uncertain={draft?.uncertain}
     onBeginEdit={() => {
       const pending = workflow.pending?.()
-      baseline.current = { slots: client.fixedWeeklySchedule, review: workflow.review, reviewed: pending?.reviewed }
+      baseline.current = { slots: client.fixedWeeklySchedule, reviewed: pending?.reviewed }
       setDraft(pending ? { slots: pending.slots, uncertain: true } : null)
       onEditing(true)
       return pending?.slots
     }} onEndEdit={() => onEditing(false)}
     onReviewSave={async (slots, isCurrent) => {
-      const current = await baseline.current.review()
+      const current = await workflow.review()
       if (!isCurrent()) return
       if (current.uncertain) throw new Error('Reopen Edit to check your unconfirmed schedule.')
       const original = baseline.current.slots
-      if (current.slots.length !== original.length || original.some(slot => !current.slots.some(row =>
-        row.id === slot.id && row.day === slot.day && row.from === slot.from && row.to === slot.to))) {
-        throw new Error('The weekly schedule changed. Review the latest times before saving.')
+      const saved = new Map(current.slots.map(slot => [slot.id, slot]))
+      if (saved.size !== slots.length || slots.some(slot => !saved.has(slot.id))) {
+        throw new Error(unsavedEdits('The weekly schedule changed', 'reopen Edit to review the new slots'))
+      }
+      if (original.some(slot => describe(saved.get(slot.id)) !== describe(slot)) && !baseline.current.changed) {
+        // Stop the first stale preview. A later deliberate Save presents both
+        // the authoritative times and the original proposal before writing.
+        baseline.current.changed = true
+        throw new Error(unsavedEdits('The weekly schedule changed', 'review the latest times before saving'))
       }
       baseline.current.reviewed = current.reviewed
-      const preview = await workflow.preview({ reviewed: current.reviewed, slots })
+      const preview = await workflow.preview({ reviewed: current.reviewed, slots }).catch(error => {
+        if (isCurrent() && rejectedReview(error)) baseline.current.changed = true
+        throw error
+      })
       const count = preview.updatedSessions
       const affected = `${count} eligible upcoming session${count === 1 ? '' : 's'}, including manual changes`
-      return preview.outcome === 'requested' ? `Send the new weekly schedule for owner approval to update ${affected}?` : `Apply the new weekly schedule to ${affected}?`
+      return {
+        message: preview.outcome === 'requested' ? `Send the new weekly schedule for owner approval to update ${affected}?` : `Apply the new weekly schedule to ${affected}?`,
+        detail: baseline.current.changed && <ConflictReview fields={slots.map((slot, index) =>
+          [`Session ${index + 1}`, describe(saved.get(slot.id)), describe(slot)])} />,
+      }
     }} onSave={async slots => {
       try {
         const result = await workflow.save({ reviewed: baseline.current.reviewed, slots, ...(draft?.uncertain && { retryOnly: true }) })
         setSaved(true)
         return result
       } catch (failure) {
+        if (rejectedReview(failure)) baseline.current.changed = true
         setDraft(current => ({ ...current, slots, uncertain: failure.commandPending ?? !(failure.status >= 400 && failure.status < 500) }))
         throw failure
       }

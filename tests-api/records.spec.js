@@ -211,10 +211,10 @@ test('single-purchase reactivation UI restores only its real retained purchase',
   const held = await holdReview(page, `/api/clients/${client.id}/packages/${client.purchases[0].id}/reactivation-review`)
   await page.getByRole('button', { name: 'Reactivate Package', exact: true }).click()
   await held.ready
-  const checking = page.getByRole('button', { name: 'Checking Package', exact: true })
-  await expect(checking.locator('.saving-spinner')).toBeVisible()
-  expect(await checking.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
-  await cancelPending(page, 'Reactivate Package?', 'Reactivate Package')
+  const opener = page.locator('.portal-shell button').filter({ hasText: /^Reactivate Package$/ })
+  await expect(opener).toBeDisabled()
+  expect(await opener.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
+  await cancelPending(page, 'Reactivate Package?', 'Reactivate Package', ['open sessions', 'retained sessions'])
   await page.getByRole('button', { name: 'Delete Upcoming Sessions', exact: true }).click()
   const deletion = page.getByRole('dialog', { name: 'Delete Upcoming Sessions?', exact: true })
   await expect(deletion).toBeVisible()
@@ -287,10 +287,17 @@ test('personal read/unread and renewal removal persist without changing client c
   expect((await read(page, '/api/directory')).clients.find(row => row.id === client.id).purchases).toEqual(client.purchases)
 })
 
-async function cancelPending(page, title, action) {
+async function cancelPending(page, title, action, fields) {
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('button', { name: action, exact: true })).toBeDisabled()
+  const placeholders = dialog.locator('.resource-loading')
+  await expect(placeholders).toHaveText(fields.map(field => `Loading ${field}…`))
+  for (const placeholder of await placeholders.all()) await expect(placeholder.locator('.resource-loading-bar')).toBeVisible()
+  await expect(page.locator('.portal-shell button .saving-spinner')).toHaveCount(0)
+  const primary = dialog.getByRole('button', { name: action, exact: true })
+  await expect(primary).toBeDisabled()
+  expect(await primary.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 }
@@ -317,7 +324,7 @@ test('permanent reassignment UI persists assignment and preserves original purch
   const held = await holdReview(page, `/api/clients/${client.id}/trainer-assignment-review?purchaseId=${client.purchases[0].id}`)
   await page.getByRole('button', { name: 'Reassign Trainer', exact: true }).click()
   await held.ready
-  await cancelPending(page, 'Permanently Reassign Trainer', 'Review Reassignment')
+  await cancelPending(page, 'Permanently Reassign Trainer', 'Review Reassignment', ['Package', 'Current trainer', 'New trainer', 'Eligible upcoming sessions'])
   await profileAction(page, 'Overview')
   const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
   await general.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -351,7 +358,7 @@ test('Trainer approval controls and deactivate/reactivate UI retain durable sess
   const held = await holdReview(page, `/api/trainers/${trainer.id}/deactivation-review`)
   await profileAction(page, 'Deactivate Trainer')
   await held.ready
-  await cancelPending(page, `Deactivate ${trainer.name}?`, 'Deactivate Trainer')
+  await cancelPending(page, `Deactivate ${trainer.name}?`, 'Deactivate Trainer', ['reassignment choices'])
   const menu = page.locator('details.profile-menu')
   if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') !== null) await menu.locator('summary').click()
   const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })

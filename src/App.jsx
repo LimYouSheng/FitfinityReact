@@ -4,6 +4,7 @@ import { setInstallName } from './app/installPrompt.js'
 import { forgetDevice } from './app/deviceNotifications.js'
 import { useMessageAlerts } from './hooks/useMessageAlerts.js'
 import { messageVisibleTo } from './app/messageInbox.js'
+import { submitReviewed } from './app/rejectedReview.js'
 import { batchApprovalNotice, withMessage } from './app/actionNotifications.js'
 import { CreationDialog } from './components/ConfirmDialog.jsx'
 import ResourceReadiness from './app/ResourceReadiness.js'
@@ -222,13 +223,8 @@ function StaffPortal({ navigation }) {
     enabled: !locked && (!apiMode || Boolean(snapshot.capabilities?.personalMessages)),
     demo: apiMode ? null : messages.filter(message => messageVisibleTo(user, message)), navigate, refresh: refreshData, editing: Boolean(activeEdit),
   })
-  const runDecision = async (action, feedback) => {
-    try { return await runAction(action, feedback) }
-    catch (error) {
-      if (error.code === 'state_conflict' && !error.commandPending) await reload()
-      throw error
-    }
-  }
+  const runDecision = (action, feedback) =>
+    runAction(() => submitReviewed(action, reload, 'message'), feedback)
   const messageById = id => messages.find(message => message.id === id) ?? snapshot.homeSummary?.renewals.find(message => message.id === id)
 
   const parts = path.split('/').filter(Boolean)
@@ -306,23 +302,24 @@ function StaffPortal({ navigation }) {
       return result
     },
     onDismissRenewal: async (id, reviewed, options) => {
-      const result = await runAction(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version, ...options } : {}) }), saved => saved.renewalStatus === 'renewed'
+      const result = await runDecision(() => messageService.dismissRenewal({ id, ...(apiMode ? { expectedClientVersion: reviewed?.renewalClientVersion ?? clients.find(client => client.id === (reviewed ?? messageById(id))?.clientId)?.version, ...options } : {}) }), saved => saved.renewalStatus === 'renewed'
         ? { tone: 'info', message: 'This package was already renewed.' }
         : { message: 'Renewal follow-up removed.' })
       await refreshConfirmed()
       return result
     },
     onMarkRead: async (id, reviewed) => {
-      await runAction(() => messageService.markRead({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messageById(id))?.version } : {}) }), null)
+      await runDecision(() => messageService.markRead({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messageById(id))?.version } : {}) }), null)
       await reload()
     },
     onUndo: async (id, options) => {
-      const result = await runAction(() => messageService.undo({ ...options, id }), { message: 'Upcoming sessions restored.' })
+      const run = options?.receiptOnly ? runAction : runDecision
+      const result = await run(() => messageService.undo({ ...options, id }), { message: 'Upcoming sessions restored.' })
       await reload()
       return result
     },
     onMarkUnread: async (id, reviewed) => {
-      await runAction(() => messageService.markUnread({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messageById(id))?.version } : {}) }), { tone: 'info', message: 'Message marked as unread.' })
+      await runDecision(() => messageService.markUnread({ id, ...(apiMode ? { expectedVersion: (reviewed ?? messageById(id))?.version } : {}) }), { tone: 'info', message: 'Message marked as unread.' })
       await reload()
     },
     onOpenRelated: ({ type, id }) => {
@@ -461,10 +458,10 @@ function StaffPortal({ navigation }) {
     />
   } else if (route === 'exercises') {
     page = <ExerciseLibraryPage retained={apiMode && detailId ? services.peekRecovery?.({ resource: 'exerciseDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
-      readCurrent={apiMode ? async id => (await exerciseLibraryService.getAll()).find(exercise => exercise.id === id) : undefined}
+      readCurrent={async id => (await exerciseLibraryService.getAll()).find(exercise => exercise.id === id)}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
       onSave={async options => {
-        const saved = await runAction(() => exerciseLibraryService.save(options), options.id ? saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved) : null)
+        const saved = await runAction(() => exerciseLibraryService.save(options), options.id ? saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved) : null, { inlineReview: Boolean(options.id) })
         if (!options.id) return creationReturn.prepare('exercises', saved)
         await reload()
         return saved
@@ -478,7 +475,7 @@ function StaffPortal({ navigation }) {
       }}
       onSave={async options => {
         const saved = await runAction(() => packageService.save(options), options.id ? { tone: options.draft.status === 'inactive' ? 'warning' : 'success',
-          message: options.draft.status === 'inactive' ? 'Package deactivated.' : 'Package saved.' } : null)
+          message: options.draft.status === 'inactive' ? 'Package deactivated.' : 'Package saved.' } : null, { inlineReview: Boolean(options.id) })
         if (!options.id) return creationReturn.prepare('packages', saved)
         return saved
       }} />
@@ -495,7 +492,9 @@ function StaffPortal({ navigation }) {
   } else if (route === 'owner-profile') {
     page = <UnavailablePage message="This profile is available to the owner." />
   } else if (route === 'content' && managesOperations(user)) {
-    page = apiMode ? <ApiContentWorkspace readOnly={!adminAllows(user, 'content')} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage readOnly={!adminAllows(user, 'content')} entries={db.contentEntries} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), options.id ? { message: 'Content saved.' } : null); if (!options.id) return creationReturn.prepare('content', result); await reload(); return result }} />
+    page = apiMode ? <ApiContentWorkspace readOnly={!adminAllows(user, 'content')} key={`${user.id}/${snapshot.sessionGeneration}`} services={services} readPage={snapshot.capabilities?.readCaching ? services.readContentPage : undefined} revision={snapshot.serverAt} generation={snapshot.sessionGeneration} detailId={detailId} onNavigate={navigate} onBack={() => goBack('content')} /> : <ContentManagementPage readOnly={!adminAllows(user, 'content')} entries={db.contentEntries} detailId={detailId}
+      readCurrent={async () => (await reload())?.data?.contentEntries?.find(entry => entry.id === detailId)}
+      onNavigate={navigate} onBack={() => goBack('content')} onSave={async options => { const result = await runAction(() => services.contentService.save(options), options.id ? { message: 'Content saved.' } : null, { inlineReview: Boolean(options.id) }); if (!options.id) return creationReturn.prepare('content', result); await reload(); return result }} />
   } else if (route === 'account' && user.role === 'admin') {
     page = <StaffAccountPage key={`${user.id}/${snapshot.sessionGeneration ?? 'demo'}`} user={user} adminContact={snapshot.adminContact}
       emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}

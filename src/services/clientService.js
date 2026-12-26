@@ -1,3 +1,4 @@
+import { staleEdit } from '../app/rejectedReview.js'
 import { mutateSessionRecords } from './sessionMutation.js'
 import { applyClientReactivationDates } from '../app/clientReactivation.js'
 import { canAddClient, hasPackagePermission, managesOperations, canEditClientGeneral, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
@@ -179,7 +180,7 @@ export const clientService = {
         if (existing.renewalRequest !== request) throw new Error('This renewal request ID has already been used.')
         return
       }
-      if (client.package?.id !== draft.expectedPackageId || client.trainerId !== draft.expectedTrainerId || !sameSlots(client.fixedWeeklySchedule, draft.expectedSchedule)) throw new Error('The client package, trainer or schedule changed. Reopen Add Package to review it.')
+      if (client.package?.id !== draft.expectedPackageId || client.trainerId !== draft.expectedTrainerId || !sameSlots(client.fixedWeeklySchedule, draft.expectedSchedule)) throw staleEdit('The client’s package, trainer or schedule changed')
       const { purchasedPackage, sessions } = buildPackageRenewal(db, client, draft, packageId)
       if (!client.package) {
         client.package = { ...purchasedPackage, renewalRequest: request }

@@ -12,10 +12,7 @@ import { normalizeMessageReceipts } from '../app/messageInbox.js'
 
 const KEY = MOCK_DATABASE_KEY
 
-// A rejected demo command may refresh its reads, never repeat its write.
-export function staleRecord(message) {
-  return Object.assign(new Error(message), { code: 'STALE_DEMO_RECORD', status: 409 })
-}
+export { staleRecord } from '../app/rejectedReview.js'
 const clone = value => JSON.parse(JSON.stringify(value))
 
 function normalizeSession(session) {

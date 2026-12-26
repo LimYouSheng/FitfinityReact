@@ -167,7 +167,25 @@ for (const state of ['buttons', 'fields', 'owner-email-view', 'trainer-email-vie
     expect(bounds.width).toBe(page.viewportSize().width)
   }
   await assertLayout(page)
+  if (state === 'reassign-package') {
+    const review = page.getByRole('button', { name: 'Review Reassignment', exact: true })
+    await expect(review).toHaveText('Review')
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()
+  }
   await expect(page).toHaveScreenshot('control-' + state + '.png', { fullPage: true })
+  if (state === 'confirm-busy') {
+    const footer = page.locator('.modal-action-group button')
+    const geometry = () => footer.evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return [x, y, width, height]
+    }))
+    const busy = await geometry()
+    await expect(footer.last()).toBeDisabled()
+    await expect(footer.last().locator('.saving-spinner')).toBeVisible()
+    await page.goto('/tests/visual/controls.fixture.html?state=confirm-normal')
+    await expect(footer.last()).toBeEnabled()
+    expect(await geometry()).toEqual(busy)
+  }
   if (checkPress) {
     await page.clock.fastForward(3000)
     const banner = page.locator('.notification-banner')

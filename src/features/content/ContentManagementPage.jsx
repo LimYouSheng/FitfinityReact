@@ -32,7 +32,7 @@ function PendingContentValue({ loading, label, children }) {
 function ContentEditor({ readCurrent, retained, loading = false, entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
   const creationReturn = useCreationReturn()
   const [entry, setEntry] = useState(() => loadedEntry)
-  const conflict = useConflictReview(entry?.id, readCurrent, setEntry)
+  const conflict = useConflictReview('content', entry?.id, readCurrent, setEntry)
   const current = conflict.latest
   const [draft, setDraft] = useState(() => retained?.draft ?? draftFor(entry))
   const [errors, setErrors] = useState({})
@@ -92,8 +92,7 @@ function ContentEditor({ readCurrent, retained, loading = false, entry: loadedEn
       if (guardUncertain && failure.code !== 'SAVE_SETTLED' && (failure.commandPending ?? (!failure.status || failure.status >= 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'INVALID_REQUEST'].includes(failure.code)) {
         setUncertain(current => current ?? { id: entry?.id, expectedVersion: entry?.version, draft: structuredClone(draft) })
       } else setUncertain(null)
-      await conflict.rejected(failure, uncertain?.expectedVersion ?? entry?.version)
-      setError(failure.message || 'The content could not be saved.')
+      if (!await conflict.rejected(failure, uncertain?.expectedVersion ?? entry?.version)) setError(failure.message || 'The content could not be saved.')
     }
     finally { pending.current = false; setBusy(false) }
   }

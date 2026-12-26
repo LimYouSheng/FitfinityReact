@@ -1,3 +1,4 @@
+import { staleEdit } from '../app/rejectedReview.js'
 import { validText } from '../utils/validation.js'
 import { clientProfileDraft } from '../app/clientOnboarding.js'
 import { isTemporaryCover } from '../app/sessionCover.js'
@@ -12,7 +13,8 @@ import AssessmentPdfWorker from './mockAssessmentPdf.worker.js?worker'
 import { mockDb } from './mockDb.js'
 import { mutateSessionRecords } from './sessionMutation.js'
 
-const stale = () => { throw Object.assign(new Error('Client details changed or are incomplete. Review the form again.'), { status: 409 }) }
+const stale = () => { throw staleEdit('Client details changed') }
+const incomplete = () => { throw Object.assign(new Error('Review the incomplete client or form details before saving.'), { status: 409 }) }
 function read(db, id, actor, write = false) {
   const staff = requireActiveActor(db, actor)
   const client = db.clients.find(item => item.id === id)
@@ -21,7 +23,7 @@ function read(db, id, actor, write = false) {
   if (!client || (!canReadForms(staff, client) && (write || !isTemporaryCover(staff, client, db.sessions))) || (write && !granted)) {
     throw new Error('Health forms are unavailable for this action.')
   }
-  if (write && client.type === 'Couple' && client.people?.length !== 2) stale()
+  if (write && client.type === 'Couple' && client.people?.length !== 2) incomplete()
   const people = clientProfileDraft(client, db.settings).people.map((person, index) => {
     const personId = id + ':' + index
     for (const [key, record] of Object.entries(person.assessments)) {
@@ -39,8 +41,10 @@ function store(context, index, formId, answers, event) {
   const existing = person.assessments[formId]
   const saved = saveAssessment(formId, { date: businessDate, assessor: staff.name, answers },
     new Date().toISOString(), { completed: event !== 'draft' })
-  person.assessments[formId] = { ...saved, assessmentId: existing?.assessmentId ?? crypto.randomUUID(),
-    revision: (existing?.revision ?? 0) + 1, revisionId: crypto.randomUUID(), clientName: person.name, clientBirthday: person.birthday }
+  const identity = event === 'correction' ? { clientName: existing.clientName, clientBirthday: existing.clientBirthday }
+    : { clientName: person.name, clientBirthday: person.birthday }
+  person.assessments[formId] = { ...saved, ...identity, assessmentId: existing?.assessmentId ?? crypto.randomUUID(),
+    revision: (existing?.revision ?? 0) + 1, revisionId: crypto.randomUUID() }
   client.people = people.map(({ id: _id, version: _version, ...details }) => details)
 }
 
@@ -58,8 +62,9 @@ export async function saveClientAssessment(id, input, actor) {
     const context = read(db, id, actor, true)
     index = context.people.findIndex(person => person.id === personId)
     const person = context.people[index]
-    if (!person?.birthday || person.version !== expectedPersonVersion || !assessmentForm(formId)
+    if (!person || person.version !== expectedPersonVersion || !assessmentForm(formId)
       || assessmentForm(formId).version !== formVersion) stale()
+    if (!person.birthday && event !== 'correction') incomplete()
     const current = person.assessments[formId]
     if (current?.assessmentId !== input.assessmentId || current?.revision !== input.expectedVersion) {
       if (current?.assessor === context.staff.name && current.date === context.businessDate
@@ -67,7 +72,7 @@ export async function saveClientAssessment(id, input, actor) {
         && JSON.stringify(current.answers) === JSON.stringify(record.answers)) return
       stale()
     }
-    if (current?.status === 'filled' ? event !== 'correction' || !validText(input.reason, 2000, { required: true, multiline: true }) : !['completed', 'draft'].includes(event) || input.reason !== undefined) stale()
+    if (current?.status === 'filled' ? event !== 'correction' || !validText(input.reason, 2000, { required: true, multiline: true }) : !['completed', 'draft'].includes(event) || input.reason !== undefined) incomplete()
     store(context, index, formId, record.answers, event)
     if (event !== 'draft') {
       const all = event === 'completed' && context.people.every(person =>
@@ -117,7 +122,7 @@ export const mockAssessments = {
   },
   async reviewAssessmentPdfs({ personId, files }) {
     const context = exchangeRead(personId)
-    if (!context.person.birthday) stale()
+    if (!context.person.birthday) incomplete()
     const rows = await processPdfs(context, files)
     const expected = crypto.randomUUID()
     reviews.set(files, { expected, rows, actor: context.staff.id, person: JSON.stringify(context.person) })

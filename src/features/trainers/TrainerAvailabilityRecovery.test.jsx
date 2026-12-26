@@ -42,7 +42,9 @@ it.each([409, 503])('refreshes only a definitive rejection while preserving the 
   editor()
   await submit()
   expect(actions.reload).toHaveBeenCalledTimes(status === 409 ? 1 : 0)
-  expect(screen.getByRole('alert')).toHaveTextContent('Unavailable')
+  expect(screen.getByRole('alert')).toHaveTextContent(status === 409
+    ? 'The availability changed and your edits weren’t saved — review the latest details before trying again.'
+    : 'Unavailable')
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   expect(screen.queryByRole('button', { name: /original request|Check|Retry|Resume/ })).toBeNull()
   expect(document.querySelector('.availability-editor-fields').disabled).toBe(status === 503)
@@ -63,6 +65,7 @@ it('uses Save only to refresh after a failed version read and keeps the proposed
   editor()
   const original = screen.getByLabelText('Proposed availability')
   await submit()
+  expect(screen.getByRole('alert')).toHaveTextContent('Your edits weren’t saved and the latest availability details couldn’t be loaded — try again later.')
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })))
   expect(actions.reload).toHaveBeenCalledTimes(3)
   expect(screen.queryByRole('dialog')).toBeNull()

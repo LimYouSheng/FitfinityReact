@@ -629,8 +629,8 @@ export function createApiPortalAdapter(options = {}) {
       assertSession(expectedGeneration)
       return assessmentPdfs.recover(expectedGeneration, input?.personId)
     },
-    async readClientAssessments(client, { expectedGeneration = http.generation() } = {}) {
-      return clientReads.assessments(client, expectedGeneration)
+    async readClientAssessments({ revalidate, ...client }, { expectedGeneration = http.generation() } = {}) {
+      return clientReads.assessments(client, expectedGeneration, revalidate === true)
     },
     async readAssessmentHistory(input, { expectedGeneration = http.generation() } = {}) {
       return clientReads.history(input, expectedGeneration)

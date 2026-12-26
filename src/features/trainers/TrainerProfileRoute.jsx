@@ -1,3 +1,4 @@
+import { submitReviewed } from '../../app/rejectedReview.js'
 import useProfileReview from '../../hooks/useProfileReview.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
@@ -11,6 +12,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
   const { trainers, clients } = db
   const sessions = db.sessions ?? []
   const reviewProfile = useProfileReview('trainers', trainer, revalidate)
+  const submitTrainer = save => submitReviewed(save, revalidate ? () => revalidate({ afterRejection: true }) : reload, 'trainer')
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const { trainerService } = services
   return (
@@ -25,7 +27,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       deactivationWorkflow={apiMode && snapshot.capabilities?.trainerDeactivationWrites ? {
         review: () => runAction(() => reviewProfile(expectedVersion => services.reviewTrainerDeactivation({ id: trainer.id, expectedVersion }))),
         preview: input => runAction(() => services.previewTrainerDeactivation({ id: trainer.id, ...input })),
-        save: input => runAction(() => trainerService.deactivate({ id: trainer.id, ...input }), { tone: 'warning', message: 'Account deactivated.' }),
+        save: input => runAction(() => submitTrainer(() => trainerService.deactivate({ id: trainer.id, ...input })), { tone: 'warning', message: 'Account deactivated.' }),
         saved: async () => { const result = await reload(); if (result) navigate('trainers', { replace: true }); return result },
       } : undefined}
       availabilityReadOnly={apiMode && !snapshot.capabilities?.trainerAvailabilityWrites}
@@ -56,14 +58,14 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       onOpenClient={openClient}
       onSaveAvailability={(blocks, expectedVersion, retryOnly) => runAction(() => trainerService.saveAvailability({
         id: trainer.id, blocks, ...(retryOnly && { retryOnly }), ...(apiMode ? { expectedVersion } : {}),
-      }), result => scheduleNotification('Availability', result))}
+      }), result => scheduleNotification('Availability', result), { inlineReview: true })}
       onSaveAutonomy={async (settings, expectedVersion, retryOnly) => {
-        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(retryOnly && { retryOnly: true }), ...(expectedVersion === undefined ? {} : { expectedVersion }) }), { message: 'Permissions updated.' })
+        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(retryOnly && { retryOnly: true }), ...(apiMode ? { expectedVersion } : {}) }), { message: 'Permissions updated.' }, { inlineReview: true })
         if (apiMode && result?.id === trainer.id && result.version === expectedVersion + 1 && result.approvalNeeded) onPermissionsSaved?.(result)
         return result
       }}
       onUpdate={async (patch, expectedVersion, retryOnly) => {
-        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(retryOnly && { retryOnly: true }), ...(apiMode ? { expectedVersion } : {}) }), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' })
+        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(retryOnly && { retryOnly: true }), ...(apiMode ? { expectedVersion } : {}) }), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' }, { inlineReview: true })
       }}
       onDeactivate={ownerMode ? async replacements => {
         await runAction(() => trainerService.deactivate({ id: trainer.id, replacements }), { tone: 'warning', message: 'Account deactivated.' })
@@ -71,7 +73,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
         navigate('trainers', { replace: true })
       } : undefined}
       onReactivate={ownerMode ? async (reviewed, retryOnly) => {
-        await runAction(() => trainerService.reactivate({ id: trainer.id, ...(retryOnly && { retryOnly }), ...(apiMode ? { reviewed } : {}) }), { message: 'Account reactivated.' })
+        await runAction(() => submitTrainer(() => trainerService.reactivate({ id: trainer.id, ...(retryOnly && { retryOnly }), ...(apiMode ? { reviewed } : {}) })), { message: 'Account reactivated.' })
         await reload()
       } : undefined}
     />

@@ -1,11 +1,12 @@
 import { useContext, useId, useState } from 'react'
 import { ConfirmationRefreshing } from '../hooks/useDialogReturn.js'
-import BusyLabel from './BusyLabel.jsx'
+import BusyLabel, { ConfirmingWrite } from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
 
-// Keep confirmation controls compact without losing their full accessible action names.
+// Preserve the full accessible action name when the visible label is shorter.
 const compactLabels = {
+  'Review Reassignment': 'Review',
   'Request Verification': 'Send Request',
 }
 
@@ -37,7 +38,7 @@ function DialogContents({
   busyTextOnly = false,
   preparingLabel,
   cancelLabel = 'Cancel',
-  secondaryAction, formStatus, headerActions, progress, draftAction,
+  secondaryAction, formStatus, headerActions, progress: formProgress, draftAction,
   danger = false,
   blocking = false,
   confirmDisabled = false,
@@ -52,6 +53,9 @@ function DialogContents({
   onKeyDown,
 }) {
   const descriptionId = useId()
+  const background = useContext(ConfirmingWrite)
+  const progress = !background && (busyLabel || preparingLabel)
+  const label = compactLabels[confirmLabel] ?? confirmLabel
   const dismiss = useBackdropDismiss(explicitClose || cancelDisabled || busyLabel ? null : onCancel)
   if (!open) return null
 
@@ -63,7 +67,7 @@ function DialogContents({
             {formStatus ? <div className="assessment-heading"><h2>{title}</h2>{formStatus}</div> : <h2>{title}</h2>}{headerActions}
             <button type="button" className="icon-button" aria-label="Close dialog" disabled={cancelDisabled || Boolean(busyLabel)} onClick={onCancel}><ControlIcon name="close" /></button>
           </div>
-          {progress}<div className="modal-body">{children}</div>
+          {formProgress}<div className="modal-body">{children}</div>
           {(cancelLabel || !hideConfirm) && (
             <div className="modal-actions"><div className="modal-action-group">
               {secondaryAction}
@@ -77,9 +81,15 @@ function DialogContents({
                   className={danger ? 'danger-button' : 'primary-button'}
                   disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
                   onClick={onConfirm}
-                  aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel || preparingLabel)} aria-label={confirmDescription ? confirmLabel : busyLabel || preparingLabel || confirmLabel}
+                  aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel || preparingLabel)} aria-label={confirmDescription ? confirmLabel : progress || confirmLabel}
                 >
-                  {confirmDescription ? <span className="confirmation-label">{confirmLabel}{(busyLabel || preparingLabel) && <BusyLabel />}</span> : busyLabel || preparingLabel ? busyTextOnly ? <span role="status">{busyLabel || preparingLabel}</span> : <BusyLabel>{busyLabel || preparingLabel}</BusyLabel> : <>{confirmIcon}{compactLabels[confirmLabel] ?? confirmLabel}</>}
+                  {confirmDescription ? <span className="confirmation-label">{label}{progress && <BusyLabel />}</span>
+                    : <>
+                      <span className="dialog-action-label" aria-hidden={progress ? true : undefined}>{confirmIcon}{label}</span>
+                      {progress && <span className="dialog-action-progress">
+                        {busyTextOnly ? <span role="status">{progress}</span> : <BusyLabel>{progress}</BusyLabel>}
+                      </span>}
+                    </>}
                 </button>
               )}
             </div></div>

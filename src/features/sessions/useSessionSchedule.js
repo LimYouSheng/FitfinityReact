@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import { useEffect, useRef, useState } from 'react'
 import { businessClock } from '../../app/clock.js'
@@ -8,12 +9,15 @@ import { createUuid } from '../../utils/uuid.js'
 
 export default function useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onLoadTrainers, bookingRecovery, requestRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
   const confirmAction = useActionConfirmation()
-  const [detailsDraft, setDetailsDraft] = useState({
+  const [editableDetails, setDetailsDraft] = useState({
     date: session.date ?? '',
     from: session.from ?? '',
     to: session.to ?? '',
     trainerId: session.trainerId,
   })
+  // An unresolved command owns both the disabled fields and the retry.
+  // Refreshes of the ordinary editor cannot replace its reviewed values.
+  const detailsDraft = bookingRecovery ?? editableDetails
   const [requestKind, setRequestKind] = useState(null)
   const review = useRef(null)
   const { date, from, to, trainerId } = detailsDraft
@@ -48,6 +52,11 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       await onPostpone(postponement.expected, postponementKey.current)
       if (mounted.current) { setRequestKind(null); setPostponement(null) }
     } catch (error) {
+      if (mounted.current && rejectedReview(error)) {
+        setRequestKind(null)
+        setPostponement(null)
+        postponementKey.current = null
+      }
       if (mounted.current) setDetailsError(error.message)
     }
     finally { postponeLock.current = false; if (mounted.current) setSaving(false) }
@@ -61,8 +70,9 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       to: session.to ?? '',
       trainerId: session.trainerId,
     })
-    setDetailsError('')
-  }, [session.date, session.from, session.id, session.to, session.trainerId, setDetailsError])
+    // A competing time change can arrive with the rejection it explains.
+    // Leave feedback to the action that owns it.
+  }, [session.date, session.from, session.id, session.to, session.trainerId])
 
   const clock = businessClock(new Date(), policy?.timeZone)
   const timeChangeError = sessionTimeChangeError(session, null, clock)
@@ -76,8 +86,13 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
   const choices = useOpeningReview(false, session.id)
   const [trainerReview, setTrainerReview] = useState(null)
   const eligible = trainerReview?.reviewed.trainers
+  // Keep the selected name in the draft without reusing rejected evidence.
+  const retireChoices = () => {
+    review.current = null
+    setTrainerReview(previous => previous && { ...previous, rejected: true })
+  }
   const loadTrainers = async () => {
-    if (!onLoadTrainers || choices.pending || eligible) return
+    if (!onLoadTrainers || choices.pending || (eligible && !trainerReview.rejected)) return
     try {
       const options = await choices.read(onLoadTrainers)
       if (options) setTrainerReview(options)
@@ -112,10 +127,11 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       setSaving(true)
       setDetailsError('')
       try {
-        if (trainerReview) await onSaveDetails(detailsDraft, trainerReview)
+        if (trainerReview && !trainerReview.rejected) await onSaveDetails(detailsDraft, trainerReview)
         else await onSaveDetails(detailsDraft)
         setActiveEditor(null)
       } catch (failure) {
+        if (rejectedReview(failure)) retireChoices()
         setDetailsError(failure.message || 'Could not complete this action.')
       } finally {
         setSaving(false)
@@ -153,7 +169,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
     try {
       if (onBeginRequest && !requestUncertain) {
         setSaving(true)
-        const viewed = kind === 'trainer' && trainerReview ? trainerReview : await onBeginRequest(kind)
+        const viewed = kind === 'trainer' && trainerReview && !trainerReview.rejected ? trainerReview : await onBeginRequest(kind)
         if (!mounted.current) return
         if (viewed.uncertain) throw new Error('Reopen this session to review your pending change.')
         if (kind === 'trainer' && !viewed.reviewed.trainers.some(item => item.id === trainerId)) throw new Error('The selected trainer is no longer available.')
@@ -173,6 +189,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
         } catch (failure) {
           uncertainRequest.current = Boolean(onBeginRequest) && (failure.commandPending ?? !(failure.status >= 400 && failure.status < 500))
           if (mounted.current) {
+            if (rejectedReview(failure)) retireChoices()
             setRequestUncertain(uncertainRequest.current)
             setDetailsError(failure.message || 'Could not complete this action.')
           }

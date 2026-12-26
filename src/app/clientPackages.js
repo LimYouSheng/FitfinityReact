@@ -132,3 +132,8 @@ export function clientAssignedToTrainer(client, trainerId, sessions = []) {
     clientPackages(client).some(purchased => purchased.trainerId === trainerId) ||
     sessions.some(session => session.clientId === client.id && session.trainerId === trainerId))
 }
+
+export function deletionReviewText(count, name) {
+  if (!count) return `No upcoming sessions are eligible for deletion from ${name}.`
+  return `Delete ${count} unacknowledged upcoming session${count === 1 ? '' : 's'} from ${name}? Undo is available in Messages for 24 hours.`
+}

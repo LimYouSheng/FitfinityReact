@@ -2013,7 +2013,14 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 }
 .modal-body{min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:17px 18px;color:light-dark(#4b5568,#d9dde5);font-size:var(--size-label);line-height:1.55}
 .modal-action-group{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;max-width:100%}
-.modal-action-group>button{width:100%;min-width:0}
+.modal-action-group>button{width:100%;min-width:0;position:relative}
+:where(.modal-card:not(.assessment-dialog)) > .modal-actions > .modal-action-group:has(>button[data-action-size=confirmation]+button[data-action-size=confirmation]){
+  width:100%;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.dialog-action-label{display:contents}
+.dialog-action-label[aria-hidden=true]{visibility:hidden;display:inline-flex;align-items:center;gap:7px}
+.dialog-action-progress{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 @media(max-width:360px){.modal-action-group{grid-auto-flow:row}}
 .modal-actions{
   flex:none;
@@ -4346,7 +4353,6 @@ body .detail-surface .approval-group.danger-zone h3{color:light-dark(#a11734,#ff
 .danger-zone .approval-setting small{display:block;margin-top:4px;color:var(--minor);font-size:var(--size-compact);font-weight:400;line-height:1.4}
 .danger-zone .approval-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 
-body .modal-actions button[data-action-size]:has(.confirmation-label){min-width:104px}
 .confirmation-label{display:inline-flex;position:relative;align-items:center}
 .confirmation-label .saving-spinner{position:absolute;left:calc(100% + 7px)}
 body .modal-actions .primary-button[aria-busy=true]:disabled:has(.confirmation-label){background:light-dark(#e0e2e6,#34363d);color:light-dark(#484c53,#d3d5dc);border-color:light-dark(#c7cbd2,#50525b);opacity:1;cursor:wait}

@@ -1,3 +1,4 @@
+import { refreshedScope } from '../app/rejectedReview.js'
 import { PortalData } from './usePortalData.js'
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import usePageState from './usePageState.js'
@@ -123,6 +124,12 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     if (value.scope?.authority !== current?.value?.scope?.authority) return null
     return value
   }
-  const revalidateProfile = async () => (await revalidatePage())?.items[0] ?? null
+  // A successful read can replace the editor's authority. Only the rejection
+  // banner may learn that the new view loaded. Never return its data to the old editor.
+  const revalidateProfile = async ({ afterRejection = false } = {}) => {
+    const page = await revalidatePage()
+    if (page === null && afterRejection) return refreshedScope
+    return page?.items[0] ?? null
+  }
   return { ...current?.value, revalidatePage, revalidateProfile, items: current?.value?.items ?? [], pending: !current?.value, authorityPending: Boolean(retainMounted && current?.value && current.revision !== revision), error: current?.error, requestedPage: page, setPage, retry: () => { manualAttempt.current = true; setRetry(value => value + 1) } }
 }

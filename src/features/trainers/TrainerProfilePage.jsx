@@ -71,7 +71,7 @@ export default function TrainerProfilePage({
   onReactivate,
 }) {
   const autonomyReadOnly = permissionsLocked || !canManageTrainerGrants(viewer)
-  const conflict = useConflictReview(trainer.id, onStaleProfile)
+  const conflict = useConflictReview('trainer', trainer.id, onStaleProfile)
   const current = conflict.latest
   const beginReview = useReviewLifetime(loading || authorityPending, `${trainer.id}/${generalReadOnly}/${ratesReadOnly}/${autonomyReadOnly}`)
   const { guardNavigation, setActiveEdit } = useEditGuard()
@@ -197,8 +197,7 @@ export default function TrainerProfilePage({
         setGeneralSaved(true)
       } catch (error) {
         setUncertain(error.commandPending === true)
-        await conflict.rejected(error, current?.version ?? generalVersion.current)
-        setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' })
+        if (!await conflict.rejected(error, current?.version ?? generalVersion.current)) setGeneralErrors({ save: error.message || 'Trainer information could not be saved.' })
       }
       finally { setGeneralBusy(false) }
     })

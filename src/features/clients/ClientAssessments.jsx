@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import ClientPersonSelect from './ClientPersonSelect.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -204,6 +205,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       } else await commit()
     } catch (error) {
       setSavingAction(null)
+      if (rejectedReview(error)) return onClose()
       if (guardUncertain) setUncertain((error.commandPending ?? !(error.status >= 400 && error.status < 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code))
       setErrors({ save: error.message || 'We couldn’t save your answers.' })
     } finally {

@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 26 December 2026, 00:12 SGT*
+*Last updated · 26 December 2026, 10:12 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -431,7 +431,7 @@ No automatic email for schedule changes, postponements, Trainer reassignment, th
 
 [Sign-in](../../src/features/account/SignInPage.jsx) now uses shared banners for all notification messages. Session expiry and failed renewal use warnings. A recovery request shows the neutral account-eligibility response as information. A confirmed password reset shows success. Errors use the persistent error banner. Keep password rules, field labels and authenticator instructions in the form. Dismiss obsolete notices on Back, on a new attempt and when leaving that step. Preserve a newer banner that replaced one of these notices.
 
-Use the [shared timing and interaction rules](#what-the-person-using-the-app-sees) in both themes. These are the target defaults. Keep field validation and specific recovery instructions when a save may already have taken effect.
+Use the [shared timing and interaction rules](#what-the-person-using-the-app-sees) in both themes. These are the target defaults. Keep field validation and specific recovery instructions when a save may already have taken effect. For a confirmed version rejection, adapt the client examples below to the affected record. Show the outcome once, after the read, without flashing the original API error. Keep specific verified details such as a change of Trainer. Never announce unsaved edits when a receipt is still pending.
 
 | Situation | Feedback |
 | --- | --- |
@@ -442,7 +442,8 @@ Use the [shared timing and interaction rules](#what-the-person-using-the-app-see
 | Page unavailable | Couldn't load this page. Try again. |
 | Confirmed save failure | Changes couldn't be saved. Try again. |
 | Interrupted save with unknown outcome | We couldn't confirm your changes. Check before trying again. |
-| Concurrent edit | This record has changed. Review the latest version. |
+| Rejected edit after refreshing the client | The client changed and your edits weren’t saved — review the latest details before trying again. |
+| Rejected edit when the client cannot be refreshed | Your edits weren’t saved and the latest client details couldn’t be loaded — try again later. |
 | Record unavailable | This record is no longer available. |
 | Permission revoked | You no longer have permission to perform this action. |
 | Approval already processed | This request has already been reviewed. |

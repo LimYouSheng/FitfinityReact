@@ -76,7 +76,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
   const [tab, setTab] = useState('general')
   const [editor, setEditor] = useState(null)
   const [version, setVersion] = useState(record.version)
-  const conflict = useConflictReview(record.id, readCurrent, onSaved)
+  const conflict = useConflictReview('Admin account', record.id, readCurrent, onSaved)
   const [draft, setDraft] = useState(() => personalDraft(record))
   const [grants, setGrants] = useState(() => record.dangerZone ?? emptyDangerZone())
   const grantsChanged = DANGER_ZONE.some(([key]) => grants[key] !== (record.dangerZone?.[key] ?? false))
@@ -123,8 +123,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
         conflict.reset(); onSaved(saved); setAttempt(null); setEditor(null)
         notify({ tone: 'success', message: { details: 'Admin details saved.', approvals: 'Permissions updated.', deactivate: 'Account deactivated.', reactivate: 'Account reactivated.' }[operation] })
       } catch (failure) {
-        await conflict.rejected(failure, body.expectedVersion)
-        setErrors({ save: failure.message })
+        if (!await conflict.rejected(failure, body.expectedVersion)) setErrors({ save: failure.message })
         if (!(failure.commandPending ?? (!failure.status || failure.status >= 500))) setAttempt(null)
       } finally { setBusy(false) }
     }
