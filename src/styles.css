@@ -1963,7 +1963,9 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
   z-index:1;
   width:min(720px,100%);
   max-height:calc(100dvh - 32px - var(--modal-notice-offset));
-  overflow:hidden;
+  /* Only the body scrolls. A temporary field menu must not scroll the card
+     and move the pressed button when the menu closes on pointerdown. */
+  overflow:clip;
   overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
   border:1px solid light-dark(#bac3d1,#454a55);
