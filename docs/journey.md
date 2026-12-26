@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 10:12 SGT*
+*Last updated · 26 December 2026, 13:19 SGT*
 
 ## Confirmation review after #260
 
@@ -13,6 +13,8 @@ The [button hierarchy and recovery rules](code-owners/technical-behavior.md) now
 The follow-up review found a narrow Postpone button and a plural deletion message for one upcoming session. All paired confirmation buttons now share the same two-column rule. The deletion review and package history distinguish one session from several. A definitive edit conflict produces one explanation after the read, including when the current record cannot be loaded.
 
 The follow-up audit runs separately. Shared rejection checks reproduced a Postpone banner cleared by the refreshed booking and a Health Forms refresh that reused cached answers. The fixes keep the banner while replacing the booking and pass explicit revalidation through the scoped client read. The sign-off test changes the booking at the rejected write so that the number of preliminary reads does not determine the result.
+
+The isolated screenshot run passed 414 regression cases and 558 dark cases. One of 558 light cases failed. On iPad, restoring a collapsed viewport moved the permission icon after the help panel had already measured it. The recorded gap went from 12 pixels below the icon to 42 pixels above its bottom. A separate browser check reproduced a 37-pixel drift when a longer name wrapped. The shared panel now observes its layout while open. The iPad check restores both a height-only collapse and a two-axis collapse and verifies the 12-pixel gap. The expected screenshots remain unchanged for this correction.
 
 ## Follow-up review of interrupted work
 

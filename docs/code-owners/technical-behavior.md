@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 26 December 2026, 10:12 SGT*
+*Documentation review · 26 December 2026, 13:19 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -166,7 +166,7 @@ Evidence: [records.spec.js](../../tests-api/records.spec.js), [staff.spec.js](..
 
 ## 5. Scheduling, proposals and decisions
 
-[Session scope](../../backend/app/authorization.py) keeps package oversight separate from the time-limited direct client read. The [browser](../../src/app/sessionCover.js) resolves the purchase by booking. The [cover indicator](../../src/components/SessionCoverHelp.jsx) reuses [permission help](../../src/components/AnchoredHelp.jsx). A separate row target prevents a tap on the explanation from opening a record. [Revoked cover](../../src/hooks/useReturnAfterCoverLoss.js) retires a previously visible private view. See [BR-015](../business-rules.md#br-015) and [transfer delivery](notifications.md#direct-booking-transfer).
+[Session scope](../../backend/app/authorization.py) keeps package oversight separate from the time-limited direct client read. The [browser](../../src/app/sessionCover.js) resolves the purchase by booking. The [cover indicator](../../src/components/SessionCoverHelp.jsx) reuses [permission help](../../src/components/AnchoredHelp.jsx). While help is open, layout changes in its container or the explanation itself trigger a fresh measurement against the visible icon. Closing the explanation disconnects the observer. A separate row target prevents a tap on the explanation from opening a record. [Revoked cover](../../src/hooks/useReturnAfterCoverLoss.js) retires a previously visible private view. See [BR-015](../business-rules.md#br-015) and [transfer delivery](notifications.md#direct-booking-transfer).
 
 Rules: BR-014–015, BR-022–024, BR-041–043 in [Business rules](../business-rules.md).
 

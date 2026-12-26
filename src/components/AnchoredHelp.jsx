@@ -48,11 +48,17 @@ export default function AnchoredHelp({ label, icon, children, className = '' }) 
       dismiss()
     }
     place()
+    // The profile tabs or a wrapping name can move the icon after a resize.
+    // Remeasure the open help when layout settles, before the next paint.
+    const layout = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
+    layout?.observe(target.closest('.modal-body, main') ?? document.body)
+    layout?.observe(panel)
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
     document.addEventListener('click', outside, true)
     document.addEventListener('keydown', escape, true)
     return () => {
+      layout?.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
       document.removeEventListener('click', outside, true)
