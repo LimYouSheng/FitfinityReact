@@ -1,6 +1,6 @@
 # Engineering reference
 
-*Documentation review · 17 December 2026, 00:13 SGT*
+*Documentation review · 26 December 2026, 18:06 SGT*
 
 [AGENTS](../AGENTS.md) owns the short operating instructions. Use this directory to locate detailed guidance. Keep the conventional root filenames and lowercase documentation paths. Superseded root guides and the removed README stay retired.
 
@@ -29,6 +29,7 @@
 | [Architecture diagram](architecture/diagram.md) | Component topology and connections |
 | [Database schema](architecture/database-schema.md) | Source-derived PostgreSQL tables, keys, relationships and database/application constraint ownership |
 | [Business rules](business-rules.md) | Current BR requirements, product decisions and cross-cutting acceptance criteria |
+| [Business rule inventory](business-rule-inventory.md) | Index of rules and prior observations with evidence limits and acceptance checks. Requirements stay in Business rules. |
 | [API contracts](api-contract/index.md) | Service inventory, shared rules and schemas for [staff](api-contract/identity-and-staff.md), [clients](api-contract/clients-and-packages.md), [sessions](api-contract/sessions-and-media.md) and [reporting](api-contract/reporting-and-operations.md) |
 | [Journey](journey.md) | Dated decisions, implementation, failures, repairs and acceptance history |
 
