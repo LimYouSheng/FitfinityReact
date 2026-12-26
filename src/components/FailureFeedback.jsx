@@ -28,7 +28,7 @@ export default function FailureFeedback({ error, reading = false, retained = fal
     if (!message) return
     if (reading) window.dispatchEvent(new CustomEvent(PORTAL_FAILURE_REPORTED, { detail: { message, code, reading } }))
     else {
-      const id = notify({ tone: 'error', message })
+      const id = notify({ tone: 'error', message, fallback: true })
       return () => dismissOwned(id)
     }
   }, [message, code, reading, notify, dismissOwned])

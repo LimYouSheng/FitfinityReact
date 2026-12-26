@@ -1,12 +1,14 @@
 # Fitfinity current progress and handover
 
-*Last updated · 26 December 2026, 20:16 SGT*
+*Last updated · 26 December 2026, 21:07 SGT*
 
 ## Current work
 
-[PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) merged the six deactivation flows and [business rule baseline](docs/business-rules.md). On [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51943489164), the desktop Add Trainer journey failed after one press of Continue. The [dialog scroll correction](docs/journey.md#keeping-continue-in-place) keeps the outer card fixed when a field menu closes. Verify the correction in full GitHub CI on the branch and again on main. No worker change or deployment is included.
+[PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) merged the six deactivation flows and the [business rule baseline](docs/business-rules.md). Judge fixes by those decisions, saved results and approved screens. The [inventory](docs/business-rule-inventory.md) maps 279 entries to 67 rules. C12 and C17 still have no recoverable steps.
 
-**Next action.** After main passes, introduce the reconciled changes in seven sequential PRs. Start with shared confirmations and app return. Check each against the approved rules and Oracle, then complete the cross-screen audits after all seven merges. The [inventory](docs/business-rule-inventory.md) retains C12 and C17 without recoverable steps. The 19 proposed couple screens remain outside the approved Oracle.
+**First of seven changes.** The [shared confirmation and feedback changes](docs/journey.md#shared-confirmations-and-app-return) cover interrupted decisions, navigation during submission, one visible result and a deferred app update. They supply common behaviour for the later screen changes. The combined working copy passed 3,103 unit tests across 226 files. That result applies to the combined copy only. Browser acceptance runs on GitHub. Physical and provider checks remain open.
+
+**Next action.** Verify the isolated changes on the PR and on main after each merge. Continue in order with search and Messages, staff and profiles, clients and purchases, sessions and remuneration, forms and reports, then library and cross-screen coverage. Check the whole app again after all seven merges. The 19 proposed couple screens remain outside the approved Oracle. No deployment is included.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

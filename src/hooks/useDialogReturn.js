@@ -1,5 +1,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react'
 
+// The portal owns return reads. Both local dialogs and the confirmation
+// layer above the portal must wait for the same read before accepting a tap.
+export const TrackConfirmationCheck = createContext(null)
+export const ConfirmationChecking = createContext(false)
+export const TrackSubmission = createContext(null)
+
 // A committed write can still be waiting for its authoritative view to render.
 export const ConfirmationRefreshing = createContext(false)
 export const DialogOrigin = createContext(null)

@@ -1,5 +1,5 @@
-import { useContext, useId, useState } from 'react'
-import { ConfirmationRefreshing } from '../hooks/useDialogReturn.js'
+import { useContext, useId, useLayoutEffect, useState } from 'react'
+import { ConfirmationChecking, ConfirmationRefreshing, TrackSubmission } from '../hooks/useDialogReturn.js'
 import BusyLabel, { ConfirmingWrite } from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
@@ -8,6 +8,13 @@ import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
 const compactLabels = {
   'Review Reassignment': 'Review',
   'Request Verification': 'Send Request',
+}
+
+// The current record can finish checking after the portal itself is ready.
+// Local scopes must never re-enable an action while a parent is still checking.
+export function ConfirmationCheckScope({ pending, children }) {
+  const checking = useContext(ConfirmationChecking)
+  return <ConfirmationChecking value={checking || Boolean(pending)}>{children}</ConfirmationChecking>
 }
 
 // Creation drafts have one exit control. Field pickers and step navigation
@@ -54,6 +61,12 @@ function DialogContents({
   onKeyDown,
 }) {
   const descriptionId = useId()
+  const track = useContext(TrackSubmission)
+  const submitting = Boolean(open && busyLabel)
+  useLayoutEffect(() => {
+    if (submitting) return track?.()
+  }, [submitting, track])
+  const checking = useContext(ConfirmationChecking)
   const background = useContext(ConfirmingWrite)
   const progress = !background && (busyLabel || preparingLabel)
   const label = deactivation ? 'Deactivate' : compactLabels[confirmLabel] ?? confirmLabel
@@ -62,7 +75,7 @@ function DialogContents({
 
   return (
     <ModalPortal blocking={blocking} committing={Boolean(busyLabel)}>
-      <div className="modal-backdrop" role="presentation" data-explicit-close={explicitClose ? (creation ? 'creation' : 'editor') : undefined} {...dismiss}>
+      <div className="modal-backdrop" role="presentation" data-submitting={submitting || undefined} data-explicit-close={explicitClose ? (creation ? 'creation' : 'editor') : undefined} {...dismiss}>
         <section className={`modal-card${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={onKeyDown}>
           <div className="modal-head">
             {formStatus ? <div className="assessment-heading"><h2>{title}</h2>{formStatus}</div> : <h2>{title}</h2>}{headerActions}
@@ -80,7 +93,7 @@ function DialogContents({
                   type={confirmForm ? 'submit' : 'button'}
                   form={confirmForm}
                   className={danger || deactivation ? 'danger-button' : 'primary-button'}
-                  disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
+                  disabled={checking || confirmDisabled || Boolean(busyLabel || preparingLabel)}
                   onClick={onConfirm}
                   aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel || preparingLabel)} aria-label={confirmDescription ? confirmLabel : progress || confirmLabel}
                 >

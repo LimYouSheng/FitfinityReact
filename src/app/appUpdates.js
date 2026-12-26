@@ -89,6 +89,8 @@ export function watchUpdates({ workers, blocker, onChange, show, reload, signal 
       cancelRequest()
       return finish()
     }
+    // A blocked update must release the verification prompt without losing the tap.
+    if (entry?.resume) finish()
     const reason = navigator.onLine === false ? 'offline' : blocker() ?? 'busy'
     if (!requested.notified || (reason === 'recovery' && requested.notified !== reason)) {
       recordReturnEvent('update-wait-' + reason)
@@ -97,6 +99,7 @@ export function watchUpdates({ workers, blocker, onChange, show, reload, signal 
     }
     requested.stop ??= waitForReload(() => {
       if (!requested?.current() || !ready()) return cancelRequest()
+      if (requested.locked()) return
       if (visible() && !blocker()) void switchVersion()
       else if (visible() && requested.notified !== 'recovery' && blocker() === 'recovery') defer()
     }, onChange)
@@ -104,7 +107,7 @@ export function watchUpdates({ workers, blocker, onChange, show, reload, signal 
   const switchVersion = async () => {
     if (signal.aborted || switching) return
     const request = entry
-    const permitted = () => request === entry && (request?.startup || (!blocker() && (request || requested?.current())))
+    const permitted = () => request === entry && (request?.startup || (!blocker() && (request || (requested?.current() && !requested.locked()))))
     if (!visible() || !ready() || !permitted()) return requested ? defer() : finish()
     if (requested) {
       requested.stop?.()
@@ -178,7 +181,10 @@ export function watchUpdates({ workers, blocker, onChange, show, reload, signal 
     const worker = reg.waiting
     const shell = document.querySelector('.portal-shell')
     const user = shell?.dataset.userId
-    requested = { current: () => worker === reg.waiting && shell?.isConnected && shell.dataset.userId === user && !shell.closest('[hidden]') }
+    requested = {
+      current: () => worker === reg.waiting && shell?.isConnected && shell.dataset.userId === user,
+      locked: () => Boolean(shell?.closest('[hidden]')),
+    }
     void switchVersion()
   }
   async function start() {
@@ -209,7 +215,7 @@ export function watchUpdates({ workers, blocker, onChange, show, reload, signal 
   }, { once: true })
   void start()
   return resume => {
-    cancelRequest()
+    if (!requested?.current()) cancelRequest()
     const request = { resume }
     entry = request
     void check()

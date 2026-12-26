@@ -1,3 +1,4 @@
+import { TrackSubmission } from '../hooks/useDialogReturn.js'
 import { rejectedInlineEdit } from '../app/rejectedReview.js'
 import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 import ControlIcon from './ControlIcon.jsx'
@@ -90,6 +91,13 @@ function NotificationBanner({ notification, dismissOwned }) {
 }
 
 export function NotificationProvider({ children }) {
+  // A nested form may finish before its confirmation. Wait for both to
+  // release the screen before presenting the result or starting its timer.
+  const [submissions, setSubmissions] = useState(0)
+  const track = useCallback(() => {
+    setSubmissions(count => count + 1)
+    return () => setSubmissions(count => count - 1)
+  }, [])
   const [notification, setNotification] = useState(null)
   const [incoming, setIncoming] = useState([])
   const delivered = useRef(new Set())
@@ -113,13 +121,15 @@ export function NotificationProvider({ children }) {
     }
     if (items.length) setIncoming(queue => [...queue, ...items])
   }, [])
-  const notify = useCallback(({ message, messageId, createdId, tone = 'success', connectionError = false, viewMessage }) => {
+  const notify = useCallback(({ message, messageId, createdId, tone = 'success', connectionError = false, viewMessage, fallback = false }) => {
     const id = ++sequence.current
     if (messageId) {
       delivered.current.add(messageId)
       setIncoming(queue => queue.filter(item => item.messageId !== messageId))
     }
-    setNotification({ id, message, createdId, connectionError, viewMessage, tone: tones[tone] ? tone : 'info' })
+    // The inline reporter must not replace or dismiss the same action error.
+    const next = { id, message, createdId, connectionError, viewMessage, tone: tones[tone] ? tone : 'info' }
+    setNotification(current => fallback && current?.message === message && current?.tone === tone ? current : next)
     return id
   }, [])
 
@@ -156,10 +166,12 @@ export function NotificationProvider({ children }) {
       window.removeEventListener(PORTAL_SESSION_ENDED, ended)
     }
   }, [clear, resetMessages])
-  const visible = notification ?? incoming[0]
+  const visible = submissions ? null : notification ?? incoming[0]
   const value = useMemo(() => ({ notify, runAction, clear, dismissOwned, receive, resetMessages }), [clear, notify, runAction, dismissOwned, receive, resetMessages])
   return <NotificationContext.Provider value={value}>
-    <HighlightedRecord value={visible?.createdId}>{children}</HighlightedRecord>
+    <TrackSubmission value={track}>
+      <HighlightedRecord value={visible?.createdId}>{children}</HighlightedRecord>
+    </TrackSubmission>
     {visible && createPortal(<div className="notification-region">
       <NotificationBanner key={visible.id} notification={visible} dismissOwned={dismissOwned} />
     </div>, document.body)}
