@@ -119,6 +119,7 @@ it.each([true, false])('keeps the package draft mounted and shows fresh terms be
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
   expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
   await act(async () => resume(updated))
+  expect(screen.getByRole('alert')).toHaveTextContent('The package changed and your edits weren’t saved — review the latest details before trying again.')
   expect(screen.getByLabelText('Package name')).toBe(name)
   expect(name).toHaveValue('My package')
   expect(onSave).toHaveBeenCalledOnce()

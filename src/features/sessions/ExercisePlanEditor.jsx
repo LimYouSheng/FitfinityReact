@@ -4,7 +4,8 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { exerciseVideoCaption } from './exerciseVideo.js'
 import { CUSTOM_EXERCISE, exerciseChoiceFor } from '../../app/exerciseLibrary.js'
 import { validateExercisePlan } from '../../app/sessionRules.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
@@ -88,6 +89,10 @@ export default function ExercisePlanEditor({
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [videoExercise, setVideoExercise] = useState(null)
+  // A rejected upload loses its review, not its bytes. Restore the candidate
+  // only after opening the same authorized exercise against current media.
+  const preparedClips = useRef(new Map())
+  const clipScope = item => JSON.stringify([sessionId, item.id, exerciseVideoCaption(item), item.video?.id])
   const recording = useOpeningReview(!mediaEditable && !canViewVideo, sessionId)
   const closeVideo = () => {
     recording.cancel()
@@ -100,7 +105,13 @@ export default function ExercisePlanEditor({
     try {
       const result = await recording.read(signal => onBeginVideo(item.id, signal))
       if (result?.closed || (result && !result.media && !mediaEditable)) return closeVideo()
-      if (result) setVideoExercise({ ...(result.item ?? item), video: result.media, videoAttached: Boolean(result.media), candidate: result.candidate, remove: result.remove })
+      if (result) {
+        const exercise = { ...(result.item ?? item), video: result.media, videoAttached: Boolean(result.media), remove: result.remove }
+        const key = clipScope(exercise)
+        const prepared = mediaEditable && !result.remove && preparedClips.current.get(key)
+        preparedClips.current.delete(key)
+        setVideoExercise({ ...exercise, candidate: result.candidate ?? prepared })
+      }
     } catch (failure) { closeVideo(); setError(failure.message) }
   }
   const hasBlankName = draft.some(item => !item.name.trim())
@@ -360,6 +371,11 @@ export default function ExercisePlanEditor({
         timeZone={timeZone}
         exercise={videoExercise}
         onCancel={closeVideo}
+        onRejected={(failure, prepared) => {
+          if (prepared) preparedClips.current.set(clipScope(videoExercise), prepared)
+          closeVideo()
+          setError(failure.message)
+        }}
         uncertain={videoUncertain}
         onRecover={() => onRecoverVideo(videoExercise.id)}
         editable={mediaEditable}

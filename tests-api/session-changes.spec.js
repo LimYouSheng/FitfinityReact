@@ -113,7 +113,7 @@ test('stale Trainer review cannot overwrite an Owner booking change', async ({ p
     if (request.method() === 'POST' && request.url().endsWith(`/api/sessions/${reviewed.id}/time-change`)) writes.push(request)
   })
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText('This part of the session changed. Cancel your edit to see the latest details.')
+  await expect(page.getByRole('alert')).toHaveText('This part of the session changed and your edits weren’t saved — cancel your edit to see the latest details.')
   await expect(page.getByRole('dialog', { name: 'Change session time?' })).toHaveCount(0)
   await expect(dialog.getByLabel('Requested start time')).toHaveValue('12:00')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()

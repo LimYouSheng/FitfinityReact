@@ -1,3 +1,5 @@
+import { submitReviewed, rejectedReview } from '../../app/rejectedReview.js'
+import { useAccessNotice } from '../../components/NotificationProvider.jsx'
 import { readAfterSave } from '../../services/readAfterSave.js'
 import { reviewSession, sameSessionInputs } from './reviewSession.js'
 import { completionNotice } from '../../app/sessionSignoffs.js'
@@ -23,6 +25,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const { snapshot, services, today, refresh } = usePortalData()
   const { user, policy, sessionGeneration, serverAt, data } = snapshot
   const { activeEdit } = useEditGuard()
+  const notify = useAccessNotice()
   const [acknowledgement, setAcknowledgement] = useState(null)
   // Restore only the current session's frozen command when its editor reopens.
   const retained = services.peekRecovery?.({ resource: 'session', sessionId: selectedSession.id })
@@ -197,25 +200,42 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       throw new Error('The recording selection changed.', { cause: error })
     }
   }
+  const submitSession = async (operation, preserveDraft = false) => {
+    let replaced = false
+    try {
+      return await submitReviewed(() => checkAccess(operation), async () => {
+        const latest = await refreshConflict(preserveDraft)
+        replaced = latest && recordScope(latest) !== recordScope(state.value)
+        if (latest && !preserveDraft) editorRead.current = true
+        return latest
+      }, 'session')
+    } catch (error) {
+      if (preserveDraft && error.status === 409) staleReview.current = true
+      // A change in assignment or finality remounts the details and retires
+      // the dialog's feedback owner along with the obsolete review.
+      if (replaced) notify?.({ tone: 'error', message: error.message })
+      throw error
+    }
+  }
   const saveSignoff = async signoff => {
     try {
-      const result = await checkAccess(() => services.sessionService.signoff({ sessionId: id, reviewed: acknowledgement.reviewed, signoff }))
+      const result = await submitSession(() => services.sessionService.signoff({ sessionId: id, reviewed: acknowledgement.reviewed, signoff }))
       onChangeSaved?.('Client signature saved.')
       setSaved('signature')
       return result
     } catch (error) {
-      setAcknowledgement(current => ({ ...current, uncertain: uncertainSave(error) }))
+      setAcknowledgement(current => rejectedReview(error) ? null : ({ ...current, uncertain: uncertainSave(error) }))
       throw error
     }
   }
   const saveAcknowledgement = async draft => {
     try {
-      const result = await checkAccess(() => services.sessionService.acknowledge({ sessionId: id, reviewed: acknowledgement.reviewed, acknowledgement: draft }))
+      const result = await submitSession(() => services.sessionService.acknowledge({ sessionId: id, reviewed: acknowledgement.reviewed, acknowledgement: draft }))
       onChangeSaved?.(acknowledgement?.uncertain ? 'Original session acknowledgement confirmed.' : completionNotice(draft.method, acknowledgement.reviewed.previousMethod))
       setSaved('portal')
       return result
     } catch (error) {
-      setAcknowledgement(current => ({ ...current, uncertain: uncertainSave(error) }))
+      setAcknowledgement(current => rejectedReview(error) ? null : ({ ...current, uncertain: uncertainSave(error) }))
       throw error
     }
   }
@@ -240,14 +260,13 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   const saveSection = async (value, setValue, submit, notice) => {
     try {
-      const result = await checkAccess(submit)
+      const result = await submitSession(submit, true)
       setValue(null)
       // Release the edit guard after the write but hold its inline button through
       // refresh. A read failure must never offer a second submission.
       await new Promise(finish => setSaved({ finish, notice, messageId: result?.messageId }))
       return result
     } catch (error) {
-      if (error.status === 409) staleReview.current = true
       setValue(uncertainSave(error) ? { ...value, uncertain: true } : null)
       throw error
     }
@@ -285,7 +304,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     return next
   }
   const copyPreviousPlan = async viewed => {
-    const result = await checkAccess(() => services.sessionService.copyPreviousPlan({ sessionId: id, reviewed: viewed.target, copySource: viewed.source, ...(viewed.uncertain && { retryOnly: true }) }))
+    const result = await submitSession(() => services.sessionService.copyPreviousPlan({ sessionId: id, reviewed: viewed.target, copySource: viewed.source, ...(viewed.uncertain && { retryOnly: true }) }))
     onChangeSaved?.('Previous exercise plan copied.')
     setSaved('portal')
     return result
@@ -305,7 +324,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     return viewed
   }
   const postpone = async (expected, requestKey) => {
-    const result = await checkAccess(() => services.sessionService.postpone({ sessionId: id, expected, requestKey, reviewed: postponement.reviewed }))
+    const result = await submitSession(() => services.sessionService.postpone({ sessionId: id, expected, requestKey, reviewed: postponement.reviewed }))
     const message = result.outcome === 'requested' ? 'Postponement submitted for approval.' : 'Session postponed.'
     // The refreshed booking scope can remount this route; the shared notice survives it.
     if (onChangeSaved) onChangeSaved(message, result.messageId)
@@ -315,7 +334,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   const requestChange = async (kind, patch, reviewed) => {
     const input = { sessionId: id, reviewed, ...(kind === 'time' ? { patch } : { replacementTrainerId: patch }) }
-    const result = await checkAccess(() => services.sessionService[kind === 'time' ? 'requestTimeChange' : 'requestTrainerChange'](input))
+    const result = await submitSession(() => services.sessionService[kind === 'time' ? 'requestTimeChange' : 'requestTrainerChange'](input), true)
     const message = result.outcome === 'requested' ? 'Session change submitted for approval.' : 'Session updated.'
     if (onChangeSaved) onChangeSaved(message, result.messageId)
     else setChangeNotice(message)
@@ -375,11 +394,11 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     const input = { sessionId: id, exerciseId, reviewed: video.reviewed }
     let receipt
     try {
-      receipt = await checkAccess(() => upload ? services.sessionService.saveVideo({ ...input, ...upload })
+      receipt = await submitSession(() => upload ? services.sessionService.saveVideo({ ...input, ...upload })
         : services.sessionService.removeVideo(input))
     } catch (error) {
       // Session checks and file reads can fail before the service retains an upload.
-      if (current()) setVideo(previous => ({ ...previous, uncertain: Boolean(error.commandPending) }))
+      if (current()) setVideo(previous => rejectedReview(error) ? null : ({ ...previous, uncertain: Boolean(error.commandPending) }))
       throw error
     }
     return confirmMedia(receipt, current)
@@ -389,10 +408,10 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     if (video?.receipt) return confirmMedia(video.receipt, current)
     let result
     try {
-      result = await checkAccess(() => services.resumeSessionMedia({ sessionId: id, exerciseId }))
+      result = await submitSession(() => services.resumeSessionMedia({ sessionId: id, exerciseId }))
     } catch (error) {
       if (current() && (error.code === 'SAVE_EXPIRED' || (!error.commandPending && error.status >= 400 && error.status < 500 && error.code !== 'MEDIA_MISSING'))) {
-        setVideo(previous => ({ ...previous, uncertain: false }))
+        setVideo(previous => rejectedReview(error) ? null : ({ ...previous, uncertain: false }))
       }
       throw error
     }

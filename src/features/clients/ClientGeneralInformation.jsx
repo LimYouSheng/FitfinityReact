@@ -1,3 +1,4 @@
+import ConflictReview from '../../components/ConflictReview.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import ClientPersonSelect from './ClientPersonSelect.jsx'
 import ProfileInformation from '../../components/ProfileInformation.jsx'
@@ -13,13 +14,33 @@ import { clientProfileDraft, clientStepErrors } from '../../app/clientOnboarding
 import { clientPackageTrainers } from '../../app/clientPackages.js'
 import { formatDate } from '../../utils/date.js'
 
+function changedFields(latest, draft, contactOnly, notesEnabled) {
+  const contact = value => [value?.name, value?.relationship, profilePhone(value)].filter(Boolean).join(' · ')
+  return [
+    ...latest.people.flatMap((saved, index) => {
+      const next = draft.people[index]
+      const label = draft.type === 'Couple' ? `Client ${index + 1} · ` : ''
+      return [
+        [label + 'Name', saved.name, next.name],
+        [label + 'Phone', profilePhone(saved.phone), profilePhone(next.phone)],
+        [label + 'Email', saved.email, next.email],
+        [label + 'Birthday', formatDate(saved.birthday), formatDate(next.birthday)],
+        [label + 'Gender', saved.gender, next.gender],
+        [label + 'Emergency contact', contact(saved.emergencyContact), contact(next.emergencyContact)],
+        ...(notesEnabled ? [[label + 'Health notes', saved.healthNotes, next.healthNotes]] : []),
+      ]
+    }),
+    ...(!contactOnly ? [['Remarks', latest.remarks, draft.remarks]] : []),
+  ]
+}
+
 function displayEmergency(contact) {
   if (!contact) return '—'
   if (typeof contact === 'string') return contact
   return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{profilePhone(contact)}</span></>
 }
 
-export default function ClientGeneralInformation({ client, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, pendingDetails, loading = false, saveDisabled = false }) {
+export default function ClientGeneralInformation({ client, conflict, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, pendingDetails, loading = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation(JSON.stringify([client.id, personalEditable]), loading || saveDisabled)
   const beginReview = useReviewLifetime(!personalEditable, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
@@ -38,6 +59,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
   }, [saved, activeEditor, onSaved])
 
   const beginEdit = () => {
+    conflict?.reset()
     const pending = pendingDetails?.()
     const notesEnabled = !contactOnly && client.notesAvailable
     const resume = Boolean(pending && pending.people.length === client.people?.length &&
@@ -57,7 +79,7 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
   }
 
   const saveGeneral = async () => {
-    if (!personalEditable || busy || loading || saveDisabled) return
+    if (!personalEditable || busy || loading || saveDisabled || conflict?.needsRead()) return
     const isCurrent = beginReview()
     const errors = clientStepErrors(draft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) {
@@ -65,7 +87,11 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
       if (draft.type === 'Couple') setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
       return
     }
+    const latest = conflict?.latest
+    const proposal = latest ? { ...reviewed.current, expectedVersion: latest.version,
+      people: latest.people.map(person => ({ id: person.id, expectedVersion: person.version })) } : reviewed.current
     await confirmAction({
+      detail: latest && <ConflictReview fields={changedFields(latest, draft, contactOnly, proposal.notesEnabled)} />,
       title: 'Save client information?',
       message: 'This will update the client’s contact and personal information.',
       confirmLabel: 'Save Changes',
@@ -76,11 +102,12 @@ export default function ClientGeneralInformation({ client, activePerson = 0, set
         await onUpdate({
           people: contactOnly ? draft.people.map(person => ({ ...person, healthNotes: '' })) : draft.people,
           remarks: contactOnly ? '' : draft.remarks,
-        }, uncertain ? { ...reviewed.current, retryOnly: true } : reviewed.current)
+        }, uncertain ? { ...proposal, retryOnly: true } : proposal)
         setActiveEditor(null)
         setSaved(true)
       } catch (error) {
         setUncertain(error.commandPending === true)
+        if (!isCurrent() || await conflict?.rejected(error, proposal.expectedVersion)) return
         setGeneralErrors({ save: error.message || 'Client information could not be saved.' })
       }
       finally { setBusy(false) }

@@ -1,3 +1,4 @@
+import { staleEdit } from './rejectedReview.js'
 import { clientPackages, packageForRecord, sessionIsInactive } from './clientPackages.js'
 import { restoreClientPurchases, restorePurchase } from './packageLifecycle.js'
 import { sessionBookingConflict } from './bookingAvailability.js'
@@ -58,7 +59,7 @@ export function clientReactivationReview(db, client, dates = {}, at = new Date()
 export function applyClientReactivationDates(db, client, { dates = {}, expected } = {}, staff, at, packageId) {
   if ((Object.keys(dates ?? {}).length || expected !== undefined) &&
     JSON.stringify(expected) !== JSON.stringify(clientReactivationSnapshot(client, db.sessions, db.packageCreditTransactions))) {
-    throw new Error('The client packages or sessions changed. Reopen reactivation to review them.')
+    throw staleEdit('The client’s packages or sessions changed')
   }
   const review = clientReactivationReview(db, client, dates, at, packageId)
   if (review.packageError) throw new Error(review.packageError)

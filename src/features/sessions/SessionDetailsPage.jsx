@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import { validText } from '../../utils/validation.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
@@ -214,8 +215,10 @@ export default function SessionDetailsPage({
         const result = await onSaveSignoff({ kind: signingKind, signerName, signature })
         setCurrentSignoffs(current => [...current.filter(row => row.kind !== signingKind), result])
         setAcknowledgementMethod(null)
-      } catch (error) { setDetailsError(error.message) }
-      finally { setSaving(false) }
+      } catch (error) {
+        if (rejectedReview(error)) setAcknowledgementMethod(null)
+        setDetailsError(error.message)
+      } finally { setSaving(false) }
       return
     }
     if (completing.current || saving) return
@@ -227,6 +230,7 @@ export default function SessionDetailsPage({
       setAcknowledgementMethod(null)
       setNote('')
     } catch (failure) {
+      if (rejectedReview(failure)) setAcknowledgementMethod(null)
       setDetailsError(failure.message || 'Could not complete this action.')
     } finally {
       completing.current = false

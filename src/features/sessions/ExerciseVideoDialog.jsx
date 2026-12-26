@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import { prepareCapture, shareableRecording } from './recordingFormat.js'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import ExerciseCamera from './ExerciseCamera.jsx'
@@ -26,7 +27,7 @@ const browserCanProcessVideo = () => Boolean(
   globalThis.MediaRecorder && globalThis.HTMLCanvasElement?.prototype?.captureStream,
 )
 
-export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onLoad, onCancel, onSaved, onRemoved }) {
+export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onLoad, onCancel, onSaved, onRemoved, onRejected }) {
   const unpreparedFile = useRef(null)
   const processing = useRef(null)
   const savedPreviewLoad = useRef(null)
@@ -272,6 +273,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       await onSaved(prepared.blob, metadata)
       onCancel()
     } catch (saveError) {
+      if (onRejected && rejectedReview(saveError)) return onRejected(saveError, prepared)
       const rejected = saveError.status >= 400 && saveError.status < 500 && saveError.status !== 408
       setError(exercise.videoAttached && rejected
         ? 'The replacement failed, so your previous video is still saved.'
@@ -290,6 +292,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       await onRemoved()
       onCancel()
     } catch (removeError) {
+      if (onRejected && rejectedReview(removeError)) return onRejected(removeError)
       setError(removeError.message || 'The video could not be removed.')
       setMode('choose')
     } finally {
@@ -305,8 +308,10 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
       const result = await onRecover()
       if (result) onCancel()
       else setError('The recording change is still pending.')
-    } catch (failure) { setError(failure.message) }
-    finally { committing.current = false; setSaving(false) }
+    } catch (failure) {
+      if (onRejected && rejectedReview(failure)) return onRejected(failure, candidate)
+      setError(failure.message)
+    } finally { committing.current = false; setSaving(false) }
   }
   const recording = mode === 'camera' && editable && !uncertain
   const removing = mode === 'remove' || (uncertain && exercise.videoAttached && !candidate)

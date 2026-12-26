@@ -137,7 +137,11 @@ async function submitReactivation(target, failure, stage) {
     <ApiClientReactivationButton recordId={review.id} clientName={review.name} packageName={purchase ? 'Twelve' : undefined}
       workflow={workflow} onEditing={vi.fn()} />
   </EditGuardProvider></ActionConfirmationProvider>)
-  fireEvent.click(screen.getByRole('button', { name: label }))
+  const opener = screen.getByRole('button', { name: label })
+  fireEvent.click(opener)
+  expect(opener).toBeDisabled()
+  expect(opener).toHaveTextContent(label)
+  expect(opener.querySelector('.saving-spinner')).toBeNull()
   const dialog = await screen.findByRole('dialog')
   const confirm = within(dialog).getByRole('button', { name: label })
   await waitFor(() => expect(confirm).toBeEnabled())
@@ -150,7 +154,8 @@ async function submitReactivation(target, failure, stage) {
   expect(confirm).toHaveAttribute('aria-busy', 'true')
   pending.reject(failure)
   expect(await screen.findByRole('alert')).toHaveTextContent(failure.message)
-  expect(screen.getByRole('dialog')).toBe(dialog)
+  if (failure.code === 'state_conflict') expect(screen.queryByRole('dialog')).toBeNull()
+  else expect(screen.getByRole('dialog')).toBe(dialog)
   expect(workflow.saved).not.toHaveBeenCalled()
   expect(post).toHaveBeenCalledTimes(stage === 'preflight' ? 0 : 1)
   return { confirm, workflow, post, get }
@@ -171,7 +176,9 @@ for (const target of ['Client', 'Package']) {
     })
 }
 
-it('keeps a rejected reactivation review disabled after another edit wins', async () => {
-  const { confirm } = await submitReactivation('Client', new ApiError('state_conflict', 'The record changed.', 409), 'write')
-  expect(confirm).toBeDisabled()
+it.each(['Client', 'Package'])('closes rejected %s reactivation after another edit wins', async target => {
+  const { workflow, post } = await submitReactivation(target, new ApiError('state_conflict', 'The record changed.', 409), 'write')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(workflow.save).toHaveBeenCalledOnce()
+  expect(post).toHaveBeenCalledOnce()
 })

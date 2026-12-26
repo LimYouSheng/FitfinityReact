@@ -284,3 +284,23 @@ it('does not reopen unrelated files as pending after a receipt outage and same-p
   expect(http.post.mock.calls[1][0]).toMatch(/\/review$/)
   expect(saved).not.toHaveBeenCalled()
 })
+
+it.each([
+  [true, 'The health forms changed and your edits weren’t saved — review the latest forms before importing again.'],
+  [false, 'Your edits weren’t saved and the latest health form details couldn’t be loaded — try again later.'],
+])('closes a rejected import after refreshing forms without submitting twice (available %s)', async (available, message) => {
+  const services = service(), onRejected = vi.fn(), onSaved = vi.fn()
+  const gate = Promise.withResolvers()
+  onRejected.mockReturnValue(gate.promise)
+  services.importAssessmentPdfs.mockRejectedValueOnce(Object.assign(new Error('Changed'), { status: 409, code: 'state_conflict' }))
+  render(<AssessmentPdfExchange person={person} services={services} onRejected={onRejected} onSaved={onSaved} />)
+  fireEvent.change(screen.getByLabelText('Import returned assessment PDFs'), { target: { files: [original] } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Import' }))
+  await waitFor(() => expect(onRejected).toHaveBeenCalledOnce())
+  expect(screen.queryByRole('alert')).toBeNull()
+  await act(async () => { if (available) gate.resolve({ people: [person] }); else gate.reject(new Error('offline')) })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent(message)
+  expect(onSaved).not.toHaveBeenCalled()
+  expect(services.importAssessmentPdfs).toHaveBeenCalledOnce()
+})

@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -29,6 +30,11 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
     try { await onCopy(preview); onCopied?.(); setPreview(null); onEnd?.() }
     catch (failure) {
       setError(failure.message)
+      if (rejectedReview(failure)) {
+        setPreview(null)
+        onEnd?.()
+        return
+      }
       const rejected = !failure.commandPending && failure.status >= 400 && failure.status < 500
       if (rejected) setPreview(current => ({ ...current, rejected: true }))
     } finally { locked.current = false; setBusy(false) }

@@ -143,7 +143,7 @@ test('stale package confirmation cannot delete bookings and Trainer cannot invok
   expect(rejected.status()).toBe(409)
   expect(rejected.request().postDataJSON()).toEqual({ operation: 'deactivate', expected: review.expected, deleteUpcomingSessions: true })
   await expect(dialog).toHaveCount(0)
-  await expect(page.getByRole('alert')).toHaveText('Package action wasn’t saved because the record changed or is read-only.')
+  await expect(page.getByRole('alert')).toHaveText('The client changed and your edits weren’t saved — review the latest details before trying again.')
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === client.id)).toHaveLength(2)
   expect((await read(page, '/api/session-calendar')).sessions.filter(row => row.clientId === foreign.id)).toEqual(before)
   expect((await apiRequest(page, 'GET', `/api/clients/${foreign.id}/purchases/${client.purchases[0].id}/action-review?operation=deactivate`)).status()).toBe(404)

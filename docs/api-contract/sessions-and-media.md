@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 26 December 2026, 00:12 SGT*
+*Documentation review · 26 December 2026, 10:12 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -93,6 +93,8 @@ If the decision response is lost, `GET /api/request-resolutions/{request_key}` r
 The [portal](../../src/services/apiMessages.js) keeps decisions and cancellations separate by request ID. On a missing receipt, a fresh recipient-scoped Message can establish that the request has closed or changed. An interrupted decision leaves other requests available for independent review. [Historical Admin decisions](../../src/services/apiAdminRequests.js) use the same rule with a private receipt and an authorized proposal read. A closed or changed proposal withdraws any idle confirmation. A submitted action keeps its progress indicator until it settles.
 
 If an [account check](../../src/features/sessions/useSessionSchedule.js) fails before a Trainer sends a time or replacement change, leave the draft editable and require confirmation on the next Save. Only a request that may have reached the server can keep the original terms locked for recovery.
+
+A [definitive version rejection](../../src/app/rejectedReview.js) closes the submitted popup and refreshes the session automatically. Keep one error banner even if the booking becomes final or changes hands. Keep any still-authorized inline draft editable and obtain a new review before another submission. Never repeat a rejected write automatically.
 
 The [browser deadline](../../src/services/apiClient.js) for each foreground review or detail GET is 15 seconds, including the response body. A stalled [summary review](../../src/features/sessions/ApiSessionDetailsRoute.test.jsx) releases the confirmation, leaves the draft editable and discards a late response. If the save succeeded and refreshing details fails, retry only the read once on transient failure. A keyed write has its own 30-second deadline. An uncertain write permits automatic receipt checks only.
 
@@ -250,6 +252,8 @@ Read the scoped plan item and asset without rebuilding the full display. Reserve
 ## Recording playback
 
 On a version conflict while opening a recording, force one current detail read, then repeat the review once for the same exercise using the refreshed version. Keep the dialog open while authority and exercise identity still match. Stop on dismissal, lost access, removed exercise or changed record scope. Do not retry uploads or deletes. A second conflict uses normal failure handling. Export keeps its frozen reviewed selection.
+
+A rejected recording upload or removal closes the popup. The [editor](../../src/features/sessions/ExercisePlanEditor.jsx) can restore the prepared clip in memory when the user reopens the same authorized exercise with the same caption and recording. Saving again requires a fresh review and explicit action.
 
 ### Recording playback
 

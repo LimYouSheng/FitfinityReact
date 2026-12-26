@@ -14,7 +14,7 @@ const times = ranges => ranges?.map(([start, end]) => `${start}–${end}`).join(
 export default function TrainerAvailabilityEditor({ trainerId, reviewedVersion, currentVersion, readCurrent, policy, availability, recovery, onSave, onCancel, saveDisabled = false }) {
   const confirm = useActionConfirmation(JSON.stringify([trainerId, currentVersion, saveDisabled]))
   const beginReview = useReviewLifetime(saveDisabled)
-  const conflict = useConflictReview(trainerId, readCurrent)
+  const conflict = useConflictReview('availability', trainerId, readCurrent)
   const [blocks, setBlocks] = useState(() => recovery?.blocks ?? availabilityBlocks(availability))
   const [days, setDays] = useState([])
   const [from, setFrom] = useState(policy.availability.from)
@@ -41,8 +41,8 @@ export default function TrainerAvailabilityEditor({ trainerId, reviewedVersion, 
         setBusy(true)
         try { await onSave(blocks, pending, version) }
         catch (failure) {
-          await conflict.rejected(failure, version)
-          throw failure
+          if (await conflict.rejected(failure, version)) setPending(false)
+          else throw failure
         }
       })
     } catch (failure) { setPending(Boolean(failure.commandPending)); setError(failure.message) }
@@ -52,8 +52,8 @@ export default function TrainerAvailabilityEditor({ trainerId, reviewedVersion, 
     <div className="section-head">
       <h2>Edit Availability</h2>
       <div className="exercise-edit-actions">
-        <button data-action-size="schedule" type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button data-action-size="schedule" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
+        <button data-action-size="form" type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button data-action-size="form" type="button" className="primary-button" disabled={busy || saveDisabled} onClick={save} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
       </div>
     </div>
     <fieldset className="availability-editor-fields" disabled={busy || pending}>

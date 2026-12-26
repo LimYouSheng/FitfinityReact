@@ -42,7 +42,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(Boolean(retained))
   const reviewed = useRef(exercise)
-  const conflict = useConflictReview(exercise?.id, onStale)
+  const conflict = useConflictReview('exercise', exercise?.id, onStale)
   const current = conflict.latest
   const original = useRef(retained ?? null)
   const [approvalSubmitted, setApprovalSubmitted] = useState(false)
@@ -105,8 +105,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
         return
       }
       setUncertain(Boolean(apiRecovery && failure.code !== 'SAVE_SETTLED' && (failure.commandPending ?? (!failure.status || failure.status >= 500))))
-      await conflict.rejected(failure, original.current?.expectedVersion)
-      setError(failure.message || 'The exercise couldn’t be saved.')
+      if (!await conflict.rejected(failure, original.current?.expectedVersion)) setError(failure.message || 'The exercise couldn’t be saved.')
     }
     finally { pending.current = false; setBusy(false) }
   }

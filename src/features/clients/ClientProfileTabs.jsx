@@ -36,7 +36,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import DateFilterField from '../../components/DateFilterField.jsx'
 import { businessClock } from '../../app/clock.js'
-import { deletablePackageSessions, packageTrainerName, clientPackages, packageDisplayStatus, groupPurchases, packageForRecord } from '../../app/clientPackages.js'
+import { deletionReviewText, deletablePackageSessions, packageTrainerName, clientPackages, packageDisplayStatus, groupPurchases, packageForRecord } from '../../app/clientPackages.js'
 
 function PurchaseRow({ item, children }) {
   const highlight = useHighlightedRow(item.id)
@@ -56,10 +56,15 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   const [deactivateOpen, setDeactivateOpen] = useState(null)
   const [reactivateOpen, setReactivateOpen] = useState(null)
   const [deleteUpcoming, setDeleteUpcoming] = useState(false)
-  const [deactivating, setDeactivating] = useState(false)
+  const [submittedCount, setSubmittedCount] = useState(null)
+  const deactivating = submittedCount !== null
   const [deactivationError, setDeactivationError] = useState('')
   const clock = businessClock(new Date(), policy.timeZone)
   const eligibleCount = purchased => deletablePackageSessions(client, purchased.id, sessions, packageCreditTransactions, clock).length
+  // Keep the submitted count still while the updated profile is loading.
+  const reviewing = deletePackage ?? deactivateOpen
+  const deletionCount = submittedCount ?? (reviewing ? eligibleCount(reviewing) : 0)
+  if (deleteUpcoming && !deletionCount) setDeleteUpcoming(false)
   const purchases = clientPackages(client)
   const renewalAvailable = !renewalReadOnly && canManageClientPackage(user, client, trainers) && client.status !== 'inactive'
   useEffect(() => { if (!renewalAvailable) setRenewOpen(false) }, [renewalAvailable])
@@ -104,7 +109,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
             </div>
             {item.status === 'inactive' && <div className="package-purchase-history">
               {item.deactivatedAt && <p>Deactivated <time dateTime={item.deactivatedAt}>{formatTimestamp(item.deactivatedAt, policy.timeZone)}</time> · {item.deactivatedBy?.name}</p>}
-              {(item.sessionDeletionHistory ?? []).map(entry => <p key={entry.at}>{entry.sessionIds.length} upcoming sessions deleted · <time dateTime={entry.at}>{formatTimestamp(entry.at, policy.timeZone)}</time> · {entry.by.name}</p>)}
+              {(item.sessionDeletionHistory ?? []).map(entry => <p key={entry.at}>{entry.sessionIds.length} upcoming session{entry.sessionIds.length === 1 ? '' : 's'} deleted · <time dateTime={entry.at}>{formatTimestamp(entry.at, policy.timeZone)}</time> · {entry.by.name}</p>)}
             </div>}
             {!pending && item.status === 'inactive' && <div className="package-footer-actions">
                 {!readOnly && canManage && <button data-action-size="package" type="button" className="text-action" disabled={!eligibleCount(item)} onClick={() => { setDeactivationError(''); setDeletePackage(item) }} aria-label={`Delete Upcoming Sessions (${eligibleCount(item)})`}>Delete Sessions ({eligibleCount(item)})</button>}
@@ -135,27 +140,27 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
         <PaginationControls {...pagination} onPage={pagination.setPage} />
       </RecordPanel>
       <ConfirmDialog open={Boolean(deletePackage)} title="Delete Upcoming Package Sessions?" busyLabel={deactivating && 'Deleting'} confirmLabel={'Delete Sessions'} danger
-        confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeletePackage(null) }} onConfirm={async () => {
-          if (deactivating || !deletePackage) return
-          setDeactivating(true)
+        confirmDisabled={deactivating || !deletionCount} onCancel={() => { if (!deactivating) setDeletePackage(null) }} onConfirm={async () => {
+          if (deactivating || !deletePackage || !deletionCount) return
+          setSubmittedCount(deletionCount)
           try { await onDeletePackageSessions({ packageId: deletePackage.id }); setDeletePackage(null) }
           catch (error) { setDeactivationError(error.message || 'Session deletion failed.') }
-          finally { setDeactivating(false) }
+          finally { setSubmittedCount(null) }
         }}>
-        {deletePackage && <p>Delete {eligibleCount(deletePackage)} unacknowledged upcoming sessions from {deletePackage.name ?? `${deletePackage.total} Sessions`}? Undo is available in Messages for 24 hours.</p>}
+        {deletePackage && <p>{deletionReviewText(deletionCount, deletePackage.name ?? `${deletePackage.total} Session${deletePackage.total === 1 ? '' : 's'}`)}</p>}
         {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
       <ConfirmDialog open={Boolean(deactivateOpen)} title="Deactivate Package?" busyLabel={deactivating && 'Deactivating'} confirmLabel={'Deactivate Package'} danger
         confirmDisabled={deactivating} onCancel={() => { if (!deactivating) setDeactivateOpen(null) }} onConfirm={async () => {
           if (deactivating || !deactivateOpen) return
-          setDeactivating(true)
+          setSubmittedCount(deletionCount)
           try { await onDeactivatePackage({ packageId: deactivateOpen.id, deleteUpcomingSessions: deleteUpcoming }); setDeactivateOpen(null) }
           catch (error) { setDeactivationError(error.message || 'Package deactivation failed.') }
-          finally { setDeactivating(false) }
+          finally { setSubmittedCount(null) }
         }}>
         <p>{deactivateOpen?.name ?? `${deactivateOpen?.total} Sessions`} · {formatDate(deactivateOpen?.startDate)} – {formatDate(deactivateOpen?.endDate)}</p>
-        <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={deleteUpcoming} disabled={deactivating}
-          onChange={event => setDeleteUpcoming(event.target.checked)} />Delete upcoming sessions too (24-hour Undo restores both)</label>
+        {deletionCount > 0 && <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={deleteUpcoming} disabled={deactivating}
+          onChange={event => setDeleteUpcoming(event.target.checked)} />Delete upcoming sessions too (24-hour Undo restores both)</label>}
         {deactivationError && <FailureFeedback error={deactivationError} />}
       </ConfirmDialog>
     </div>

@@ -1,6 +1,9 @@
+import { rejectedReview, submitReviewed, unsavedEdits } from '../../app/rejectedReview.js'
+import { clientPackages } from '../../app/purchaseLookup.js'
 import { useCreationReturn } from '../../hooks/useCreationReturn.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { readAfterSave } from '../../services/readAfterSave.js'
+import useConflictReview from '../../hooks/useConflictReview.js'
 import useProfileReview from '../../hooks/useProfileReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { canReadClientCoachingNotes, coverOnly } from '../../app/permissions.js'
@@ -25,6 +28,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   const { clientService } = services
   const creationReturn = useCreationReturn()
   const beginPurchase = useReviewLifetime(false, selectedClient.id)
+  const submitClient = (save, describe) => submitReviewed(save, revalidate ?? reload, 'client', describe)
   const covering = selectedClient.temporaryCover === true
   const onlyCover = coverOnly(user, selectedClient)
   const purchaseWrites = apiMode && !onlyCover
@@ -32,6 +36,15 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   const apiWrites = apiMode && !covering
   const { activeEdit } = useEditGuard()
   const notes = useClientNotes(selectedClient, Boolean(!loading && snapshot.capabilities?.clientNoteWrites && canReadClientCoachingNotes(user, selectedClient)), clientService, snapshot.sessionGeneration, services.readClientNotes, Boolean(activeEdit), revalidate)
+  const conflict = useConflictReview('client', selectedClient.id, async () => {
+    const fresh = revalidate ? await revalidate() : (await reload())?.data.clients.find(row => row.id === selectedClient.id)
+    if (!fresh || fresh.id !== selectedClient.id || fresh.status !== selectedClient.status ||
+      fresh.people?.length !== selectedClient.people?.length ||
+      fresh.people?.some((person, index) => person.id !== selectedClient.people[index].id)) return null
+    // An active editor deliberately holds its original coaching notes. Read
+    // the matching revision separately for the next confirmation.
+    return notes.client?.notesAvailable && services.readClientNotes ? services.readClientNotes(fresh) : fresh
+  })
   const previewRenewal = useCallback(draft => services.previewClientRenewalMatches({ id: selectedClient.id, draft }), [services, selectedClient.id])
   const reviewRenewal = useCallback(() => runAction(() => reviewProfile(expectedVersion => services.reviewClientRenewal({ id: selectedClient.id, expectedVersion }))), [services, selectedClient.id, reviewProfile, runAction])
   return (<>
@@ -44,18 +57,25 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       weeklyScheduleWorkflow={apiWrites && snapshot.capabilities?.clientWeeklyScheduleWrites ? {
         pending: () => services.peekRecovery?.({ resource: 'weeklySchedule', id: selectedClient.id }),
         review: () => runAction(() => reviewProfile(expectedVersion => services.reviewClientWeeklySchedule({ id: selectedClient.id, expectedVersion }))),
-        preview: input => runAction(() => services.previewClientWeeklySchedule({ id: selectedClient.id, ...input })),
-        save: input => runAction(() => clientService.saveFixedWeeklySchedule({ id: selectedClient.id, ...input }), result => scheduleNotification('Fixed weekly schedule', result)),
+        preview: input => runAction(() => submitClient(() => services.previewClientWeeklySchedule({ id: selectedClient.id, ...input }))),
+        save: input => runAction(() => submitClient(() => clientService.saveFixedWeeklySchedule({ id: selectedClient.id, ...input })), result => scheduleNotification('Fixed weekly schedule', result)),
         saved: refreshConfirmed,
       } : undefined}
       assignmentWorkflow={apiWrites && snapshot.capabilities?.clientAssignmentWrites ? packageId => ({
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewClientAssignment({ id: selectedClient.id, expectedVersion, packageId }))),
-        save: draft => runAction(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), { message: 'Package trainer reassigned.' }),
+        save: draft => runAction(() => submitClient(() => clientService.reassignTrainer({ id: selectedClient.id, draft }), latest => {
+          if (latest.id !== selectedClient.id) return
+          const previous = draft.reviewed?.current
+          const purchase = clientPackages(latest).find(item => item.id === packageId)
+          if (previous?.name && purchase?.trainerName && purchase.trainerId && purchase.trainerId !== previous.id) {
+            return unsavedEdits(`The package trainer changed from ${previous.name} to ${purchase.trainerName}`)
+          }
+        }), { message: 'Package trainer reassigned.' }),
         saved: refreshConfirmed,
       }) : undefined}
       packageActionWorkflow={purchaseWrites && snapshot.capabilities?.packageActionWrites ? (packageId, operation) => ({
         review: () => services.reviewPackageAction({ id: selectedClient.id, packageId, operation }),
-        save: input => clientService[operation === 'deactivate' ? 'deactivatePackage' : 'deletePackageSessions']({ id: selectedClient.id, options: { packageId, ...input } }),
+        save: input => submitClient(() => clientService[operation === 'deactivate' ? 'deactivatePackage' : 'deletePackageSessions']({ id: selectedClient.id, options: { packageId, ...input } })),
         saved: () => runAction(refreshConfirmed, {
           tone: 'warning', message: operation === 'deactivate' ? 'Package deactivated.' : 'Upcoming sessions deleted.',
         }),
@@ -63,7 +83,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       packageReactivationWorkflow={purchaseWrites && snapshot.capabilities?.packageReactivationWrites ? packageId => ({
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewPackageReactivation({ id: selectedClient.id, packageId, expectedVersion }))),
         preview: input => runAction(() => services.previewPackageReactivationDates({ ...input, packageId })),
-        save: input => runAction(() => clientService.reactivatePackage({ id: selectedClient.id, options: { packageId, reviewed: input.reviewed, dates: input.dates, ...(input.retryOnly && { retryOnly: true }) } }), { message: 'Package reactivated.' }),
+        save: input => runAction(() => submitClient(() => clientService.reactivatePackage({ id: selectedClient.id, options: { packageId, reviewed: input.reviewed, dates: input.dates, ...(input.retryOnly && { retryOnly: true }) } })), { message: 'Package reactivated.' }),
         saved: reload,
       }) : undefined}
       renewalReadOnly={onlyCover || (apiMode && !snapshot.capabilities?.clientRenewalWrites)}
@@ -71,20 +91,21 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       reactivationWorkflow={apiWrites && snapshot.capabilities?.clientReactivationWrites ? {
         review: () => runAction(() => reviewProfile(expectedVersion => services.previewClientReactivation({ id: selectedClient.id, expectedVersion }))),
         preview: input => runAction(() => services.previewClientReactivationDates(input)),
-        save: input => runAction(() => clientService.reactivate(input), { message: 'Client reactivated.' }),
+        save: input => runAction(() => submitClient(() => clientService.reactivate(input)), { message: 'Client reactivated.' }),
         saved: async () => { navigate('clients', { replace: true }); await reload() },
       } : undefined}
       onReviewDeactivation={apiWrites && snapshot.capabilities?.clientDeactivationWrites && services.previewClientDeactivation ? () => runAction(() => reviewProfile(expectedVersion => services.previewClientDeactivation({ id: selectedClient.id, expectedVersion }))) : undefined}
       pendingClientSave={(resource, field) => services.peekRecovery?.({ resource, id: selectedClient.id, ...(field && { field }) })}
+      conflict={conflict}
       notesReadOnly={covering || (apiMode && !snapshot.capabilities?.clientNoteWrites)}
       onNotesSaved={reload}
       personalReadOnly={onlyCover || (apiMode && !snapshot.capabilities?.clientPersonalWrites)}
       onGeneralSaved={reload}
       onUpdateGeneral={async (patch, reviewed) => runAction(() => clientService.update({
         id: selectedClient.id, patch, ...(apiMode ? { reviewed } : {}),
-      }), { message: 'Client details saved.' })}
+      }), { message: 'Client details saved.' }, { inlineReview: true })}
       assessmentsAvailable={Boolean(snapshot.capabilities?.clientAssessmentWorkflows)}
-      assessmentApi={{ services, generation: snapshot.sessionGeneration }}
+      assessmentApi={{ services, generation: snapshot.sessionGeneration, revalidate }}
       progressViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionOutcomeWrites && progressAuthorized)}
       progressReportsAvailable={!covering && (!apiMode || Boolean(snapshot.capabilities?.progressReportWrites))}
       sessionViewsAvailable={!apiMode || Boolean(snapshot.capabilities?.sessionReads)}
@@ -119,11 +140,11 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         const current = beginPurchase()
         let renewed
         try {
-          renewed = await runAction(() => clientService.renewPackage({ id: selectedClient.id, draft, ...(retryOnly && { retryOnly: true }) }), null)
+          renewed = await runAction(() => submitClient(() => clientService.renewPackage({ id: selectedClient.id, draft, ...(retryOnly && { retryOnly: true }) })), null)
         } catch (error) {
           // A receipt endpoint failure can retain its own status code. The
           // original command has already checked it within its time budget.
-          if (!apiMode || error.commandPending !== undefined || error.code === 'SAVE_UNCERTAIN') throw error
+          if (!apiMode || rejectedReview(error) || error.commandPending !== undefined || error.code === 'SAVE_UNCERTAIN') throw error
           const recovered = (await reload())?.clientRenewalRecovered
           if (recovered?.input.id !== selectedClient.id || recovered.input.draft.requestId !== draft.requestId) throw error
           renewed = recovered.result
@@ -149,7 +170,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
       today={today}
       onOpenSession={openSession}
       onUpdate={async (patch, reviewed) => {
-        await runAction(() => clientService.update({ id: selectedClient.id, patch, ...(apiMode ? { reviewed } : {}) }), { message: 'Client details saved.' })
+        await runAction(() => clientService.update({ id: selectedClient.id, patch, ...(apiMode ? { reviewed } : {}) }), { message: 'Client details saved.' }, { inlineReview: true })
       }}
       timeZone={policy.timeZone}
       onRecordProgressReport={async (action, { retryOnly } = {}) => {
@@ -168,7 +189,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         return result
       }}
       onDeactivate={async (reviewed, retryOnly) => {
-        await runAction(() => clientService.deactivate({ id: selectedClient.id, ...(apiMode ? { reviewed } : {}), ...(retryOnly && { retryOnly: true }) }), { tone: 'warning', message: 'Client deactivated.' })
+        await runAction(() => submitClient(() => clientService.deactivate({ id: selectedClient.id, ...(apiMode ? { reviewed } : {}), ...(retryOnly && { retryOnly: true }) })), { tone: 'warning', message: 'Client deactivated.' })
         navigate('clients', { replace: true })
         await reload()
       }}

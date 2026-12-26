@@ -22,7 +22,12 @@ export async function session({ id, page, time, open, click, button, session }) 
   if (id === 62) return expect(page.locator('.client-summary-copy')).toContainText('Planned exercises (1).')
   if (id === 63) {
     await click('Postpone')
-    await expect(page.getByRole('dialog', { name: 'Postpone this session?' })).toBeVisible()
+    const dialog = page.getByRole('dialog', { name: 'Postpone this session?' })
+    await expect(dialog).toBeVisible()
+    for (const name of ['Cancel', 'Confirm']) {
+      const action = dialog.getByRole('button', { name, exact: true })
+      await expect(action).toHaveCSS('height', '32px')
+    }
     return
   }
   if (id === 77 || id === 78) {

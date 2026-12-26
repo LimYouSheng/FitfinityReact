@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 00:56 SGT*
+*Last updated · 26 December 2026, 10:12 SGT*
+
+## Confirmation review after #260
+
+*26 December 2026*
+
+Compared the approved responsive action sizes with actual mounted components. A standalone Availability preview lacked the profile container. Reassignment changed its background label while Confirm was busy, reactivation removed part of its review and client deactivation showed a second spinner. A rejected version could leave obsolete decisions in place. Reviewed these separately from field validation and interrupted delivery. The first focused run caught a duplicate name in the dialog component. After correction, the new reassignment test also exposed a race between opening the dialog and loading the trainer selector. The test now waits for the selector.
+
+The [button hierarchy and recovery rules](code-owners/technical-behavior.md) now distinguish compact profile actions from confirmation pairs that fill the padded footer on every device. The permanent reassignment review keeps the full accessible name. A rejected save closes its obsolete review and reads the latest record once. Validation leaves the editable form available. A missing receipt still belongs to the original submission.
+
+The follow-up review found a narrow Postpone button and a plural deletion message for one upcoming session. All paired confirmation buttons now share the same two-column rule. The deletion review and package history distinguish one session from several. A definitive edit conflict produces one explanation after the read, including when the current record cannot be loaded.
+
+The follow-up audit runs separately. Shared rejection checks reproduced a Postpone banner cleared by the refreshed booking and a Health Forms refresh that reused cached answers. The fixes keep the banner while replacing the booking and pass explicit revalidation through the scoped client read. The sign-off test changes the booking at the rejected write so that the number of preliminary reads does not determine the result.
 
 ## Follow-up review of interrupted work
 

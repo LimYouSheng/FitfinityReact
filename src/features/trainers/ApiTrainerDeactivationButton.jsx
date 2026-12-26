@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import { lifecycleFailure } from '../../app/lifecycleFailure.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import { DeactivateMenuItem } from '../../components/LifecycleAction.jsx'
@@ -9,7 +10,6 @@ import TrainerDeactivationDialog from './TrainerDeactivationDialog.jsx'
 export default function ApiTrainerDeactivationButton({ trainer, workflow, disabled, saveDisabled, onEditing }) {
   const { activeEdit } = useEditGuard()
   const [draft, setDraft] = useState(null)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const locked = useRef(false), finishing = useRef(false)
@@ -23,15 +23,15 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
   if (saved) return null
   return <>
 
-    <DeactivateMenuItem label={'Deactivate Trainer'} busy={busy} checking="Checking Trainer" disabled={disabled} onClick={async () => {
+    <DeactivateMenuItem label="Deactivate Trainer" disabled={disabled || opening.pending || Boolean(draft)} onClick={async () => {
       if (locked.current) return
-      locked.current = true; setBusy(true); setError('')
+      locked.current = true; setError('')
       try {
         const reviewed = await opening.read(() => workflow.review())
         if (!reviewed) return
         setDraft(reviewed); onEditing(reviewed.reviewed.sessions.length > 0)
       } catch (failure) { setError(failure.message) }
-      finally { locked.current = false; setBusy(false) }
+      finally { locked.current = false }
     }} />
     {(opening.pending || draft) && <TrainerDeactivationDialog saveDisabled={saveDisabled} opening={opening} trainer={trainer} trainers={[]} clients={[]} sessions={[]}
       deactivateOpen reviewed={draft?.reviewed} initialReplacements={draft?.replacements} uncertain={draft?.uncertain}
@@ -40,7 +40,10 @@ export default function ApiTrainerDeactivationButton({ trainer, workflow, disabl
       onDeactivate={async (replacements, reviewed) => {
         try { await workflow.save({ reviewed, replacements, ...(draft?.uncertain && { retryOnly: true }) }); setSaved(true) }
         catch (failure) {
-          setDraft(current => ({ ...current, reviewed, replacements, uncertain: lifecycleFailure(failure).uncertain }))
+          if (rejectedReview(failure)) {
+            setDraft(null)
+            onEditing(false)
+          } else setDraft(current => ({ ...current, reviewed, replacements, uncertain: lifecycleFailure(failure).uncertain }))
           throw failure
         }
       }} />}

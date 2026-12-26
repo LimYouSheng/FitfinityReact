@@ -57,7 +57,7 @@ async function profile({ inactivePurchase = false, inactive = false } = {}) {
   </PortalData>
   const { rerender } = render(view({}))
   await screen.findByText('Stored remarks')
-  return { services, drafts, permissions: (rules, serverAt) => rerender(view(rules, serverAt)) }
+  return { client, services, drafts, permissions: (rules, serverAt) => rerender(view(rules, serverAt)) }
 }
 
 const begin = name => {
@@ -218,4 +218,43 @@ it.each([
   else if (operation === 'saveFixedWeeklySchedule') expect(payload.slots[0].from).toBe('11:00')
   else expect(JSON.stringify(payload.patch)).toContain('Proposed value')
   expect(dialog).not.toBeInTheDocument()
+})
+
+it.each([
+  ['Remarks', 'Remarks', 'remarks'],
+  ['Health / Limitation Notes', 'Health / Limitation Notes', 'healthNotes'],
+  ['General Information', 'Client name', 'name'],
+])('retains the rejected %s draft and confirms it against newly authorized versions', async (title, label, field) => {
+  const { client, services } = await profile()
+  const panel = begin(title)
+  const fresh = { ...client, version: 2, [field]: 'New saved value',
+    people: client.people.map(person => ({ ...person, version: 2, ...(field === 'name' && { name: 'New saved value' }) })) }
+  const page = await services.readDirectoryPage.mock.results[0].value
+  services.readDirectoryPage.mockResolvedValue({ ...page, items: [fresh] })
+  services.readClientNotes.mockResolvedValue(fresh)
+  const failed = Object.assign(new Error('Client details changed.'), { code: 'state_conflict', status: 409, commandPending: false })
+  services.clientService.update.mockRejectedValueOnce(failed).mockResolvedValue({ id: client.id, version: 3 })
+  fireEvent.change(panel.getByLabelText(label), { target: { value: 'Proposed value' } })
+  const decide = async () => {
+    fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+    return screen.findByRole('dialog')
+  }
+  fireEvent.click(within(await decide()).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByRole('alert')).toHaveTextContent('The client changed and your edits weren’t saved — review the latest details before trying again.')
+  expect(panel.getByLabelText(label)).toHaveValue('Proposed value')
+  expect(services.clientService.update).toHaveBeenCalledOnce()
+  expect(services.clientService.update.mock.calls[0][0].reviewed.expectedVersion).toBe(1)
+  const dialog = await decide()
+  expect(dialog).toHaveTextContent('New saved value')
+  expect(dialog).toHaveTextContent('Proposed value')
+  expect(services.clientService.update).toHaveBeenCalledOnce()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(services.clientService.update).toHaveBeenCalledTimes(2))
+  const { patch, reviewed } = services.clientService.update.mock.calls[1][0]
+  expect(reviewed.expectedVersion).toBe(2)
+  if (field === 'name') {
+    expect(reviewed.people).toEqual([{ id: client.people[0].id, expectedVersion: 2 }])
+    expect(patch.people[0].name).toBe('Proposed value')
+  } else expect(patch[field]).toBe('Proposed value')
 })

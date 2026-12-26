@@ -1,8 +1,8 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import { lifecycleFailure } from '../../app/lifecycleFailure.js'
 import useClientReviewGuard from './useClientReviewGuard.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
-import BusyLabel from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -20,6 +20,7 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   const [review, setReview] = useState(null)
   const [dates, setDates] = useState({})
   const [initialConflicts, setInitialConflicts] = useState([])
+  const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [error, setError] = useState(null)
@@ -54,24 +55,26 @@ export default function ApiClientReactivationButton({ disabled, saveDisabled = f
   }
   const save = async () => {
     if (locked.current || saveDisabled) return
+    setSaving(true)
     locked.current = true; setBusy(true); setError(null)
     try {
       await workflow.save({ id: review.id, reviewed: review, dates, ...(uncertain && { retryOnly: true }) })
       setUncertain(false); close(); setSaved(true)
     } catch (failure) {
+      if (rejectedReview(failure)) close()
       const status = lifecycleFailure(failure)
       setUncertain(status.uncertain)
       setError({ message: failure.message, retryable: status.retryable })
     }
-    finally { locked.current = false; setBusy(false) }
+    finally { locked.current = false; setBusy(false); setSaving(false) }
   }
   const rows = review?.rows.filter(r => r.error || initialConflicts.includes(r.id) || Object.hasOwn(dates, r.id)) ?? []
   const openCount = review?.rows.filter(r => r.scheduleState === 'open').length ?? 0
-  const checked = review && !busy && !error
+  const checked = review && (!busy || saving) && !error
   if (saved) return null
   return <>
 
-    <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy} onClick={open}>{opening.pending ? <BusyLabel>Checking {target}</BusyLabel> : actionLabel}</button>
+    <button type="button" data-action-size={packageName === undefined ? undefined : 'package'} className={packageName === undefined ? 'profile-menu-reactivate' : 'secondary-button'} disabled={disabled || busy || Boolean(review)} onClick={open}>{actionLabel}</button>
     {(opening.pending || review) && <ConfirmDialog explicitClose open title={packageName === undefined ? `Reactivate ${review?.name ?? clientName ?? 'Client'}?` : 'Reactivate Package?'} busyLabel={busy && !opening.pending && 'Checking'} confirmLabel={actionLabel}
       confirmDisabled={!review || busy || saveDisabled || (!uncertain && (Boolean(error && !error.retryable) || Boolean(review.packageError) || review.rows.some(r => r.error)))} onConfirm={save}
       onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) guardNavigation(close) }}>

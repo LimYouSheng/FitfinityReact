@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -28,7 +29,7 @@ export default function ClientReactivationDialog({ client, clients, trainers, se
     try {
       await onSave({ dates, expected: initial.expected, ...(packageId !== undefined ? { packageId } : {}) })
       onClose()
-    } catch (failure) { setError(failure.message || 'Reactivation failed.') }
+    } catch (failure) { if (rejectedReview(failure)) onClose(); else setError(failure.message || 'Reactivation failed.') }
     finally { setSaving(false) }
   }
   return <ConfirmDialog explicitClose open title={packageId !== undefined ? 'Reactivate Package?' : `Reactivate ${client.name}?`} busyLabel={saving && 'Reactivating'} confirmLabel={packageId !== undefined ? 'Reactivate Package' : 'Reactivate Client'}

@@ -103,7 +103,8 @@ test('API client reactivation rejects a stale reviewed client without changing p
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Reactivate Client', exact: true })).toBeEnabled()
   staffApi.state.directory.clients[0].version++
   await confirm(page)
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('weren’t saved')
+  await expect(dialog).toHaveCount(0)
   expect(staffApi.state.directory.clients[0].status).toBe('inactive')
   expect(staffApi.state.directory.clients[0].purchases[0].status).toBe('inactive')
   expect(staffApi.state.clientReactivationReceipts.size).toBe(0)

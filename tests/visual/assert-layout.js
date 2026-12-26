@@ -68,6 +68,17 @@ async function assertSquareSections(page) {
 }
 
 export async function assertPopupHeader(page) {
+  const gaps = await page.locator('.modal-card:not(.assessment-dialog) > .modal-actions:visible').evaluateAll(footers => footers.flatMap(footer => {
+    const buttons = [...footer.querySelectorAll('.modal-action-group > button')]
+    if (buttons.length !== 2 || buttons.some(button => button.dataset.actionSize !== 'confirmation')) return []
+    const [left, right] = buttons.map(button => button.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+    const style = getComputedStyle(footer), frame = footer.getBoundingClientRect()
+    const measurements = [left.left - frame.left - parseFloat(style.paddingLeft),
+      frame.right - right.right - parseFloat(style.paddingRight), left.width - right.width,
+      right.left - left.right - 8, left.y - right.y, left.height - right.height]
+    return measurements.every(delta => Math.abs(delta) < .1) ? [] : [measurements]
+  }))
+  expect(gaps, 'Paired confirmation buttons share the entire padded footer with one 8px gap').toEqual([])
   const errors = await page.locator('.modal-head:visible').evaluateAll(headers => headers.flatMap(header => {
     const button = header.querySelector(':scope > button.icon-button')
     if (!button) return ['Missing close button']
@@ -179,8 +190,25 @@ export async function assertLayout(page) {
     }
     await choices.evaluate((group, scroll) => { group.closest('.modal-body').scrollTop = scroll }, originalScroll)
   }
+  const profileActions = page.locator('.detail-surface > .section-head .exercise-edit-actions:visible')
+  for (const group of await profileActions.all()) {
+    const pair = group.locator('button[data-action-size="form"]:visible')
+    const sizes = await pair.evaluateAll(nodes => nodes.map(node => {
+      const { width, height } = node.getBoundingClientRect()
+      return [width, height]
+    }))
+    if (sizes.length === 2) expect(sizes[0], 'Profile Cancel and Save keep matching dimensions').toEqual(sizes[1])
+  }
   const confirmation = page.locator('.modal-action-group:visible')
   for (const group of await confirmation.all()) {
+    const progress = group.locator('.dialog-action-progress:visible > *')
+    for (const label of await progress.all()) {
+      expect(await label.evaluate(node => {
+        const button = node.closest('button').getBoundingClientRect()
+        const text = node.getBoundingClientRect()
+        return text.left >= button.left && text.right <= button.right
+      }), 'The busy label and spinner fit inside their action').toBe(true)
+    }
     const widths = await group.locator('button').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width))
     if (widths.length > 1) expect(Math.abs(widths[0] - widths[1]), 'Confirmation actions have equal widths').toBeLessThan(.1)
   }

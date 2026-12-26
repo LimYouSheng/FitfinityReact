@@ -1,10 +1,11 @@
+import { submitReviewed } from '../../app/rejectedReview.js'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { useEffect, useState } from 'react'
 import { AssessmentDialog } from './ClientAssessments.jsx'
 
 export default function AssessmentRecordDialog({ definition, person, record, businessDate, viewer, timeZone,
-  editable, exchange, pending, saveDisabled = false, verifying = false, services, onSave, onClose, onSaved, onRecovered, onEditChange, onUnconfirmedClose }) {
+  editable, exchange, pending, saveDisabled = false, verifying = false, services, onSave, onClose, onSaved, onRejected, onRecovered, onEditChange, onUnconfirmedClose }) {
   const [review] = useState(() => ({ pending, person: structuredClone(person), record: record ? structuredClone(record) : null, businessDate }))
   const [mode, setMode] = useState(record && !pending ? 'view' : 'edit')
   const { runAction } = useNotifications()
@@ -25,7 +26,10 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
       ...(mode === 'edit' && review.record ? { assessmentId: review.record.assessmentId, expectedVersion: review.record.revision } : {}),
       }
     return runAction(async () => {
-      const result = retryOnly ? await onSave(review.pending ?? assessment, true) : await onSave(assessment)
+      const result = await submitReviewed(
+        () => retryOnly ? onSave(review.pending ?? assessment, true) : onSave(assessment),
+        onRejected, 'health form',
+      )
       await onSaved()
       return result
     }, { message: event === 'draft' ? 'Assessment draft saved.' : 'Assessment saved.' })
@@ -37,5 +41,5 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
     timeZone={timeZone} saveDisabled={saveDisabled} verifying={verifying} readOnly={!editing} onSave={save(current?.status === 'filled' ? 'correction' : 'completed')} onEditFilled={!editing && editable && current?.status==='filled' ? ()=>setMode('edit') : undefined} onSaveDraft={editing && (review.pending?.event === 'draft' || current?.status!=='filled') ? save('draft') : undefined}
     fileActions={exchange && services.exportAssessmentPdfs ? locked => <AssessmentPdfExchange
       person={review.person} definition={definition} services={services} disabled={locked} verifying={verifying || saveDisabled}
-      onRecovered={onRecovered} onSaved={async () => { await onSaved(); onClose() }} /> : undefined} guardUncertain pendingEvent={review.pending?.event} actions={actions} onClose={close} />
+      onRecovered={onRecovered} onRejected={async () => { const latest = await onRejected?.(); onClose(); return latest }} onSaved={async () => { await onSaved(); onClose() }} /> : undefined} guardUncertain pendingEvent={review.pending?.event} actions={actions} onClose={close} />
 }

@@ -1,3 +1,4 @@
+import { rejectedReview } from '../../app/rejectedReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -32,6 +33,8 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
   const history = reviewed?.history.map(h => ({ id: h.id, at: h.at, by: h.actor, from: h.previous, to: h.replacement })) ?? (client.trainerAssignmentHistory ?? []).filter(entry => entry.packages?.some(item => item.id === purchaseId))
   const previous = reviewed?.current ?? trainers.find(item => item.id === initial.expected.trainerId)
   const selected = choices.find(item => item.id === trainerId)
+  const count = initial.expected.sessions?.length ?? 0
+  const eligible = `${count} eligible upcoming session${count === 1 ? '' : 's'}`
   const save = async () => {
     if (saving || saveDisabled || !selected || selected.availabilityError) return
     const isCurrent = beginReview()
@@ -44,8 +47,8 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
         onClose()
       }
       await confirmAction({ busyLabel: 'Reassigning', title: `Reassign trainer for ${client.name}?`, confirmLabel: 'Reassign Trainer',
-        message: `Reassign the selected package and ${initial.expected.sessions.length} eligible upcoming session${initial.expected.sessions.length === 1 ? '' : 's'} from ${previous?.name ?? 'the current trainer'} to ${selected.name}, keeping completed and acknowledged sessions unchanged?` }, commit)
-    } catch (failure) { setError(failure.message || 'Trainer reassignment failed.') }
+        message: `Reassign the selected package and ${eligible} from ${previous?.name ?? 'the current trainer'} to ${selected.name}, keeping completed and acknowledged sessions unchanged?` }, commit)
+    } catch (failure) { if (rejectedReview(failure)) onClose(); else setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }
   return <ConfirmDialog explicitClose open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel="Review Reassignment"
@@ -62,7 +65,7 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
       {!choices.length && <p>No other active trainers.</p>}
       {choices.length > 0 && !choices.some(trainer => !trainer.availabilityError) && <p>No trainer matches the saved schedules and preferences.</p>}
       {choices.filter(trainer => trainer.availabilityError).map(trainer => <p className="helper" key={trainer.id}>{trainer.name}: {trainer.availabilityError}</p>)}
-      <p>{initial.expected.sessions.length} eligible upcoming sessions · {initial.expected.packages.length} selected package</p>
+      <p>{eligible} · {initial.expected.packages.length} selected package{initial.expected.packages.length === 1 ? '' : 's'}</p>
       {error && <FailureFeedback error={error} />}
       {Boolean(history.length) && <section aria-label="Trainer assignment history">
         <h3>Assignment History</h3>

@@ -1,3 +1,5 @@
+import { rejectedReview, unavailableReview, unsavedEdits } from '../../app/rejectedReview.js'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { ASSESSMENT_FORMS } from '../../app/assessmentForms.js'
 import { recordReturnEvent } from '../../app/returnDiagnostics.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
@@ -9,7 +11,8 @@ import { browserReportService, reportShareError } from '../../services/reportSer
 import useAssessmentArchive from './useAssessmentArchive.js'
 import { encodeFormFiles, validPdfContent } from '../../utils/formPdfFiles.js'
 
-export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onRecovered, onEditChange, autoPrepare = true }) {
+export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onRejected, onRecovered, onEditChange, autoPrepare = true }) {
+  const { runAction } = useNotifications()
   const input = useRef(null)
   const [state, setState] = useState(null)
   const [retained, setRetained] = useState(null)
@@ -126,6 +129,20 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     try {
       await services.importAssessmentPdfs(state.uncertain ? { ...state.input, retryOnly: true } : state.input)
     } catch (failure) {
+      if (live.current && onRejected && rejectedReview(failure)) {
+        setRetained(null)
+        // Refreshing can retire this dialog. Keep the outcome with the same
+        // notification scope and never retry the rejected import.
+        await runAction(async () => {
+          try { return await onRejected() } catch { return null }
+        }, latest => ({
+          tone: 'error', message: latest
+            ? unsavedEdits('The health forms changed', 'review the latest forms before importing again')
+            : unavailableReview('health form'),
+        }))
+        if (live.current) setState(null)
+        return
+      }
       if (live.current && state.uncertain && failure.assessmentImportPending === false) {
         setRetained(null)
         setState(null)

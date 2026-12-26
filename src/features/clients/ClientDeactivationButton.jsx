@@ -37,8 +37,7 @@ export default function ClientDeactivationButton({ clientName, recordId, disable
   const count=draft?.reviewed.purchases.filter(p=>p.status==='active').length
   if (saved) return null
   return <>
-    <DeactivateMenuItem label="Deactivate Client" busy={opening.pending || saving}
-      checking="Checking Client" disabled={disabled || Boolean(draft)} onClick={open} />
+    <DeactivateMenuItem label="Deactivate Client" disabled={disabled || opening.pending || Boolean(draft)} onClick={open} />
     <ConfirmDialog open={opening.pending || Boolean(draft)} title={`Deactivate ${draft?.reviewed.name ?? clientName ?? 'Client'}?`}
       danger confirmLabel="Deactivate Client" busyLabel={saving && 'Deactivating'} confirmDisabled={!draft || disabled || saveDisabled}
       onCancel={() => { opening.cancel(); setDraft(null) }} onConfirm={() => commit(draft)}>

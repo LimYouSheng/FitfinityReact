@@ -107,6 +107,26 @@ it('allows Trainer reads and history but blocks saves without a verified form gr
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(0)
 })
 
+it('revalidates changed answers through the scoped portal without repeating ordinary reads', async () => {
+  let reads = 0
+  const fetchImpl = vi.fn(async url => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (!url.endsWith('/assessment-records')) throw new Error('Unexpected call')
+    reads++
+    return jsonResponse(assessmentSnapshot(client, reads === 1 ? [] : [assessmentRevision()]))
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl })).forSession(0)
+  const first = await services.readClientAssessments(client)
+  expect(first.people[0].assessments).toEqual({})
+  expect(await services.readClientAssessments(client)).toEqual(first)
+  expect(reads).toBe(1)
+  const latest = await services.readClientAssessments({ ...client, revalidate: true })
+  expect(latest.people[0].assessments.balance).toMatchObject({ status: 'filled', answers: { eyes_open_1: 0 } })
+  expect(await services.readClientAssessments(client)).toEqual(latest)
+  expect(reads).toBe(2)
+  expect(fetchImpl.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true)
+})
+
 it('shares concurrent assessment reads and reuses records and both history page kinds without identity IO', async () => {
   const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : url.endsWith('/assessment-records')
     ? assessmentSnapshot(client, [assessmentRevision()])

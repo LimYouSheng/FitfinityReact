@@ -534,16 +534,16 @@ it('postponement confirms an undated session without replacement-slot controls',
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm' })))
   expect(props.onPostpone).toHaveBeenCalledWith('reviewed-open', expect.any(String))
 })
-it('postponement retains the reviewed open-state proposal when commit rejects stale evidence', async () => {
+it('postponement retires a definitively rejected review and shows the failure on the session', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
   const props = renderDetails({ onPreviewPostponement: vi.fn().mockResolvedValue(postponementPreview()),
-    onPostpone: vi.fn().mockRejectedValue(new Error('The schedule changed. Review postponement again.')) })
+    onPostpone: vi.fn().mockRejectedValue(Object.assign(new Error('The schedule changed. Review postponement again.'), { code: 'state_conflict', status: 409 })) })
   fireEvent.click(screen.getByRole('button', { name: 'Postpone', exact: true }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Postpone this session?' }))
   await waitFor(() => expect(dialog.getByRole('button', { name: 'Confirm' })).toBeEnabled())
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Confirm' })))
   expect(screen.getByRole('alert')).toHaveTextContent('The schedule changed')
-  expect(dialog.getByRole('table')).toHaveTextContent('Open sessionDate/time not set')
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(props.onPostpone).toHaveBeenCalledTimes(1)
 })
 it('postponement uses the active queued purchase even when there is no current package in the detail', async () => {

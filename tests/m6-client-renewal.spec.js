@@ -110,7 +110,7 @@ test('API confirmed renewal survives a failed refresh without resubmitting', asy
   await added(page)
   expect(staffApi.state.packageRenewalAttempts).toHaveLength(1)
 })
-test('API renewal trusts an empty server match result and a rejected save keeps its reviewed draft', async ({ page, staffApi }) => {
+test('API renewal trusts an empty server match result and closes an obsolete purchase review after rejection', async ({ page, staffApi }) => {
   staffApi.state.packageRenewalNoMatches = true
   await openRenewal(page, staffApi)
   await expect(page.getByLabel('Matched trainer', { exact: true })).toBeDisabled()
@@ -122,7 +122,8 @@ test('API renewal trusts an empty server match result and a rejected save keeps 
   await page.getByRole('button', { name: 'Continue to Trainer Matching', exact: true }).click()
   staffApi.state.packageRenewalConflict = true
   await submit(page)
-  await expect(page.getByRole('dialog', { name: 'Add Package · API Client', exact: true })).toBeVisible()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('weren’t saved')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(staffApi.state.packageRenewalAttempts).toHaveLength(1)
   expect(staffApi.state.directory.clients[0].purchases).toHaveLength(1)
 })

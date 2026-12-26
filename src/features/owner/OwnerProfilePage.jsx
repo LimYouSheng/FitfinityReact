@@ -27,7 +27,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
   const confirm = useActionConfirmation(JSON.stringify([user.id, record?.version, user.status]))
-  const conflict = useConflictReview(user.id, () => services.ownerService.getProfile({ fresh: true }), setRecord)
+  const conflict = useConflictReview('Owner profile', user.id, () => services.ownerService.getProfile({ fresh: true }), setRecord)
   const begin = () => {
     const pending = services.peekRecovery?.({ resource: 'ownerProfile', id: user.id })
     const details = pending?.details ?? record
@@ -69,8 +69,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
         notify({ tone: 'success', message: 'Profile updated.' })
         try { await onSaved() } catch { setRevision(value => value + 1) }
       } catch (reason) {
-        setError(reason.message)
-        await conflict.rejected(reason, input.expectedVersion)
+        if (!await conflict.rejected(reason, input.expectedVersion)) setError(reason.message)
         if (!(reason.commandPending ?? (!reason.status || reason.status >= 500))) setAttempt(null)
       } finally { setBusy(false) }
     }
