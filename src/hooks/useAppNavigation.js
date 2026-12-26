@@ -10,7 +10,8 @@ const token = entry => `${entry.depth}|${entry.path}|${entry.state?.fitfinityOve
 
 // A pristine creation form can return normally. Other editors can hold
 // local state (ink, a recording or selected files) outside the page draft.
-function holdsDialog(activeEdit) {
+function holdsDialog(activeEdit, traversal = false) {
+  if (traversal && document.querySelector('[data-submitting="true"]')) return true
   return Boolean(document.querySelector(activeEdit ? '[data-explicit-close]' : '[data-explicit-close="editor"]'))
 }
 
@@ -111,7 +112,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
     }
     const ask = async transaction => {
       transaction.phase = 'prompting'
-      const accepted = !holdsDialog(live.current.activeEdit) && await live.current.guardNavigation(() => {})
+      const accepted = !holdsDialog(live.current.activeEdit, true) && await live.current.guardNavigation(() => {})
       if (!mounted.current || pending.current !== transaction) return
       transaction.phase = accepted ? 'leaving' : 'cancelling'
       const destination = accepted ? transaction.target : transaction.origin
@@ -147,7 +148,7 @@ export default function useAppNavigation(userId = '', onLeave, onViewExpired) {
         return
       }
       const { activeEdit } = live.current
-      if (allowedTraversal.current || (!activeEdit && !holdsDialog(activeEdit)) || key === token(current.current)) {
+      if (allowedTraversal.current || (!activeEdit && !holdsDialog(activeEdit, true)) || key === token(current.current)) {
         allowedTraversal.current = false
         accept(entry)
         return

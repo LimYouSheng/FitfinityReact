@@ -5,7 +5,24 @@ function settledConflict(error) {
 }
 
 export function rejectedReview(error) {
-  return settledConflict(error) && ['state_conflict', 'VERSION_CONFLICT', 'STALE_DEMO_RECORD'].includes(error.code)
+  // Another editor can create the first worksheet without changing the person version.
+  return settledConflict(error) && ['state_conflict', 'VERSION_CONFLICT', 'assessment_exists', 'STALE_DEMO_RECORD'].includes(error.code)
+}
+
+// A denied receipt says nothing about the original submission. Only a
+// definitive refusal of the command itself can end a readable review.
+export function refusedEdit(error) {
+  return error?.status === 403 && error.code === 'forbidden' &&
+    (!error.requestMethod || ['POST', 'PUT', 'PATCH', 'DELETE'].includes(error.requestMethod)) &&
+    !error.commandPending && !error.packageActionPending && !error.assessmentImportPending
+}
+
+export async function profileCommand(save, reload) {
+  try { return await save() }
+  catch (error) {
+    if (refusedEdit(error)) void reload()
+    throw error
+  }
 }
 
 // Some inline editors also receive a bare version rejection without an API code.

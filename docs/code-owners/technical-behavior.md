@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 26 December 2026, 20:16 SGT*
+*Documentation review · 26 December 2026, 21:07 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -37,6 +37,14 @@ flowchart TB
 Start with the visible feature, follow its named source owner, then inspect the linked regression evidence. Arrows describe responsibility or flow; they do not guarantee authorization, parallel execution or provider success. Module-labelled rows deliberately avoid inventing a single function for a multi-step owner. Tests below are evidence entry points, not a new exhaustive suite inventory.
 
 ## 1. UI state, navigation and review lifetime
+
+### Confirmations during app return
+
+[PortalDataProvider](../../src/components/PortalDataProvider.jsx) shares the pending return read with [the confirmation owner](../../src/components/ActionConfirmationProvider.jsx). A focus event that follows visibility can join that read. A caller can also pause its own decision during a record check. Until both finish, Confirm is disabled and Cancel still works. A late check cannot reopen a cancelled prompt or submit a change.
+
+After submission, [ConfirmDialog](../../src/components/ConfirmDialog.jsx) marks the busy dialog so browser Back cannot leave the page during the write. [NotificationProvider](../../src/components/NotificationProvider.jsx) waits for all submitting dialogs to release the view before starting the banner timer. A repeated inline report of the same error cannot replace or dismiss that result. The [review helper](../../src/app/rejectedReview.js) distinguishes refusal of a write from denial of a receipt read. A failed read leaves the original outcome uncertain.
+
+[App updates](../../src/app/appUpdates.js) keep a requested update attached to the same signed-in shell and waiting worker. A hidden verification screen must become usable before the update continues. Replacing the account or waiting worker invalidates the request.
 
 ### Deactivation across five screens
 

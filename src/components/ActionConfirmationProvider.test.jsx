@@ -2,8 +2,10 @@ import { StrictMode, useLayoutEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ActionConfirmationProvider, useActionConfirmation } from './ActionConfirmationProvider.jsx'
-import ConfirmDialog from './ConfirmDialog.jsx'
+import ConfirmDialog, { ConfirmationCheckScope } from './ConfirmDialog.jsx'
 import SavingLabel from './SavingLabel.jsx'
+import { NotificationProvider } from './NotificationProvider.jsx'
+import { PortalDataProvider } from './PortalDataProvider.jsx'
 import { PORTAL_SESSION_ENDED } from '../hooks/usePortalData.js'
 
 function ReviewHarness({ outcomes }) {
@@ -48,8 +50,8 @@ describe('action confirmation', () => {
 afterEach(cleanup)
 
 
-function Caller({ capture, reviewKey, paused }) {
-  const confirm = useActionConfirmation(reviewKey, paused)
+function Caller({ capture, reviewKey, paused, change }) {
+  const confirm = useActionConfirmation(reviewKey, paused, change)
   useLayoutEffect(() => { capture.current = confirm }, [capture, confirm])
   return null
 }
@@ -154,6 +156,25 @@ it('locks Confirm, Cancel and Close with one inline spinner until the write fini
   expect(calls).toBe(1)
   await act(async () => write.resolve())
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('pauses background progress while the user decides whether to leave a pending preview', async () => {
+  function Preview() {
+    const confirm = useActionConfirmation()
+    const cancel = () => confirm({ title: 'Leave without saving?', confirmLabel: 'Leave', cancelLabel: 'Stay' })
+    return <ConfirmDialog open title="Review" preparingLabel="Checking" confirmLabel="Reactivate Client" onCancel={cancel} />
+  }
+  render(<ActionConfirmationProvider><Preview /></ActionConfirmationProvider>)
+  const preview = screen.getByRole('button', { name: 'Checking' })
+  expect(preview.querySelector('.saving-spinner')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(preview).toBeDisabled()
+  expect(preview).toHaveAccessibleName('Reactivate Client')
+  expect(document.querySelector('.saving-spinner')).toBeNull()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stay' })))
+  expect(screen.getByRole('button', { name: 'Checking' })).toBe(preview)
+  expect(preview).toBeDisabled()
+  expect(preview.querySelector('.saving-spinner')).toBeVisible()
 })
 
 it('preserves the original editor caption behind Confirm and shows progress only on the top action', async () => {
@@ -261,4 +282,130 @@ it('keeps a prepared decision paused until its owner is ready, then lets a singl
   await act(async () => write.resolve())
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(calls).toBe(1)
+})
+
+describe('returning to a confirmation', () => {
+  async function openReview() {
+    const snapshot = { user: { id: 'owner', role: 'owner' }, data: {}, capabilities: { realAuthentication: true } }
+    const check = Promise.withResolvers()
+    let loads = 0
+    const services = { load: async () => ++loads === 1 ? snapshot : check.promise }
+    const outcomes = {}
+    await act(async () => {
+      render(<ActionConfirmationProvider>
+        <PortalDataProvider services={services}><ReviewHarness outcomes={outcomes} /></PortalDataProvider>
+      </ActionConfirmationProvider>)
+    })
+    return { check, snapshot, outcomes, loads: () => loads }
+  }
+
+  it.each(['Review', 'Confirm'])('keeps the original %s on screen across visibility and focus and waits for a deliberate tap', async label => {
+    const { check, snapshot, outcomes, loads } = await openReview()
+    if (label === 'Confirm') fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const button = screen.getByRole('button', { name: label })
+    act(() => { fireEvent(document, new Event('visibilitychange')); fireEvent.focus(window) })
+    expect(loads()).toBe(2)
+    expect(button).toBeDisabled()
+    expect(button.querySelector('.saving-spinner')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    fireEvent.click(button)
+    await act(async () => check.resolve(snapshot))
+    expect(outcomes.review).toBeUndefined()
+    expect(screen.getByRole('button', { name: label })).toBe(button)
+    expect(button).toBeEnabled()
+    if (label === 'Review') fireEvent.click(button)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })))
+    expect(outcomes.review).toBe(true)
+    expect(loads()).toBe(2)
+  })
+
+  it.each(['Review', 'Confirm'])('keeps Close final when the browser restores %s and then focuses it', async label => {
+    const { check, snapshot, outcomes, loads } = await openReview()
+    if (label === 'Confirm') fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const restore = Object.assign(new Event('pageshow'), { persisted: true })
+    fireEvent(window, restore)
+    expect(screen.getByRole('button', { name: label })).toBeDisabled()
+    fireEvent.focus(window)
+    expect(loads()).toBe(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(async () => check.resolve(snapshot))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(outcomes.review).toBe(label === 'Confirm' ? false : undefined)
+    expect(loads()).toBe(2)
+  })
+
+  it('waits for the last relevant check and preserves an already submitted action', async () => {
+    const caller = {}, check = Promise.withResolvers(), write = Promise.withResolvers()
+    const snapshot = { user: { id: 'owner', role: 'owner' }, data: {}, capabilities: { realAuthentication: true } }
+    let loads = 0, calls = 0
+    const services = { load: async () => ++loads === 1 ? snapshot : check.promise }
+    const view = (list, detail) => <ActionConfirmationProvider>
+      <PortalDataProvider services={services}>
+        <ConfirmationCheckScope pending={list}>
+          <ConfirmationCheckScope pending={detail}><Caller capture={caller} /></ConfirmationCheckScope>
+        </ConfirmationCheckScope>
+      </PortalDataProvider>
+    </ActionConfirmationProvider>
+    const { rerender } = render(view(false, false))
+    await act(async () => { void caller.current({ title: 'Save?' }, () => { calls++; return write.promise }) })
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    fireEvent.focus(window)
+    rerender(view(true, false))
+    await act(async () => check.resolve(snapshot))
+    expect(confirm).toBeDisabled()
+    rerender(view(false, true))
+    expect(confirm).toBeDisabled()
+    rerender(view(false, false))
+    expect(confirm).toBeEnabled()
+    await act(async () => fireEvent.click(confirm))
+    rerender(view(true, true))
+    expect(confirm).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+    await act(async () => write.resolve())
+    rerender(view(false, false))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(calls).toBe(1)
+  })
+
+  it('keeps cancellation final when a pending return check finishes', async () => {
+    const { check, snapshot, outcomes } = await openReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    fireEvent.focus(window)
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => check.resolve(snapshot))
+    expect(outcomes.review).toBe(false)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+
+it('explains a changed decision only for its active owner and only before submission', async () => {
+  const a = {}, b = {}, write = Promise.withResolvers()
+  const view = (first, second, grant = true) => <NotificationProvider><ActionConfirmationProvider>
+    <Caller capture={a} reviewKey={first + '/' + grant} change={{ revision: first, message: 'First record changed.' }} />
+    <Caller capture={b} reviewKey={second} change={{ revision: second, message: 'Second record changed.' }} />
+  </ActionConfirmationProvider></NotificationProvider>
+  const { rerender } = render(view(1, 1))
+  act(() => { void a.current({ title: 'First decision' }) })
+  rerender(view(1, 2))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  rerender(view(1, 2, false))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => { void b.current({ title: 'Second decision' }) })
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  rerender(view(2, 3))
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => { void a.current({ title: 'Submit first' }, () => write.promise) })
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })))
+  rerender(view(3, 3))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await act(async () => write.resolve())
+  act(() => { void b.current({ title: 'Review second' }) })
+  rerender(view(4, 4))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('Second record changed.')
 })

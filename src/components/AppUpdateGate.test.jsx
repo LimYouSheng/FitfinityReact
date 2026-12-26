@@ -15,10 +15,16 @@ function Session({ prepare, edit }) {
   useEffect(() => { prepare(); setActiveEdit(edit) }, [edit, prepare, setActiveEdit])
   useEffect(() => {
     const lock = () => setLocked(true)
+    const unlock = () => setLocked(false)
     const finish = () => setActiveEdit(null)
     window.addEventListener('finish-edit', finish)
     window.addEventListener('lock-test', lock)
-    return () => { window.removeEventListener('lock-test', lock); window.removeEventListener('finish-edit', finish) }
+    window.addEventListener('unlock-test', unlock)
+    return () => {
+      window.removeEventListener('lock-test', lock)
+      window.removeEventListener('unlock-test', unlock)
+      window.removeEventListener('finish-edit', finish)
+    }
   }, [setActiveEdit])
   return <>
     <div className="portal-shell" hidden={locked} aria-busy="false"><ConnectionIndicator offline={false} /><h1>Dashboard</h1></div>
@@ -342,6 +348,26 @@ it('waits for the last request and a visible online app without requiring anothe
   hidden.mockReturnValue(false)
   resume()
   await waitFor(() => expect(worker.postMessage).toHaveBeenCalledOnce())
+})
+
+it('retains a queued Reload through daily verification without interrupting the locked workspace', async () => {
+  const { install, installed, worker, reload, message, control } = setup({ edit: 'Trainer information' })
+  const page = await screen.findByText('Dashboard')
+  install()
+  installed()
+  fireEvent.click(reloadButton())
+  lockAccount()
+  expect(await screen.findByText('Verify account')).toBeVisible()
+  expect(page).not.toBeVisible()
+  fireEvent(window, new Event('finish-edit'))
+  await act(async () => { resume(); await new Promise(resolve => requestAnimationFrame(resolve)) })
+  expect(worker.postMessage).not.toHaveBeenCalled()
+  fireEvent(window, new Event('unlock-test'))
+  expect(page).toBeVisible()
+  await waitFor(() => expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'FITFINITY_UPDATE_PROBE' }))
+  message('FITFINITY_UPDATE_READY')
+  control()
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
 })
 
 it('does not transfer a queued update to a different account or a replacement worker', async () => {

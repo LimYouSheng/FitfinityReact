@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 20:16 SGT*
+*Last updated · 26 December 2026, 21:07 SGT*
+
+## Shared confirmations and app return
+
+*26 December 2026*
+
+[PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) merged as [ee45dc46](https://github.com/LimYouSheng/FitfinityReact/commit/ee45dc460ee190e0fe7ce4ed1a6299a4d0d7586d) after its tablet job acquired a runner. Three earlier attempts received no runner. The first implementation change after that baseline applies the agreed [return and confirmation rules](business-rules.md#cross-screen-behaviour-review) in the shared components. It introduces no new rule, screen, control or provider action.
+
+A return check could leave Confirm enabled before the latest read finished. A waiting app update could also lose the user's request while verification hid the portal. The [shared owners](code-owners/technical-behavior.md#confirmations-during-app-return) now hold the decision through a return check, keep Cancel available before submission and protect a submitted command while it settles. A refused command and an unknown receipt have different outcomes. An obsolete decision cannot reopen after cancellation.
+
+**Evidence.** Running the three changed test files against the previous implementation produced 15 failures in 62 cases. These included missing helper interfaces as well as observable failures. The corrected implementation passed all 105 cases in those files and four adjacent suites for protected exits, navigation, notifications and resource reads. The additional 19 cases cover app return, discarded decisions, refusal of a write and queued updates. Keep the existing GitHub browser journeys, Oracle comparisons and physical app checks. The individual screen integrations follow separately.
 
 ## Keeping Continue in place
 
@@ -9,6 +19,8 @@
 [PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) merged as `ee45dc46`. The [desktop job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51943489164/job/160599636736) passed 401 cases. The Add Trainer reset and Back journey stayed on General Information after Continue. The [trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51943489164) recorded a 48 px scroll offset on the outer card with Trainer type suggestions open. The offset returned to zero as the menu disappeared during the click. The rates field never appeared. Phone, tablet and the separate visual workflow passed.
 
 The shared [dialog style](../src/styles.css) clips the outer card without making it scrollable. Content still scrolls inside the body. The [four creation journeys](../tests/dialog-dismissal.js) check the card with a menu open and after dismissal. The [Trainer journey](../tests/m3-trainer-onboarding.spec.js) requires the next heading after one Continue. Existing time limits, motion, clicks and rate checks remain unchanged. Browser verification runs on GitHub.
+
+The [dialog correction in #263](https://github.com/LimYouSheng/FitfinityReact/pull/263) passed all 32 checks before merge, including the failed Add Trainer journey. GitHub assigned runners on the second attempt for the three browser jobs. The [post-merge run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51952057373) checks the same source on main.
 
 ## Business rule baseline after PR 261
 

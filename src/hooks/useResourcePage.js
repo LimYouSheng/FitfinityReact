@@ -107,7 +107,7 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     return () => clearInterval(timer)
   }, [readPage, liveInterval, current, ready, connected])
   if (!readPage) return null
-  const revalidatePage = async () => {
+  const revalidatePage = async ({ sameView } = {}) => {
     const query = JSON.parse(key)
     let value
     try { value = await readPage({ ...query, revalidate: true }) }
@@ -121,13 +121,13 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     setState(previous => previous?.key === key && previous.scope === scope &&
       !(previous.value?.items?.[0]?.version > record?.version)
       ? { key, scope, revision, value, attemptedAt: Date.now() } : previous)
-    if (value.scope?.authority !== current?.value?.scope?.authority) return null
+    if (value.scope?.authority !== current?.value?.scope?.authority && !sameView?.(current?.value, value)) return null
     return value
   }
   // A successful read can replace the editor's authority. Only the rejection
   // banner may learn that the new view loaded. Never return its data to the old editor.
-  const revalidateProfile = async ({ afterRejection = false } = {}) => {
-    const page = await revalidatePage()
+  const revalidateProfile = async ({ afterRejection = false, sameView } = {}) => {
+    const page = await revalidatePage({ sameView: afterRejection ? sameView : undefined })
     if (page === null && afterRejection) return refreshedScope
     return page?.items[0] ?? null
   }

@@ -1,3 +1,4 @@
+import { TrackConfirmationCheck } from '../hooks/useDialogReturn.js'
 import useStartupReconnect from '../hooks/useStartupReconnect.js'
 import { deniedTrainerAction, withholdTrainerAccess } from '../services/trainerAccess.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
@@ -5,7 +6,7 @@ import { portalResourcePolicy } from '../services/portalResourcePolicy.js'
 import { PORTAL_READ_FAILED } from '../services/portalReadEvents.js'
 import { MOCK_DATABASE_KEY, MOCK_SESSION_KEY } from '../app/demoStorage.js'
 import { pageResources } from '../app/portalResources.js'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { portalServices } from '../services/defaultPortalServices.js'
 import { readPendingMfa, rememberPendingMfa } from '../app/pendingMfa.js'
 import { businessClock } from '../app/clock.js'
@@ -30,6 +31,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
   const [clock, setClock] = useState(() => new Date())
   const generation = useRef(0)
   const requiredRead = useRef(null)
+  const trackCheck = useContext(TrackConfirmationCheck)
   const readOwner = useRef({})
   const nextVisibleRead = useRef(0)
   const lastPassiveAttempt = useRef(0)
@@ -182,7 +184,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
       }
     })().finally(() => { recordReturnEvent('portal-read-settled', performance.now() - startedAt); if (requiredRead.current === owner) requiredRead.current = null })
     // The complete operation retains its error/session handling after the caller can continue.
-    return waitForBackground ? operation : Promise.race([ready, operation])
+    owner.result = waitForBackground ? operation : Promise.race([ready, operation])
+    return owner.result
   }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows, applyAuthenticationFailure])
   useEffect(() => {
     mounted.current = true
@@ -191,10 +194,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     void services.setReadActivity?.({ owner, active: true })
     let lastResumeAt = -Infinity
     let lastResumeType
-    const beginRefresh = (coalesce = true) => {
-      const promise = refresh({ waitForBackground: false, coalesce }).catch(() => {})
-      void promise
-    }
+    const beginRefresh = (coalesce = true) => refresh({ waitForBackground: false, coalesce }).catch(() => {})
     const disconnected = () => {
       if (publicAuthentication.current || !sessionScope.current) return
       // Connectivity loss is newer evidence than any read already in flight.
@@ -208,12 +208,19 @@ export function PortalDataProvider({ services = portalServices, children }) {
       if (document.hidden) lastResumeAt = -Infinity
       if (document.hidden || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
       if (navigator.onLine === false) { disconnected(); return }
-      if (connectionLost.current || (requiredRead.current && requiredRead.current.generation === generation.current)) return
+      if (connectionLost.current) return
+      // A visibility change and its focus event share the existing read.
+      // Track readiness without launching another request or submitting a form.
+      if (requiredRead.current?.generation === generation.current) {
+        if (sessionScope.current && requiredRead.current.result) trackCheck?.(requiredRead.current.result)
+        return
+      }
       if (event?.type === 'focus' && lastResumeType === 'visibilitychange' && performance.now() - lastResumeAt < 250) return
       lastResumeAt = performance.now()
       lastResumeType = event?.type
       setClock(new Date())
-      beginRefresh(false)
+      const read = beginRefresh(false)
+      if (sessionScope.current) trackCheck?.(read)
     }
     beginRefresh()
     const navigated = event => {
@@ -279,7 +286,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       window.removeEventListener('offline', disconnected)
       window.removeEventListener('pageshow', restoredPage)
     }
-  }, [refresh, invalidateRequests, services, applyAuthenticationFailure])
+  }, [refresh, invalidateRequests, services, applyAuthenticationFailure, trackCheck])
   useStartupReconnect(!state.snapshot && state.errorCode === 'NETWORK_ERROR', refresh)
   const dailyDeadline = state.snapshot?.dailyMfa?.state === 'ready' ? state.snapshot.dailyMfa.checkAtMs : null
   useEffect(() => {

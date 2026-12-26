@@ -1,8 +1,24 @@
 import { expect, it, vi } from 'vitest'
-import { rejectedInlineEdit, submitReviewed } from './rejectedReview.js'
+import { profileCommand, refusedEdit, rejectedInlineEdit, submitReviewed } from './rejectedReview.js'
+
+it.each([
+  [{ requestMethod: 'PATCH' }, true],
+  [{ requestMethod: 'GET' }, false],
+  [{ commandPending: true }, false],
+  [{ packageActionPending: true }, false],
+  [{ assessmentImportPending: true }, false],
+])('distinguishes a forbidden command from a blocked receipt (%o)', async (detail, refused) => {
+  const error = { status: 403, code: 'forbidden', ...detail }
+  const save = vi.fn().mockRejectedValue(error)
+  const reload = vi.fn().mockResolvedValue(null)
+  await expect(profileCommand(save, reload)).rejects.toBe(error)
+  expect(refusedEdit(error)).toBe(refused)
+  expect(save).toHaveBeenCalledOnce()
+  expect(reload).toHaveBeenCalledTimes(refused ? 1 : 0)
+})
 
 const conflict = { status: 409, code: 'state_conflict' }
-it.each([conflict, { status: 409, code: 'VERSION_CONFLICT' }])('reads once after a definitive $code with no second write', async failure => {
+it.each([conflict, { status: 409, code: 'VERSION_CONFLICT' }, { status: 409, code: 'assessment_exists' }])('reads once after a definitive $code with no second write', async failure => {
   const save = vi.fn().mockRejectedValue(failure)
   const refresh = vi.fn().mockResolvedValue({ id: 'same' })
   await expect(submitReviewed(save, refresh, 'client')).rejects.toMatchObject({ ...failure, message: 'The client changed and your edits weren’t saved — review the latest details before trying again.' })
@@ -10,6 +26,8 @@ it.each([conflict, { status: 409, code: 'VERSION_CONFLICT' }])('reads once after
   expect(save).toHaveBeenCalledOnce()
 })
 it.each([{ ...conflict, commandPending: true }, { ...conflict, packageActionPending: true },
+  { status: 409, code: 'assessment_exists', commandPending: true }, { status: 422, code: 'validation_error' },
+  { status: 409, code: 'idempotency_conflict' }, { status: 503, code: 'SAVE_UNCERTAIN', commandPending: true },
   { ...conflict, assessmentImportPending: true }, { status: 409, code: 'AUTH_BUSY' }, { status: 423 },
   { status: 422 }, { status: 503 }, new Error('offline')])('preserves the original error and pending state for %o', async failure => {
   const refresh = vi.fn()
