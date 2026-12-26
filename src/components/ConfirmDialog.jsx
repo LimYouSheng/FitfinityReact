@@ -40,6 +40,7 @@ function DialogContents({
   cancelLabel = 'Cancel',
   secondaryAction, formStatus, headerActions, progress: formProgress, draftAction,
   danger = false,
+  deactivation = false,
   blocking = false,
   confirmDisabled = false,
   cancelDisabled = false,
@@ -55,7 +56,7 @@ function DialogContents({
   const descriptionId = useId()
   const background = useContext(ConfirmingWrite)
   const progress = !background && (busyLabel || preparingLabel)
-  const label = compactLabels[confirmLabel] ?? confirmLabel
+  const label = deactivation ? 'Deactivate' : compactLabels[confirmLabel] ?? confirmLabel
   const dismiss = useBackdropDismiss(explicitClose || cancelDisabled || busyLabel ? null : onCancel)
   if (!open) return null
 
@@ -78,7 +79,7 @@ function DialogContents({
                 <button data-action-size="confirmation"
                   type={confirmForm ? 'submit' : 'button'}
                   form={confirmForm}
-                  className={danger ? 'danger-button' : 'primary-button'}
+                  className={danger || deactivation ? 'danger-button' : 'primary-button'}
                   disabled={confirmDisabled || Boolean(busyLabel || preparingLabel)}
                   onClick={onConfirm}
                   aria-describedby={confirmDescription ? descriptionId : undefined} aria-busy={Boolean(busyLabel || preparingLabel)} aria-label={confirmDescription ? confirmLabel : progress || confirmLabel}

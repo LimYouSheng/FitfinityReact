@@ -81,7 +81,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
       const commit = async () => {
         setBusy(true)
         const options = uncertain ? original.current : { id: exercise?.id, expectedVersion: (statusOnly ? exercise : current ?? reviewed.current)?.version,
-          draft: current && !statusOnly ? { ...nextDraft, status: current.status } : nextDraft,
+          ...(statusOnly && { statusOnly }), draft: current && !statusOnly ? { ...nextDraft, status: current.status } : nextDraft,
           mediaFile: statusOnly ? null : file, removeMedia: statusOnly ? false : removeMedia }
         original.current = options
         const saved = await onSave(uncertain ? { ...options, retryOnly: true } : options)
@@ -97,7 +97,7 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
           ['Description', current.description, nextDraft.description],
           ...(statusOnly ? [['Status', current.status, nextDraft.status]] : []),
           ...(!statusOnly && (file || removeMedia) ? [['Attachment', current.media?.name, file?.name]] : []),
-        ]} />, confirmLabel: action, danger: statusOnly && nextDraft.status === 'inactive',
+        ]} />, confirmLabel: action, deactivation: statusOnly && nextDraft.status === 'inactive',
         message: statusOnly && nextDraft.status === 'inactive' ? `Remove “${nextDraft.name.trim()}” from new plans while preserving existing plans?` : `${action} “${nextDraft.name.trim()}” in ${nextDraft.category}?` }, commit)
     } catch (failure) {
       if (failure.code === 'APPROVAL_PENDING') {

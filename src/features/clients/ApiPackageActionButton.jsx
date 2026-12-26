@@ -73,12 +73,12 @@ export default function ApiPackageActionButton({ workflow, operation, disabled, 
       ? <LifecycleAction label={label} disabled={disabled || busy || Boolean(draft)} onClick={open} />
       : <button data-action-size="package" type="button" className="danger-button" aria-label={label} disabled={disabled || busy || Boolean(draft)} onClick={open}>Delete Sessions</button>}
     {!draft && error && <FailureFeedback error={error} />}
-    {(opening.pending || draft) && <ConfirmDialog open title={`${label}?`} danger busyLabel={busy && !opening.pending && (operation === 'deactivate' ? 'Deactivating' : 'Deleting')} confirmLabel={operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={!draft || busy || saveDisabled || emptyDeletion} onConfirm={save} onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) close() }}>
+    {(opening.pending || draft) && <ConfirmDialog open title={`${label}?`} deactivation={operation === 'deactivate'} danger={operation === 'delete_sessions'} busyLabel={busy && !opening.pending && (operation === 'deactivate' ? 'Deactivating' : 'Deleting')} confirmLabel={operation === 'deactivate' ? 'Deactivate Package' : 'Delete Sessions'} confirmDisabled={!draft || busy || saveDisabled || emptyDeletion} onConfirm={save} onCancel={() => { if (opening.pending) opening.cancel(); else if (!busy) close() }}>
       {!draft ? <div>Eligible upcoming sessions<LoadingIndicator label="Loading affected sessions…" /></div>
         : operation === 'deactivate' ? <>
           <p>{draft.reviewed.name}{purchase && <> · {formatDate(purchase.startDate)} – {formatDate(purchase.endDate)}</>}</p>
           {draft.reviewed.eligible.length > 0 && <label className="export-summary-option"><input autoComplete="off" type="checkbox" checked={draft.deleteUpcomingSessions} disabled={busy || draft.uncertain}
-            onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} />Delete upcoming sessions too (24-hour Undo restores both)</label>}
+            onChange={event => setDraft(current => ({ ...current, deleteUpcomingSessions: event.target.checked }))} />Delete upcoming sessions too ({draft.reviewed.eligible.length} {draft.reviewed.eligible.length === 1 ? 'session' : 'sessions'}). Undo restores both within 24 hours.</label>}
         </> : <p>{deletionReviewText(draft.reviewed.eligible.length, draft.reviewed.name)}</p>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>}

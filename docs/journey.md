@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 13:45 SGT*
+*Last updated · 26 December 2026, 15:26 SGT*
+
+## Deactivation across six flows
+
+The [deactivation review](code-owners/technical-behavior.md#deactivation-across-five-screens) covers five task screens. A Client profile has two separate actions. The purchased package reference is Oracle state 309 in both themes. Check a zero count, a single eligible booking and a batch before accepting a change.
+
+A local browser run with an isolated database exposed two different feedback problems. Returning to a list cleared the Trainer or Client result. Editing an exercise outside the loaded list could announce creation. The corrected redirects retain their banner and the catalogue now distinguishes an edit from a status change without depending on list membership. The exercise and template checks both submitted through the original API contract.
 
 ## Confirmation review after #260
 

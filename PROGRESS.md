@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 26 December 2026, 13:45 SGT*
+*Last updated · 26 December 2026, 15:26 SGT*
 
 ## Current work
+
+[PR #261](https://github.com/LimYouSheng/FitfinityReact/pull/261) merged as `bf5018e8`. The [six deactivation flows](docs/journey.md#deactivation-across-six-flows) are separate from the ongoing workflow audit. Local checks passed for 138 focused tests, 246 tooling cases, nine profile comparisons and six package Oracle comparisons.
 
 [PR #260](https://github.com/LimYouSheng/FitfinityReact/pull/260) merged at `97caca49`. The [confirmation review](docs/journey.md#confirmation-review-after-260) covers full-width confirmation pairs, stable progress, deletion counts and feedback for rejected edits. The review also keeps permission help attached after layout changes. [PR #261](https://github.com/LimYouSheng/FitfinityReact/pull/261) also distinguishes a refreshed profile under changed access from a failed read. Verify the corrected head in GitHub. The wider audit and approved Trainer self-edit are on a separate branch. Verify each merge before a combined developer deployment. The 19 proposed couple screens remain outside the approved Oracle.
 

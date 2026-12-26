@@ -365,7 +365,7 @@ test('API package setup reconciles interruption and retains a committed save thr
   await page.getByLabel('Package validity in days', { exact: true }).fill('135')
   const confirm = async name => {
     await page.getByRole('button', { name, exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: name.startsWith('Deactivate ') ? name : 'Confirm', exact: true }).click()
   }
   staffApi.state.packageUnknown = true
   const receipt = page.waitForResponse(response => response.url().includes('/api/packages/saves/'))

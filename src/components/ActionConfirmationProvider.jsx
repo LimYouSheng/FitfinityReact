@@ -89,6 +89,7 @@ export function ActionConfirmationProvider({ children }) {
         confirmLabel={options?.confirmLabel ?? 'Confirm'}
         cancelLabel={options?.cancelLabel ?? 'Cancel'}
         danger={options?.danger}
+        deactivation={options?.deactivation}
         className={options?.className}
         preparingLabel={preparing && 'Checking'}
         busyLabel={busy && options?.busyLabel}
@@ -140,8 +141,10 @@ export function useActionConfirmation(reviewKey, paused = false) {
   return useCallback(async (options, action) => {
     if (!mounted.current || !Object.is(displayed.current, reviewKey)) return false
     if (!action) return confirm(options, owner.current)
-    const close = await confirm({ ...options, busyLabel: options.busyLabel || 'Saving',
-      description: options.confirmLabel ?? options.title, confirmLabel: 'Confirm' }, owner.current)
+    const decision = options.deactivation
+      ? { ...options, busyLabel: 'Deactivating' }
+      : { ...options, busyLabel: options.busyLabel || 'Saving', description: options.confirmLabel ?? options.title, confirmLabel: 'Confirm' }
+    const close = await confirm(decision, owner.current)
     if (!close || !mounted.current || options.signal?.aborted) return false
     try {
       await action()

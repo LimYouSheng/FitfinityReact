@@ -20,7 +20,7 @@ async function confirm(page, title, action) {
   const dialog = page.getByRole('dialog', { name: title, exact: true })
   await expect(dialog).toBeVisible()
   if (action.startsWith('Create ')) return confirmCreation(page)
-  await dialog.getByRole('button', { name: action === 'Leave' ? action : 'Confirm', exact: true }).click()
+  await dialog.getByRole('button', { name: action === 'Leave' || action === 'Deactivate Package' ? action : 'Confirm', exact: true }).click()
 }
 async function openMenu(page) {
   await expandSidebarSection(page, 'Packages', { keepOpen: true })

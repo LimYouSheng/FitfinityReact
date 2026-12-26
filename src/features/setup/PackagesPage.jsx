@@ -63,7 +63,7 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
     pending.current = true
-    const input = { id: current?.id, expectedVersion, draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } }
+    const input = { id: current?.id, expectedVersion, ...(nextStatus && { statusOnly: true }), draft: { ...values, total: Number(values.total), validityDays: Number(values.validityDays), status } }
     try {
       const action = current && status !== current.status ? (status === 'active' ? 'Reactivate Package' : 'Deactivate Package') : current ? 'Save Package' : 'Create Package'
       await confirm({ title: `${action}?`,
@@ -74,7 +74,7 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
           ['Status', conflict.latest.status === 'active' ? 'Active' : 'Inactive', status === 'active' ? 'Active' : 'Inactive'],
         ]} />,
         message: `${action} “${values.name.trim()}” with ${values.total} sessions over ${values.validityDays} days${conflict.latest && !nextStatus ? ` as ${status === 'active' ? 'Active' : 'Inactive'}` : ''} without changing existing purchases?`,
-        confirmLabel: action }, async () => {
+        confirmLabel: action, deactivation: Boolean(current && current.status !== status && status === 'inactive') }, async () => {
         setBusy(true)
         try {
           const result = await onSave(original ? { ...original, retryOnly: true } : input)

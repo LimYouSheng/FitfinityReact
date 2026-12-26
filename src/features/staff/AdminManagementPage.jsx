@@ -121,7 +121,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
       try {
         const saved = await onSave(body, Boolean(original))
         conflict.reset(); onSaved(saved); setAttempt(null); setEditor(null)
-        notify({ tone: 'success', message: { details: 'Admin details saved.', approvals: 'Permissions updated.', deactivate: 'Account deactivated.', reactivate: 'Account reactivated.' }[operation] })
+        notify({ tone: operation === 'deactivate' ? 'warning' : 'success', message: { details: 'Admin details saved.', approvals: 'Permissions updated.', deactivate: 'Admin deactivated.', reactivate: 'Account reactivated.' }[operation] })
       } catch (failure) {
         if (!await conflict.rejected(failure, body.expectedVersion)) setErrors({ save: failure.message })
         if (!(failure.commandPending ?? (!failure.status || failure.status >= 500))) setAttempt(null)
@@ -137,7 +137,7 @@ function AdminProfile({ readCurrent, demo, emailAuth, canCorrectEmail, onEmailUp
     if (original) await commit()
     else if (operation === 'approvals' && grantsChanged) await confirm({ detail, title: 'Update permissions?', message: `This will sign ${record.details.name} out on all devices.`, confirmLabel: 'Save' }, commit)
     else await confirm({ detail, title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
-      message: operation === 'deactivate' ? 'Existing sign-ins will end. The account and history will be retained.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', danger: operation === 'deactivate' }, commit)
+      message: operation === 'deactivate' ? 'This Admin will be signed out on all devices and their account history will be kept.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', deactivation: operation === 'deactivate' }, commit)
   }
   const editing = editor === 'approvals'
   const policy = editing ? requirements : record.approvalNeeded

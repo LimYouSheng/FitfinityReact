@@ -45,7 +45,7 @@ const click = name => fireEvent.click(screen.getByRole('button', { name, exact: 
 const nameField = () => screen.getByLabelText('Exercise name', { exact: false })
 const setName = value => fireEvent.change(nameField(), { target: { value } })
 async function confirm(name) {
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', name === 'Leave' ? { name, exact: true } : { name: 'Confirm', description: name, exact: true }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', name === 'Leave' || name === 'Deactivate Exercise' ? { name, exact: true } : { name: 'Confirm', description: name, exact: true }))
 }
 describe('exercise library form and summary', () => {
   it('keeps creation disabled before catalogue readiness is published and submits the displayed category once ready', async () => {
@@ -183,7 +183,7 @@ it.each(['permission', 'status'])('withdraws a pending exercise decision after t
   </EditGuardProvider></ActionConfirmationProvider>
   const app = render(node(false))
   click('Deactivate Exercise')
-  const decision = screen.getByRole('button', { name: 'Confirm' })
+  const decision = within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Exercise' })
   app.rerender(node(true))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Deactivate Exercise' })).toBeNull()

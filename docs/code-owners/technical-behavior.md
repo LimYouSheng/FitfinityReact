@@ -38,6 +38,25 @@ Start with the visible feature, follow its named source owner, then inspect the 
 
 ## 1. UI state, navigation and review lifetime
 
+### Deactivation across five screens
+
+Six actions share the [confirmation footer](../../src/components/ConfirmDialog.jsx). Use the existing menu for a person and the bin for a purchase or library entry. Keep the full action name for assistive technology. Show **Cancel** and **Deactivate** on screen. The two buttons share the footer equally.
+
+| Screen | What the user reviews | What stays available |
+| --- | --- | --- |
+| Admin | Existing sign-ins end on all devices. | Account history |
+| Trainer | Choose an eligible replacement for each remaining session. | Existing bookings with their replacements |
+| Client | Count active packages affected. | Credits, sessions and existing assigned Trainer viewing rights |
+| Client, Package tab | Keep sessions or also delete the eligible upcoming sessions. Show the count before confirming. | One message and one 24-hour Undo restore both when deletion is included. |
+| Package template | Check the template and terms. | Existing purchases |
+| Exercise | Check which exercise will leave the library of available exercises. | Existing plans |
+
+During a read, allow Cancel and Close. Prevent submission until the review is valid. After submission, keep the background still and disable both buttons and Close. Show a single spinner with **Deactivating** in the right button. After success, dismiss the decision and keep one amber banner on the destination for the usual six seconds. Preserve the existing stale review and receipt recovery paths.
+
+The separate Delete Sessions action checks eligibility on demand. If none qualify, explain the empty result, disable confirmation and offer no Undo. Undo for a separate deletion leaves the purchase inactive.
+
+[Catalogue feedback](../../src/app/actionNotifications.js) uses the submitted action because the current page may omit the edited record. Keep that display context in the UI. The service accepts the original command fields only. Changing details on an inactive record is an edit.
+
 Rules: BR-009–011, BR-020–021 in [Business rules](../business-rules.md).
 
 ```mermaid

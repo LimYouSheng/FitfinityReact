@@ -57,7 +57,7 @@ import ChangePasswordPage from './features/account/ChangePasswordPage.jsx'
 import { visibleSessionsForUser } from './app/sessionRules.js'
 import { useEditGuard } from './components/EditGuardProvider.jsx'
 import { useNotifications } from './components/NotificationProvider.jsx'
-import { exerciseNotification } from './app/actionNotifications.js'
+import { catalogueNotification } from './app/actionNotifications.js'
 
 export default function App({ services }) {
   return <PortalDataProvider services={services}><DeviceOrientationLock /><PortalRoot /></PortalDataProvider>
@@ -460,8 +460,8 @@ function StaffPortal({ navigation }) {
     page = <ExerciseLibraryPage retained={apiMode && detailId ? services.peekRecovery?.({ resource: 'exerciseDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       readCurrent={async id => (await exerciseLibraryService.getAll()).find(exercise => exercise.id === id)}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
-      onSave={async options => {
-        const saved = await runAction(() => exerciseLibraryService.save(options), options.id ? saved => exerciseNotification(libraryExercises.find(item => item.id === options.id), saved) : null, { inlineReview: Boolean(options.id) })
+      onSave={async ({ statusOnly, ...options }) => {
+        const saved = await runAction(() => exerciseLibraryService.save(options), catalogueNotification('Exercise', { ...options, statusOnly }), { inlineReview: Boolean(options.id) })
         if (!options.id) return creationReturn.prepare('exercises', saved)
         await reload()
         return saved
@@ -473,9 +473,8 @@ function StaffPortal({ navigation }) {
         const fresh = await reload()
         return fresh && packageDefinitions(fresh.data).find(row => row.id === detailId)
       }}
-      onSave={async options => {
-        const saved = await runAction(() => packageService.save(options), options.id ? { tone: options.draft.status === 'inactive' ? 'warning' : 'success',
-          message: options.draft.status === 'inactive' ? 'Package deactivated.' : 'Package saved.' } : null, { inlineReview: Boolean(options.id) })
+      onSave={async ({ statusOnly, ...options }) => {
+        const saved = await runAction(() => packageService.save(options), catalogueNotification('Package', { ...options, statusOnly }), { inlineReview: Boolean(options.id) })
         if (!options.id) return creationReturn.prepare('packages', saved)
         return saved
       }} />

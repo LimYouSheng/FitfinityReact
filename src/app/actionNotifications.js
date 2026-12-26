@@ -11,13 +11,15 @@ export function scheduleNotification(subject, result) {
   return { tone: 'success', message }
 }
 
-export function exerciseNotification(previous, saved) {
-  if (!previous) return { tone: 'success', message: 'Exercise created.' }
-  if (previous.status !== saved.status) return saved.status === 'inactive'
-    ? { tone: 'warning', message: 'Exercise deactivated.' }
-    : { tone: 'success', message: 'Exercise reactivated.' }
-  if (previous.media && !saved.media) return { tone: 'warning', message: 'Attachment removed. Exercise saved.' }
-  return { tone: 'success', message: 'Exercise saved.' }
+// A paged detail need not be in the portal snapshot. Use the original
+// command for edits and leave creation feedback to the destination list.
+export function catalogueNotification(label, { id, draft, statusOnly, removeMedia }) {
+  if (!id) return null
+  if (statusOnly) return draft.status === 'inactive'
+    ? { tone: 'warning', message: `${label} deactivated.` }
+    : { tone: 'success', message: `${label} reactivated.` }
+  if (removeMedia) return { tone: 'warning', message: 'Exercise saved and attachment removed.' }
+  return { tone: 'success', message: `${label} saved.` }
 }
 
 export function planNotification(previous, next) {

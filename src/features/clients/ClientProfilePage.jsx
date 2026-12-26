@@ -297,7 +297,7 @@ export default function ClientProfilePage({
         confirmLabel="Deactivate Client"
         cancelDisabled={deactivating}
         busyLabel={deactivating && 'Deactivating'}
-        danger
+        deactivation
         onCancel={() => setDeactivateOpen(false)}
         onConfirm={async () => {
           try {
