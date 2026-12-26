@@ -32,6 +32,7 @@ describe('managed exercise catalog', () => {
     const added = { ...draft, id: 'new', createdAt: '2026-09-06T00:00:00Z' }
     const catalog = [added, { ...DEFAULT_EXERCISES[0], status: 'inactive' }, ...DEFAULT_EXERCISES.slice(1)]
     expect(filterExerciseCatalog(catalog, { query: 'cable alternative', category: 'Upper Body' })).toEqual([added])
+    expect(filterExerciseCatalog(catalog, { query: ' Cable  \t alternative ', category: 'Upper Body' })).toEqual([added])
     expect(filterExerciseCatalog(catalog, { status: 'inactive' })).toHaveLength(1)
     expect(groupedActiveExercises(catalog).flatMap(([, names]) => names)).not.toContain(DEFAULT_EXERCISES[0].name)
     expect(exerciseChoiceFor(draft.name, catalog)).toBe(draft.name)

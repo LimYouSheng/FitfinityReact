@@ -65,17 +65,31 @@ test('API cancellation preserves a confirmed result through a failed message ref
   await verifyCancelled(page)
   expect(staffApi.state.cancellationAttempts).toHaveLength(1)
 })
+async function verifyCompetingDecision(page, staffApi, attempts) {
+  const detail = page.getByRole('dialog', { name: 'Availability request', exact: true })
+  const open = page.getByRole('button', { name: 'Open Availability request', exact: true })
+  const row = page.getByRole('article').filter({ has: open })
+  await expect(page.getByRole('alert')).toHaveText('The message changed and your edits weren’t saved — review the latest details before trying again.')
+  await expect(page.getByRole('dialog', { name: 'Cancel this request?', exact: true })).toHaveCount(0)
+  await expect(detail).toHaveCount(0)
+  await expect(row).toContainText('Rejected')
+  // Reload must stay on the refreshed inbox. Only an explicit open shows the decision again.
+  await page.reload()
+  await expect(row).toContainText('Rejected')
+  await expect(detail).toHaveCount(0)
+  await open.click()
+  await expect(detail).toContainText('Rejected')
+  await expect(page.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
+  expect(staffApi.state.cancellationReceipts.size).toBe(0)
+  expect(staffApi.state.cancellationAttempts).toHaveLength(attempts)
+}
+
 test('API cancellation refuses a decision made after the confirmation opened', async ({ page, staffApi }) => {
   await openRequest(page, staffApi)
   await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
   Object.assign(staffApi.state.messageRecords[0].value.request, { status: 'rejected', version: 2, resolved_at: '2026-10-13T16:00:00Z' })
   await page.getByRole('dialog', { name: 'Cancel this request?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert').first()).toBeVisible()
-  expect(staffApi.state.cancellationReceipts.size).toBe(0)
-  await page.reload()
-  await expect(page.getByRole('dialog', { name: 'Availability request', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: 'Availability request', exact: true })).toContainText('Rejected')
+  await verifyCompetingDecision(page, staffApi, 1)
 })
 
 test('API cancellation recovery releases its pending intent after a definitive competing decision', async ({ page, staffApi }) => {
@@ -91,10 +105,9 @@ test('API cancellation recovery releases its pending intent after a definitive c
   await expect(page.getByRole('button', { name: 'Cancel Request', exact: true })).toBeVisible()
   Object.assign(staffApi.state.messageRecords[0].value.request, { status: 'rejected', version: 2, resolved_at: '2026-10-13T16:00:00Z' })
   await page.getByRole('button', { name: 'Cancel Request', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Availability request', exact: true })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Availability request', exact: true })).toContainText('Rejected')
-  await expect(page.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
-  expect(staffApi.state.cancellationReceipts.size).toBe(0)
+  await verifyCompetingDecision(page, staffApi, 2)
+  const [original, retry] = staffApi.state.cancellationAttempts
+  expect(retry).toEqual(original)
 })
 
 test('API postponed-session cancellation preserves the original booking and Open proposal after reload', async ({ page, staffApi }) => {

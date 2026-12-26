@@ -24,7 +24,12 @@ it('reads the complete separately addressed editor record', async () => {
   const { read } = setup(page({ subject: contentState().id, items: [contentState()] }))
   expect((await read({ subject: contentState().id }, 0)).items[0].body).toBe(contentState().body)
 })
-it.each([{ total: 2 }, { items: [contentState()] }, { query: 'different' }, { identity: { ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: contentState().id } } }])('rejects oversized or mismatched summary projection %j', patch => {
+it.each([
+  ['mismatched total', { total: 2 }],
+  ['complete editor body', { items: [contentState()] }],
+  ['different query', { query: 'different' }],
+  ['Trainer identity', { identity: { ...sessionInfo(), user: { ...sessionInfo().user, role: 'trainer', trainerId: contentState().id } } }],
+])('rejects oversized or mismatched summary projection (%s)', (_, patch) => {
   const { read } = setup(page(patch))
   return expect(read({}, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })

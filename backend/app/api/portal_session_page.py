@@ -7,15 +7,15 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Query, Request
 from pydantic import Field
-from sqlalchemy import case, false, func, select
+from sqlalchemy import case, false, select
 
 from app.api.dependencies import authorized_transaction
 from app.api.portal_reads import ViewRead, detail_scope, project_view
+from app.api.portal_search import SEARCH_PATTERN, contains_search_text
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
 from app.api.session_read_schemas import SessionCalendar
 from app.api.session_reads import calendar_rows, project_calendar, project_details, trainer_label
-from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.authorization import client_view_scope, package_session_scope, session_scope, unavailable
 from app.models.people import Client, Trainer
@@ -207,13 +207,11 @@ def scoped_read_page(
     if end:
         statement = statement.where(opened | (TrainingSession.training_date <= end))
     if query.strip():
-        search = query.strip().lower()
         statement = (
             statement.join(Client, Client.id == TrainingSession.client_id)
             .join(Trainer, Trainer.id == TrainingSession.trainer_id)
             .where(
-                func.lower(Client.name).contains(search, autoescape=True)
-                | func.lower(Trainer.name).contains(search, autoescape=True)
+                contains_search_text(Client.name, query) | contains_search_text(Trainer.name, query)
             )
         )
     dates = (TrainingSession.training_date, TrainingSession.starts_at)

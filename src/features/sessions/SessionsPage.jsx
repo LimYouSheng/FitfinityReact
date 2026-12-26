@@ -1,4 +1,5 @@
-import { searchText } from '../../utils/validation.js'
+import { searchKey } from '../../utils/validation.js'
+import SearchInput from '../../components/SearchInput.jsx'
 import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
 import { isCoveredSession } from '../../app/sessionCover.js'
 import useSessionLayout from './useSessionLayout.js'
@@ -86,7 +87,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
   const trainerName = useCallback(id => pageTrainers.find(trainer => trainer.id === id)?.name ?? 'Unknown trainer', [pageTrainers])
 
   const visible = useMemo(() => {
-    const search = query.trim().toLowerCase()
+    const search = searchKey(query)
 
     return sortSessions(visibleSessionsForUser(user, sessions, clients), today, period).filter(session => {
       const history = isSessionHistory(session, today)
@@ -100,8 +101,8 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
       if (
         search &&
-        !clientName(session.clientId).toLowerCase().includes(search) &&
-        !trainerName(session.trainerId).toLowerCase().includes(search)
+        !searchKey(clientName(session.clientId)).includes(search) &&
+        !searchKey(trainerName(session.trainerId)).includes(search)
       ) return false
 
       return true
@@ -121,10 +122,10 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
         <div className="list-controls session-controls">
           <label className="filter-field session-search-field">
             <span className="filter-label">Search</span>
-            <input autoComplete="off"
-              aria-label="Search sessions" maxLength={100}
+            <SearchInput autoComplete="off"
+              aria-label="Search sessions" limit={100}
               value={query}
-              onChange={event => setQuery(searchText(event.target.value))}
+              onQuery={setQuery}
               placeholder={showTrainer ? 'Search client or trainer' : 'Search clients'}
             />
           </label>

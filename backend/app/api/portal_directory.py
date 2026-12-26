@@ -17,10 +17,10 @@ from app.api.portal_roster import (
     prepare_roster,
     subset,
 )
+from app.api.portal_search import FILTER_PATTERN, SEARCH_PATTERN, contains_search_text
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.renewal_policy import client_active, usable_purchase
 from app.api.schemas import ERROR_RESPONSES
-from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.authorization import unavailable
 from app.models.people import Client, ClientPerson, Trainer
@@ -40,8 +40,8 @@ def read_page(
     revision: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
     query: Annotated[str, Query(max_length=400, pattern=SEARCH_PATTERN)] = "",
     status: Literal["all", "active", "inactive", "pending"] = "all",
-    kind: Annotated[str, Query(max_length=100, pattern=SEARCH_PATTERN)] = "",
-    gender: Annotated[str, Query(max_length=100, pattern=SEARCH_PATTERN)] = "",
+    kind: Annotated[str, Query(max_length=100, pattern=FILTER_PATTERN)] = "",
+    gender: Annotated[str, Query(max_length=100, pattern=FILTER_PATTERN)] = "",
     trainer: UUID | None = None,
     assigned: bool = False,
     frequency: Annotated[int, Query(ge=0, le=7)] = 0,
@@ -248,30 +248,27 @@ def select_page(
         raise AuthError("not_found", "This Trainer is unavailable.", 404)
     clients = directory.client_records(principal, direct=bool(subject and resource == "clients"))
     trainers = directory.trainer_records(principal)
-    search = query.strip().lower()
     trainer_choices, type_choices = [], []
     if resource == "clients":
         assignment = select(PackagePurchase.id).where(
             PackagePurchase.client_id == Client.id, usable_purchase()
         )
         statement = clients
-        if search:
+        if query.strip():
             named_assignment = assignment.join(
                 Trainer, Trainer.id == PackagePurchase.trainer_id
-            ).where(func.lower(Trainer.name).contains(search, autoescape=True))
+            ).where(contains_search_text(Trainer.name, query))
             match = (
                 exists(
                     select(ClientPerson.id).where(
                         ClientPerson.client_id == Client.id,
-                        func.lower(ClientPerson.email).contains(search, autoescape=True),
+                        contains_search_text(ClientPerson.email, query),
                     )
                 )
                 if assigned
                 else exists(named_assignment)
             )
-            statement = statement.where(
-                func.lower(Client.name).contains(search, autoescape=True) | match
-            )
+            statement = statement.where(contains_search_text(Client.name, query) | match)
         if kind:
             statement = statement.where(Client.kind == kind.lower())
         if assigned:
@@ -331,10 +328,10 @@ def select_page(
         entity = Client
     else:
         statement = trainers
-        if search:
+        if query.strip():
             statement = statement.where(
-                func.lower(Trainer.name).contains(search, autoescape=True)
-                | func.lower(Trainer.trainer_type).contains(search, autoescape=True)
+                contains_search_text(Trainer.name, query)
+                | contains_search_text(Trainer.trainer_type, query)
             )
         if kind:
             statement = statement.where(Trainer.trainer_type == kind)
@@ -374,7 +371,7 @@ def select_page(
         # For an unrestricted list compute the first purchase once per client.
         # Keep selective filters on indexed lookups instead of grouping unrelated rows.
         if principal.manages_operations and not (
-            assigned or trainer or search or kind or status != "all"
+            assigned or trainer or query.strip() or kind or status != "all"
         ):
             first = (
                 select(PackagePurchase.client_id, PackagePurchase.start_date)

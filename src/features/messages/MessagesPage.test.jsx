@@ -1,4 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
+import { submitReviewed } from '../../app/rejectedReview.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
@@ -141,6 +143,14 @@ it('category buttons combine with search and reset pagination without marking me
   expect(markRead).not.toHaveBeenCalled()
 })
 
+it.each(['session', 'sessions'])('shows one-session renewal details for a stored “1 %s used” notice', unit => {
+  const notice = { ...message, kind: 'renewal', title: 'Renewal follow-up · Client',
+    body: `1 / 1 ${unit} used\n0 sessions remaining\nExpiry · 14/11/2026` }
+  render(<MessageInbox embedded category="renewals" user={{ id: 'owner', role: 'owner' }} messages={[notice]} />)
+  expect(screen.getByText('0 sessions remaining')).toBeVisible()
+  expect(screen.getByText('Expiry · 14/11/2026')).toBeVisible()
+})
+
 it('dashboard renewals are recipient-scoped, limited to a preview and use the shared retryable opening flow', async () => {
   const user = userEvent.setup()
   const trainer = { id: 'trainer-user', role: 'trainer', trainerId: 't1' }
@@ -257,6 +267,33 @@ it('renewal cleanup removes from the popup once and closes only its own history 
   expect(screen.queryByRole('dialog', { name: renewal.title })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: `Open ${renewal.title}` })).not.toBeInTheDocument()
   expect(back).toHaveBeenCalledTimes(1); back.mockRestore()
+})
+it.each(['Messages', 'Dashboard', 'failed read', 'reopened'])('settles the personal receipt before automatically closing a removed renewal (%s)', async mode => {
+  const pending = Promise.withResolvers()
+  const item = { ...renewal, read: false }
+  const { props } = showRenewals({ embedded: mode === 'Dashboard', messages: [item], onMarkRead: vi.fn(() => pending.promise) })
+  const click = name => act(async () => { fireEvent.click(screen.getByRole('button', { name, exact: true })) })
+  await click('Open ' + item.title)
+  await click('Delete ' + item.title + ' from renewals')
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {})
+  try {
+    await click('Confirm')
+    expect(props.onDismissRenewal).toHaveBeenCalledExactlyOnceWith(item.id)
+    expect(props.onMarkRead).toHaveBeenCalledExactlyOnceWith(item.id)
+    expect(back).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog', { name: item.title })).toBeVisible()
+    if (mode === 'reopened') history.replaceState({ ...history.state, fitfinityOverlayId: 'new-opening' }, '', location.href)
+    await act(async () => {
+      if (mode === 'failed read') pending.reject(new Error('Could not save read status.'))
+      else pending.resolve()
+    })
+    expect(back).toHaveBeenCalledTimes(mode === 'reopened' ? 0 : 1)
+    expect(props.onMarkRead).toHaveBeenCalledOnce()
+    expect(props.onDismissRenewal).toHaveBeenCalledOnce()
+    if (mode === 'failed read') expect(screen.getByRole('alert')).toHaveTextContent('Could not save read status.')
+    if (mode === 'reopened') expect(screen.getByRole('dialog', { name: item.title })).toBeVisible()
+    else expect(screen.queryByRole('dialog')).toBeNull()
+  } finally { back.mockRestore() }
 })
 it('renewal cleanup keeps a failed removal retryable and hides only after confirmed success', async () => {
   const onDismissRenewal = vi.fn().mockRejectedValueOnce(new Error('Storage full')).mockResolvedValueOnce({ renewalStatus: 'removed' })
@@ -509,6 +546,101 @@ it('centres every saved comparison including reassignment, exercise values and c
   }
 })
 
+it('starts each read before leaving Messages even when the first close is still pending', async () => {
+  const pending = Promise.withResolvers()
+  const mark = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(undefined)
+  const messages = [message, { ...message, id: 'two', title: 'Second' }]
+  const view = render(<MessagesPage user={{ id: 'owner', role: 'owner' }} messages={messages} onMarkRead={mark} />)
+  for (const row of messages) {
+    fireEvent.click(screen.getByRole('button', { name: 'Open ' + row.title }))
+    const closed = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as Read' }))
+    await act(async () => { await closed })
+  }
+  view.unmount()
+  await act(async () => pending.resolve())
+  expect(mark.mock.calls).toEqual([[message.id], ['two']])
+})
+
+it.each(['Undo', 'Renewal', 'Unread'])('retires a rejected %s review without issuing a read receipt', async kind => {
+  const write = vi.fn().mockRejectedValue(Object.assign(new Error('Stale.'), { status: 409, code: 'state_conflict' }))
+  const refresh = vi.fn().mockResolvedValue(true)
+  const markRead = vi.fn()
+  const item = kind === 'Renewal' ? { ...renewal, read: false } : {
+    ...message, read: kind === 'Unread', kind: 'saved_edit',
+    ...(kind === 'Undo' && { undo: { id: 'undo', status: 'available', kind: 'package_deletion', count: 1, expiresAt: new Date(Date.now() + 300000).toISOString() } }),
+  }
+  function Inbox() {
+    const { runAction } = useNotifications()
+    const submit = () => runAction(() => submitReviewed(write, refresh, 'message'))
+    return <MessageInbox user={{ id: 'u-owner', role: 'owner' }} messages={[item]} clients={[renewalClient]}
+      onUndo={submit} onDismissRenewal={submit} onMarkUnread={submit} onMarkRead={markRead} />
+  }
+  render(<ActionConfirmationProvider><Inbox /></ActionConfirmationProvider>)
+  const click = name => act(async () => { fireEvent.click(screen.getByRole('button', { name })) })
+  await click('Open ' + item.title)
+  const closed = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }))
+  if (kind === 'Unread') await click('Mark as Unread')
+  else {
+    await click(kind === 'Undo' ? 'Undo ' + item.title : 'Delete ' + item.title + ' from renewals')
+    await click('Confirm')
+  }
+  await act(async () => { await closed })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('The message changed and your edits weren’t saved — review the latest details before trying again.')
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(refresh).toHaveBeenCalledTimes(1)
+  expect(markRead).not.toHaveBeenCalled()
+})
+
+it('keeps a newer popup when a previous Mark as Unread is rejected', async () => {
+  const pending = Promise.withResolvers()
+  const markRead = vi.fn()
+  const first = { ...message, read: true }
+  render(<MessagesPage user={{ id: 'owner', role: 'owner' }} messages={[first, { ...message, id: 'two', title: 'Second' }]}
+    onMarkUnread={() => pending.promise} onMarkRead={markRead} />)
+  const user = userEvent.setup()
+  const click = name => user.click(screen.getByRole('button', { name, exact: true }))
+  await click('Open ' + first.title)
+  await click('Mark as Unread')
+  await click('Close message')
+  await click('Open Second')
+  await act(async () => pending.reject(Object.assign(new Error('Stale.'), { status: 409, code: 'state_conflict' })))
+  expect(screen.getByRole('dialog', { name: 'Second' })).toBeVisible()
+  expect(markRead).not.toHaveBeenCalled()
+})
+
+it.each(['Undo', 'Renewal', 'Read'])('applies a newer %s receipt in the open popup during the normal list refresh', async kind => {
+  vi.useFakeTimers()
+  try {
+    const undo = { id: 'undo', status: 'available', kind: 'package_deletion', count: 1, expiresAt: new Date(Date.now() + 300000).toISOString() }
+    let item = { ...message, version: 1, read: kind !== 'Read', kind: kind === 'Renewal' ? 'renewal' : 'saved_edit',
+      ...(kind === 'Undo' && { undo }), ...(kind === 'Renewal' && { clientId: 'c', renewalStatus: 'active' }) }
+    const readPage = vi.fn(async query => ({
+      items: [query.subject ? { ...item, canDismissRenewal: true, renewalClientVersion: 3, relatedLinks: [] } : item],
+      currentPage: 1, pageCount: 1, total: 1, unread: item.read ? 0 : 1, observedAt: Date.now(),
+    }))
+    const write = vi.fn()
+    render(<ActionConfirmationProvider><MessagesPage user={{ id: 'owner', role: 'owner' }} messages={[]}
+      readPage={readPage} onUndo={write} onDismissRenewal={write} onMarkRead={write} /></ActionConfirmationProvider>)
+    await act(async () => {})
+    const click = name => act(async () => { fireEvent.click(screen.getByRole('button', { name })) })
+    await click('Open ' + item.title)
+    if (kind !== 'Read') {
+      await click(kind === 'Undo' ? 'Undo ' + item.title : 'Delete ' + item.title + ' from renewals')
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+    } else expect(screen.getByRole('button', { name: 'Mark as Read' })).toBeEnabled()
+    item = { ...item, version: 2, read: true, ...(kind === 'Undo' && { undo: { ...undo, status: 'undone' } }),
+      ...(kind === 'Renewal' && { renewalStatus: 'renewed' }) }
+    await act(() => vi.advanceTimersByTimeAsync(120000))
+    expect(readPage.mock.calls.map(([q]) => q.subject)).toEqual([undefined, item.id, undefined])
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Mark as Unread' })).toBeEnabled()
+    if (kind !== 'Read') expect(screen.getByRole('dialog')).toHaveTextContent(kind === 'Undo' ? 'Undone' : 'Renewed')
+    expect(write).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})
+
 it('marks a second message read on close while Mark as Unread is pending on the first', async () => {
   const unread = Promise.withResolvers()
   const markUnread = vi.fn(() => unread.promise)
@@ -560,6 +692,7 @@ it('withdraws the Undo confirmation after a refreshed message shows the batch wa
   view.rerender(showRow({ ...row, undo: { ...row.undo, status: 'undone' } }))
   expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   expect(screen.getByRole('dialog', { name: row.title })).toHaveTextContent('Undone')
+  expect(screen.getByRole('alert')).toHaveTextContent('This change has already been undone.')
   expect(onUndo).not.toHaveBeenCalled()
 })
 
@@ -571,5 +704,22 @@ it('withdraws a renewal confirmation when the reviewed client version changes', 
   rerender(<ActionConfirmationProvider><MessageInbox {...props} clients={[{ ...renewalClient, version: 3 }]} /></ActionConfirmationProvider>)
   expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Delete ' + renewal.title + ' from renewals' })).toBeEnabled()
+  expect(screen.getByRole('alert')).toHaveTextContent('The renewal follow-up changed before you confirmed deletion.')
+  expect(props.onDismissRenewal).not.toHaveBeenCalled()
+})
+
+it.each(['renewed', 'removed', 'denied'])('explains a withdrawn renewal decision only for an actual change (%s)', async reason => {
+  const initial = { ...renewal, canDismissRenewal: true, renewalClientVersion: 3 }
+  const { props, rerender } = showRenewals({ messages: [initial] })
+  fireEvent.click(screen.getByRole('button', { name: 'Open ' + renewal.title }))
+  const remove = 'Delete ' + renewal.title + ' from renewals'
+  fireEvent.click(await screen.findByRole('button', { name: remove }))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  const updated = { ...initial, canDismissRenewal: false, renewalClientVersion: null, renewalStatus: reason === 'denied' ? 'active' : reason }
+  rerender(<ActionConfirmationProvider><MessageInbox {...props} messages={[updated]} /></ActionConfirmationProvider>)
+  expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+  expect(screen.queryByRole('button', { name: remove })).toBeNull()
+  if (reason === 'denied') expect(screen.queryByRole('alert')).toBeNull()
+  else expect(screen.getByRole('alert')).toHaveTextContent('The renewal follow-up changed before you confirmed deletion.')
   expect(props.onDismissRenewal).not.toHaveBeenCalled()
 })

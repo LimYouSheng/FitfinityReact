@@ -355,7 +355,11 @@ def test_directory_pages_are_bounded_and_detail_does_not_depend_on_page_membersh
     second = api.get("/api/portal/directory", params={**params, "page": 2})
     assert second.status_code == 200, second.text
     first, second = first.json(), second.json()
-    assert first["total"] == second["total"] == 11
+    same = api.get(
+        "/api/portal/directory", params={**params, "page": 2, "query": "  Paged  \t Client "}
+    ).json()
+    assert same["value"]["clients"] == second["value"]["clients"]
+    assert same["total"] == first["total"] == second["total"] == 11
     assert first["pageCount"] == 2
     assert len(first["value"]["clients"]) == 10
     assert len(second["value"]["clients"]) == 1
@@ -680,6 +684,14 @@ def test_assigned_client_filter_is_manager_only_but_current_cover_can_open_subje
     rows = response.json()["value"]["clients"]
     assert {str(graph["client_id"]), str(covered_client)} <= {row["id"] for row in rows}
     assert response.json()["trainerChoices"] == []
+    trainers = api.get(
+        "/api/portal/directory", params={"resource": "trainers", "query": " Trainer \t One "}
+    ).json()
+    assert [row["id"] for row in trainers["value"]["trainers"]] == [str(graph["trainer_id"])]
+    assigned = api.get(
+        "/api/portal/directory", params={**params, "query": "  Client  \tOne "}
+    ).json()
+    assert [row["id"] for row in assigned["value"]["clients"]] == [str(graph["client_id"])]
     for invalid in (-1, 8, "two"):
         response = api.get("/api/portal/directory", params={**params, "frequency": invalid})
         assert response.status_code == 422

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { validContactEmail, validPhoneNumber } from '../app/contact.js'
-import { searchText, validBirthday, validText } from './validation.js'
+import { searchKey, searchText, validBirthday, validText } from './validation.js'
 
 it('checks Unicode length, visible required text and controls without altering pasted text', () => {
   expect(validText('李🏋', 2, { required: true })).toBe(true)
@@ -48,4 +48,11 @@ it('checks exact birthdays against the business date without rolling invalid day
 it('preserves words and Unicode when controls separate pasted search terms', () => {
   expect(searchText('李\tMei\r\nChén\u0000😀')).toBe('李 Mei Chén 😀')
   expect(searchText("O’Neil & Sons")).toBe("O’Neil & Sons")
+})
+
+it('matches search terms on ordinary spaces and tabs without removing punctuation or accents', () => {
+  expect(searchKey('  Li \t   Chén  ')).toBe('li chén')
+  expect(searchKey('  10%_Off  ')).toBe('10%_off')
+  expect(searchKey('  \t  ')).toBe('')
+  expect(searchKey('Li\u00a0Chén')).not.toBe(searchKey('Li Chén'))
 })

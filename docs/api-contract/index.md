@@ -1,6 +1,6 @@
 # Fitfinity API contracts
 
-*Documentation review · 26 December 2026, 18:14 SGT*
+*Documentation review · 26 December 2026, 22:53 SGT*
 
 Choose a workflow to see its rules, permissions, tests and HTTP routes. Each request and response links to its schema.
 
@@ -67,9 +67,9 @@ Choose a workflow to see its rules, permissions, tests and HTTP routes. Each req
 
 ## Shared rules
 
-The [input checks](../../backend/app/api/validation.py) reject control characters in single-line values. Fields explicitly supporting multiline text allow tabs and line breaks. Search limits are 400 characters for the shared directory, 200 for Admins, 180 for content and exercises, and 100 for sessions and messages. Search boxes replace pasted control characters with a space before querying. Invalid direct requests fail validation. Schedule times use ASCII digits in `HH:MM` format.
+The [input checks](../../backend/app/api/validation.py) reject control characters in single-line values. Fields explicitly supporting multiline text allow tabs and line breaks. Search limits are 400 characters for the shared directory, 200 for Admins, 180 for content and exercises, and 100 for sessions and messages. Lengths count Unicode code points. [Search boxes](../../src/components/SearchInput.jsx) enforce the limit when text entry finishes, including composition. Free-text queries accept a pasted tab as a separator. Exact filters continue to reject control characters. Schedule times use ASCII digits in `HH:MM` format.
 
-For acceptance, check [search spacing](../business-rules.md#search-and-displayed-values) on both local and server results. Compare repeated spaces consistently on both sides while preserving stored values and the request limits above.
+For [search](../business-rules.md#search-and-displayed-values), compare both sides using the same spacing. The [server](../../backend/app/api/portal_search.py) trims the query and treats repeated spaces and tabs as one separator. Match within the authorised rows before counting or paging. Preserve the original text and the limits above.
 
 [Authentication and recovery](identity-and-staff.md#transport-authority-and-recovery) · [Read caching](identity-and-staff.md#negotiated-reads-and-selector-projections) · [Query measurements](identity-and-staff.md#query-structure-and-local-timings) · [Updating a contract](identity-and-staff.md#updating-a-contract) · [Business rules](../business-rules.md)
 

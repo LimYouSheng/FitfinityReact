@@ -96,3 +96,19 @@ it('finds an assigned couple by the second email without including other assignm
   fireEvent.click(screen.getByLabelText('View Ana & Dan'))
   expect(onOpenClient).toHaveBeenCalledExactlyOnceWith('c1')
 })
+
+it('matches spaced names in the client list and suggestions without rewriting a selection', () => {
+  const clients = ['Zoe Lee', 'Zoe  Lee'].map((name, index) => ({ id: String(index), status: 'active', name, type: 'Individual' }))
+  render(<ClientsPage user={staff} clients={clients} trainers={[]} onOpen={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  const search = screen.getByLabelText('Search client')
+  for (const value of ['zoe lee', ' Zoe   Lee ', 'Zoe\t Lee']) {
+    fireEvent.change(search, { target: { value } })
+    const list = screen.getByRole('listbox', { name: 'Client search suggestions' })
+    expect([...list.querySelectorAll('strong')].map(row => row.textContent)).toEqual(['Zoe  Lee', 'Zoe Lee'])
+    expect(screen.getAllByLabelText(/View Zoe/)).toHaveLength(2)
+  }
+  fireEvent.click(screen.getByRole('listbox', { name: 'Client search suggestions' }).querySelectorAll('button')[0])
+  expect(search).toHaveValue('Zoe  Lee')
+  expect(screen.getAllByLabelText(/View Zoe/)).toHaveLength(2)
+})

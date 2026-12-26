@@ -1,4 +1,4 @@
-import { searchText } from '../utils/validation.js'
+import SearchInput from './SearchInput.jsx'
 import { useId, useLayoutEffect, useState } from 'react'
 
 export default function DirectorySearch({ label, title, query, setQuery, suggestions, children }) {
@@ -29,10 +29,10 @@ export default function DirectorySearch({ label, title, query, setQuery, suggest
     }
   }
   return <div className="search-suggest-wrap" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) close() }}>
-    <input maxLength={label === 'Client' ? 400 : 200} autoComplete="off" aria-label={'Search ' + label.toLowerCase()} aria-autocomplete="list"
+    <SearchInput limit={label === 'Client' ? 400 : 200} autoComplete="off" aria-label={'Search ' + label.toLowerCase()} aria-autocomplete="list"
       aria-controls={expanded ? listId : undefined} aria-activedescendant={selected ? listId + '-' + active : undefined}
       value={query} onClick={() => setOpen(true)} onKeyDown={keyDown}
-      onChange={event => { setQuery(searchText(event.target.value)); setActive(-1); setOpen(true) }}
+      onQuery={text => { setQuery(text); setActive(-1); setOpen(true) }}
       placeholder={'Search ' + label.toLowerCase() + 's'} title={title} />
     {expanded && <div id={listId} className="search-suggestions" role="listbox" aria-label={label + ' search suggestions'}>
       {suggestions.map((item, index) => <button key={item.id} id={listId + '-' + index}

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import inspect
 
+from app.count import quantity
 from app.models.communications import Message, MessageReceipt
 
 
@@ -29,7 +30,7 @@ def changed_labels(row, labels=None):
 def purchase_description(principal, purchase, trainer):
     count = purchase.total_sessions
     return (
-        f"{count} session{'s' if count != 1 else ''} · {purchase.validity_days} days\n"
+        f"{quantity(count, 'session')} · {quantity(purchase.validity_days, 'day')}\n"
         f"{purchase.start_date:%d/%m/%Y} – {purchase.end_date:%d/%m/%Y}\n"
         f"Added by {principal.name} ({principal.role.title()})\nPackage Trainer · {trainer.name}"
     )

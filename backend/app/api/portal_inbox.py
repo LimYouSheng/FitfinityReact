@@ -14,11 +14,13 @@ from app.api import messages
 from app.api.dependencies import authorized_transaction
 from app.api.message_schemas import PersonalMessage
 from app.api.portal_message_context import MessageContext, context
+from app.api.portal_search import SEARCH_PATTERN, contains_search_text
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
-from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
+from app.email_notices import KIND as EMAIL_NOTICE
 from app.models.communications import Message, MessageReceipt
+from app.models.email_changes import StaffEmailChange
 
 router = APIRouter(prefix="/api/portal", tags=["Portal reads"], responses=ERROR_RESPONSES)
 Category = Literal["all", "renewals", "approvals", "sessions", "people", "remuneration", "updates"]
@@ -110,7 +112,29 @@ def read_inbox(
         )
 
 
-def booking_search_text(principal):
+def transfer_search_text(principal, actor, slot, stored):
+    """Search the same title, body, heading and sentence as the recipient's copy."""
+    client = func.substr(Message.title, len(messages.SESSION_REASSIGNED + " · ") + 1)
+    stem = func.concat(actor, " reassigned ", client, "’s session to ")
+    incoming = func.split_part(func.split_part(Message.body, "\n", 2), " → ", 2)
+    move = func.split_part(Message.body, "\n", 3)
+    change = case(
+        (move.startswith("Open → "), " and scheduled it"),
+        (move.endswith(" → Open"), " and cleared its date and time"),
+        (move.contains(" → "), " and rescheduled it"),
+        else_="",
+    )
+    sentence = func.concat(stem, incoming, change, ".")
+    full = func.concat(stored, " ", messages.SESSION_REASSIGNED, " ", sentence)
+    if principal.role != "trainer":
+        return full
+    title = func.concat(messages.SESSION_ASSIGNED, " · ", client)
+    body = func.concat(slot, "\n", Message.actor_name, messages.ASSIGNED_TO_YOU)
+    assigned = func.concat(title, " ", body, " ", messages.SESSION_ASSIGNED, " ", stem, "you.")
+    return case((Message.trainer_id == principal.trainer_id, assigned), else_=full)
+
+
+def booking_search_text(principal, actor):
     """Match the rendered booking headline and action before paging personal receipts."""
     first = func.split_part(Message.body, "\n", 1)
     previous = func.split_part(first, " → ", 1)
@@ -152,10 +176,9 @@ def booking_search_text(principal):
         else_=func.concat(" from ", before_start, " to ", after_start, " on ", after_date, "."),
     )
     heading = case((previous == "Open", "Session scheduled"), else_="Session updated")
-    actor = case((Message.actor_id == principal.user_id, "You"), else_=Message.actor_name)
     client = func.substr(Message.title, len("Session details saved: ") + 1)
     postponed_prefix = "Session postponed · "
-    return case(
+    rendered = case(
         (
             (Message.kind == "session_update")
             & Message.title.startswith(postponed_prefix)
@@ -173,6 +196,143 @@ def booking_search_text(principal):
             func.concat(heading, " ", actor, " ", verb, " ", client, "’s session", timing),
         ),
         else_="",
+    )
+    transfer = (Message.kind == "session_transfer") & Message.title.startswith(
+        messages.SESSION_REASSIGNED + " · "
+    )
+    stored = func.concat(Message.title, " ", Message.body)
+    return case(
+        (transfer, transfer_search_text(principal, actor, first, stored)),
+        else_=func.concat(stored, " ", rendered),
+    )
+
+
+def email_search_text(principal):
+    """Use the same private reservation and cancellation precedence as notice_states."""
+    closed = {kind: " ".join(copy) for kind, copy in messages.CLOSED_EMAIL_NOTICES.items()}
+    replaced = closed["trainer_email_superseded"]
+    current = (
+        select(
+            case(
+                (StaffEmailChange.cancelled_by.is_not(None), closed["trainer_email_cancelled"]),
+                (StaffEmailChange.state == "completed", closed["trainer_email_completed"]),
+                (StaffEmailChange.state == "superseded", replaced),
+                else_=func.concat(Message.title, " ", Message.body),
+            )
+        )
+        .where(StaffEmailChange.id == Message.id, StaffEmailChange.user_id == principal.user_id)
+        .correlate(Message)
+        .scalar_subquery()
+    )
+    return func.coalesce(current, replaced)
+
+
+def inbox_search_text(principal):
+    """Match the recipient's headings before counting pages, omitting replaced fields."""
+    stored = func.concat(Message.title, " ", Message.body)
+    actor = case((Message.actor_id == principal.user_id, "You"), else_=Message.actor_name)
+    # Use the recorded handoff, never the client's current assignment. The departing
+    # Trainer's private copy takes precedence over this wording below.
+    prefix = "Trainer reassigned · "
+    recipient = (
+        "you"
+        if principal.role == "trainer"
+        else func.split_part(func.split_part(Message.body, "\n", 1), " → ", 2)
+    )
+    common = case(
+        (
+            (Message.kind == "assignment")
+            & Message.title.regexp_match(r"^\d+ sessions? reassigned to you$"),
+            func.concat(
+                stored,
+                " Sessions reassigned ",
+                actor,
+                " assigned ",
+                func.split_part(Message.title, " reassigned", 1),
+                " to you.",
+            ),
+        ),
+        (
+            (Message.kind == "client_assignment") & Message.title.startswith(prefix),
+            func.concat(
+                stored,
+                " ",
+                actor,
+                " reassigned ",
+                func.substr(Message.title, len(prefix) + 1),
+                "’s package to ",
+                recipient,
+                ".",
+            ),
+        ),
+        (
+            (Message.kind == "client_status")
+            & Message.title.regexp_match(r" (activated|reactivated|deactivated)$"),
+            func.concat(stored, " Client ", func.split_part(Message.title, " ", -1)),
+        ),
+        else_=booking_search_text(principal, actor),
+    )
+    if principal.role != "trainer":
+        return common
+    own = Message.actor_id == principal.user_id
+    package = func.split_part(Message.body, messages.PACKAGE_TRAINER, 1)
+    return case(
+        (
+            (Message.kind == "client_assignment")
+            & Message.trainer_id.is_distinct_from(principal.trainer_id),
+            func.concat(
+                messages.ASSIGNMENT_REMOVED,
+                " Assignment removed by ",
+                Message.actor_name,
+                ". This client is no longer assigned to you.",
+            ),
+        ),
+        (
+            (Message.kind == "package_updated") & (Message.trainer_id != principal.trainer_id),
+            func.concat(
+                messages.BOOKINGS_CHANGED,
+                " Your bookings changed. Updated by ",
+                Message.actor_name,
+                ". Your assigned bookings changed.",
+            ),
+        ),
+        (
+            Message.kind == "package_added",
+            case(
+                (
+                    own,
+                    func.concat(
+                        Message.title,
+                        " ",
+                        func.regexp_replace(package, r"\n[^\n]*$", ""),
+                        messages.PACKAGE_ADDED_BY_YOU,
+                    ),
+                ),
+                else_=func.concat(
+                    func.regexp_replace(Message.title, "Package added", messages.PACKAGE_ASSIGNED),
+                    " ",
+                    package,
+                ),
+            ),
+        ),
+        (
+            Message.kind == "renewal",
+            func.concat(Message.title, " ", func.split_part(Message.body, "\nTrainer · ", 1)),
+        ),
+        (
+            Message.kind == "remuneration_approval",
+            func.concat(messages.PAY_APPROVED, " ", Message.body),
+        ),
+        (
+            Message.kind == "trainer_rates",
+            func.concat(messages.RATES_CHANGED, " ", Message.body, messages.CHECK_RATES),
+        ),
+        (
+            Message.kind == "trainer_permissions",
+            func.concat(messages.PERMISSIONS_CHANGED, " ", messages.YOUR_PERMISSIONS, Message.body),
+        ),
+        (Message.kind == EMAIL_NOTICE, email_search_text(principal)),
+        else_=common,
     )
 
 
@@ -223,11 +383,7 @@ def scoped_read_inbox(
         if category == "renewals":
             statement = statement.where(messages.active_renewal_scope())
     if query.strip():
-        statement = statement.where(
-            func.lower(
-                Message.title + " " + Message.body + " " + booking_search_text(principal)
-            ).contains(query.strip().lower(), autoescape=True)
-        )
+        statement = statement.where(contains_search_text(inbox_search_text(principal), query))
     zone = ZoneInfo("Asia/Singapore")
     if start:
         statement = statement.where(Message.created_at >= datetime.combine(start, time.min, zone))

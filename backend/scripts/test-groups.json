@@ -88,6 +88,7 @@
     "tests/test_browser_server.py",
     "tests/test_content_api.py",
     "tests/test_core_schema.py",
+    "tests/test_count.py",
     "tests/test_database.py",
     "tests/test_evidence_schema.py",
     "tests/test_exercise_library_api.py",

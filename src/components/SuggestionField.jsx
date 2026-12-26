@@ -1,3 +1,4 @@
+import { searchKey } from '../utils/validation.js'
 import { useId, useRef, useState } from 'react'
 import FieldPopover from './FieldPopover.jsx'
 
@@ -6,7 +7,8 @@ export default function SuggestionField({ options, onChange, ...props }) {
   const ref = useRef(null)
   const id = useId()
   const [open, setOpen] = useState(false)
-  const matches = options.filter(option => option.toLowerCase().includes(String(props.value ?? '').toLowerCase()))
+  const term = searchKey(props.value)
+  const matches = options.filter(option => searchKey(option).includes(term))
   const select = value => { onChange({ target: { value }, currentTarget: { value } }); ref.current?.focus({ preventScroll: true }); setOpen(false) }
   return <span className="suggestion-field">
     <input {...props} autoComplete="off" ref={ref} role="combobox" aria-autocomplete="list" aria-expanded={open && matches.length > 0}

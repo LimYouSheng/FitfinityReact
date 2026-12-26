@@ -143,6 +143,149 @@ def test_portal_inbox_pages_filter_receipts_before_limit_and_allow_direct_item(
     assert api.get("/api/portal/inbox", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
 
 
+def test_inbox_search_uses_the_recipient_copy_before_counting_pages(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    _, _, other = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        reader = [graph["user_id"]]
+        package_ids = {
+            str(
+                notice(
+                    session,
+                    graph,
+                    reader + [graph["owner_id"]],
+                    kind="package_added",
+                    trainer_id=graph["trainer_id"],
+                    title=f"Package added · Jamie {index}",
+                    body="12 sessions · 90 days\nAdded by Owner\nPackage Trainer · Trainer One",
+                )
+            )
+            for index in range(12)
+        }
+        replacements = {
+            "Client reassigned": ("client_assignment", "Trainer reassigned · Private client"),
+            "Schedule updated": ("package_updated", "Package deactivated · Private client"),
+            "Session rates updated": ("trainer_rates", "Session rates updated · Trainer One"),
+            "Permissions updated": ("trainer_permissions", "Permissions updated · Trainer One"),
+            "Remuneration approved": ("remuneration_approval", "Remuneration approved · Trainer"),
+        }
+        for kind, title in replacements.values():
+            notice(session, graph, reader, kind=kind, trainer_id=other, title=title)
+
+    def page(query, number=1):
+        result = api.get("/api/portal/inbox", params={"query": query, "page": number})
+        assert result.status_code == 200, result.text
+        return result.json()
+
+    assert page("Package added")["total"] == 12
+    assert page("Package assigned to you")["total"] == 0
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    first, second = page("Package assigned to you"), page("Package assigned to you", 2)
+    assert first["total"] == 12 and first["pageCount"] == 2
+    assert {row["id"] for row in first["items"] + second["items"]} == package_ids
+    for hidden in ("Package added", "Package Trainer", "Private client"):
+        assert page(hidden)["total"] == 0
+    for heading in replacements:
+        assert [row["title"] for row in page(heading)["items"]] == [heading]
+    assert page("View your profile to check your new rates")["total"] == 1
+    assert page("Your permissions have changed")["total"] == 1
+
+
+def test_inbox_search_matches_the_readers_reassignment_sentence(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito
+):
+    _, _, other = covered_session(domain_db, graph)
+    with domain_db.transaction() as session:
+        reader = graph["user_id"]
+        assigned = notice(
+            session,
+            graph,
+            [reader, graph["owner_id"]],
+            kind="client_assignment",
+            trainer_id=graph["trainer_id"],
+            title="Trainer reassigned · Jamie",
+            body="Sam → Trainer One\n2 upcoming sessions\nReassigned by Owner",
+        )
+        removed = notice(
+            session,
+            graph,
+            [reader],
+            kind="client_assignment",
+            trainer_id=other,
+            title="Trainer reassigned · Private client",
+            body="Trainer One → Sam\n1 upcoming session\nReassigned by Owner",
+        )
+        transfers = {
+            count: notice(
+                session,
+                graph,
+                [reader],
+                kind="assignment",
+                trainer_id=graph["trainer_id"],
+                title=f"{count} reassigned to you",
+                body="Assigned by Owner\nReview your upcoming sessions.",
+            )
+            for count in ("1 session", "2 sessions")
+        }
+
+    def matches(query):
+        response = api.get("/api/portal/inbox", params={"query": query})
+        assert response.status_code == 200, response.text
+        return {UUID(row["id"]) for row in response.json()["items"]}
+
+    assert matches("You reassigned Jamie’s package to Trainer One.") == {assigned}
+    assert not matches("to you")
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    # The message trigger records the actor's real name from the fixture's staff row.
+    assert matches("Owner Original reassigned Jamie’s package to you.") == {assigned}
+    assert matches("This client is no longer assigned to you.") == {removed}
+    assert not matches("Private client")
+    assert not matches("package to Sam")
+    for count, identity in transfers.items():
+        assert matches(f"Owner Original assigned {count} to you.") == {identity}
+    assert matches("to you") == {assigned, removed, *transfers.values()}
+
+
+def test_inbox_search_matches_the_visible_legacy_content_title(api, domain_db, graph):
+    title = "Content saved: Studio\tHours"
+    with domain_db.transaction() as session:
+        expected = notice(session, graph, kind="content_update", title=title)
+        notice(session, graph, [graph["user_id"]], kind="content_update", title=title)
+        notice(session, graph, kind="content_update", title="Content saved: Studio Rates")
+    for term in ("Studio Hours", " Studio   Hours ", "Studio \tHours"):
+        result = api.get("/api/portal/inbox", params={"query": term})
+        assert result.status_code == 200, result.text
+        assert [(row["id"], row["title"]) for row in result.json()["items"]] == [
+            (str(expected), title)
+        ]
+
+
+def test_booking_search_finds_transfer_and_time_change_in_the_same_sentence(api, domain_db, graph):
+    slot = "30/12/2026 · 16:00–17:00"
+    transfer = {
+        "kind": "session_transfer",
+        "title": "Session reassigned · Amanda",
+        "body": f"{slot}\nMarcus → Rachel\n28/12/2026 · 14:00–15:00 → {slot}\nUpdated by Owner",
+    }
+    with domain_db.transaction() as session:
+        moved = notice(session, graph, **transfer)
+        notice(session, graph, [graph["user_id"]], **transfer)
+        opened = notice(
+            session,
+            graph,
+            **{**transfer, "body": f"{slot}\nMarcus → Rachel\nOpen → {slot}\nUpdated by Owner"},
+        )
+        notice(session, graph, **{**transfer, "body": f"{slot}\nMarcus → Rachel\nUpdated by Owner"})
+    for term, expected in (
+        ("You reassigned Amanda’s session to Rachel and rescheduled it.", moved),
+        ("Rachel and scheduled it", opened),
+    ):
+        result = api.get("/api/portal/inbox", params={"query": term})
+        assert result.status_code == 200, result.text
+        assert [row["id"] for row in result.json()["items"]] == [str(expected)]
+
+
 def test_read_unread_replay_keeps_original_receipt_without_reapplying(api, domain_db, graph):
     with domain_db.transaction() as session:
         identity = notice(session, graph, [graph["owner_id"], graph["user_id"]])

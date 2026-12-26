@@ -1,6 +1,8 @@
-import { searchText } from '../../utils/validation.js'
+import { ConfirmationCheckScope } from '../../components/ConfirmDialog.jsx'
+import SearchInput from '../../components/SearchInput.jsx'
 import MessageChanges from './MessageChanges.jsx'
 import { messageCopy } from './messageCopy.js'
+import { rejectedReview } from '../../app/rejectedReview.js'
 import { onOverlayTraversal } from '../../app/historyTraversal.js'
 import AdminApprovalInbox from './AdminApprovalInbox.jsx'
 import ListHeading, { ListCount } from '../../components/ListHeading.jsx'
@@ -65,7 +67,7 @@ function MessageText({ message, copy, reviewing }) {
 }
 
 function ReminderDetails({ message, timeZone = 'Asia/Singapore' }) {
-  const details = message.body?.match(/^\d+ \/ \d+ sessions used\n(\d+ sessions? remaining)\nExpiry · (\d{2}\/\d{2}\/\d{4})(?:\n|$)/)
+  const details = message.body?.match(/^\d+ \/ \d+ sessions? used\n(\d+ sessions? remaining)\nExpiry · (\d{2}\/\d{2}\/\d{4})(?:\n|$)/)
   if (details) return <><span>{details[1]}</span><span>Expiry · {details[2]}</span></>
   const value = message.createdAt
   const date = new Date(value)
@@ -145,9 +147,9 @@ export function MessageInbox({
   const [query, setQuery] = usePageState('MessagesPage.query', '')
   const [fromDate, setFromDate] = usePageState('MessagesPage.fromDate', '')
   const [toDate, setToDate] = usePageState('MessagesPage.toDate', '')
-  const filters = [category !== 'all' && MESSAGE_CATEGORIES.find(item => item.key === category)?.label,query && 'Search', (fromDate || toDate) && 'Dates'].filter(Boolean)
+  const filters = [category !== 'all' && MESSAGE_CATEGORIES.find(item => item.key === category)?.label, query.trim() && 'Search', (fromDate || toDate) && 'Dates'].filter(Boolean)
   const filterSummary = filters.length > 1 ? filters.length + ' filters' : filters[0]
-  const direct = useResourcePage({ subject: selectedId }, `message/${selectedId ?? ''}`, selectedId ? readPage : undefined, revision, inboxQuery, inboxPageKey)
+  const direct = useResourcePage({ subject: selectedId }, `message/${selectedId ?? ''}`, selectedId ? readPage : undefined, revision, inboxQuery, inboxPageKey, 0, true)
   const [readTab, showRead] = usePageState('messages.readTab', null)
   const maximumPins = 110 // 110 UUIDs and separators fit the 4,096-character inbox query limit.
   const pinKey = 'fitfinity.messageFlags.' + user.id
@@ -186,10 +188,21 @@ export function MessageInbox({
     [category, fromDate, query, toDate, userMessages, timeZone, user],
   )
 
-  const selectedDetail = useMemo(() => direct ? { value: direct.items[0], error: direct.error } : null, [direct])
+  // The list can observe a changed receipt while its popup is still open.
+  // Keep detail-only links and permission evidence on the authorized subject.
+  const selectedDetail = useMemo(() => {
+    if (!direct) return null
+    const detail = direct.items[0]
+    const row = detail && userMessages.find(item => item.id === detail.id)
+    const newer = row && (remote?.observedAt ?? remote?.validatedAt) > (direct.observedAt ?? direct.validatedAt)
+    return { value: newer ? { ...detail, ...row } : detail, error: direct.error }
+  }, [direct, remote, userMessages])
   // Marking read can move this row off-page before its direct read finishes.
   // Keep the opened control mounted, but never retain it across an access denial.
-  const opened = openedMessage?.scope === scope && openedMessage.message.id === selectedId && (user.role !== 'trainer' || openedMessage.revision === revision) ? openedMessage.message : null
+  const sameMessage = openedMessage?.scope === scope && openedMessage.message.id === selectedId
+  const checkingDetail = direct?.authorityPending || (direct?.pending && sameMessage && openedMessage.revision !== revision)
+  const opened = sameMessage && (user.role !== 'trainer' || openedMessage.revision === revision ||
+    (checkingDetail && (openedMessage.message.undo || openedMessage.message.request))) ? openedMessage.message : null
   const selected = useMemo(() => readPage && selectedId ? selectedDetail?.value ?? (selectedDetail?.error?.resourceDenied ? null : userMessages.find(message => message.id === selectedId) ?? opened) ?? { id: selectedId, loading: !selectedDetail?.error, unavailable: Boolean(selectedDetail?.error), title: 'Message unavailable', body: '' } : userMessages.find(message => message.id === selectedId) ?? null, [readPage, selectedId, selectedDetail, userMessages, opened])
   const proposalId = adminApprovalServices && managesOperations(user) && ['admin_operation_request', 'admin_operation_decision'].includes(selected?.kind)
     ? /^Request ([a-f0-9-]{36})\./i.exec(selected.body)?.[1] : null
@@ -197,15 +210,17 @@ export function MessageInbox({
     () => {
       // A roster retained from before a handoff cannot authorize navigation.
       // Wait for the server's current links on a connected Trainer account.
-      if (readPage && user.role === 'trainer' && !Array.isArray(selectedDetail?.value?.relatedLinks)) return []
+      if (readPage && user.role === 'trainer' && (checkingDetail || !Array.isArray(selectedDetail?.value?.relatedLinks))) return []
       const links = relatedMessageLinks(selected, { user, clients, trainers, sessions, exercises, packages, contentEntries })
       if (!selected?.request) return links
       return [...links].sort((left, right) => Number(left.type === 'session') - Number(right.type === 'session'))
     },
-    [clients, contentEntries, exercises, packages, readPage, selected, selectedDetail, sessions, trainers, user],
+    [checkingDetail, clients, contentEntries, exercises, packages, readPage, selected, selectedDetail, sessions, trainers, user],
   )
   const inTab=visible.filter(m=>embedded||readTab===null||Boolean(m.read)===readTab).sort((a,b)=>Number(pins.includes(b.id))-Number(pins.includes(a.id))||Date.parse(b.createdAt)-Date.parse(a.createdAt))
   const pagination = usePagination(inTab, resetKey, 'pagination', remote)
+  // The server has already searched and paged the recipient's copy.
+  const displayed = embedded ? visible.slice(0, 3) : pagination.items
   useEffect(() => {
     mounted.current = true
     const syncOverlay = () => {
@@ -241,15 +256,11 @@ export function MessageInbox({
   const markOnClose = useCallback((message, overlayId) => {
     if (!message || message.read || message.loading || message.unavailable || markingUnread.current.has(message.id)) return
 
-    // Present cached content now. Serialize receipt writes, including rapid close/reopen.
+    // Coalesce a rapid reopen of this receipt without delaying other messages.
     const pending = receipts.current
     let receipt = pending.get(message.id)
     if (!receipt) {
-      const previous = [...pending.values()].at(-1)
-      const mark = async () => {
-        if (previous) await previous.catch(() => {})
-        if (mounted.current) await onMarkRead(message.id, ...(readPage ? [message] : []))
-      }
+      const mark = async () => onMarkRead(message.id, ...(readPage ? [message] : []))
       receipt = mark().finally(() => {
         pending.delete(message.id)
         if (mounted.current) setReading([...pending.keys()])
@@ -257,7 +268,8 @@ export function MessageInbox({
       pending.set(message.id, receipt)
       setReading([...pending.keys()])
     }
-    receipt.catch(error => {
+    return receipt.catch(error => {
+      if (rejectedReview(error)) return
       if (mounted.current && (!history.state?.fitfinityOverlayId || history.state.fitfinityOverlayId === overlayId)) {
         setMessageError(error.message || 'Could not mark the message as read.')
       }
@@ -278,19 +290,44 @@ export function MessageInbox({
     }
   }, [selected, markOnClose])
 
+  const ownsPopup = (id, overlayId) => mounted.current && !closingMessage.current &&
+    history.state?.fitfinityOverlay === 'message' && history.state.messageId === id &&
+    history.state.fitfinityOverlayId === overlayId
+  const retirePopup = (id, overlayId) => {
+    if (!ownsPopup(id, overlayId)) return
+    closingMessage.current = true
+    setSelectedId(null)
+    history.back()
+  }
+  const submitMessage = async operation => {
+    const overlayId = history.state?.fitfinityOverlayId
+    try { return await operation() }
+    catch (error) {
+      // Retire only the rejected review. Closing it must not submit a second
+      // receipt or remove another message opened while the request ran.
+      if (rejectedReview(error)) retirePopup(selectedId, overlayId)
+      throw error
+    }
+  }
   const decisionContext = (message, options) => options ? [message, options] : readPage ? [message] : []
   const dismissRenewal = async (id, reviewed, options) => {
-    const result = await onDismissRenewal(id, ...decisionContext(reviewed, options))
+    const overlayId = history.state?.fitfinityOverlayId
+    const result = await submitMessage(() => onDismissRenewal(id, ...decisionContext(reviewed, options)))
     if (!mounted.current) return
     setRenewalStates(current => ({ ...current, [id]: result?.renewalStatus ?? 'removed' }))
-    if (history.state?.fitfinityOverlay === 'message' && history.state.messageId === id) {
-      setSelectedId(null); closeMessage()
-    }
+    if (!ownsPopup(id, overlayId)) return
+    // Removal and the personal receipt are separate writes. An immediate
+    // reload after automatic close must not interrupt the receipt preflight.
+    await markOnClose(reviewed, overlayId)
+    retirePopup(id, overlayId)
   }
   const removeAction = message => {
     const client = clients.find(client => client.id === message.clientId)
-    if (!onDismissRenewal || !canDismissRenewal(user, message, client)) return null
-    return <RenewalDismissal key={`${user.id}:${message.id}`} message={message}
+    // Keep the owner mounted long enough to explain a follow-up that has
+    // closed elsewhere. A withdrawn grant still removes it immediately.
+    const closed = message.kind === 'renewal' && ['renewed', 'removed'].includes(message.renewalStatus)
+    if (!onDismissRenewal || (!closed && !canDismissRenewal(user, message, client))) return null
+    return <RenewalDismissal key={`${user.id}:${message.id}`} message={message} closed={closed}
       clientVersion={message.renewalClientVersion ?? client?.version}
       disabled={Boolean(readPage && (direct?.pending || !message.renewalClientVersion))}
       onDismiss={(id, options) => dismissRenewal(id, message, options)} />
@@ -304,12 +341,12 @@ export function MessageInbox({
     setUnreadIds([...markingUnread.current])
     setMessageError('')
     try {
-      await onMarkUnread(messageId, ...(readPage ? [selected] : []))
+      await submitMessage(() => onMarkUnread(messageId, ...(readPage ? [selected] : [])))
       // Suppress automatic read on popstate even if the refreshed unread row
       // has rendered before the history traversal. Leave newer popups alone.
-      if (mounted.current && history.state?.fitfinityOverlay === 'message' &&
-          history.state.messageId === messageId && history.state.fitfinityOverlayId === overlayId) closeMessage()
+      if (ownsPopup(messageId, overlayId)) closeMessage()
     } catch (error) {
+      if (rejectedReview(error)) return
       if (mounted.current && (!history.state?.fitfinityOverlayId || history.state.fitfinityOverlayId === overlayId)) {
         setMessageError(error.message || 'Could not mark the message unread.')
       }
@@ -362,10 +399,10 @@ export function MessageInbox({
           </SelectField></label>
           <label>
             <span className="filter-label">Search</span>
-            <input autoComplete="off"
-              aria-label="Search messages" maxLength={100}
+            <SearchInput autoComplete="off"
+              aria-label="Search messages" limit={100}
               value={query}
-              onChange={event => setQuery(searchText(event.target.value))}
+              onQuery={setQuery}
               placeholder="Search messages"
             />
           </label>
@@ -390,14 +427,14 @@ export function MessageInbox({
         </div>}
 
         <div className="message-title-list" aria-label={embedded ? 'Renewal messages' : 'Message list'}>
-          {pending && !visible.length && <article aria-busy="true" className={`message-title-row message-title-grid ${embedded ? 'message-title-preview' : ''}`}>
+          {pending && !displayed.length && <article aria-busy="true" className={`message-title-row message-title-grid ${embedded ? 'message-title-preview' : ''}`}>
 
             <div className="message-title-content"><button type="button" className="message-title-button" disabled aria-label="Loading message"><strong><LoadingIndicator label="Loading message…" /></strong></button></div>
             {embedded && <span className="reminder-date"><LoadingIndicator label="Loading reminder date…" /><ControlIcon name="next" /></span>}
             {!embedded && <span className="message-title-time"><LoadingIndicator label="Loading message date and time…" /></span>}
             {!embedded && <span className="message-approval-status"><StatusBadge><LoadingIndicator label="Loading message status…" /></StatusBadge></span>}
           </article>}
-          {(embedded ? visible.slice(0, 3) : pagination.items).map(message => (
+          {displayed.map(message => (
             <article
               key={message.id}
               className={`message-title-row message-title-grid ${embedded ? 'message-title-preview ' : ''}${message.read ? 'read' : 'unread'}`}
@@ -423,9 +460,9 @@ export function MessageInbox({
             </article>
           ))}
 
-          {!pending && !inTab.length && (
+          {!pending && !displayed.length && (
             <div className="empty">
-              {embedded ? 'No renewal messages.' : query || fromDate || toDate || category !== 'all' ? 'No messages match these filters.' : 'No messages.'}
+              {embedded ? 'No renewal messages.' : filters.length ? 'No messages match these filters.' : 'No messages.'}
             </div>
           )}
         </div>
@@ -436,7 +473,7 @@ export function MessageInbox({
       </Panel>
 
       {selected && (
-        <ModalPortal>
+        <ConfirmationCheckScope pending={checkingDetail}><ModalPortal>
           <div
             className="modal-backdrop"
             role="presentation"
@@ -506,11 +543,12 @@ export function MessageInbox({
                 )}
                 {reviewing && (
                   <RequestReview key={selected.id} message={selected} trainers={trainers} sessions={sessions}
-                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version, options) => onResolveRequest(id, decision, version, ...decisionContext(selected, options)) : undefined}
-                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? (id, options) => onCancelRequest(id, ...decisionContext(selected, options)) : undefined} />
+                    onResolve={managesOperations(user) && onResolveRequest ? (id, decision, version, options) => submitMessage(() => onResolveRequest(id, decision, version, ...decisionContext(selected, options))) : undefined}
+                    onCancel={onCancelRequest && user.role === 'trainer' && selected.request.trainerId === user.trainerId ? (id, options) => submitMessage(() => onCancelRequest(id, ...decisionContext(selected, options))) : undefined} />
                 )}
                 {reviewing && messageError && <FailureFeedback error={messageError} />}
-                {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone} onUndo={onUndo} />}
+                {selected.undo && <MessageUndo key={`${user.id}:${selected.undo.id}`} message={selected} timeZone={timeZone}
+                  onUndo={onUndo && ((...args) => args[1]?.receiptOnly ? onUndo(...args) : submitMessage(() => onUndo(...args)))} />}
               </div>
               {!reviewing && <div className="modal-actions message-popup-actions">
                 {messageError && <FailureFeedback error={messageError} />}
@@ -522,7 +560,7 @@ export function MessageInbox({
               </div>}
             </section>
           </div>
-        </ModalPortal>
+        </ModalPortal></ConfirmationCheckScope>
       )}
     </>
   )

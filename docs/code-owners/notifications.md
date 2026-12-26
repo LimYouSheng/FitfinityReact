@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 26 December 2026, 10:12 SGT*
+*Last updated · 26 December 2026, 22:53 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -144,6 +144,8 @@ Approve All gives management one batch summary and each Trainer a private result
 5. Keep device permissions off by default for new roles and events. Test the actor exclusion, recipient lookup, per-role flags, service worker and real device delivery separately. After deployment compare all 35 supported keys and their individual role flags with the approved policy.
 
 ## Inbox wording
+
+[Messages](../../src/features/messages/MessagesPage.jsx) starts the read for each closed message independently. A quick reopen can share the pending read for that message. A late failure belongs to its original popup. It cannot dismiss a different message or issue another read acknowledgement. A renewal dismissal and its read acknowledgement have separate outcomes.
 
 The [inbox formatter](../../src/features/messages/messageCopy.js) uses only the receipt already filtered for the signed-in reader. Use a short heading and one sentence explaining who did what. Show the sentence in the list and again when opened, followed by useful supporting details. Keep the dashboard renewal preview compact. The original title still identifies a record for search, accessible controls and pinning.
 

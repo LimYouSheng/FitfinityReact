@@ -1,3 +1,4 @@
+import { searchKey } from '../../utils/validation.js'
 import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -23,7 +24,8 @@ export default function AdminDirectory({ loading = false, records: initialRecord
   const remote = useResourcePage({ created: arrival, query, status, gender }, resetKey, readPage, revision, adminPageQuery, adminPageKey)
   const records = remote ? remote.items : initialRecords
   const pending = remote ? remote.pending : loading
-  const matches = record => `${record.details.name} ${record.details.email}`.toLowerCase().includes(query.trim().toLowerCase())
+  const term = searchKey(query)
+  const matches = record => searchKey(`${record.details.name} ${record.details.email}`).includes(term)
   const suggestions = query.trim() ? records.filter(matches).slice(0, 6) : []
   const visible = records.filter(record => matches(record) && (status === 'all' || record.status === status) && (!gender || record.details.gender === gender))
   const pagination = usePagination(visible, resetKey, 'AdminDirectory.page', remote, arrival, pending)

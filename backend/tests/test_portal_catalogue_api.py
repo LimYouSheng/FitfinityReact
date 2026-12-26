@@ -19,7 +19,7 @@ def test_exercise_pages_search_full_description_without_returning_it(api, domain
                 Exercise(
                     name=f"Paged movement {index}",
                     category="Core",
-                    description=f"Body detail {index}",
+                    description=f"Body detail   {index}",
                     status="active",
                 )
                 for index in range(12)
@@ -48,6 +48,13 @@ def test_exercise_pages_search_full_description_without_returning_it(api, domain
     assert direct.json()["items"][0]["description"].startswith("Body detail")
     search = api.get("/api/portal/catalogue/exercises", params={"query": "Body detail 11"}).json()
     assert search["total"] == 1
+    spaced = api.get(
+        "/api/portal/catalogue/exercises", params={"query": " Body \tdetail  11 "}
+    ).json()
+    assert spaced["items"] == search["items"]
+    assert (
+        api.get("/api/portal/catalogue/exercises", params={"category": "Co\tre"}).status_code == 422
+    )
     assert api.get("/api/portal/catalogue/exercises", params={"query": "%"}).json()["total"] == 0
     assert (
         api.get("/api/portal/catalogue/exercises", params={"subject": uuid4()}).status_code == 404
@@ -87,6 +94,11 @@ def test_package_pages_project_latest_terms_without_all_template_hydration(api, 
         params={"query": "Paged package", "status": "active", "selection": True},
     ).json()
     expected_ids = sorted(row["id"] for row in first["items"] + second["items"])
+    spaced = api.get(
+        "/api/portal/catalogue/packages",
+        params={"query": " Paged\t  package ", "status": "active", "selection": True},
+    ).json()
+    assert spaced["items"] == selected["items"]
     assert selected["selection"] is True
     assert [row["id"] for row in selected["items"]] == expected_ids[:10]
     assert api.get("/api/portal/catalogue/packages", params={"selection": True}).status_code == 422

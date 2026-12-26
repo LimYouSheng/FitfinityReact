@@ -43,6 +43,35 @@ from app.models.session_mutations import (
 )
 from app.models.training import PackagePurchase, TrainingSession
 
+# Use the same recipient wording in the projected receipt and paginated search.
+SESSION_REASSIGNED = "Session reassigned"
+SESSION_ASSIGNED = "Session assigned"
+ASSIGNED_TO_YOU = " assigned this session to you."
+PACKAGE_ASSIGNED = "Package assigned to you"
+PACKAGE_TRAINER = "\nPackage Trainer · "
+PACKAGE_ADDED_BY_YOU = "\nYou added this package"
+ASSIGNMENT_REMOVED = "Client reassigned"
+BOOKINGS_CHANGED = "Schedule updated"
+PAY_APPROVED = "Remuneration approved"
+RATES_CHANGED = "Session rates updated"
+CHECK_RATES = "\nView your profile to check your new rates."
+PERMISSIONS_CHANGED = "Permissions updated"
+YOUR_PERMISSIONS = "Your permissions have changed.\n"
+CLOSED_EMAIL_NOTICES = {
+    "trainer_email_completed": (
+        "Login email changed",
+        "Your new email is now used for sign-in and account recovery.",
+    ),
+    "trainer_email_cancelled": (
+        "Email change cancelled",
+        "This request was cancelled. Its code can no longer be used.",
+    ),
+    "trainer_email_superseded": (
+        "Email request replaced",
+        "A new request replaced this one. The previous code is no longer valid.",
+    ),
+}
+
 
 def scope(principal):
     return recipient_scope(
@@ -382,7 +411,7 @@ def project_inbox(session, principal, messages, receipts):
         if principal.role == "trainer":
             if row.kind == "client_assignment" and row.trainer_id != principal.trainer_id:
                 fields.update(
-                    title="Client reassigned",
+                    title=ASSIGNMENT_REMOVED,
                     body=f"Assignment removed by {row.actor_name}.",
                     trainerId=None,
                     clientId=None,
@@ -395,7 +424,7 @@ def project_inbox(session, principal, messages, receipts):
                 and row.trainer_id != principal.trainer_id
             ):
                 fields.update(
-                    title="Schedule updated",
+                    title=BOOKINGS_CHANGED,
                     body=f"Your bookings changed. Updated by {row.actor_name}.",
                     trainerId=None,
                     clientId=None,
@@ -403,47 +432,32 @@ def project_inbox(session, principal, messages, receipts):
                     sessionId=None,
                 )
             elif row.kind == "package_added":
-                personal = row.body.split("\nPackage Trainer · ")[0]
+                personal = row.body.partition(PACKAGE_TRAINER)[0]
                 if row.actor_id == principal.user_id:
-                    personal = personal.rsplit("\n", 1)[0] + "\nYou added this package"
+                    personal = personal.rsplit("\n", 1)[0] + PACKAGE_ADDED_BY_YOU
                 else:
-                    fields["title"] = row.title.replace(
-                        "Package added", "Package assigned to you", 1
-                    )
+                    fields["title"] = row.title.replace("Package added", PACKAGE_ASSIGNED, 1)
                 fields["body"] = personal
             elif row.kind == "session_transfer" and row.trainer_id == principal.trainer_id:
                 slot = row.body.partition("\n")[0]
                 fields.update(
-                    title=row.title.replace("Session reassigned", "Session assigned", 1),
-                    body=f"{slot}\n{row.actor_name} assigned this session to you.",
+                    title=row.title.replace(SESSION_REASSIGNED, SESSION_ASSIGNED, 1),
+                    body=f"{slot}\n{row.actor_name}{ASSIGNED_TO_YOU}",
                 )
             elif row.kind == "remuneration_approval":
-                fields["title"] = "Remuneration approved"
+                fields["title"] = PAY_APPROVED
             elif row.kind == "trainer_rates":
                 fields.update(
-                    title="Session rates updated",
-                    body=f"{row.body}\nView your profile to check your new rates.",
+                    title=RATES_CHANGED,
+                    body=row.body + CHECK_RATES,
                 )
             elif row.kind == "trainer_permissions":
                 fields.update(
-                    title="Permissions updated",
-                    body=f"Your permissions have changed.\n{row.body}",
+                    title=PERMISSIONS_CHANGED,
+                    body=YOUR_PERMISSIONS + row.body,
                 )
-        if fields["kind"] == "trainer_email_completed":
-            fields.update(
-                title="Login email changed",
-                body="Your new email is now used for sign-in and account recovery.",
-            )
-        elif fields["kind"] == "trainer_email_cancelled":
-            fields.update(
-                title="Email change cancelled",
-                body="This request was cancelled. Its code can no longer be used.",
-            )
-        elif fields["kind"] == "trainer_email_superseded":
-            fields.update(
-                title="Email request replaced",
-                body="A new request replaced this one. The previous code is no longer valid.",
-            )
+        if fields["kind"] in CLOSED_EMAIL_NOTICES:
+            fields["title"], fields["body"] = CLOSED_EMAIL_NOTICES[fields["kind"]]
         result.append(
             PersonalMessage(
                 **fields,
