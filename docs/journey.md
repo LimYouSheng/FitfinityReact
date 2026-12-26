@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 00:51 SGT*
+*Last updated · 27 December 2026, 01:17 SGT*
 
 ## Staff profiles and account changes
 
@@ -10,7 +10,7 @@
 
 An active Trainer can edit five fields on My Profile without schedule permission. Only managers see Public profile. Keep staff confirmations with the original account and reviewed changes through app return and interrupted replies. If the account holder cancels an email change, an older correction requires a new review even when the profile version is unchanged. A rejected staff change refreshes the authorised record without repeating the write.
 
-**Local evidence.** The focused run passed 288 unit tests in 22 files after the Add Admin test waited for the completed React update. All 53 focused PostgreSQL tests passed. Discovery counted 2,844 unit tests in 223 files and 1,781 backend tests in 110 files. The six updated Trainer profile references cover phone, iPad and desktop in the two schedule states. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
+**Local evidence.** The focused run passed 288 unit tests in 22 files after the Add Admin test waited for the completed React update. All 53 focused PostgreSQL tests passed. Discovery counted 2,844 unit tests in 223 files and 1,781 backend tests in 110 files. The 12 updated Trainer profile references cover both themes on phone, iPad and desktop in the two schedule states. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Search and Messages
 
