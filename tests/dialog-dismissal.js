@@ -27,7 +27,11 @@ export async function checkCreationDraft(page, hasTouch, field, value, packageOn
   const menu = dialog.getByLabel(packageOnly ? 'Weekly frequency' : / gender$/i).first()
   await press(menu)
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  // The card must not become a second scroll container while a menu is open.
+  await expect(dialog).toHaveCSS('overflow-y', 'clip')
+  await expect(dialog).toHaveJSProperty('scrollTop', 0)
   await shade()
+  await expect(dialog).toHaveJSProperty('scrollTop', 0)
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await expect(leave).toHaveCount(0)
   const date = packageOnly ? field : dialog.getByLabel(/ birthday$/i).first()

@@ -182,6 +182,7 @@ test('M3 owner creates a trainer with rates, phone, availability, controls, iden
 test('M3 trainer reset and Back preserve other sections, rates and controls without saving', async ({ page }) => {
   await begin(page)
   await next(page, 'Training & Rates')
+  await expect(heading(page, 'Training & Rates')).toBeVisible()
   await page.getByLabel('Peak session rate', { exact: true }).fill('90')
   await next(page, 'Trainer Availability')
   await block(page)

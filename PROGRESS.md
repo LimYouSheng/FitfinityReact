@@ -1,18 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 26 December 2026, 18:14 SGT*
+*Last updated · 26 December 2026, 20:16 SGT*
 
 ## Current work
 
-[PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) combines the [six deactivation flows](docs/journey.md#deactivation-across-six-flows) and the [documentation baseline](docs/journey.md#business-rule-baseline-after-pr-261) after [#261](https://github.com/LimYouSheng/FitfinityReact/pull/261). The [inventory](docs/business-rule-inventory.md) covers 67 rules and all 279 source entries. Only BR-067 is a new numbered rule. C12 and C17 have no recoverable scenario. Keep them out of implementation until evidence exists.
+[PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) merged the six deactivation flows and [business rule baseline](docs/business-rules.md). On [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51943489164), the desktop Add Trainer journey failed after one press of Continue. The [dialog scroll correction](docs/journey.md#keeping-continue-in-place) keeps the outer card fixed when a field menu closes. Verify the correction in full GitHub CI on the branch and again on main. No worker change or deployment is included.
 
-**Next action.** Review the documentation and the deactivation change on their own. Keep the separate worker branch parked. Judge each implementation by the agreed UI, API and saved results. Before any later fix, demonstrate a deviation from an agreed rule on the accepted baseline and check all workflows with the same cause. A prior test mismatch alone cannot justify a change. Keep the earlier deferral through #260. Do not reopen settled decisions solely to resolve a documentation conflict.
-
-**Pending implementation or verification.** Check Reactivate Admin wording, Trainer self-edit, creation filters, search and BR-067 in addition to the shared confirmation and access rules. Use the [observation index](docs/business-rule-inventory.md#observation-index) for the other checks. Confirm a rejected approval shows a single result and an in-flight confirmation stays locked after loss of editing rights while viewing remains authorised. Keep output and data changes separate from documentation review.
-
-Local checks matched the inventory to its source entries, verified local references in 45 Markdown files and confirmed all 53 diagrams were unchanged from main. API reference, notification coverage, lint and 241 quality checks passed. Test discovery matched 2,709 unit cases. This documentation review did not run those cases or local browsers.
-
-Earlier local deactivation checks covered 138 focused tests, 246 tooling cases, nine profile comparisons and six package Oracle comparisons. Those results do not verify the wider rules. Worker implementation and Trainer self-edit remain separate. The worker branch has unresolved focused test failures and incomplete return checks. Only the documentation update on the deactivation branch is approved for push. Worker publication, merge and deployment remain separate. The 19 proposed couple screens remain outside the approved Oracle.
+**Next action.** After main passes, introduce the reconciled changes in seven sequential PRs. Start with shared confirmations and app return. Check each against the approved rules and Oracle, then complete the cross-screen audits after all seven merges. The [inventory](docs/business-rule-inventory.md) retains C12 and C17 without recoverable steps. The 19 proposed couple screens remain outside the approved Oracle.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

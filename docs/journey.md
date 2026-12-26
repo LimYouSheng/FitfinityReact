@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 18:14 SGT*
+*Last updated · 26 December 2026, 20:16 SGT*
+
+## Keeping Continue in place
+
+*26 December 2026*
+
+[PR #262](https://github.com/LimYouSheng/FitfinityReact/pull/262) merged as `ee45dc46`. The [desktop job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51943489164/job/160599636736) passed 401 cases. The Add Trainer reset and Back journey stayed on General Information after Continue. The [trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51943489164) recorded a 48 px scroll offset on the outer card with Trainer type suggestions open. The offset returned to zero as the menu disappeared during the click. The rates field never appeared. Phone, tablet and the separate visual workflow passed.
+
+The shared [dialog style](../src/styles.css) clips the outer card without making it scrollable. Content still scrolls inside the body. The [four creation journeys](../tests/dialog-dismissal.js) check the card with a menu open and after dismissal. The [Trainer journey](../tests/m3-trainer-onboarding.spec.js) requires the next heading after one Continue. Existing time limits, motion, clicks and rate checks remain unchanged. Browser verification runs on GitHub.
 
 ## Business rule baseline after PR 261
 
