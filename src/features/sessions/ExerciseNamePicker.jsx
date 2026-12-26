@@ -1,4 +1,5 @@
-import { searchText } from '../../utils/validation.js'
+import { searchKey } from '../../utils/validation.js'
+import SearchInput from '../../components/SearchInput.jsx'
 import { PortalData } from '../../hooks/usePortalData.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
 import { catalogueKey, catalogueQuery } from '../../services/apiPortalCatalogue.js'
@@ -32,9 +33,9 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
   }, [customMode, open])
 
   const filteredLibrary = useMemo(() => {
-    const search = query.trim().toLowerCase()
+    const search = searchKey(query)
     return groupedActiveExercises(remote?.items ?? catalog)
-      .map(([category, names]) => [category, remote ? names : names.filter(item => item.toLowerCase().includes(search))])
+      .map(([category, names]) => [category, remote ? names : names.filter(item => searchKey(item).includes(search))])
       .filter(([, names]) => names.length)
   }, [catalog, query, remote])
 
@@ -68,11 +69,11 @@ export default function ExerciseNamePicker({ catalog = [], index, choice, name, 
 
       {open && (
         <FieldPopover anchorRef={pickerRef} onClose={() => setOpen(false)} className="exercise-picker-menu" aria-label={`Exercise ${index} choices`}>
-          <input autoComplete="off"
-            type="search" maxLength={180}
+          <SearchInput autoComplete="off"
+            type="search" limit={180}
             aria-label={`Search exercise ${index}`}
             value={query}
-            onChange={event => setQuery(searchText(event.target.value))}
+            onQuery={setQuery}
             placeholder="Search exercises"
           />
 

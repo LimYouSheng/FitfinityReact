@@ -1,9 +1,10 @@
+import { quantity } from '../../utils/count.js'
+
 // Format only the receipt projected for this reader. Looking up today's booking,
 // Trainer or client could disclose a reassignment or rewrite the event's history.
 const timing = /^(\d{2}\/\d{2}\/\d{4}) · (\d\d:\d\d)–(\d\d:\d\d)$/
 const period = /^\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}$/
 const join = new Intl.ListFormat('en', { type: 'conjunction' })
-const plural = (n, word) => `${n} ${word}${Number(n) === 1 ? '' : 's'}`
 
 export function isSlotChange(line) {
   const parts = line.split(' → ')
@@ -40,8 +41,8 @@ function planChange(actor, name, heading, lines) {
   const added = lines.filter(line => line.startsWith('Added · ')).length
   const removed = lines.filter(line => line.startsWith('Removed · ')).length
   const changes = []
-  if (added) changes.push('added ' + plural(added, 'exercise'))
-  if (removed) changes.push('removed ' + plural(removed, 'exercise'))
+  if (added) changes.push('added ' + quantity(added, 'exercise'))
+  if (removed) changes.push('removed ' + quantity(removed, 'exercise'))
   if (changes.length === 1) return `${actor} ${changes[0]} ${added ? 'to' : 'from'} ${plan}.`
   if (changes.length) return `${actor} ${join.format(changes)} in ${plan}.`
   return `${actor} updated ${plan}.`
@@ -71,7 +72,7 @@ function shortCopy(message, user) {
   if (kind === 'renewal' && name) {
     const remaining = /^(\d+) sessions? remaining$/.exec(second)?.[1]
     if (remaining) return copy(remaining === '0' ? `${name} used the last session in this package.`
-      : `${name} had ${plural(remaining, 'session')} left in this package.`, lines, title)
+      : `${name} had ${quantity(remaining, 'session')} left in this package.`, lines, title)
   }
   if (kind === 'session_reassigned' && timing.test(first)) return copy('This session is no longer assigned to you.', [first])
   if (kind === 'client_assignment' && trainer && title === 'Client reassigned') return copy('This client is no longer assigned to you.', [])
@@ -106,7 +107,7 @@ function shortCopy(message, user) {
   }
   if (kind === 'package_updated' && title === 'Package session deletion undone') {
     const count = body.match(/ · (\d+) upcoming sessions?\./)?.[1]
-    const restored = count ? plural(count, 'upcoming session') : 'the deleted sessions'
+    const restored = count ? quantity(count, 'upcoming session') : 'the deleted sessions'
     return copy(`${actor} restored ${restored}${first === 'Package reactivated.' ? ' and reactivated the package' : ''}.`,
       facts.filter(line => !line.startsWith('Restored by ') && line !== 'Package reactivated.'))
   }

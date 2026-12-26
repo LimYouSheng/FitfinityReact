@@ -23,3 +23,8 @@ export function validBirthday(value, today = businessToday()) {
 export function searchText(value) {
   return value.replace(/[\p{Cc}\p{Cs}]+/gu, ' ')
 }
+
+// Compare only. Keep the original input, labels and stored values intact.
+export function searchKey(value) {
+  return String(value ?? '').trim().replace(/[ \t]+/g, ' ').toLowerCase()
+}

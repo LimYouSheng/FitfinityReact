@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 21:07 SGT*
+*Last updated · 26 December 2026, 22:53 SGT*
+
+## Search and Messages
+
+*26 December 2026*
+
+[#264](https://github.com/LimYouSheng/FitfinityReact/pull/264) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51963828416). This is change 2 of seven under the [approved rules](business-rules.md#cross-screen-behaviour-review).
+
+Match pasted tabs and repeated spaces consistently in list searches and suggestions without rewriting names or titles. Apply the length limit when text composition ends. Search the wording shown to the signed-in reader before counting or paging Messages, including a reassignment and time change in the same sentence. Keep a late message result with its original popup. Preserve quantities and ranges when formatting counts.
+
+**Local evidence.** The isolated change passed 219 unit tests in 18 files. An earlier grouped run missed the Assigned Clients heading after Back. The case passed alone on the previous and proposed implementations and again in the full focused run. The unit inventory contains 2,771 cases across 219 files. Backend discovery found 1,780 cases across 110 files, including six additions. The focused PostgreSQL and formatting checks passed 14 cases, and all 214 OpenAPI operations matched the reviewed contract. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Shared confirmations and app return
 

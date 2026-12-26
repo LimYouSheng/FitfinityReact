@@ -3,13 +3,17 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function RenewalDismissal({ message, clientVersion = message.renewalClientVersion, onDismiss, disabled = false }) {
-  const confirm = useActionConfirmation(JSON.stringify([message.id, message.clientId, clientVersion, disabled]))
+export default function RenewalDismissal({ message, clientVersion = message.renewalClientVersion, onDismiss, closed, disabled = false }) {
+  const revision = JSON.stringify([clientVersion, message.renewalStatus])
+  const confirm = useActionConfirmation(JSON.stringify([message.id, message.clientId, revision, disabled]), false, {
+    revision, message: 'The renewal follow-up changed before you confirmed deletion.',
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const interrupted = useRef(null)
   const locked = useRef(false), mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  if (closed) return null
   const remove = async event => {
     event.stopPropagation()
     if (locked.current || disabled) return

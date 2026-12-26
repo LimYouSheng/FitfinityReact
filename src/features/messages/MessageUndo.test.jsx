@@ -50,6 +50,7 @@ it('refuses confirmation if its 24-hour deadline passed while reviewing', async 
   await act(async () => vi.advanceTimersByTime(86400000))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByText('Undo expired')).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('Undo expired after 24 hours.')
   fireEvent.click(decision)
   expect(onUndo).not.toHaveBeenCalled()
 
@@ -62,6 +63,15 @@ it('refuses confirmation if its 24-hour deadline passed while reviewing', async 
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm', description: 'Undo Change' })))
   expect(onUndo).not.toHaveBeenCalled()
   expect(screen.getByRole('alert')).toHaveTextContent('expired')
+})
+it('withdraws an Undo blocked during review with one explanation', () => {
+  const { rerender, onUndo } = show()
+  fireEvent.click(screen.getByRole('button', { name: 'Undo Upcoming sessions deleted' }))
+  const blocked = { ...message, undo: { ...message.undo, status: 'blocked', reason: 'The session changed again.' } }
+  rerender(<ActionConfirmationProvider><MessageUndo message={blocked} onUndo={onUndo} /></ActionConfirmationProvider>)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('This Undo is no longer available.')
+  expect(onUndo).not.toHaveBeenCalled()
 })
 it('keeps an unavailable Undo visible with its dependency reason', () => {
   show(undefined, { ...message, undo: { ...message.undo, status: 'blocked', reason: 'The session changed again.' } })

@@ -1,4 +1,5 @@
-import { searchText } from '../../utils/validation.js'
+import { searchKey } from '../../utils/validation.js'
+import SearchInput from '../../components/SearchInput.jsx'
 import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
@@ -33,10 +34,10 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, wee
     .sort((a, b) => Number(clientIsActive(b)) - Number(clientIsActive(a)) || (b.startDate ?? '').localeCompare(a.startDate ?? ''))
 
   const filteredAssignedClients = useMemo(() => {
-    const search = assignedQuery.trim().toLowerCase()
+    const search = searchKey(assignedQuery)
     return assignedClients.filter(client => {
       if (search && ![client.name, client.email, ...(client.people ?? []).map(person => person.email)]
-        .some(value => value?.toLowerCase().includes(search))) return false
+        .some(value => searchKey(value).includes(search))) return false
       if (assignedType && client.type !== assignedType) return false
       if (assignedFrequency && ![client.package, ...(client.additionalPackages ?? [])].some(purchase =>
         purchase && purchase.status !== 'inactive' && (purchase.trainerId ?? client.trainerId) === trainer.id &&
@@ -52,10 +53,10 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, wee
 
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="list-controls assigned-client-controls">
-        <input autoComplete="off"
-          aria-label="Search assigned clients" maxLength={400}
+        <SearchInput autoComplete="off"
+          aria-label="Search assigned clients" limit={400}
           value={assignedQuery}
-          onChange={event => setAssignedQuery(searchText(event.target.value))}
+          onQuery={setAssignedQuery}
           placeholder="Search name or email"
         />
         <SelectField aria-label="Filter assigned clients by type" value={assignedType} onChange={event => setAssignedType(event.target.value)}>

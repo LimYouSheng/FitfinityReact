@@ -1,3 +1,4 @@
+import { searchKey } from '../../utils/validation.js'
 import DirectorySearch from '../../components/DirectorySearch.jsx'
 import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import { clientIsActive, clientPending } from '../../app/clientActivity.js'
@@ -44,13 +45,13 @@ export default function ClientsPage({ user, clients, trainers, onOpen, onAdd, cr
   const effectiveTrainer = managesOperations(user) ? trainerFilter : ''
 
   const visible = useMemo(() => {
-    const value = query.trim().toLowerCase()
+    const value = searchKey(query)
 
     return base.filter(client => {
       if (
         value &&
-        !client.name.toLowerCase().includes(value) &&
-        !trainerName(client).toLowerCase().includes(value)
+        !searchKey(client.name).includes(value) &&
+        !searchKey(trainerName(client)).includes(value)
       ) return false
 
       if (effectiveStatus === 'active' && !clientIsActive(client)) return false
@@ -74,7 +75,7 @@ export default function ClientsPage({ user, clients, trainers, onOpen, onAdd, cr
   return (
     <>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-      <RecordPanel filters={[query && 'Search', statusFilter !== 'all' && (statusFilter==='active'?'Active':statusFilter==='pending'?'Pending':'Inactive'),typeFilter,trainerFilter && trainerOptions.find(t=>t.id===trainerFilter)?.name].filter(Boolean)} icon="clients"  title="Clients" count={pagination.total} unit="client" pending={remote?.pending}
+      <RecordPanel filters={[query.trim() && 'Search', statusFilter !== 'all' && (statusFilter==='active'?'Active':statusFilter==='pending'?'Pending':'Inactive'),typeFilter,trainerFilter && trainerOptions.find(t=>t.id===trainerFilter)?.name].filter(Boolean)} icon="clients"  title="Clients" count={pagination.total} unit="client" pending={remote?.pending}
         action={(creationAllowed ?? canAddClient(user, trainers)) && onAdd && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAdd} aria-label="Add Client"><span className="new-object">Client<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
         <div className={`list-controls client-controls ${user.role === 'trainer' ? 'trainer-client-controls' : ''}`.trim()}>
           <DirectorySearch label="Client" title="Search client or trainer" query={query} setQuery={setQuery} suggestions={suggestions}>

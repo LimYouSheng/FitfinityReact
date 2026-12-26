@@ -56175,7 +56175,7 @@
             "schema": {
               "default": "",
               "maxLength": 200,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$",
               "title": "Query",
               "type": "string"
             }
@@ -57660,7 +57660,7 @@
             "schema": {
               "default": "",
               "maxLength": 180,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$",
               "title": "Query",
               "type": "string"
             }
@@ -58202,7 +58202,7 @@
             "schema": {
               "default": "",
               "maxLength": 180,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$",
               "title": "Query",
               "type": "string"
             }
@@ -60156,7 +60156,7 @@
             "schema": {
               "default": "",
               "maxLength": 400,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$",
               "title": "Query",
               "type": "string"
             }
@@ -60752,7 +60752,7 @@
             "schema": {
               "default": "",
               "maxLength": 100,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$",
               "title": "Query",
               "type": "string"
             }
@@ -62727,7 +62727,7 @@
             "schema": {
               "default": "",
               "maxLength": 100,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f-\\x9f]*$",
               "title": "Query",
               "type": "string"
             }

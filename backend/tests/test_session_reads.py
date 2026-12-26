@@ -500,7 +500,11 @@ def test_session_pages_filter_before_pagination_and_keep_complete_minimal_labels
     second = api.get("/api/portal/sessions", params={**params, "page": 2})
     assert second.status_code == 200, second.text
     a, b = first.json(), second.json()
-    assert a["total"] == b["total"] == 12
+    spaced = api.get(
+        "/api/portal/sessions", params={**params, "page": 2, "query": " Client\t   One "}
+    ).json()
+    assert spaced["value"]["sessions"] == b["value"]["sessions"]
+    assert spaced["total"] == a["total"] == b["total"] == 12
     assert a["pageCount"] == b["pageCount"] == 2
     assert len(a["value"]["sessions"]) == 10
     assert len(b["value"]["sessions"]) == 2

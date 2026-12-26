@@ -8,7 +8,10 @@ import { useActionConfirmation } from '../../components/ActionConfirmationProvid
 export default function RequestReview({ message, trainers, sessions, onResolve, onCancel }) {
   const confirm = useActionConfirmation(JSON.stringify([
     message.id, message.requestId, message.requestVersion, message.status, Boolean(onResolve), Boolean(onCancel),
-  ]))
+  ]), false, {
+    revision: JSON.stringify([message.requestVersion, message.status]),
+    message: 'The request changed before you confirmed your decision.',
+  })
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
   const [uncertain, setUncertain] = useState(null)

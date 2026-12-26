@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from app.api.dependencies import authorized_transaction
 from app.api.exercise_library import project, project_with_media
 from app.api.library_schemas import CATEGORIES, LibraryExercise
+from app.api.portal_search import FILTER_PATTERN, SEARCH_PATTERN, contains_search_text
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, DirectoryPackage, SessionInfo
-from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.models.media import MediaAsset
 from app.models.people import Trainer
@@ -80,7 +80,7 @@ def catalogue(
     subject: UUID | None = None,
     query: Annotated[str, Query(max_length=180, pattern=SEARCH_PATTERN)] = "",
     status: Literal["", "active", "inactive"] = "",
-    category: Annotated[str, Query(max_length=80, pattern=SEARCH_PATTERN)] = "",
+    category: Annotated[str, Query(max_length=80, pattern=FILTER_PATTERN)] = "",
     selection: bool = False,
 ):
     if (
@@ -142,9 +142,7 @@ def scoped_catalogue(
         searchable = (
             PackageTemplateRevision.name if packages else Exercise.name + " " + Exercise.description
         )
-        statement = statement.where(
-            func.lower(searchable).contains(query.strip().lower(), autoescape=True)
-        )
+        statement = statement.where(contains_search_text(searchable, query))
     if not packages and not subject:
         statement = statement.outerjoin(MediaAsset, MediaAsset.id == Exercise.media_id)
         if details is not None:

@@ -1,6 +1,6 @@
 # Reporting and operations
 
-*Documentation review · 25 December 2026, 21:14 SGT*
+*Documentation review · 26 December 2026, 22:53 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -88,7 +88,7 @@ Owners and Admins with Manage Remuneration can approve a Trainer as soon as all 
 
 ## Messages and reminders
 
-The inbox accepts up to 4,096 characters for the pinned ID list. The app keeps up to 110 distinct message IDs per account. At the limit, unpin one message before adding another. Booking searches include the displayed change wording and time as well as the stored title and body. A date range reaches the API only after both populated bounds are valid and ordered.
+The inbox accepts up to 4,096 characters for the pinned ID list. The app keeps up to 110 distinct message IDs per account. At the limit, unpin one message before adding another. The [inbox search](../../backend/app/api/portal_inbox.py) includes the wording shown to the reader, including “You”, combined booking changes, times and older content titles. Apply that match before calculating totals and ordering the page. The browser uses that same page for results and the empty state. A date range reaches the API only after both populated bounds are valid and ordered.
 
 Recheck related records with the current identity. A package Trainer following a transfer gets the linked update and subsequent attendance changes. A departing cover gets a private, unlinked removal. The current covering Trainer may follow the client link while their grant lasts. See [recipient wording and push rules](../code-owners/notifications.md#direct-booking-transfer).
 

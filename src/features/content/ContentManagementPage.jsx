@@ -1,6 +1,7 @@
 import useConflictReview from '../../hooks/useConflictReview.js'
 import ConflictReview from '../../components/ConflictReview.jsx'
-import { searchText } from '../../utils/validation.js'
+import SearchInput from '../../components/SearchInput.jsx'
+import { searchKey } from '../../utils/validation.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import CreateLabel from '../../components/CreateLabel.jsx'
 import { useCreatedList, useCreationReturn } from '../../hooks/useCreationReturn.js'
@@ -119,7 +120,8 @@ export default function ContentManagementPage({ readCurrent, retained, readOnly 
   const arrival = useCreatedList('content')
   const remote = useResourcePage({ created: arrival, query, status }, `${query}|${status}`, detailId ? undefined : readPage, revision, contentPageQuery, contentPageKey)
   loading = loading || Boolean(remote?.pending)
-  const visible = remote ? remote.items : entries.filter(entry => (!status || entry.status === status) && `${entry.title} ${entry.key} ${entry.body}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const term = searchKey(query)
+  const visible = remote ? remote.items : entries.filter(entry => (!status || entry.status === status) && searchKey(`${entry.title} ${entry.key} ${entry.body}`).includes(term))
   const pagination = usePagination(visible, `${query}|${status}`, undefined, remote, arrival, loading)
   const entry = entries.find(item => item.id === detailId)
   return <>{detailId && <div className="page-head"><h1>Content Management</h1></div>}
@@ -127,7 +129,7 @@ export default function ContentManagementPage({ readCurrent, retained, readOnly 
       <p>{entry.key} · {statuses[entry.status]}</p><article className="content-preview"><p>{entry.body}</p></article>
     </> : <p>Content unavailable.</p>}</Panel> : loading && detailId ? <ContentEditor key="loading" loading onBack={onBack} onNavigate={onNavigate} /> : detailId ? detailId === 'new' || entry ? <ContentEditor key={detailId} entry={entry} readCurrent={readCurrent} retained={(retained?.id ?? 'new') === detailId ? retained : null} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} /> : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel> : <RecordPanel filters={[query.trim() && 'Search', status && 'Status'].filter(Boolean)} icon="content" title="Content Management" count={pagination.total} unit="item" pending={loading}
         action={!readOnly && <button data-action-size="creation" type="button" className="primary-button" onClick={() => onNavigate('content/new')} aria-label="Add Content"><span className="new-object">Content<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}>
-      <div className="content-filters"><input autoComplete="off" type="search" aria-label="Search content" maxLength={180} value={query} onChange={event => setQuery(searchText(event.target.value))} placeholder="Search content" /><SelectField aria-label="Filter content status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></div>
+      <div className="content-filters"><SearchInput autoComplete="off" type="search" aria-label="Search content" limit={180} value={query} onQuery={setQuery} placeholder="Search content" /><SelectField aria-label="Filter content status" value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option>{Object.entries(statuses).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</SelectField></div>
       {remote?.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
       <div className="content-list">{pagination.items.map(item => <RecordRow recordId={item.id} as="article" key={item.id} onOpen={() => onNavigate(`content/${item.id}`)}><div><strong>{item.title}</strong><small>{item.key} · {statuses[item.status]}</small></div><button data-action-size="edit" type="button" className="secondary-button" aria-label={`${readOnly ? 'View' : 'Edit'} ${item.title}`} onClick={() => onNavigate(`content/${item.id}`)}>{readOnly ? 'View' : 'Edit'}</button></RecordRow>)}{loading && <article className="record-row"><div><strong><LoadingIndicator label="Loading content title…" /></strong><small><LoadingIndicator label="Loading content key and status…" /></small></div><button data-action-size="edit" className="secondary-button" disabled>Edit</button></article>}{!loading && !remote?.error && !visible.length && <p className="empty">No matching content.</p>}</div>
       <PaginationControls {...pagination} onPage={pagination.setPage} />

@@ -275,13 +275,17 @@ test('personal read/unread and renewal removal persist without changing client c
   try { await expect(remove).toBeDisabled() } finally { held.release() }
   await expect(remove).toBeEnabled()
   await remove.click()
+  const removedReadReceipt = page.waitForResponse(response => response.request().method() === 'POST' &&
+    new URL(response.url()).pathname === `/api/messages/${saved.id}/read-state`)
   await page.getByRole('dialog', { name: 'Delete renewal follow-up?', exact: true }).getByRole('button', { name: 'Confirm', exact: true }).click()
   await expect(remove).toHaveCount(0)
   // The modal unmounts before history.back() finishes. A simultaneous reload
   // can be cancelled by the pending same-document navigation.
   await expect.poll(() => page.evaluate(() => history.state?.fitfinityOverlay)).not.toBe('message')
   await expect(page).toHaveURL(/#\/messages\/renewals$/)
+  // Reload without waiting for the receipt. Automatic close must already have saved it.
   await page.reload()
+  expect((await removedReadReceipt).status()).toBe(200)
   saved = (await read(page, '/api/messages')).find(row => row.title === title)
   expect(saved).toMatchObject({ read: true, renewalStatus: 'removed' })
   expect((await read(page, '/api/directory')).clients.find(row => row.id === client.id).purchases).toEqual(client.purchases)

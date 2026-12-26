@@ -25,7 +25,12 @@ it('caches complete reviewed Admin pages and supervision flags', async () => {
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
-it.each([{ total: 2 }, { query: 'other' }, { items: [{ ...record, approvalNeeded: {} }] }, { identity: { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin' } } }])('rejects incomplete, mismatched or unauthorized Admin projections %j', patch => {
+it.each([
+  ['mismatched total', { total: 2 }],
+  ['different query', { query: 'other' }],
+  ['missing grants', { items: [{ ...record, approvalNeeded: {} }] }],
+  ['Admin identity', { identity: { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin' } } }],
+])('rejects incomplete, mismatched or unauthorized Admin projections (%s)', (_, patch) => {
   const { read } = setup(page(patch))
   return expect(read({}, 0)).rejects.toMatchObject({ code: 'API_RESPONSE' })
 })

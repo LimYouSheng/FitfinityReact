@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 
 from app.api.content import ContentState
 from app.api.dependencies import authorized_transaction
+from app.api.portal_search import SEARCH_PATTERN, contains_search_text
 from app.api.portal_snapshot import PAGE_SIZE, consistent_read, page_rows, record_page
 from app.api.schemas import ERROR_RESPONSES, Contract, SessionInfo
-from app.api.validation import SEARCH_PATTERN
 from app.auth.errors import AuthError
 from app.models.media import ContentEntry
 
@@ -81,11 +81,8 @@ def scoped_read_content(
     if subject:
         statement = statement.where(ContentEntry.id == subject)
     if query.strip():
-        statement = statement.where(
-            func.lower(
-                ContentEntry.title + " " + ContentEntry.key + " " + ContentEntry.body
-            ).contains(query.strip().lower(), autoescape=True)
-        )
+        searchable = func.concat(ContentEntry.title, " ", ContentEntry.key, " ", ContentEntry.body)
+        statement = statement.where(contains_search_text(searchable, query))
     if status:
         statement = statement.where(ContentEntry.status == status)
     full = subject or details is not None

@@ -75,6 +75,9 @@ def test_content_pages_omit_bodies_but_search_them_and_open_off_page_records(api
     ).json()
     assert filtered["total"] == 1
     assert filtered["items"][0]["id"] == str(ids[11])
+    blank = api.get("/api/portal/content", params={"query": " \t ", "status": "ready"}).json()
+    assert blank["items"] == filtered["items"]
+    assert api.get("/api/portal/content", params={"query": "Studio\nHours"}).status_code == 422
     assert api.get("/api/portal/content", params={"query": "%"}).json()["total"] == 0
     assert api.get("/api/portal/content", params={"subject": str(uuid4())}).status_code == 404
     assert api.get("/api/portal/content", headers={"X-CSRF-Token": "f" * 64}).status_code == 403
@@ -360,6 +363,10 @@ def test_legacy_tab_title_remains_readable_in_lists_receipts_and_edit_history(
         )
     assert api.get("/api/content").json() == [historical]
     assert api.get("/api/portal/content").json()["items"][0]["title"] == historical["title"]
+    for term in ("Studio Hours", " Studio   Hours ", "Studio \tHours"):
+        matched = api.get("/api/portal/content", params={"query": term}).json()
+        assert matched["total"] == 1
+        assert matched["items"][0]["title"] == historical["title"]
     assert api.get("/api/portal/initial").json()["contentDetails"] == [historical]
     assert api.get(f"/api/content-saves/{key}").json() == historical
     body = {"id": historical["id"], "expectedVersion": 1}

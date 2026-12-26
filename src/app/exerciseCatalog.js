@@ -1,4 +1,4 @@
-import { validText } from '../utils/validation.js'
+import { searchKey, validText } from '../utils/validation.js'
 import { CUSTOM_EXERCISE } from './exerciseLibrary.js'
 
 export const EXERCISE_EDIT_LABEL = 'Exercise library entry'
@@ -18,8 +18,8 @@ export function exerciseDraftErrors(draft, catalog, id, categories = [...new Set
 }
 
 export function filterExerciseCatalog(catalog, { query = '', category = '', status = 'active' } = {}) {
-  const search = query.trim().toLowerCase()
-  return catalog.filter(item => (!status || item.status === status) && (!category || item.category === category) && (!search || `${item.name} ${item.description}`.toLowerCase().includes(search)))
+  const search = searchKey(query)
+  return catalog.filter(item => (!status || item.status === status) && (!category || item.category === category) && (!search || searchKey(`${item.name} ${item.description}`).includes(search)))
     .sort((a, b) => (a.status === 'inactive') - (b.status === 'inactive') || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
 }
 

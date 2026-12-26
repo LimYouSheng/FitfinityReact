@@ -1,3 +1,4 @@
+import { searchKey } from '../../utils/validation.js'
 import DirectorySearch from '../../components/DirectorySearch.jsx'
 import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import RecordLink from '../../components/RecordLink.jsx'
@@ -33,25 +34,25 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
   )
 
   const suggestions = useMemo(() => {
-    const value = query.trim().toLowerCase()
+    const value = searchKey(query)
     if (!value) return []
 
     return base
       .filter(trainer =>
-        trainer.name.toLowerCase().includes(value) ||
-        trainer.trainerType.toLowerCase().includes(value)
+        searchKey(trainer.name).includes(value) ||
+        searchKey(trainer.trainerType).includes(value)
       )
       .slice(0, 6)
   }, [base, query])
 
   const visible = useMemo(() => {
-    const value = query.trim().toLowerCase()
+    const value = searchKey(query)
 
     return base.filter(trainer => {
       if (
         value &&
-        !trainer.name.toLowerCase().includes(value) &&
-        !trainer.trainerType.toLowerCase().includes(value)
+        !searchKey(trainer.name).includes(value) &&
+        !searchKey(trainer.trainerType).includes(value)
       ) return false
 
       if (statusFilter === 'pending' && !trainerPending(trainer)) return false

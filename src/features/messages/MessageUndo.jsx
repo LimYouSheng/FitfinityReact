@@ -25,9 +25,16 @@ export default function MessageUndo({ message, timeZone, onUndo, statusOnly = fa
   const pending = !statusOnly && !done && !submitted && portal?.services?.peekRecovery?.({ resource: 'messageUndo', id: message.id })?.pendingId === message.id
   const undone = done || undo.status === 'undone'
   const expired = undo.status === 'expired' || !Number.isFinite(expiresAt) || now >= expiresAt
+  const withdrawal = undone ? 'This change has already been undone.'
+    : expired ? 'Undo expired after 24 hours.'
+    : undo.status === 'blocked' ? 'This Undo is no longer available.'
+    : 'Review the new deadline before confirming Undo.'
   const confirm = useActionConfirmation(JSON.stringify([
     message.id, undo.id, undo.status, undo.expiresAt, expired, Boolean(onUndo), pending,
-  ]))
+  ]), false, {
+    revision: JSON.stringify([undo.status, undo.expiresAt, expired]),
+    message: onUndo && withdrawal,
+  })
   // A refreshed, settled message has no Undo action. Only its own unresolved
   // private receipt may still need a read. receiptOnly forbids a write.
   const reconcile = useEffectEvent(async () => {

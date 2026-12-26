@@ -113,6 +113,7 @@ it('withdraws the Owner decision when the fresh proposal replaces an older pendi
   expect(await screen.findByRole('button', { name: 'Confirm' })).toBeVisible()
   read.resolve({ items: [{ ...proposal, version: 2, status: 'cancelled' }], pending: null })
   expect(await screen.findByText('Test Admin · cancelled')).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('The request changed before you confirmed your decision.')
   expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
   expect(services.decideAdminRequest).not.toHaveBeenCalled()
 })

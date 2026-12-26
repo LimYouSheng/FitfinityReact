@@ -14,6 +14,67 @@ import { PortalData } from '../../hooks/usePortalData.js'
 
 afterEach(() => { cleanup(); history.replaceState({}, '', '/'); vi.restoreAllMocks() })
 
+it('uses the same paged messages for results and the empty state when the recipient title differs', async () => {
+  const user = { ...staff, role: 'trainer', trainerId: directoryId(15) }
+  const item = personalNotice({
+    kind: 'package_added', title: 'Package assigned to you · Jamie', actorId: directoryId(20),
+    actorName: 'Alex', trainerId: user.trainerId, body: '12 sessions · 90 days',
+  })
+  const readPage = vi.fn(async ({ query }) => {
+    const items = query === 'Other' ? [] : [item]
+    return { items, currentPage: 1, pageCount: 1, total: items.length }
+  })
+  render(<PortalData value={{ snapshot: { user, sessionGeneration: 1 }, services: {} }}>
+    <ActionConfirmationProvider><MessagesPage user={user} readPage={readPage} messages={[]} timeZone="Asia/Singapore" /></ActionConfirmationProvider>
+  </PortalData>)
+  fireEvent.click(screen.getByRole('button', { name: 'Message filters' }))
+  const search = screen.getByLabelText('Search messages')
+  fireEvent.change(search, { target: { value: 'Package added' } })
+  await waitFor(() => expect(readPage).toHaveBeenCalledWith(expect.objectContaining({ query: 'Package added' })))
+  expect(await screen.findByText('Package assigned to you')).toBeVisible()
+  expect(screen.queryByText('No messages match these filters.')).toBeNull()
+  fireEvent.change(search, { target: { value: 'Other' } })
+  expect(await screen.findByText('No messages match these filters.')).toBeVisible()
+  expect(screen.queryByText('Package assigned to you')).toBeNull()
+})
+
+it.each(['Undo', 'Renewal'])('pauses the same Trainer %s decision while rechecking the open message', async action => {
+  const user = { ...staff, role: 'trainer', trainerId: directoryId(8) }
+  const item = personalNotice({ read: true, clientId: directoryId(20), purchaseId: directoryId(21), trainerId: user.trainerId,
+    ...(action === 'Undo'
+      ? { undo: { id: 'mutation', status: 'available', count: 2, expiresAt: new Date(Date.now() + 86400000).toISOString() } }
+      : { kind: 'renewal', renewalStatus: 'active' }) })
+  const detail = { ...item, canDismissRenewal: action === 'Renewal', renewalClientVersion: action === 'Renewal' ? 7 : null, relatedLinks: [] }
+  const gate = Promise.withResolvers()
+  let checking = false
+  const readPage = vi.fn(async query => {
+    if (query.subject && checking) await gate.promise
+    return { items: [query.subject ? detail : item], currentPage: 1, pageCount: 1, total: 1 }
+  })
+  const write = vi.fn().mockResolvedValue(undefined)
+  const surface = revision => <PortalData value={{ snapshot: { user, sessionGeneration: 1 } }}>
+    <ActionConfirmationProvider><MessagesPage user={user} messages={[]} readPage={readPage} revision={revision} onDismissRenewal={write} onUndo={write} /></ActionConfirmationProvider>
+  </PortalData>
+  const view = render(surface(0))
+  const open = await screen.findByRole('button', { name: 'Open ' + item.title })
+  await act(async () => fireEvent.click(open))
+  const opener = action === 'Undo' ? 'Undo ' + item.title : 'Delete ' + item.title + ' from renewals'
+  fireEvent.click(screen.getByRole('button', { name: opener }))
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  expect(confirm).toBeEnabled()
+  checking = true
+  await act(async () => view.rerender(surface(1)))
+  expect(confirm).toBeVisible()
+  expect(confirm).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  await act(async () => gate.resolve())
+  expect(confirm).toBeEnabled()
+  expect(write).not.toHaveBeenCalled()
+  expect(readPage).toHaveBeenCalledTimes(4)
+  await act(async () => fireEvent.click(confirm))
+  expect(write).toHaveBeenCalledOnce()
+})
+
 it.each(['available', 'denied', 'retired session'])('retains an opened off-page Undo until its detail is %s', async outcome => {
   const item = personalNotice({ undo: { id: 'mutation', status: 'available', count: 2, expiresAt: new Date(Date.now() + 86400000).toISOString() } })
   let completeDetail, removeFromPage = false

@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -102,6 +103,31 @@ it('keeps the content form geometry while unknown values load without a guessed 
   expect(container.querySelectorAll('.resource-loading-bar')).toHaveLength(4)
   expect(screen.getByRole('button', { name: 'Create Content' })).toBeDisabled()
   expect(options.onSave).not.toHaveBeenCalled()
+})
+
+it('finds a stored title by its visible or pasted text without rewriting it', () => {
+  const title = 'Studio\tHours'
+  show({ detailId: undefined, entries: [{ ...saved, title }] })
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  const search = screen.getByRole('searchbox', { name: 'Search content' })
+  for (const value of ['Studio Hours', 'Other', title]) {
+    fireEvent.change(search, { target: { value } })
+    if (value === 'Other') expect(screen.queryByText('Studio Hours')).toBeNull()
+    else expect(screen.getByText('Studio Hours').textContent).toBe(title)
+  }
+})
+
+it('includes the final character of a full-length title after a non-BMP symbol', async () => {
+  const user = userEvent.setup()
+  const title = '🏋' + 'a'.repeat(171) + ' week #'
+  show({ detailId: undefined, entries: [{ ...saved, title: title + '1' }, { ...saved, id: directoryId(99), title: title + '2' }] })
+  fireEvent.click(screen.getByRole('button', { name: 'List filters' }))
+  const search = screen.getByRole('searchbox', { name: 'Search content' })
+  await user.click(search)
+  await user.paste(title + '2')
+  expect(search).toHaveValue(title + '2')
+  expect(screen.getByText(title + '2')).toBeVisible()
+  expect(screen.queryByText(title + '1')).toBeNull()
 })
 
 it('keeps server body-search matches when paged summaries omit bodies', async () => {

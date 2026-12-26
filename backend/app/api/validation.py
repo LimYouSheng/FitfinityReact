@@ -2,8 +2,6 @@
 
 from unicodedata import category
 
-SEARCH_PATTERN = r"^[^\x00-\x1f\x7f-\x9f]*$"
-
 
 def valid_text(
     value: object, max_length: int, *, required: bool = False, multiline: bool = False

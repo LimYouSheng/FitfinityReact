@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { searchText } from '../../utils/validation.js'
 import { filterMessages, messageCategory } from './messageFilters.js'
 
 const messages = [
@@ -8,6 +9,36 @@ const messages = [
 ]
 
 describe('filterMessages', () => {
+  it('matches the visible reassignment sentence for each reader', () => {
+    const trainer = { id: 'staff', trainerId: 't1', role: 'trainer' }
+    const owner = { id: 'owner', role: 'owner' }
+    const actor = { actorId: owner.id, actorName: 'Owner' }
+    const assigned = { ...actor, kind: 'client_assignment', title: 'Trainer reassigned · Jamie',
+      body: 'Sam → Trainer One\n2 upcoming sessions\nReassigned by Owner' }
+    const removed = { ...actor, kind: 'client_assignment', title: 'Client reassigned', body: 'Assignment removed by Owner.' }
+    const transfers = ['1 session', '2 sessions'].map(count => ({
+      ...actor, kind: 'assignment', title: count + ' reassigned to you', body: 'Assigned by Owner\nReview your upcoming sessions.',
+    }))
+    const incoming = [assigned, removed, ...transfers]
+    const matches = query => filterMessages(incoming, { query, user: trainer })
+    expect(matches('to you')).toEqual(incoming)
+    expect(matches('Owner reassigned Jamie’s package to you.')).toEqual([assigned])
+    expect(matches('This client is no longer assigned to you.')).toEqual([removed])
+    expect(matches('Owner assigned 2 sessions to you.')).toEqual([transfers[1]])
+    expect(matches('package to Sam')).toEqual([])
+    expect(filterMessages([assigned], { query: 'You reassigned Jamie’s package to Trainer One.', user: owner })).toEqual([assigned])
+  })
+
+  it('finds the displayed legacy content title for typed and pasted searches without altering the message', () => {
+    const user = { id: 'owner', role: 'owner' }
+    const title = 'Content saved: Studio\tHours'
+    const message = { ...messages[0], title, kind: 'content_update', actorName: 'Desk' }
+    for (const text of ['Studio Hours', 'Studio\tHours']) {
+      expect(filterMessages([message], { query: searchText(text), user })).toEqual([message])
+    }
+    expect(message.title).toBe(title)
+  })
+
   it('searches title and body and applies an inclusive date range', () => {
     const booking = { title: 'Session details saved: Amanda', kind: 'session_update', actorId: 'owner', actorName: 'Chau',
       body: '28/12/2026 · 14:00–15:00 → 28/12/2026 · 16:00–17:00', createdAt: messages[0].createdAt }
@@ -58,4 +89,14 @@ it('combines category, text and inclusive dates and retains unrecognised events 
   expect(filterMessages(records, { category: 'sessions' })).toEqual([])
   expect(filterMessages(records, { category: 'all' })).toEqual(records)
   expect(filterMessages(records, { category: 'updates' }).map(item => item.id)).toEqual(['m3'])
+})
+
+it('compares both sides with the same search spacing and keeps original message text', () => {
+  for (const title of ['Studio Hours', 'Studio  Hours', 'Studio\tHours']) {
+    const message = Object.freeze({ ...messages[0], kind: 'content_update', title })
+    for (const query of ['Studio Hours', '  Studio  Hours  ', 'Studio\t Hours']) {
+      expect(filterMessages([message], { query })).toEqual([message])
+    }
+    expect(message.title).toBe(title)
+  }
 })

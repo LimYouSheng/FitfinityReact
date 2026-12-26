@@ -1,3 +1,4 @@
+import { quantity } from '../../utils/count.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -21,7 +22,10 @@ export default function AdminApprovalInbox({ services, user, subject }) {
   const [attempt, setAttempt] = useState(null)
   const confirm = useActionConfirmation(JSON.stringify([
     user.id, user.role, subject, selected?.version, selected?.status, attempt?.decision,
-  ]))
+  ]), false, {
+    revision: JSON.stringify([selected?.version, selected?.status]),
+    message: selected && 'The request changed before you confirmed your decision.',
+  })
   const display = useCallback(value => {
     const row = value.items.find(item => item.id === subject)
     if (!row) throw new Error('This request is unavailable.')
@@ -90,7 +94,7 @@ export default function AdminApprovalInbox({ services, user, subject }) {
       <p>{selected.actorName} · {selected.status}</p>
       {(contentReview || packageReview) && <p>{selected.body.body.id ? `Update record ${selected.body.body.id} · reviewed version ${selected.body.body.expectedVersion}` : 'Create a new record'}</p>}
       {contentReview ? <article className="content-preview"><h3>{draft.title}</h3><p>{draft.key} · {draft.status}</p><p>{draft.body}</p></article>
-        : packageReview ? <article><h3>{draft.name}</h3><p>{draft.total} sessions{draft.validityDays !== undefined ? ` · ${draft.validityDays} days` : ''} · {draft.status}</p><p>Existing purchased terms remain unchanged.</p></article>
+        : packageReview ? <article><h3>{draft.name}</h3><p>{quantity(draft.total, 'session')}{draft.validityDays !== undefined ? ` · ${quantity(draft.validityDays, 'day')}` : ''} · {draft.status}</p><p>Existing purchased terms remain unchanged.</p></article>
         : domainReview ? <AdminProposalReview proposal={selected} services={services} />
         : <p>This request cannot be fully reviewed in this version. Approval is unavailable.</p>}
       {selected.status === 'pending' && <div className="section-actions">

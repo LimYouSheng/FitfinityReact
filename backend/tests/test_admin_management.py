@@ -80,6 +80,8 @@ def test_admin_pages_are_bounded_filtered_and_hydrated_without_per_row_queries(a
             api.get("/api/portal/admins", params={"query": "A" * size}).status_code
             == expected_status
         )
+    spaced = api.get("/api/portal/admins", params={"query": " Roster  \t 02 "}).json()
+    assert [item["details"]["name"] for item in spaced["items"]] == ["Roster 02"]
     assert len(first.json()["items"]) == 10
     assert [row["details"]["name"] for row in first.json()["items"]] == [
         f"Roster {index:02}" for index in range(10)
