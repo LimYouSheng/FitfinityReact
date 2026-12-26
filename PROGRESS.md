@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 26 December 2026, 13:19 SGT*
+*Last updated · 26 December 2026, 13:45 SGT*
 
 ## Current work
 
-[PR #260](https://github.com/LimYouSheng/FitfinityReact/pull/260) merged at `97caca49`. The [confirmation review](docs/journey.md#confirmation-review-after-260) covers full-width confirmation pairs, stable progress, deletion counts and feedback for rejected edits. The review also keeps permission help attached after layout changes. The wider audit and approved Trainer self-edit are on a separate branch. Verify each merge before a combined developer deployment. The 19 proposed couple screens remain outside the approved Oracle.
+[PR #260](https://github.com/LimYouSheng/FitfinityReact/pull/260) merged at `97caca49`. The [confirmation review](docs/journey.md#confirmation-review-after-260) covers full-width confirmation pairs, stable progress, deletion counts and feedback for rejected edits. The review also keeps permission help attached after layout changes. [PR #261](https://github.com/LimYouSheng/FitfinityReact/pull/261) also distinguishes a refreshed profile under changed access from a failed read. Verify the corrected head in GitHub. The wider audit and approved Trainer self-edit are on a separate branch. Verify each merge before a combined developer deployment. The 19 proposed couple screens remain outside the approved Oracle.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

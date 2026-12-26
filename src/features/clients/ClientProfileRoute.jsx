@@ -28,7 +28,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   const { clientService } = services
   const creationReturn = useCreationReturn()
   const beginPurchase = useReviewLifetime(false, selectedClient.id)
-  const submitClient = (save, describe) => submitReviewed(save, revalidate ?? reload, 'client', describe)
+  const submitClient = (save, describe) => submitReviewed(save, revalidate ? () => revalidate({ afterRejection: true }) : reload, 'client', describe)
   const covering = selectedClient.temporaryCover === true
   const onlyCover = coverOnly(user, selectedClient)
   const purchaseWrites = apiMode && !onlyCover

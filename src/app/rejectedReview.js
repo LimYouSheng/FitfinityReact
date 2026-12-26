@@ -22,6 +22,8 @@ export function unavailableReview(subject) {
   return `Your edits weren’t saved and the latest ${subject} details couldn’t be loaded — try again later.`
 }
 
+export const refreshedScope = Symbol('refreshed profile with changed authority')
+
 /** Only refresh the affected view. Never invoke the submitted operation twice. */
 export async function submitReviewed(operation, refresh, subject, describe) {
   try { return await operation() }
@@ -30,9 +32,8 @@ export async function submitReviewed(operation, refresh, subject, describe) {
     if (!rejectedReview(error) || error.code === 'STALE_DEMO_RECORD') throw error
     let latest
     try { latest = await refresh() } catch { /* Keep the rejection distinct from an unavailable read. */ }
-    const message = latest
-      ? describe?.(latest) || unsavedEdits(`The ${subject} changed`)
-      : unavailableReview(subject)
+    const detail = latest && latest !== refreshedScope && describe?.(latest)
+    const message = detail || (latest ? unsavedEdits(`The ${subject} changed`) : unavailableReview(subject))
     throw Object.assign(new Error(message, { cause: error }), error, { message })
   }
 }

@@ -1,5 +1,6 @@
+import { submitReviewed } from '../app/rejectedReview.js'
 import { useLayoutEffect } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PortalData } from './usePortalData.js'
 import useResourcePage from './useResourcePage.js'
@@ -227,4 +228,23 @@ it.each(['owner', 'admin', 'trainer'])('renders a prepared %s page on its first 
   }
   expect(commits.length).toBeGreaterThanOrEqual(2)
   expect(commits.every(value => !value.pending && value.names.join() === 'Prepared booking')).toBe(true)
+})
+
+it('reports a refreshed profile after rejection without passing new-scope data to the old editor', async () => {
+  const profile = version => ({ scope: { authority: 'scope' + version }, items: [{ id: 'same', version }] })
+  const read = vi.fn().mockResolvedValueOnce(profile(1)).mockResolvedValueOnce(profile(2)).mockResolvedValue(profile(3))
+  const { result } = renderHook(() => useResourcePage({}, 'same', read, 1, queryFor, keyFor))
+  await waitFor(() => expect(result.current.items).toEqual(profile(1).items))
+  const describe = vi.fn()
+  const save = vi.fn().mockRejectedValue({ status: 409, code: 'state_conflict' })
+  await act(async () => {
+    await expect(submitReviewed(save, () => result.current.revalidateProfile({ afterRejection: true }), 'client', describe))
+      .rejects.toMatchObject({ message: 'The client changed and your edits weren’t saved — review the latest details before trying again.' })
+  })
+  expect(save).toHaveBeenCalledOnce()
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(describe).not.toHaveBeenCalled()
+  expect(result.current.items).toEqual(profile(2).items)
+  await act(async () => { expect(await result.current.revalidateProfile()).toBeNull() })
+  expect(result.current.items).toEqual(profile(3).items)
 })

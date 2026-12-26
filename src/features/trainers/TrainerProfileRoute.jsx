@@ -12,7 +12,7 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
   const { trainers, clients } = db
   const sessions = db.sessions ?? []
   const reviewProfile = useProfileReview('trainers', trainer, revalidate)
-  const submitTrainer = save => submitReviewed(save, revalidate ?? reload, 'trainer')
+  const submitTrainer = save => submitReviewed(save, revalidate ? () => revalidate({ afterRejection: true }) : reload, 'trainer')
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
   const { trainerService } = services
   return (

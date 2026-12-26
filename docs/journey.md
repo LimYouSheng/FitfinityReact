@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 13:19 SGT*
+*Last updated · 26 December 2026, 13:45 SGT*
 
 ## Confirmation review after #260
 
@@ -15,6 +15,8 @@ The follow-up review found a narrow Postpone button and a plural deletion messag
 The follow-up audit runs separately. Shared rejection checks reproduced a Postpone banner cleared by the refreshed booking and a Health Forms refresh that reused cached answers. The fixes keep the banner while replacing the booking and pass explicit revalidation through the scoped client read. The sign-off test changes the booking at the rejected write so that the number of preliminary reads does not determine the result.
 
 The isolated screenshot run passed 414 regression cases and 558 dark cases. One of 558 light cases failed. On iPad, restoring a collapsed viewport moved the permission icon after the help panel had already measured it. The recorded gap went from 12 pixels below the icon to 42 pixels above its bottom. A separate browser check reproduced a 37-pixel drift when a longer name wrapped. The shared panel now observes its layout while open. The iPad check restores both a height-only collapse and a two-axis collapse and verifies the 12-pixel gap. The expected screenshots remain unchanged for this correction.
+
+[PR #261](https://github.com/LimYouSheng/FitfinityReact/pull/261) passed strict visuals on the first hosted run. [Browser checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51902419494) found three repeatable differences across all devices. Package deactivation by another user changed the profile’s access scope. A successful read now signals that the new view loaded while withholding its details from the old editor. The review tests check loading fields in the open dialog, an idle background and an available Cancel. The renewal test checks that the deletion option is absent without eligible sessions and starts unchecked when one qualifies.
 
 ## Follow-up review of interrupted work
 
