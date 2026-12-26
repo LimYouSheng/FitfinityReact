@@ -130,7 +130,7 @@ test('M4.1 an owner decision received during cancellation confirmation remains a
   await expect(confirmation).toHaveCount(0)
   await expect(dialog.getByText('Rejected', { exact: true })).toBeVisible()
   expect(await background.evaluate(element => Boolean(element.closest('[inert]')))).toBe(false)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveText('The request changed before you confirmed your decision.')
   expect(await current(page)).toEqual(decided)
   await expect(dialog.getByRole('button', { name: 'Cancel Request', exact: true })).toHaveCount(0)
 })

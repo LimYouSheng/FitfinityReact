@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 26 December 2026, 23:38 SGT*
+*Last updated · 27 December 2026, 00:14 SGT*
 
 ## Search and Messages
 
@@ -13,6 +13,8 @@ Match pasted tabs and repeated spaces consistently in list searches and suggesti
 **Local evidence.** The isolated change passed 219 unit tests in 18 files. An earlier grouped run missed the Assigned Clients heading after Back. The case passed alone on the previous and proposed implementations and again in the full focused run. The unit inventory contains 2,771 cases across 219 files. Backend discovery found 1,780 cases across 110 files, including six additions. The focused PostgreSQL and formatting checks passed 14 cases, and all 214 OpenAPI operations matched the reviewed contract. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 **Search validation.** The [first PR run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51967603845/job/160675286685) exposed six contradictory expectations in the shared query tests. The database tests accepted the approved pasted tabs while the request tests still rejected them. All six failures reproduced locally. After correcting the [request checks](../backend/tests/test_portal_input_validation.py), all eight cases in that file passed. Each route accepts tabs in search and rejects all other C0 and C1 controls and DEL. Exact filters reject tabs too. Length and Unicode checks remain in place.
+
+**Competing decisions.** The [phone traces](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51969754630/job/160682171125) showed three tests expecting the former cancellation behaviour. If a decision arrives before Confirm, the review closes and the updated request explains why. If the API rejects a submitted cancellation, the [changed record rule](business-rules.md#changed-records) closes both popups and returns to the updated inbox with one banner. Check that reload stays there, opening the request shows the final decision without Cancel Request and no cancellation receipt was created. The interrupted case also checks that the explicit retry used the original key and input.
 
 ## Shared confirmations and app return
 
