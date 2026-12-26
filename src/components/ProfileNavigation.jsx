@@ -6,7 +6,7 @@ function inlineMatches() {
   return typeof window !== 'undefined' && window.matchMedia(INLINE_PROFILE_NAV).matches
 }
 
-export default function ProfileNavigation({ items, activeKey, onSelect, children }) {
+export default function ProfileNavigation({ items, activeKey, onSelect, loading = false, children }) {
   const [inline, setInline] = useState(inlineMatches)
   const [open, setOpen] = useState(inlineMatches)
   const activeLabel = items.find(([key]) => key === activeKey)?.[1] ?? 'Profile Menu'
@@ -57,7 +57,8 @@ export default function ProfileNavigation({ items, activeKey, onSelect, children
           </button>
         ))}
 
-        {children}
+        {/* Only the saved status determines whether Deactivate or Reactivate applies. */}
+        {!loading && children}
       </div>
     </details>
   )

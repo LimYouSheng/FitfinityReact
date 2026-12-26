@@ -91,6 +91,8 @@ it('retires an in-flight self profile when a newer verified identity changes its
 
 it('starts Trainer profile and email at login and reuses the exact profile on first navigation', async () => {
   const value = { ...directoryData(), clients: [], packages: [], readCaching: true }
+  value.trainerPersonalWrites = true
+  value.trainerProfilePolicy = { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] }
   const self = value.trainers[0].id, authority = 'c'.repeat(64)
   const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'trainer', trainerId: self, selfProfileAuthority: authority } }
   let releaseProfile, releaseDirectory, emailStarted = false
@@ -111,6 +113,8 @@ it('starts Trainer profile and email at login and reuses the exact profile on fi
   releaseProfile(); releaseDirectory()
   const snapshot = await loading
   expect((await earlyClick).items[0].id).toBe(self)
+  expect(snapshot.capabilities.trainerPersonalWrites).toBe(true)
+  expect(snapshot.accountReads.trainerProfile.items[0]).not.toHaveProperty('publicProfile')
   expect(snapshot.accountReads.trainerProfile.items[0].id).toBe(self)
   expect((await adapter.readDirectoryPage({ resource: 'trainers', subject: self })).scope.authority).toBe(authority)
   expect(fetch.mock.calls.filter(([raw]) => new URL(raw).pathname === '/api/portal/directory')).toHaveLength(1)

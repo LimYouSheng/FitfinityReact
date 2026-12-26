@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { messageVisibleTo } from '../app/messageInbox.js'
 import { mockDb } from './mockDb.js'
-import { MOCK_SESSION_KEY } from './authService.js'
+import { authService, MOCK_SESSION_KEY } from './authService.js'
 import { mockPortalAdapter } from './mockPortalAdapter.js'
 import { staffService } from './staffService.js'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { directorySnapshot } from './apiDirectory.js'
 import { directoryData } from '../test/directory.js'
 import { jsonResponse, sessionInfo, csrfToken } from '../test/api.js'
-import { mockPolicy } from '../data/mockPolicy.js'
+import { mockAccountPassword, mockPolicy } from '../data/mockPolicy.js'
 import { createTrainerDraft } from '../app/trainerOnboarding.js'
 import { trainerService } from './trainerService.js'
 import { clientService } from './clientService.js'
@@ -95,6 +95,24 @@ it('creates one Admin with personal details, no trainer record, and no email cla
   expect(mockDb.read().users).toHaveLength(before.users.length + 1)
   await expect(staffService.createAdmin({ ...body, name: 'Changed' }, key, owner())).rejects.toThrow('original account details')
 })
+it('clears only the signed-in demo Admin’s pending setup after first sign-in and after a reset', async () => {
+  const account = await create()
+  const target = { role: 'admin', profileId: account.id }
+  const other = await staffService.createAdmin({ ...body, email: 'second@example.test' }, crypto.randomUUID(), owner())
+  const checkSignIn = async () => {
+    await authService.signOut()
+    await authService.signIn({ identifier: account.id, password: mockAccountPassword })
+    await authService.signOut()
+    await authService.signIn({ identifier: owner().id, password: mockAccountPassword })
+    await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('available')
+    await expect(mockPortalAdapter.authenticatorStatus({ ...target, profileId: other.id })).resolves.toBe('setup_pending')
+  }
+  await checkSignIn()
+  await mockPortalAdapter.resetAuthenticator({ ...target, code: '123456' })
+  await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('setup_pending')
+  await checkSignIn()
+})
+
 it('persists exactly one demo Admin and reuses its receipt on HTTP without randomUUID', async () => {
   const browserCrypto = globalThis.crypto, key = browserCrypto.randomUUID(), before = mockDb.read()
   vi.stubGlobal('crypto', { getRandomValues: browserCrypto.getRandomValues.bind(browserCrypto) })
@@ -159,13 +177,18 @@ it('allows Admin trainer onboarding with Owner-configured defaults without recei
   await expect(mockPortalAdapter.authenticatorStatus(target)).resolves.toBe('setup_pending')
   await expect(mockPortalAdapter.resetAuthenticator({ ...target, code: '123456' })).rejects.toMatchObject({ status: 409 })
 })
-it('rechecks stored rate permissions including forged, delegated and revoked access', async () => {
+it('rejects Trainer rate edits from each ineligible actor without changing demo records', async () => {
   const created = await create(), db = mockDb.read(), admin = db.users.find(row => row.id === created.id)
   const patch = { rates: { peak: 91, offPeak: 62 } }
   for (const actor of [undefined, admin, { ...admin, dangerZone: { trainerRates: true } }, { ...admin, role: 'owner' }, db.users.find(row => row.role === 'trainer')]) {
     await expect(trainerService.update('t1', patch, actor)).rejects.toThrow()
     expect(mockDb.read()).toEqual(db)
   }
+})
+
+it('rechecks stored rate permissions before, during and after delegation', async () => {
+  const created = await create(), db = mockDb.read(), admin = db.users.find(row => row.id === created.id)
+  const patch = { rates: { peak: 91, offPeak: 62 } }
   signIn(created.id)
   await expect(mockPortalAdapter.invoke({ service: 'trainerService', operation: 'update', input: { id: 't1', patch } })).rejects.toThrow('restricted')
   const grant = async dangerZone => {

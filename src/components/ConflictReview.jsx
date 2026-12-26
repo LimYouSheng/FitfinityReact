@@ -15,16 +15,16 @@ export default function ConflictReview({ fields }) {
   </>
 }
 
-export function ContactReview({ saved, draft, trainer }) {
+export function ContactReview({ saved, draft, trainer, self = false }) {
   return <ConflictReview fields={[
-    ['Name', saved.name, draft.name],
+    ...(!self ? [['Name', saved.name, draft.name]] : []),
     ['Mobile Number', profilePhone(staffProfilePhone(saved)), profilePhone(staffProfilePhone(draft))],
     ['Birthday', saved.birthday, draft.birthday],
     ['Gender', saved.gender, draft.gender],
     ...(trainer ? [
       ['Trainer type', saved.trainerType, draft.trainerType],
       ['Qualifications', saved.qualifications, draft.qualifications],
-      ['Public profile', saved.publicProfile, draft.publicProfile],
+      ...(!self ? [['Public profile', saved.publicProfile, draft.publicProfile]] : []),
     ] : []),
   ]} />
 }

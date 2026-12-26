@@ -106,16 +106,47 @@ def test_invalid_or_protected_fields_cannot_mutate(api, graph, patch):
     assert save(api, graph, patch).status_code == 422
 
 
-def test_trainer_can_edit_only_own_non_name_fields(
+def test_trainer_can_edit_only_five_own_profile_fields(
     api, domain_db, graph, auth_settings, auth_service, fake_cognito
 ):
     key = uuid4()
     assert save(api, graph, {"qualifications": "Owner-edited"}, key=key).status_code == 200
     trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
     assert api.get(f"/api/trainer-detail-saves/{key}").status_code == 404
-    assert save(api, graph, {"name": "Forged"}, version=2).status_code == 403
-    response = save(api, graph, {"qualifications": "Trainer-edited"}, version=2)
+    before = api.get("/api/directory").json()["trainers"][0]
+    for patch in (
+        {"name": "Forged"},
+        {"publicProfile": "Hidden"},
+        {"publicProfile": "Visible", "qualifications": "Mixed edit"},
+    ):
+        denied_key = uuid4()
+        assert save(api, graph, patch, version=2, key=denied_key).status_code == 403
+        assert api.get(f"/api/trainer-detail-saves/{denied_key}").status_code == 404
+    assert api.get("/api/directory").json()["trainers"][0] == before
+    patch = {
+        "phone": {"countryCode": "+60", "number": "123456789"},
+        "birthday": "1990-01-02",
+        "gender": "Female",
+        "trainerType": "Personal Trainer",
+        "qualifications": "Trainer-edited",
+    }
+    own_key = uuid4()
+    response = save(api, graph, patch, version=2, key=own_key)
     assert response.status_code == 200, response.text
+    assert response.json() == {"id": str(graph["trainer_id"]), "version": 3}
+    assert save(api, graph, patch, version=2, key=own_key).json() == response.json()
+    assert api.get(f"/api/trainer-detail-saves/{own_key}").json() == response.json()
+    assert save(api, graph, patch, version=2).status_code == 409
+    assert api.get("/api/directory").json()["trainers"][0] == {
+        **before,
+        "version": 3,
+        "phone_country_code": "+60",
+        "phone_number": "123456789",
+        "birthday": "1990-01-02",
+        "gender": "Female",
+        "trainer_type": "Personal Trainer",
+        "qualifications": "Trainer-edited",
+    }
     with domain_db.transaction() as session:
         principal = Principal(graph["user_id"], "Trainer", "trainer", uuid4())
         with pytest.raises(AuthError) as denied:
@@ -135,7 +166,7 @@ def test_admin_can_update_profile_but_response_and_receipt_never_include_rates(
     identity = create_admin(api).json()["id"]
     login_admin(api, auth_service, auth_settings, fake_cognito, identity)
     key = uuid4()
-    response = save(api, graph, {"name": "Admin-edited"}, key=key)
+    response = save(api, graph, {"name": "Admin-edited", "publicProfile": "Hidden"}, key=key)
     assert response.status_code == 200, response.text
     assert response.json() == {"id": str(graph["trainer_id"]), "version": 2}
     assert api.get(f"/api/trainer-detail-saves/{key}").json() == response.json()
@@ -144,6 +175,7 @@ def test_admin_can_update_profile_but_response_and_receipt_never_include_rates(
     )
     with domain_db.transaction() as session:
         evidence = session.scalar(select(TrainerDetailReceipt))
+        assert session.get(Trainer, graph["trainer_id"]).public_profile is False
         assert str(evidence.actor_id) == identity
         assert evidence.result == response.json()
 

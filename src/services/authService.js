@@ -25,13 +25,14 @@ async function matches(userId, password) {
 
 function startSession(user) {
   saveSession(user.id)
-  if (user.role !== 'trainer') return
-  const key = 'trainer/' + user.trainerId
+  const trainerId = user.role === 'trainer' ? user.trainerId : null
+  if (!trainerId && user.role !== 'admin') return
+  const key = user.role + '/' + (trainerId ?? user.id)
   const current = mockDb.read()
   if (!current.pendingAuthenticatorSetup?.includes(key) &&
-      !current.trainers.some(t => t.id === user.trainerId && t.awaitingFirstSignIn)) return
+      !current.trainers.some(t => t.id === trainerId && t.awaitingFirstSignIn)) return
   mockDb.mutate(db => {
-    const trainer = db.trainers.find(t => t.id === user.trainerId)
+    const trainer = db.trainers.find(t => t.id === trainerId)
     if (trainer) trainer.awaitingFirstSignIn = false
     db.pendingAuthenticatorSetup = (db.pendingAuthenticatorSetup ?? []).filter(item => item !== key)
   })

@@ -3,14 +3,21 @@
 import hashlib
 import json
 
+SELF_PROFILE_FIELDS = frozenset({"phone", "birthday", "gender", "trainerType", "qualifications"})
 
-def profile_writable(principal, trainer, *, name=False):
-    """Use the command's field-sensitive role and lifecycle authority."""
+
+def profile_fields_allowed(principal, trainer_id, fields):
     return principal.manages_operations or (
         principal.role == "trainer"
-        and principal.trainer_id == trainer.id
-        and trainer.status == "active"
-        and not name
+        and principal.trainer_id == trainer_id
+        and fields <= SELF_PROFILE_FIELDS
+    )
+
+
+def profile_writable(principal, trainer, *, fields=frozenset()):
+    """Use the command's field-sensitive role and lifecycle authority."""
+    return profile_fields_allowed(principal, trainer.id, fields) and (
+        principal.manages_operations or trainer.status == "active"
     )
 
 
@@ -19,7 +26,7 @@ def trainer_scope(principal, trainer, *, email_corrections=False):
     grants = {
         "coachingNotes": False,
         "personalWrite": profile_writable(principal, trainer),
-        "personalNameWrite": profile_writable(principal, trainer, name=True),
+        "personalNameWrite": profile_writable(principal, trainer, fields={"name"}),
         "rates": principal.role == "trainer" or principal.manages("trainerRates"),
         "ownAvailability": principal.role == "trainer"
         and trainer.id == principal.trainer_id

@@ -44,7 +44,7 @@ const policies = {
     if (!canManageTrainerGrants(actor)) deny('Trainer permissions are restricted.')
   },
   trainerEdit(input, actor) {
-    if (Object.hasOwn(input.patch, 'name')) operations(actor)
+    if (Object.hasOwn(input.patch, 'name') || Object.hasOwn(input.patch, 'publicProfile') || Object.hasOwn(input.patch, 'email')) operations(actor)
     assignedTrainer(input, actor)
     rates(input.patch, actor)
   },

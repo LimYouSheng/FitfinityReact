@@ -1,6 +1,6 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, within, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OwnerProfilePage from './OwnerProfilePage.jsx'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
@@ -71,6 +71,7 @@ it('locks an uncertain save to its original fields and retries the same reviewed
   const save = vi.fn().mockRejectedValueOnce(new Error('Connection lost')).mockResolvedValue({ ...record, version: 2 })
   show(save)
   await userEvent.click(await screen.findByRole('button', { name: 'Edit', exact: true }))
+  fireEvent.change(screen.getByLabelText('Owner name'), { target: { value: 'Updated Owner' } })
   await userEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm', description: 'Save Changes' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Connection lost')
@@ -89,6 +90,37 @@ function profile(services) {
     <OwnerProfilePage user={{ id: record.id, role: 'owner' }} services={services} today="2026-11-27" onSaved={vi.fn()} />
   </EditGuardProvider></ActionConfirmationProvider>)
 }
+
+it('holds a rejected Owner login email until the fresh profile arrives, then requires a new confirmation', async () => {
+  let finish
+  const getProfile = vi.fn().mockResolvedValueOnce(record).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const email = 'proposed@example.test'
+  const requestOwnerEmailChange = vi.fn().mockRejectedValueOnce({ code: 'state_conflict', status: 409 })
+    .mockResolvedValueOnce({ id: 'pending', email, state: 'pending' })
+  const auth = { requestOwnerEmailChange, pendingEmailChange: vi.fn().mockResolvedValue(null) }
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <OwnerProfilePage user={{ id: record.id, role: 'owner' }} services={{ ownerService: { getProfile } }}
+      today="2026-11-27" emailAuth={auth} onSaved={vi.fn()} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  await click('Change Login Email')
+  const field = await screen.findByLabelText('New Owner login email')
+  fireEvent.change(field, { target: { value: email } })
+  await click('Send code')
+  await click('Confirm')
+  await waitFor(() => expect(getProfile).toHaveBeenLastCalledWith({ fresh: true }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Send code' })).toBeDisabled()
+  expect(screen.getByLabelText('New Owner login email')).toHaveValue(email)
+  expect(requestOwnerEmailChange).toHaveBeenCalledExactlyOnceWith({ email, expectedVersion: 1 })
+  await act(async () => finish({ ...record, version: 2, email: 'latest@example.test' }))
+  expect(await screen.findByText('latest@example.test')).toBeVisible()
+  await click('Send code')
+  expect(requestOwnerEmailChange).toHaveBeenCalledOnce()
+  await click('Confirm')
+  await screen.findByLabelText('Email verification code')
+  expect(requestOwnerEmailChange).toHaveBeenLastCalledWith({ email, expectedVersion: 2 })
+})
+
 it('preserves an interrupted Owner contact draft when returning and checks only its original command', async () => {
   const { id, version, ...details } = record
   const pending = { id, expectedVersion: version, details: { ...details, name: 'Reviewed name' } }
@@ -138,4 +170,84 @@ it('keeps the draft editable after a failed session check explicitly reports no 
   await click('Save')
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
   expect(saveProfile).toHaveBeenCalledOnce()
+})
+
+it.each([false, true])('uses the checked Owner profile after recovering a failed initial read (changed %s)', async changed => {
+  const first = Promise.withResolvers()
+  const getProfile = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(record)
+  const saveProfile = vi.fn().mockResolvedValue({ ...record, name: 'My edit', version: 3 })
+  const services = { ownerService: { getProfile, saveProfile } }
+  const view = profile => <ActionConfirmationProvider><EditGuardProvider>
+    <OwnerProfilePage user={{ id: record.id, role: 'owner' }} cachedProfile={profile} services={services} today="2026-11-27" onSaved={vi.fn()} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view())
+  await act(async () => first.reject(new Error('Connection lost')))
+  expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()
+  await act(async () => window.dispatchEvent(new Event('online')))
+  expect(getProfile).toHaveBeenLastCalledWith({ fresh: true })
+  await click('Edit')
+  fireEvent.change(screen.getByLabelText('Owner name'), { target: { value: 'My edit' } })
+  await click('Save')
+  const dialog = screen.getByRole('dialog')
+  await act(async () => rerender(view(changed ? { ...record, name: 'New name', version: 2 } : record)))
+  expect(getProfile).toHaveBeenCalledTimes(2)
+  expect(screen.getByLabelText('Owner name')).toHaveValue('My edit')
+  if (changed) {
+    expect(dialog).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('The Owner profile changed')
+    await click('Save')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Saved New name')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Your draft My edit')
+  } else {
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+  expect(saveProfile).not.toHaveBeenCalled()
+  await click('Confirm')
+  expect(saveProfile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ expectedVersion: changed ? 2 : 1 }))
+})
+
+it('reviews the changed Owner details on the next Save after an interrupted decision', async () => {
+  const latest = { ...record, name: 'Owner on iPad', version: 2 }
+  const saveProfile = vi.fn().mockResolvedValue({ ...latest, name: 'My edit', version: 3 })
+  const services = { ownerService: { saveProfile } }
+  const view = profile => <ActionConfirmationProvider><EditGuardProvider>
+    <OwnerProfilePage user={{ id: record.id, role: 'owner' }} cachedProfile={profile} services={services} today="2026-11-27" onSaved={vi.fn()} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(record))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit', exact: true }))
+  fireEvent.change(screen.getByLabelText('Owner name'), { target: { value: 'My edit' } })
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  save()
+  expect(screen.getByRole('dialog')).toBeVisible()
+  rerender(view(latest))
+  expect(screen.getByRole('alert')).toHaveTextContent('The Owner profile changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByLabelText('Owner name')).toHaveValue('My edit')
+  save()
+  expect(screen.getByRole('dialog')).toHaveTextContent('Owner on iPad')
+  expect(saveProfile).not.toHaveBeenCalled()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })))
+  expect(saveProfile).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ expectedVersion: 2 }))
+})
+
+it('only guards an Owner edit with user changes and ignores an unchanged keyboard submission', async () => {
+  const save = vi.fn()
+  show(save)
+  await click('Edit')
+  const guarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  const phone = screen.getByLabelText('Owner phone number')
+  const initial = phone.value
+  const submit = screen.getByRole('button', { name: 'Save' })
+  expect(submit).toBeDisabled()
+  expect(guarded()).toBe(false)
+  fireEvent.change(phone, { target: { value: '92223333' } })
+  expect(submit).toBeEnabled()
+  expect(guarded()).toBe(true)
+  fireEvent.change(phone, { target: { value: initial } })
+  expect(submit).toBeDisabled()
+  expect(guarded()).toBe(false)
+  fireEvent.submit(phone.form)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(save).not.toHaveBeenCalled()
 })

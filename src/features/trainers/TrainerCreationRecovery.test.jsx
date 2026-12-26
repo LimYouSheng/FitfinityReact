@@ -98,9 +98,34 @@ it('does not submit a late confirmation after the Trainer workflow has been rese
   fireEvent.click(screen.getByRole('button', { name: 'Create Trainer' }))
   const accept = await screen.findByRole('button', { name: 'Confirm', description: 'Create Trainer' })
   await act(async () => recovery.reset())
+  expect(screen.queryByRole('dialog')).toBeNull()
   await act(async () => fireEvent.click(accept))
   expect(onCreate).not.toHaveBeenCalled()
   expect(recovery.getSnapshot()).toEqual({})
+})
+
+it('keeps the submitted invitation in its original confirmation when rate access is withdrawn', async () => {
+  let finish
+  const recovery = workflow(), onCreate = vi.fn(() => new Promise(resolve => { finish = resolve }))
+  const onCreated = vi.fn()
+  const form = trainerRates => <ActionConfirmationProvider><EditGuardProvider>
+    <AddTrainerPage viewer={{ role: 'admin', dangerZone: { trainerRates } }} trainers={[]} policy={mockPolicy}
+      realAuthentication recovery={recovery} onCreate={onCreate} onCreated={onCreated} onCancel={() => {}} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(form(true))
+  await confirm()
+  await waitFor(() => expect(onCreate).toHaveBeenCalledOnce())
+  const dialog = screen.getByRole('dialog')
+  rerender(form(false))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  expect(dialog.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+  expect(recovery.getSnapshot().form.draft).not.toHaveProperty('rates')
+  await act(async () => finish({ id: 'created' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onCreated).toHaveBeenCalledOnce()
+  expect(onCreate).toHaveBeenCalledOnce()
 })
 
 it.each([false, true])('removes withdrawn rates across regrant while preserving contacts (submitted: %s)', async submitted => {

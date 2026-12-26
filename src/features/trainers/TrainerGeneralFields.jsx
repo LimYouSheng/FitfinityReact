@@ -6,21 +6,21 @@ import { useMemo, useRef, useState } from 'react'
 import Field from '../../components/OnboardingField.jsx'
 
 /** One owner for trainer personal controls in creation and profile editing. */
-export default function TrainerGeneralFields({ draft, errors = {}, policy, trainers, onChange: update, requireComplete = false, emailReadOnly = false }) {
+export default function TrainerGeneralFields({ draft, errors = {}, policy, trainers, onChange: update, requireComplete = false, emailReadOnly = false, self = false }) {
   const types = useMemo(() => [...new Set([...policy.trainerTypes, ...trainers.map(trainer => trainer.trainerType).filter(Boolean)])].sort(), [policy.trainerTypes, trainers])
   return (
     <div className="onboarding-grid">
-      <StaffPersonalFields label="Trainer" draft={draft} errors={errors} onChange={update} requireComplete={requireComplete} emailReadOnly={emailReadOnly} />
+      <StaffPersonalFields label="Trainer" nameReadOnly={self} draft={draft} errors={errors} onChange={update} requireComplete={requireComplete} emailReadOnly={emailReadOnly} />
       <Field label="Trainer type" required error={errors.trainerType}>
         <SuggestionField aria-label="Trainer type" placeholder="Select or type" options={types} value={draft.trainerType} onChange={event => update({ trainerType: event.target.value })} />
       </Field>
-      <Field label="Public profile" error={errors.publicProfile}>
+      {!self && <Field label="Public profile" error={errors.publicProfile}>
         <SelectField aria-label="Trainer public profile" value={draft.publicProfile} onChange={event => update({ publicProfile: event.target.value })}>
           <option>Visible</option><option>Hidden</option>
         </SelectField>
-      </Field>
+      </Field>}
       <QualificationFields initial={draft.qualifications} error={errors.qualifications} onChange={qualifications => update({qualifications})} />
-      {emailReadOnly && <p className="helper onboarding-span-2">Use Change Login Email after closing this edit to verify a new address.</p>}
+      {emailReadOnly && !self && <p className="helper onboarding-span-2">Use Change Login Email after closing this edit to verify a new address.</p>}
     </div>
   )
 }

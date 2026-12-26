@@ -214,7 +214,10 @@ def reserve_account(session, principal, trainer_id, key, body, *, personal=False
             close_notice(session, pending, pending.superseded_at)
         session.flush()
     elif body.supersedes is not None:
-        raise conflict()
+        # Cancellation retires the reservation without advancing the profile version.
+        raise AuthError(
+            "EMAIL_CHANGE_SUPERSEDED", "Review the current email before continuing.", 409
+        )
     change = StaffEmailChange(
         request_key=key,
         supersedes_id=body.supersedes,

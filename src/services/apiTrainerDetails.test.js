@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
 import { authPolicy, jsonResponse, sessionInfo } from '../test/api.js'
-import { directoryId, portalContextData } from '../test/directory.js'
+import { directoryData, directoryId, portalContextData } from '../test/directory.js'
 
 const input = { id: directoryId(1), expectedVersion: 2, patch: { name: 'Changed', birthday: '', phone: { countryCode: '+60', number: '' } } }
 const update = input => ({ service: 'trainerService', operation: 'update', input })
@@ -13,6 +13,37 @@ it('sends only reviewed profile fields and preserves cleared contacts', async ()
   const [, options] = fetch.mock.calls.find(([url]) => url.endsWith('/personal-details'))
   expect(JSON.parse(options.body)).toEqual({ expectedVersion: 2, patch: { name: 'Changed', birthday: null, phone: { countryCode: '+60', number: '' } } })
   expect(options.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+})
+
+it.each([true, false])('recovers only the active Trainer’s own five-field save by receipt (cached %s)', async readCaching => {
+  const id = directoryId(1)
+  const identity = { ...sessionInfo(), readCaching, user: { ...sessionInfo().user, role: 'trainer', trainerId: id } }
+  const directory = { ...directoryData(), clients: [], packages: [], trainerPersonalWrites: true,
+    trainerProfilePolicy: { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] } }
+  const posts = []
+  const adapter = createApiPortalAdapter({ fetchImpl: async (url, options) => {
+    if (url.endsWith('/auth/policy')) return jsonResponse(authPolicy)
+    if (url.endsWith('/me')) return jsonResponse(identity)
+    if (url.endsWith('/api/portal/context')) return jsonResponse(portalContextData(identity, directory))
+    if (url.endsWith('/api/portal/summary')) return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (url.endsWith('/api/directory')) return jsonResponse(directory)
+    if (url.endsWith('/personal-details') && options.method === 'POST') {
+      posts.push(JSON.parse(options.body))
+      throw new Error('Interrupted')
+    }
+    if (url.includes('/api/trainer-detail-saves/')) return jsonResponse({ id, version: 2 })
+    throw new Error('Unexpected request')
+  } })
+  const snapshot = await adapter.load({ resources: ['directory'], path: 'account', passive: true, recheckGrants: true })
+  expect(snapshot.capabilities.trainerPersonalWrites).toBe(true)
+  if (!readCaching) expect(snapshot.data.trainers[0]).not.toHaveProperty('publicProfile')
+  const patch = { phone: { countryCode: '+65', number: '91234567' }, birthday: '', gender: 'Other', trainerType: 'Personal Trainer', qualifications: 'ACE' }
+  await expect(adapter.invoke(update({ id, expectedVersion: 1, patch }))).rejects.toMatchObject({ commandPending: true })
+  const original = adapter.peekRecovery({ resource: 'trainerDetails', id })
+  expect(original).toEqual({ id, expectedVersion: 1, patch: { ...patch, birthday: null } })
+  expect(adapter.peekRecovery({ resource: 'trainerDetails', id: directoryId(2) })).toBeNull()
+  await expect(adapter.invoke(update({ ...original, retryOnly: true }))).resolves.toEqual({ id, version: 2 })
+  expect(posts).toEqual([{ expectedVersion: 1, patch: original.patch }])
 })
 
 it('recovers a lost profile response by receipt without rewriting the record', async () => {

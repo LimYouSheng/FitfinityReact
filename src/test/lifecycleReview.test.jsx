@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { render } from './renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -64,4 +65,29 @@ for (const [label, button, Component, result] of cases) it.each(['removed', 'dis
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(preview).not.toHaveBeenCalled()
   expect(save).not.toHaveBeenCalled()
+})
+
+// Start on the first committed frame, before passive effects. The next
+// explicit Confirm must still belong to that same visible record.
+function FirstFrame({ children }) {
+  const container = useRef(null)
+  useLayoutEffect(() => { container.current.querySelector('button').click() }, [])
+  return <div ref={container}>{children}</div>
+}
+
+const openingActions = cases.filter(([, , Component]) => Component === ClientDeactivationButton || Component === TrainerReactivationButton)
+it.each(openingActions)('%s accepts the first tap as soon as the control appears', async (_, button, Component, result) => {
+  const review = vi.fn().mockResolvedValue(result)
+  const save = vi.fn().mockResolvedValue({})
+  await act(async () => render(<ActionConfirmationProvider><EditGuardProvider>
+    <FirstFrame>
+      <Component recordId="client" trainer={{ id: 'trainer', name: 'Trainer' }} onReview={review} onDeactivate={save} onReactivate={save} />
+    </FirstFrame>
+  </EditGuardProvider></ActionConfirmationProvider>))
+  expect(save).not.toHaveBeenCalled()
+  const confirm = within(screen.getByRole('dialog')).getByRole('button', Component === TrainerReactivationButton
+    ? { name: 'Confirm', description: button } : { name: button })
+  await act(async () => fireEvent.click(confirm))
+  expect(review).toHaveBeenCalledOnce()
+  expect(save).toHaveBeenCalledOnce()
 })
