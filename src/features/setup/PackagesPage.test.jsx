@@ -25,7 +25,10 @@ it.each([['active', 'Active', 'green'], ['inactive', 'Inactive', 'neutral']])('u
 it('shows one session and one day in the list, detail and status confirmation', () => {
   const one = { ...DEFAULT_PACKAGES[0], name: 'One visit', total: 1, validityDays: 1 }
   const list = show({ packages: [one], selectedId: null })
-  expect(screen.getByText('1 session · 1 day')).toBeVisible()
+  const caption = screen.getByText('1 session · 1 day')
+  expect(caption).toBeVisible()
+  expect(caption.firstChild.textContent).toBe('1')
+  expect(caption.firstChild.nextSibling.textContent).toBe(' session · ')
   list.unmount()
   show({ packages: [one], selectedId: one.id })
   expect(screen.getByText('1 day')).toBeVisible()

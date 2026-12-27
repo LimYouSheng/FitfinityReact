@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 00:30 SGT*
+*Last updated · 28 December 2026, 01:41 SGT*
 
 ## Catalogue and cross-screen coverage
 
@@ -11,6 +11,8 @@
 Keep the original exercise, package template or content review during a temporary check. On a rejection, refresh the authorised details for comparison before the next decision. Keep creation feedback with the destination list. The [interaction guide](ui-ux/index.md) covers 32 task screens, including eight lists and two entry screens. The [confirmation map](code-owners/confirmation-coverage.md) covers the 22 tasks with decisions. Each table counts a shared rule once per task.
 
 The package editor keeps the existing background dimming throughout the edit. The browser tests check that a pristine creation form closes immediately, and that reverting the package name disables ordinary Save again.
+
+The [first visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52144636505) showed an enabled Create button on a blank Content form and changed spacing on the phone package list. Keep Create disabled on the untouched form. Once an entry changes, Create focuses the first invalid field before any confirmation or write. The package caption preserves the original spacing with singular or plural units. The regression tests cover both cases without replacing these references.
 
 **Local evidence.** All 161 focused unit tests passed in nine files, including the screen and shared-control counts. Discovery counted 3,103 unit cases in 226 files. Browser references for catalogue loading cover phone, iPad and desktop. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 

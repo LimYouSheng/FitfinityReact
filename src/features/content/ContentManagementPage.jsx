@@ -60,7 +60,7 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
     revision: loadedEntry?.version, message: !loading && loadedEntry && unsavedEdits('The content changed'),
   })
   const dirty = !saved && !approvalSubmitted && hasChanges(draftFor(entry), draft)
-  const unchanged = !creating && !dirty && !uncertain
+  const unchanged = !dirty && !uncertain
   useEffect(() => {
     if (!dirty && !busy && !uncertain && !saved && !approvalSubmitted && loadedEntry && loadedEntry.id === entry?.id && loadedEntry.version > entry.version) {
       setEntry(loadedEntry); setDraft(draftFor(loadedEntry))

@@ -1,6 +1,6 @@
 import { hasChanges } from '../../app/edits.js'
 import UnavailablePage from '../placeholders/UnavailablePage.jsx'
-import { quantity } from '../../utils/count.js'
+import { countUnit, quantity } from '../../utils/count.js'
 import { unsavedEdits } from '../../app/rejectedReview.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import CreateLabel from '../../components/CreateLabel.jsx'
@@ -158,7 +158,7 @@ export default function PackagesPage({ retained, readOnly = false, packages, pol
         action={!readOnly && <LifecycleAction add label="Add Package" onClick={() => onNavigate('packages/new')} />}>
         {!remote?.pending && !remote?.error && !records.length && <p className="empty">No packages yet.</p>}
         <div className="package-list" aria-label="Package list">{remote?.pending && <div className="package-row"><div><strong><LoadingIndicator label="Loading package name…" /></strong><span><LoadingIndicator label="Loading package terms…" /></span></div><PackageStatus /><RecordLink disabled aria-label="View package" /></div>}{pagination.items.map(item => <RecordRow recordId={item.id} className="package-row" key={item.id} onOpen={() => onNavigate(`packages/${item.id}`)}>
-        <div><strong>{item.name}</strong><span>{quantity(item.total, 'session')} · {quantity(item.validityDays, 'day')}</span></div><PackageStatus item={item} /><RecordLink aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)} />
+        <div><strong>{item.name}</strong><span>{item.total}{` ${countUnit(item.total, 'session')} · `}{item.validityDays}{` ${countUnit(item.validityDays, 'day')}`}</span></div><PackageStatus item={item} /><RecordLink aria-label={`View package ${item.name}`} onClick={() => onNavigate(`packages/${item.id}`)} />
       </RecordRow>)}</div><PaginationControls {...pagination} onPage={pagination.setPage} /></RecordPanel>}
   </div>
 }

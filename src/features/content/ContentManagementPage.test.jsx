@@ -295,6 +295,17 @@ it('does not restart receipt recovery or lose a draft on an unrelated passive re
 })
 
 it('rejects invalid and oversized content without silently discarding pasted text', () => {
+  const blank = show({ detailId: 'new', entries: [] })
+  const create = screen.getByRole('button', { name: 'Create Content' })
+  expect(create).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Content title'), { target: { value: 'Studio hours' } })
+  expect(create).toBeEnabled()
+  fireEvent.click(create)
+  expect(screen.getByLabelText('Content key')).toHaveFocus()
+  expect(screen.getByLabelText('Content key')).toHaveAttribute('aria-invalid', 'true')
+  expect(blank.options.onSave).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  blank.unmount()
   const { options } = show()
   for (const [label, value] of [['Content title', '\u200b'], ['Content key', 'a'.repeat(121)], ['Content body', 'x'.repeat(20001)]]) {
     const input = screen.getByLabelText(label)
