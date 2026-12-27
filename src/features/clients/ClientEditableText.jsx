@@ -58,6 +58,7 @@ export default function ClientEditableText({ onDirtyChange, title, conflict, fie
     if (!isCurrent() || (needsComparison && !(latest?.version >= checked.version))) return
     const proposal = latest ? { expectedVersion: latest.version } : reviewed.current
     await confirmAction({
+      comparisonRevision: latest?.version,
       title: `Save ${title.toLowerCase()}?`,
       message: `This will replace the client’s current ${title.toLowerCase()}.`,
       confirmLabel: 'Save Changes',

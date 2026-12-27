@@ -105,6 +105,7 @@ export default function ClientGeneralInformation({ onDirtyChange, client, confli
     const proposal = latest ? { ...reviewed.current, expectedVersion: latest.version,
       people: latest.people.map(person => ({ id: person.id, expectedVersion: person.version })) } : reviewed.current
     await confirmAction({
+      comparisonRevision: latest?.version,
       detail: latest && <ConflictReview fields={changedFields(latest, draft, contactOnly, proposal.notesEnabled)} />,
       title: 'Save client information?',
       message: 'This will update the client’s contact and personal information.',

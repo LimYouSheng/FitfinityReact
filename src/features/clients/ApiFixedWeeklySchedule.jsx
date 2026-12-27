@@ -5,6 +5,7 @@ import ConflictReview from '../../components/ConflictReview.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import FixedWeeklySchedule from './FixedWeeklySchedule.jsx'
 
+const scheduleKey = (version, purchaseId, purchaseVersion) => JSON.stringify([version, purchaseId, purchaseVersion])
 const describe = slot => `${slot.day} · ${slot.from}–${slot.to}`
 
 export default function ApiFixedWeeklySchedule({ onDirtyChange, client, workflow, editable, editing, disabled, onEditing, loading = false, saveDisabled = false }) {
@@ -33,7 +34,7 @@ export default function ApiFixedWeeklySchedule({ onDirtyChange, client, workflow
     }
   }, [saved, activeEdit, workflow, client.version])
   return <FixedWeeklySchedule onDirtyChange={onDirtyChange} onRetired={() => { baseline.current.changed = true }}
-    reviewKey={JSON.stringify([checked?.version, checked?.package?.id, checked?.package?.version])} key={client.id} slots={client.fixedWeeklySchedule} editable={editable && !saved} recordLoading={loading} saveDisabled={saveDisabled}
+    reviewKey={scheduleKey(checked?.version, checked?.package?.id, checked?.package?.version)} key={client.id} slots={client.fixedWeeklySchedule} editable={editable && !saved} recordLoading={loading} saveDisabled={saveDisabled}
     editing={editing} editDisabled={disabled} uncertain={draft?.uncertain}
     onBeginEdit={() => {
       const pending = workflow.pending?.()
@@ -71,6 +72,8 @@ export default function ApiFixedWeeklySchedule({ onDirtyChange, client, workflow
       const count = preview.updatedSessions
       const affected = `${count} eligible upcoming session${count === 1 ? '' : 's'}, including manual changes`
       return {
+        comparisonRevision: baseline.current.changed
+          ? scheduleKey(review.version, review.purchaseId, review.purchaseVersion) : undefined,
         message: preview.outcome === 'requested' ? `Send the new weekly schedule for owner approval to update ${affected}?` : `Apply the new weekly schedule to ${affected}?`,
         detail: baseline.current.changed && <ConflictReview fields={slots.map((slot, index) =>
           [`Session ${index + 1}`, describe(saved.get(slot.id)), describe(slot)])} />,

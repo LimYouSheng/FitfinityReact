@@ -39,8 +39,11 @@ export function ActionConfirmationProvider({ children }) {
     setBusy(true)
     expected.resolve(() => finish(true, expected))
   }
-  const cancel = useCallback((owner, onlyBeforeSubmit = false) => {
+  const cancel = useCallback((owner, onlyBeforeSubmit = false, incomingKey) => {
     if (pending.current?.owner !== owner || (onlyBeforeSubmit && pending.current.running)) return false
+    // The comparison read can commit just after opening its own dialog.
+    const comparison = pending.current.options.comparisonKey
+    if (onlyBeforeSubmit && comparison != null && Object.is(comparison, incomingKey)) return false
     finish(false)
     return true
   }, [finish])
@@ -150,7 +153,7 @@ export function useActionConfirmation(reviewKey, paused = false, change) {
     if (Object.is(previous.reviewKey, reviewKey)) return
     // A changed key can also mean a withdrawn grant or another editor.
     // Explain only a real change to the record behind this open decision.
-    if (cancel(owner.current, true) && message && !Object.is(previous.revision, revision)) {
+    if (cancel(owner.current, true, reviewKey) && message && !Object.is(previous.revision, revision)) {
       onRetired?.()
       notify?.({ tone: 'error', message })
     }
@@ -161,7 +164,11 @@ export function useActionConfirmation(reviewKey, paused = false, change) {
     return () => { mounted.current = false; cancel(identity) }
   }, [cancel])
   return useCallback(async (options, action) => {
-    if (!mounted.current || !Object.is(displayed.current.reviewKey, reviewKey)) return false
+    if (!mounted.current) return false
+    // A fresh comparison can finish after its own profile read commits.
+    // Match the exact editor and revision shown, never an arbitrary later one.
+    const current = displayed.current.reviewKey
+    if (!Object.is(current, reviewKey) && (options.comparisonKey == null || !Object.is(current, options.comparisonKey))) return false
     if (!action) return confirm(options, owner.current)
     const decision = options.deactivation
       ? { ...options, busyLabel: 'Deactivating' }

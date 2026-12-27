@@ -87,6 +87,7 @@ export default function FixedWeeklySchedule({
       else await confirmAction({
         title: 'Save fixed weekly schedule?',
         detail: review?.detail,
+        comparisonRevision: review?.comparisonRevision,
         message: review?.message ?? 'Apply the new weekly schedule to all upcoming bookings, including manually changed dates and times?',
         confirmLabel: 'Save Schedule',
       }, commit)

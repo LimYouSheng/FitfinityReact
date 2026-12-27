@@ -2,7 +2,7 @@ import { ClientReview } from './useClientDecision.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { useEffect, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { weeklyInput, weeklyReview, weeklyResult } from '../../test/clientWeeklySchedule.js'
@@ -78,9 +78,17 @@ it('keeps a confirmed save after failed refresh and never invites another write'
 
 it('blocks a stale draft and presents saved times on a fresh decision', async () => {
   const slots = weeklySlots(weeklyReview())
-  const reviewed = { ...weeklyReview(), expected: 'b'.repeat(64) }
-  const workflow = workflowFor({ review: vi.fn().mockResolvedValue({ reviewed, slots: slots.map(row => ({ ...row, from: '09:01' })) }) })
-  show(workflow)
+  const reviewed = { ...weeklyReview(), version: 4, expected: 'b'.repeat(64) }
+  const preview = Promise.withResolvers()
+  const workflow = workflowFor({ preview: vi.fn().mockReturnValue(preview.promise) })
+  workflow.review.mockResolvedValueOnce({ reviewed: { ...weeklyReview(), version: 3 }, slots })
+    .mockResolvedValue({ reviewed, slots: slots.map(row => ({ ...row, from: '09:01' })) })
+  const view = version => <ActionConfirmationProvider><EditGuardProvider>
+    <ClientReview value={{ version, package: { id: reviewed.purchaseId, version: reviewed.purchaseVersion } }}>
+      <Harness workflow={workflow} />
+    </ClientReview>
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(2))
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.change(screen.getByLabelText('Monday from'), { target: { value: '12:00' } })
   fireEvent.change(screen.getByLabelText('Monday to'), { target: { value: '13:00' } })
@@ -91,6 +99,10 @@ it('blocks a stale draft and presents saved times on a fresh decision', async ()
   expect(workflow.preview).not.toHaveBeenCalled()
   expect(workflow.save).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(workflow.preview).toHaveBeenCalledOnce())
+  // The read for this comparison updates the profile before the preview replies.
+  rerender(view(4))
+  await act(async () => preview.resolve({ outcome: 'applied', updatedSessions: 1 }))
   const dialog = await screen.findByRole('dialog')
   expect(dialog).toHaveTextContent('09:01–11:00')
   expect(dialog).toHaveTextContent('12:00–13:00')
@@ -117,9 +129,11 @@ it('previews the edited weekday with the original slot ID and discloses manual c
 
 it('withdraws obsolete weekly confirmation while retaining the edited times', async () => {
   const workflow = workflowFor()
-  const view = version => <ActionConfirmationProvider><EditGuardProvider><ClientReview value={{ version }}>
-    <Harness workflow={workflow} />
-  </ClientReview></EditGuardProvider></ActionConfirmationProvider>
+  const view = version => <ActionConfirmationProvider><EditGuardProvider>
+    <ClientReview value={{ version, package: { id: weeklyReview().purchaseId, version: 1 } }}>
+      <Harness workflow={workflow} />
+    </ClientReview>
+  </EditGuardProvider></ActionConfirmationProvider>
   const { rerender } = render(view(2))
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.change(screen.getByLabelText('Monday from'), { target: { value: '12:00' } })
@@ -131,7 +145,17 @@ it('withdraws obsolete weekly confirmation while retaining the edited times', as
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByLabelText('Monday from')).toHaveValue('12:00')
   expect(workflow.save).not.toHaveBeenCalled()
-  const checked = { ...weeklyReview(), version: 3, expected: 'b'.repeat(64) }
+  const comparison = { ...weeklyReview(), version: 4, expected: 'c'.repeat(64) }
+  workflow.review.mockResolvedValue({ reviewed: comparison, slots: weeklySlots(comparison) })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog')
+  // The exact reviewed revision may arrive after opening the comparison.
+  rerender(view(4))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  rerender(view(5))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(workflow.save).not.toHaveBeenCalled()
+  const checked = { ...weeklyReview(), version: 5, expected: 'b'.repeat(64) }
   workflow.review.mockResolvedValue({ reviewed: checked, slots: weeklySlots(checked) })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))

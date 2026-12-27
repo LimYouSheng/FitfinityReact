@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 18:08 SGT*
+*Last updated · 27 December 2026, 18:43 SGT*
 
 ## Client reviews and package changes
 
@@ -17,6 +17,8 @@ GitHub reproduced a saved package with no row outline on all three browser profi
 An update waits for an open editor to close even before any change. The tablet checks distinguish a change seen on app return from one discovered at submission. A superseded reassignment closes without writing. The API rejects a race after the last read. An inline schedule keeps the proposed times for the next explicit comparison. The focused update and scheduling checks passed all 127 cases in four files.
 
 The next GitHub run passed the purchase check and all visual comparisons. A phone trace showed the profile receiving its first data between pressing the menu and selecting Package. Both Client and Trainer now keep the same menu through that read. The tests reproduce the early tap and check that switching to another person still clears the old view. All 451 focused tests in 23 files passed.
+
+The [tablet trace](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52092892070/job/161076086077) showed a successful weekly preview after the first save was refused. The comparison disappeared because the profile had just received the revision shown in that preview. The tests now exercise the profile read finishing on either side of the comparison opening. Another change still closes it without saving.
 
 **Local evidence.** The initial isolated run exposed 14 cases whose client code was scheduled for later changes. Moving the worksheet controls and weekly date check together with their tests preserved the combined source. All 371 focused unit tests in 18 files passed. The follow-up passed 407 focused unit tests in 21 files. Discovery counted 2,949 unit cases in 224 files. All 85 focused PostgreSQL tests passed. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 

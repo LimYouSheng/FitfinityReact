@@ -18,9 +18,12 @@ export function useCheckedClient() {
 // A real version change ends a visible, unsubmitted review. Permission
 // loss, cancellation and the original submitted receipt have their own paths.
 export function useClientConfirmation(owner, revision, editable, paused, onRetired) {
-  return useActionConfirmation(JSON.stringify([owner, revision, editable]), paused, {
+  const key = version => JSON.stringify([owner, version, editable])
+  const confirm = useActionConfirmation(key(revision), paused, {
     revision, onRetired, message: editable ? unsavedEdits('The client changed') : undefined,
   })
+  return ({ comparisonRevision, ...options }, action) => confirm(comparisonRevision == null
+    ? options : { ...options, comparisonKey: key(comparisonRevision) }, action)
 }
 
 function purchaseVersions(client) {
