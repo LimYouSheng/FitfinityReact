@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 28 December 2026, 00:30 SGT*
+*Last updated · 28 December 2026, 04:15 SGT*
 
 ## Current work
 
-[#269](https://github.com/LimYouSheng/FitfinityReact/pull/269) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52137783960). Change 7 of seven covers [Catalogue and cross-screen coverage](docs/journey.md#catalogue-and-cross-screen-coverage). The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
+All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityReact/pull/270). [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52156119192) passed at `c675e978`, including phone, tablet and desktop. The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
 
-**Next action.** Verify this PR and its merge on main. After the seventh merge passes main CI, cross-check all seven groups against the approved rules and repeat the review until three consecutive rounds find no new confirmed issues. Keep the three clean audit rounds separate from CI. No deployment is included.
+**Next action.** Verify [editing during access changes](docs/journey.md#editing-during-access-changes) for Staff01 and R01b. Also check a failed return read before Confirm, the recovered Content form (Staff03) and the loading state on a client’s Package tab. Repeat the audit after confirmed gaps are resolved. Three consecutive reviews without a new confirmed issue are separate from CI. No deployment is included.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

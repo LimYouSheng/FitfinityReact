@@ -1,3 +1,4 @@
+import { coverOnly } from '../../app/permissions.js'
 import useProfileReaderKey from '../../hooks/useProfileReaderKey.js'
 import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import { useMemo } from 'react'
@@ -28,10 +29,10 @@ export default function ApiClientProfileEntry({ subject, parts, navigate, openSe
       clientNoteWrites: snapshot.capabilities.clientNoteWrites && scope.coachingNotes,
     } : snapshot.capabilities,
   } }), [portal, snapshot, selected, subject, scope, remote.directory])
-  // A purchase revision changes the API scope hash even when the same people
-  // and sections remain readable. Keep editors keyed to their actual readers.
+  // A separate purchase can start during cover without changing who may edit.
+  // Only a cover-only boundary, different people or a new reader replaces the editor.
   const reader = useProfileReaderKey(snapshot, subject, selected && [
-    selected.temporaryCover === true, selected.people?.map(person => person.id),
+    coverOnly(snapshot.user, selected), selected.people?.map(person => person.id),
   ])
   const denied = useReturnAfterCoverLoss(subject, scope?.temporaryCover, remote.error, navigate, selected && 'clients')
   if (denied) return <p>This client is unavailable for your account.</p>

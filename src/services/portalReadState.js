@@ -96,7 +96,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
     },
     remove(name, expected) { scope(expected); changes++; entries.delete(name); notify(name) },
     // Replace the entry identity so even a previously dispatched reply loses ownership.
-    invalidate(expected, matches = () => true, { withhold = false, assignment = false } = {}) {
+    invalidate(expected, matches = () => true, { withhold = false, assignment = false, recheck } = {}) {
       scope(expected)
       changes++
       for (const [name, entry] of entries) {
@@ -107,7 +107,10 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         const retire = withhold || linked || (assignment && entry.value?.scope?.temporaryCover)
         if (retire) entries.delete(name)
         else entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
-        notify(name, { invalidated: true, ...(retire && { withhold: true }), ...(assignment && { assignment: true }) })
+        // Evict stale cache entries independently of a mounted editor. A new
+        // grant check can require a direct read without proving loss of access.
+        const authority = recheck?.(name, entry.value) ? { recheckAuthority: true } : retire && { withhold: true }
+        notify(name, { invalidated: true, ...authority, ...(assignment && { assignment: true }) })
       }
     },
     states(expected) {

@@ -80,6 +80,47 @@ it.each([true, false])('renders actual Client fields before the selected record 
   expect(document.querySelector('details.profile-menu').open).toBe(false)
 })
 
+it('keeps the same authorised Trainer draft when their own purchase starts during cover', async () => {
+  const trainer = { ...seed.trainers[1], status: 'active', approvalNeeded: { addClient: true } }
+  const user = { id: trainer.userId, name: trainer.name, role: 'trainer', trainerId: trainer.id }
+  const person = { id: 'same-person', version: 1, name: 'Jamie', birthday: '1990-01-01', gender: 'Other',
+    email: '', phone: { countryCode: '+65', number: '91234567' },
+    emergencyContact: { name: '', relationship: '', countryCode: '+65', number: '' } }
+  const client = { ...seed.clients[0], ...person, id: 'client', type: 'Individual', status: 'active', people: [person],
+    additionalPackages: [{ ...seed.clients[0].package, id: 'own', status: 'active', trainerId: trainer.id,
+      startDate: '2026-10-14', endDate: '2027-01-14', total: 12, used: 0 }] }
+  const page = temporaryCover => ({
+    items: [{ ...client, temporaryCover }],
+    scope: { temporaryCover, authority: (temporaryCover ? 'a' : 'b').repeat(64), personalWrite: true, coachingNotes: true },
+  })
+  const initial = Promise.withResolvers()
+  const services = { readDirectoryPage: vi.fn().mockReturnValueOnce(initial.promise).mockResolvedValue(page(false)),
+    clientService: { update: vi.fn() } }
+  const view = (serverAt, today) => {
+    const snapshot = { user, serverAt, sessionGeneration: 0, policy: seed.settings,
+      data: { trainers: [seed.trainers[0], trainer], clients: [], sessions: [] },
+      capabilities: { readCaching: true, apiBackedWorkflows: true, clientPersonalWrites: true } }
+    return <PortalData value={{ snapshot, services, refresh: vi.fn(), today }}><ActionConfirmationProvider><EditGuardProvider>
+      <ApiClientProfileEntry subject={client.id} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} />
+    </EditGuardProvider></ActionConfirmationProvider></PortalData>
+  }
+  const { rerender } = render(view('2026-10-13T15:59:00Z', '2026-10-13'))
+  await act(async () => initial.resolve(page(true)))
+  expect(screen.getByRole('heading', { name: 'Jamie' })).toBeVisible()
+  const panel = within(screen.getByRole('heading', { name: 'General Information' }).closest('section'))
+  const edit = panel.getByRole('button', { name: 'Edit' })
+  expect(edit).toBeEnabled()
+  fireEvent.click(edit)
+  const name = screen.getByLabelText('Client name')
+  fireEvent.change(name, { target: { value: 'Unsaved name' } })
+  await act(async () => rerender(view('2026-10-13T16:01:00Z', '2026-10-14')))
+  expect(services.readDirectoryPage).toHaveBeenCalledTimes(2)
+  expect(screen.getByLabelText('Client name')).toBe(name)
+  expect(name).toHaveValue('Unsaved name')
+  expect(name).toBeEnabled()
+  expect(services.clientService.update).not.toHaveBeenCalled()
+})
+
 it.each(['intake', 'future purchase', 'notes pending', 'notes unavailable'])('retains a Trainer’s authorised worksheet while refreshing a profile with %s', async assignment => {
   const coachingNotes = assignment.startsWith('notes')
   const trainerId = seed.trainers[0].id

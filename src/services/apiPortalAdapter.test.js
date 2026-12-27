@@ -5,11 +5,78 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createConfiguredPortalServices } from './defaultPortalServices.js'
 import { createPortalServices } from './portalService.js'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
+import { directoryPageKey } from './apiPortalDirectory.js'
 import { authPolicy, challenge, csrfToken, failure, jsonResponse, sessionInfo } from '../test/api.js'
 
 const adminBody = { name: 'New Admin', email: 'new@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' }
 afterEach(() => vi.restoreAllMocks())
 const make = fetchImpl => createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
+
+it('rechecks both mounted Trainer profiles without withdrawing independent access on a wake or a grant change', async () => {
+  const source = { ...directoryData(), packages: [] }
+  source.trainers[0].can_add_client = true
+  const trainer = source.trainers[0], client = source.clients[0]
+  const [original] = client.purchases
+  client.purchases.push({ ...original, id: directoryId(8), stage: 'queued', used: 0, start_date: '2026-12-01', end_date: '2027-02-28', schedule: [] })
+  client.trainer_id = original.trainer_id = original.purchased_trainer_id = directoryId(9)
+  const identity = { ...sessionInfo(), readCaching: true,
+    user: { ...sessionInfo().user, role: 'trainer', trainerId: trainer.id, selfProfileAuthority: 'a'.repeat(64) } }
+  const fetchImpl = vi.fn(async raw => {
+    const { pathname, searchParams } = new URL(raw)
+    if (pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (pathname === '/me') return jsonResponse(identity)
+    if (pathname === '/api/portal/context') return jsonResponse(portalContextData(identity, source))
+    if (pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (pathname === '/api/portal/alerts') return jsonResponse({ cursor: 'after', messages: [] })
+    if (pathname === '/api/portal/directory') {
+      const resource = searchParams.get('resource'), subject = searchParams.get('subject')
+      const scope = { authority: identity.user.selfProfileAuthority, personalWrite: true, personalNameWrite: false,
+        coachingNotes: resource === 'clients', temporaryCover: resource === 'clients', rates: false, ownAvailability: false }
+      return jsonResponse({ identity, resource, subject, revision: 'b'.repeat(64), unchanged: false, scope, page: 1, pageCount: 1,
+        total: 1, query: '', status: 'all', kind: '', gender: '', trainer: null, trainerChoices: [], typeChoices: [],
+        value: resource === 'clients' ? source : { ...source, clients: [] } })
+    }
+    throw new Error('Unexpected request ' + pathname)
+  })
+  const services = createPortalServices(make(fetchImpl))
+  await services.load({ resources: [] })
+  const events = { clients: [], trainers: [] }
+  const keys = {}, invalidated = []
+  for (const [resource, subject] of [['clients', client.id], ['trainers', trainer.id]]) {
+    const key = directoryPageKey({ resource, subject })
+    keys[resource] = key
+    await services.readDirectoryPage({ resource, subject })
+    expect(services.peekRead({ key }).value.scope.authority).toBe('a'.repeat(64))
+    await services.observeRead({ key, onChange: event => {
+      if (!event?.invalidated) return
+      events[resource].push(event)
+      invalidated.push(services.peekRead({ key }))
+    } })
+  }
+  await services.readMessageAlerts({ cursor: 'before', recheckAssignments: true })
+  expect(events.clients).toEqual([{ invalidated: true, assignment: true, recheckAuthority: true }])
+  await services.readDirectoryPage({ resource: 'clients', subject: client.id })
+  identity.user = { ...identity.user, selfProfileAuthority: 'c'.repeat(64) }
+  trainer.can_manage_packages = true
+  const next = await services.load({ resources: [], fresh: true })
+  expect(next.user.selfProfileAuthority).toBe(identity.user.selfProfileAuthority)
+  for (const changes of Object.values(events)) {
+    expect(changes.at(-1)).toEqual({ invalidated: true, recheckAuthority: true })
+    expect(changes.some(change => change.withhold)).toBe(false)
+  }
+  // A full foreground refresh also fetches the Trainer's own updated profile.
+  // The old entries must already be unavailable when each listener runs.
+  expect(services.peekRead({ key: keys.clients })).toBeNull()
+  const updated = services.peekRead({ key: keys.trainers })
+  expect(updated.value.scope.authority).toBe(identity.user.selfProfileAuthority)
+  expect(updated.value.items[0].approvalNeeded.managePackages).toBe(true)
+  // A passive wake rechecks grants without warming the profile in advance.
+  await services.load({ resources: [], passive: true, recheckGrants: 'signal', fresh: true })
+  expect(events.trainers.at(-1)).toEqual({ invalidated: true, recheckAuthority: true })
+  for (const key of Object.values(keys)) expect(services.peekRead({ key })).toBeNull()
+  expect(invalidated.length).toBeGreaterThanOrEqual(4)
+  for (const previous of invalidated) expect(previous).toBeNull()
+})
 
 it('continues independent roster warming after a session page service failure', async () => {
   const identity = { ...sessionInfo(), user: { ...sessionInfo().user, role: 'admin' } }

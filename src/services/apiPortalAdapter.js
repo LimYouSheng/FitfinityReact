@@ -27,7 +27,7 @@ import { portalViews, portalViewKey } from './apiPortalViews.js'
 import { createPortalReadScheduler } from './portalReadScheduler.js'
 import { createPortalReadState } from './portalReadState.js'
 import { assessmentPdfCommands } from './apiAssessmentPdfs.js'
-import { canAddClient } from '../app/permissions.js'
+import { canAddClient, coverOnly } from '../app/permissions.js'
 import { reportEmailCommands } from './apiReportEmail.js'
 import { ownerProfileCommands } from './apiOwnerProfile.js'
 import { reportSharingCommands } from './apiReportSharing.js'
@@ -160,11 +160,18 @@ export function createApiPortalAdapter(options = {}) {
   let preparedGeneration
   const preparedViews = {}
   const activeReadOwners = new Set()
+  // Only mounted directory profiles are eligible. A cover-only profile,
+  // revoked child data and a different reader still use immediate withdrawal.
+  const recheckProfile = (key, page) =>
+    key.startsWith('details/trainers/resource=trainers&') ||
+    (key.startsWith('details/clients/resource=clients&') && !coverOnly(currentIdentity?.user, page?.items?.[0]))
   const rememberReadIdentity = (value, currentContext = false) => {
     if (value.sessionGeneration === http.generation()) {
       const previous = currentIdentity
       if (previous?.sessionGeneration === value.sessionGeneration && (previous.user.trainerId !== value.user.trainerId || previous.user.selfProfileAuthority !== value.user.selfProfileAuthority)) {
-        reads.invalidate(value.sessionGeneration, name => (!currentContext && name === 'context') || containsTrainerAccess(name), { withhold: true })
+        const sameReader = previous.user.id === value.user.id && previous.user.role === value.user.role && previous.user.trainerId === value.user.trainerId
+        reads.invalidate(value.sessionGeneration, name => (!currentContext && name === 'context') || containsTrainerAccess(name),
+          { withhold: true, recheck: sameReader ? recheckProfile : undefined })
         cachedDirectory = undefined
       }
       currentIdentity = value
@@ -527,7 +534,7 @@ export function createApiPortalAdapter(options = {}) {
         writeRevision++
         reads.invalidate(expectedGeneration, (name, value) => result.messages.length > 0 ||
           name.startsWith('view/session/') || name.startsWith('sessions/') || name.startsWith('view/calendar/') ||
-          value?.scope?.temporaryCover, { assignment })
+          value?.scope?.temporaryCover, { assignment, recheck: assignment ? recheckProfile : undefined })
         if (result.messages.length) cachedDirectory = undefined
       }
       return result
@@ -685,7 +692,9 @@ export function createApiPortalAdapter(options = {}) {
     },
     async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false, prepareInitial = false, recheckGrants = false } = {}) {
       if (recheckGrants) {
-        reads.invalidate(http.generation(), name => name === 'context' || containsTrainerAccess(name), { withhold: true })
+        // Keep the current editor mounted for a wake. An actual denial still withholds its stale data.
+        reads.invalidate(http.generation(), name => name === 'context' || containsTrainerAccess(name),
+          { withhold: recheckGrants !== 'signal', recheck: recheckGrants === 'signal' ? recheckProfile : undefined })
         cachedDirectory = undefined
       }
       const alive = () => !owner || activeReadOwners.has(owner)
@@ -883,7 +892,7 @@ export function createApiPortalAdapter(options = {}) {
               (directory.canExchangeHealthForms !== cachedDirectory.canExchangeHealthForms ||
                directory.canManageSchedules !== cachedDirectory.canManageSchedules ||
                JSON.stringify(directory.blockedActions) !== JSON.stringify(cachedDirectory.blockedActions) || directory.canAddClient !== cachedDirectory.canAddClient || directory.canManagePackages !== cachedDirectory.canManagePackages)) {
-            reads.invalidate(sessionGeneration, containsTrainerAccess, { withhold: true })
+            reads.invalidate(sessionGeneration, containsTrainerAccess, { withhold: true, recheck: recheckProfile })
           }
           if (cachedDirectory && directoryGeneration === sessionGeneration && JSON.stringify(directory.data) !== JSON.stringify(cachedDirectory.data)) reads.invalidate(sessionGeneration)
           if (directory !== cachedDirectory) directoryReceivedAt = Date.now()
