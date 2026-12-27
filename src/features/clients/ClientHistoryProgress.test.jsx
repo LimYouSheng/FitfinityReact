@@ -82,6 +82,20 @@ it('shows only the current no-show in client history and rejects out-of-page att
   expect(() => read([attended.id])).toThrow('The session page could not be verified.')
 })
 
+it.each([[0, 1, 'session'], [1, 1, 'session'], [1, 3, 'sessions']])('agrees on the unit for %i / %i completed in Package and Progress', async (used, total, unit) => {
+  const purchase = { ...client.package, total, used, startDate: today }
+  showProfile({ readClientProgress: async () => ({ exercises: [], completedByPackage: { [purchase.id]: used } }) },
+    { ...client, package: purchase })
+  const expected = `${used} / ${total} ${unit} completed`
+  await act(async () => click('Package'))
+  expect(screen.getByText(expected)).toBeVisible()
+  await act(async () => click('Progress'))
+  const count = screen.getByText(`${used} / ${total}`)
+  expect(count.parentElement).toHaveTextContent(expected)
+  // Keep the approved spacing of the caption after the bold count.
+  expect(count.nextSibling.textContent).toBe(` ${unit} completed`)
+})
+
 it('preserves page two and the selected exercise on Back while progress loads again', async () => {
   const exercises = Array.from({ length: 12 }, (_, i) => ({
     id: 'exercise-' + i, name: 'Exercise ' + (i + 1),

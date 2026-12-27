@@ -31,7 +31,13 @@ export default function PackageProgress({ loading = false, client, sessions = []
     const expanded = open === item.id
     const status = packageDisplayStatus(item, today)
     const count = completedByPackage ? completedByPackage[item.id] ?? 0 : progressSessionSummary(client, sessions, item.id).completed
-    const scopedClient = { ...reportClient, reportPackageId: item.id, strengthProgress: progressForPackage(reportClient, item.id) }
+    // Match the report inputs and the two versions checked by report_sharing.review.
+    // A separate notes read can complete after this file is already authorized.
+    const scopedClient = {
+      id: client.id, name: client.name, version: client.version,
+      reportPackageId: item.id, reportPackageVersion: item.version,
+      strengthProgress: progressForPackage(reportClient, item.id),
+    }
     return <article key={item.id} className="package-purchase" data-package-id={item.id}>
       <button type="button" className="package-purchase-toggle" aria-expanded={expanded} onClick={() => toggle(item.id)}>
         <span className="package-purchase-title"><strong>{item.name ?? `${item.total} Sessions`}</strong><StatusBadge tone={status === 'Active' ? 'green' : status === 'Upcoming' ? 'blue' : 'neutral'}>{status}</StatusBadge></span>

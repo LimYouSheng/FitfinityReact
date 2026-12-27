@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 21:11 SGT*
+*Last updated · 27 December 2026, 22:49 SGT*
+
+## Report sharing and PDF imports
+
+*27 December 2026*
+
+[#268](https://github.com/LimYouSheng/FitfinityReact/pull/268) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52120467749). This is change 6 of seven under the [approved rules](business-rules.md#cross-screen-behaviour-review).
+
+Keep a prepared summary, archive or progress report with the person, source data and selection reviewed. Explain which recording expired. Require a new choice before sharing the remaining files. Preserve prescribed counts and free text in reports. Validate the final byte size of imported health answers with the original numeric types restored.
+
+The [first visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52123364270) showed a spacing change on the completed count in 15 Progress views. The caption now renders as one phrase after the bold number, matching Package. The tests check singular and plural captions. All approved images stay unchanged.
+
+**Local evidence.** All 72 focused unit cases in three files and 34 focused PostgreSQL and PDF cases passed. Discovery counted 3,036 unit cases across 224 files. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Session changes and remuneration
 

@@ -1,3 +1,4 @@
+import * as archives from '../../utils/formPdfFiles.js'
 import { portableVideo } from './portableVideo.js'
 import { exerciseTitle } from './recordingFormat.js'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -41,12 +42,17 @@ function setup(loadRecording = vi.fn(async id => clip(id)), role = 'trainer', di
   const services = { reportService: service, prepareReportSharing: vi.fn(async selection => ({ directRecordingShare, inputs: { summary: selection.includeSummary ? 'Reviewed' : '', videos: selection.videoIds } })) }
   const share = vi.fn(async () => {})
   Object.defineProperties(navigator, { share: { value: share, configurable: true }, canShare: { value: vi.fn(() => true), configurable: true } })
-  const view = render(<PortalData.Provider value={{ services }}>
-    <SessionSummaryExport session={session} client={{ id: 'c' }} displayedSummary="Summary" role={role}
+  const tree = (current, recordInactive, client = { id: 'c' }, displayedSummary = 'Summary') => <PortalData.Provider value={{ services }}>
+    <SessionSummaryExport session={current} recordInactive={recordInactive} client={client} displayedSummary={displayedSummary} role={role}
       checkTrainingDate={() => true} loadRecording={loadRecording} setSaving={vi.fn()} />
-  </PortalData.Provider>)
+  </PortalData.Provider>
+  const view = render(tree(session))
+  const refresh = (expired, version = session.version, inactive = false) => view.rerender(tree({
+    ...session, version, exercisePlan: session.exercisePlan.map(item => ({ ...item, videoAttached: !expired.includes(item.id) })),
+  }, inactive))
   fireEvent.click(button('Export Summary'))
-  return { ...view, share, service, services, loadRecording }
+  const update = (patch = {}, client, summary) => view.rerender(tree({ ...session, ...patch }, false, client, summary))
+  return { ...view, share, service, services, loadRecording, refresh, update }
 }
 afterEach(() => { portableVideo.mockClear(); cleanup(); delete navigator.share; delete navigator.canShare; vi.restoreAllMocks() })
 
@@ -78,6 +84,86 @@ it.each(['owner', 'trainer', 'admin'])('prepares the reviewed PDF and three reco
   expect(files.map(file => file.name.split('.').at(-1))).toEqual(['pdf', 'mp4', 'mp4', 'mp4'])
   expect(await Promise.all(files.map(contents))).toEqual(['%PDF-', 'Row', 'Squat', 'Curl'])
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it.each(['unchanged', 'navigation', 'version', 'inactive', 'expiry'])('checks the open review before handing off a ZIP after %s', async change => {
+  const packing = Promise.withResolvers()
+  const archive = vi.spyOn(archives, 'formArchive').mockReturnValueOnce(packing.promise)
+  const { service, refresh, unmount } = setup()
+  await ready()
+  fireEvent.click(button('Download ZIP'))
+  expect(archive).toHaveBeenCalledOnce()
+  expect(button('Close dialog')).toBeDisabled()
+  if (change === 'navigation') unmount()
+  else refresh(change === 'expiry' ? ['Row'] : [], change === 'version' ? 4 : 3, change === 'inactive')
+  await act(async () => packing.resolve(new Blob(['archive'])))
+  if (change === 'unchanged') {
+    expect(service.download).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'summary.zip' }))
+    expect(button('Close dialog')).toBeEnabled()
+  } else {
+    expect(service.download).not.toHaveBeenCalled()
+    if (change === 'expiry') expect(screen.getByRole('alert')).toHaveTextContent('Deselect the expired video for Row')
+    else expect(screen.queryByRole('dialog')).toBeNull()
+  }
+})
+
+it('shows progress only on Download ZIP while the new report is being prepared in the background', async () => {
+  const packing = Promise.withResolvers()
+  const preparation = Promise.withResolvers()
+  vi.spyOn(archives, 'formArchive').mockReturnValueOnce(packing.promise)
+  const { service, update } = setup()
+  await ready()
+  fireEvent.click(button('Download ZIP'))
+  service.sessionFile.mockReturnValueOnce(preparation.promise)
+  await act(async () => update({}, { id: 'c', name: 'Corrected' }))
+  expect(button('Download ZIP').querySelector('.saving-spinner')).toBeVisible()
+  expect(button('Share files')).toBeDisabled()
+  expect(screen.getByRole('dialog').querySelectorAll('.saving-spinner')).toHaveLength(1)
+  await act(async () => packing.resolve(new Blob(['obsolete'])))
+  expect(service.download).not.toHaveBeenCalled()
+  expect(button('Preparing')).toBeDisabled()
+  expect(screen.getByRole('dialog').querySelectorAll('.saving-spinner')).toHaveLength(1)
+  await act(async () => preparation.resolve(pdf))
+  await ready()
+  expect(screen.getByRole('dialog').querySelector('.saving-spinner')).toBeNull()
+})
+
+it.each([
+  ['client name', {}, { id: 'c', name: 'Corrected' }],
+  ['package terms', {}, { id: 'c', package: { id: 'p', total: 12 } }],
+  ['session number', { sessionNumber: 5 }],
+  ['selected summary', {}, undefined, 'Revised summary'],
+])('discards a pending ZIP after a same-version change to the %s', async (_, patch, client, summary) => {
+  const packing = Promise.withResolvers()
+  vi.spyOn(archives, 'formArchive').mockReturnValueOnce(packing.promise).mockResolvedValue(new Blob(['new']))
+  const { service, update } = setup()
+  await ready()
+  fireEvent.click(button('Download ZIP'))
+  update(patch, client, summary)
+  await act(async () => packing.resolve(new Blob(['obsolete'])))
+  expect(service.download).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('The report changed')
+  expect(screen.getByLabelText('Include video for Row')).toBeChecked()
+  await ready()
+  fireEvent.click(button('Download ZIP'))
+  await waitFor(() => expect(service.download).toHaveBeenCalledOnce())
+  expect(await contents(service.download.mock.calls[0][0])).toBe('new')
+})
+
+it('keeps the chosen ZIP when private notes, used credits and an unchecked summary change', async () => {
+  const packing = Promise.withResolvers()
+  vi.spyOn(archives, 'formArchive').mockReturnValueOnce(packing.promise)
+  const { service, services, update } = setup()
+  update({}, { id: 'c', package: { id: 'p', total: 12, used: 1 } })
+  toggle('Include Client-Facing Summary')
+  await ready()
+  services.prepareReportSharing.mockClear()
+  fireEvent.click(button('Download ZIP'))
+  update({ outcome: { trainerComments: 'Private' } }, { id: 'c', package: { id: 'p', total: 12, used: 2 } }, 'Revised')
+  await act(async () => packing.resolve(new Blob(['current'])))
+  expect(services.prepareReportSharing).not.toHaveBeenCalled()
+  expect(service.download).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it('keeps selections editable during preparation and ignores a late deselected recording', async () => {
@@ -117,7 +203,52 @@ it('blocks expired files at the moment of sharing and never silently substitutes
   await ready()
   vi.spyOn(Date, 'now').mockReturnValue(now + 31000)
   fireEvent.click(button('Share files'))
-  expect(await screen.findByRole('alert')).toHaveTextContent(/expired/)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Deselect the expired video for Row to continue.')
+  expect(share).not.toHaveBeenCalled()
+})
+
+it.each(['owner', 'trainer', 'admin'])('keeps an expired selection until %s removes it after a same-version refresh', async role => {
+  const { refresh, share, service, services } = setup(undefined, role)
+  await ready()
+  refresh(['Row'])
+  expect(screen.getByRole('alert')).toHaveTextContent('Deselect the expired video for Row to continue.')
+  expect(screen.getByLabelText('Include video for Row')).toBeChecked()
+  expect(button('Share files')).toBeDisabled()
+  expect(button(/Download /)).toBeDisabled()
+  expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+  expect(share).not.toHaveBeenCalled()
+  expect(service.download).not.toHaveBeenCalled()
+  toggle('Include video for Row')
+  await ready()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(button('Share files'))
+  expect(share.mock.calls[0][0].files.map(file => file.name)).toEqual(['summary.pdf', '1-Squat.mp4', '2-Curl.mp4'])
+})
+
+it('requires an explicit summary choice after the only selected recording expires', async () => {
+  const { refresh, share } = setup()
+  await ready()
+  toggle('Include Client-Facing Summary')
+  toggle('Include video for Squat')
+  toggle('Include video for Curl')
+  await ready()
+  refresh(['Row', 'Squat', 'Curl'])
+  expect(button('Share files')).toBeDisabled()
+  toggle('Include video for Row')
+  expect(button('Share PDF')).toBeDisabled()
+  toggle('Include Client-Facing Summary')
+  await waitFor(() => expect(button('Share PDF')).toBeEnabled())
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(button('Share PDF'))
+  expect(share.mock.calls[0][0].files).toEqual([pdf])
+})
+
+it.each([[4, false], [3, true]])('retires the export when session version is %i and inactive is %s', async (version, inactive) => {
+  const { refresh, share } = setup()
+  await ready()
+  refresh(['Row'], version, inactive)
+  expect(screen.queryByRole('dialog')).toBeNull()
   expect(share).not.toHaveBeenCalled()
 })
 
@@ -179,6 +310,62 @@ it('keeps Admin approval scoped to the selected recordings and shares only on a 
   expect(await Promise.all(share.mock.calls[0][0].files.map(contents))).toEqual(['%PDF-', 'Row', 'Squat'])
 })
 
+it.each(['owner', 'trainer', 'admin'])('rechecks a reselected summary before allowing download or share for %s', async role => {
+  const { share, service, services } = setup(undefined, role)
+  for (const name of ['Row', 'Squat', 'Curl']) toggle('Include video for ' + name)
+  await waitFor(() => expect(button('Share PDF')).toBeEnabled())
+  fireEvent.click(button('Preview client summary'))
+  expect(screen.getByText('Reviewed')).toBeVisible()
+  if (role === 'admin') {
+    fireEvent.click(button('Share PDF'))
+    await screen.findByText(/Review your report, then tap Share PDF/)
+  }
+  const next = Promise.withResolvers()
+  const current = new File(['Current'], 'current.pdf', { type: 'application/pdf' })
+  const inputs = { summary: 'Updated while deselected', videos: [] }
+  services.prepareReportSharing.mockReturnValueOnce(next.promise).mockResolvedValue({ inputs })
+  service.sessionFile.mockResolvedValue(current)
+  toggle('Include Client-Facing Summary')
+  toggle('Include Client-Facing Summary')
+  expect(button('Preparing')).toBeDisabled()
+  expect(button('Download PDF')).toBeDisabled()
+  expect(screen.queryByText('Reviewed')).toBeNull()
+  await act(async () => next.resolve({ inputs }))
+  expect(await screen.findByText(inputs.summary)).toBeVisible()
+  fireEvent.click(button('Download PDF'))
+  expect(service.download).toHaveBeenCalledExactlyOnceWith(current)
+  if (role === 'admin') {
+    fireEvent.click(button('Share PDF'))
+    await screen.findByText(/Review your report, then tap Share PDF/)
+  }
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(button('Share PDF'))
+  expect(share).toHaveBeenCalledExactlyOnceWith({ files: [current] })
+})
+
+it('keeps Share PDF busy through a corrected name until the original check settles', async () => {
+  const { update, share, services } = setup(undefined, 'admin')
+  for (const name of ['Row', 'Squat', 'Curl']) toggle('Include video for ' + name)
+  await waitFor(() => expect(button('Share PDF')).toBeEnabled())
+  const original = Promise.withResolvers()
+  const corrected = { client: { id: 'c', name: 'Jamie Tan' }, summary: 'Revised', videos: [] }
+  services.prepareReportSharing.mockReturnValueOnce(original.promise).mockResolvedValue({ inputs: corrected })
+  fireEvent.click(button('Share PDF'))
+  await act(async () => update({}, corrected.client))
+  expect(screen.getByText('Jamie Tan')).toBeVisible()
+  expect(button('Checking report')).toBeDisabled()
+  expect(button('Download PDF')).toBeDisabled()
+  await act(async () => original.resolve({ inputs: { ...corrected, client: { id: 'c', name: 'Jamie Tam' } } }))
+  expect(screen.queryByText('Jamie Tam')).toBeNull()
+  expect(screen.queryByText(/Review your report, then tap Share PDF/)).toBeNull()
+  expect(button('Share PDF')).toBeEnabled()
+  fireEvent.click(button('Share PDF'))
+  await screen.findByText(/Review your report, then tap Share PDF/)
+  expect(share).not.toHaveBeenCalled()
+  fireEvent.click(button('Share PDF'))
+  expect(share).toHaveBeenCalledOnce()
+})
+
 it('keeps PDF-only sharing when an Admin deselects all clips', async () => {
   const { share, services, service } = setup(undefined, 'admin')
   for (const name of ['Row', 'Squat', 'Curl']) toggle('Include video for ' + name)
@@ -199,7 +386,8 @@ it.each(['owner', 'trainer', 'admin'])('previews and downloads the same reviewed
   const session = { id: 's', version: 3, packageId: 'p', exercisePlan: [], date: '2026-10-01', from: '10:00', to: '11:00' }
   const client = { id: 'c', name: 'Alex' }
   const reportService = { ...browserReportService, sessionFile: vi.fn(async () => pdf), download: vi.fn() }
-  const inputs = { session, client, summary: 'Current reviewed summary', videos: [] }
+  const inputs = { session: { ...session, date: '2026-10-02', from: '16:00', to: '17:00' },
+    client: { ...client, name: 'Alex Ng' }, summary: 'Current reviewed summary', videos: [] }
   const services = { reportService, prepareReportSharing: vi.fn(async () => ({ inputs })) }
   render(<PortalData.Provider value={{ services }}>
     <SessionSummaryExport session={session} client={client} displayedSummary="Previous summary" role={role}
@@ -210,6 +398,8 @@ it.each(['owner', 'trainer', 'admin'])('previews and downloads the same reviewed
   fireEvent.click(button('Preview client summary'))
   expect(services.prepareReportSharing).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ background: true, videoIds: [] }))
   expect(screen.getByText('Current reviewed summary')).toBeVisible()
+  expect(screen.getByText('02/10/2026 · 16:00–17:00')).toBeVisible()
+  expect(screen.getByText('Alex Ng')).toBeVisible()
   expect(screen.queryByText('Previous summary')).toBeNull()
   expect(reportService.sessionFile).toHaveBeenCalledExactlyOnceWith(inputs)
   fireEvent.click(button('Download PDF'))

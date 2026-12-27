@@ -16,7 +16,7 @@ async function prepareAttachment(result, signal) {
   }
   let mp4
   try { mp4 = await shareableRecording(blob, signal) }
-  catch { throw new Error('Could not create a compatible MP4. Try another device or deselect this recording.') }
+  catch { throw new Error('Could not create a compatible MP4 — try another device or deselect this recording.') }
   if (expiry <= Date.now()) throw new Error('The recording has expired.')
   return { mp4, expiry }
 }
@@ -26,9 +26,13 @@ function attachment(item, { mp4, expiry }) {
   return { name: item.name, expiry, file: new File([mp4], item.number + '-' + name + '.mp4', { type: 'video/mp4' }) }
 }
 
+export function expiredVideoMessage(video) {
+  return `Deselect the expired video for ${video.name} to continue.`
+}
+
 export function expiredVideo(files) {
   const expired = files.find(item => item.expiry <= Date.now())
-  return expired ? `The video for ${expired.name} has expired. Deselect it to continue.` : ''
+  return expired ? expiredVideoMessage(expired) : ''
 }
 
 /** Each mounted export owns its media. Reuse only still-selected reads in this session version. */
@@ -102,7 +106,7 @@ export default function useSessionAttachments(videos, loadRecording) {
           if (cache.get(item.id) === pending) cache.delete(item.id)
           if (!active) return
           active = false
-          setResult({ items, attempt, error: `Could not prepare the video for ${item.name}. ${error.message}` })
+          setResult({ items, attempt, error: `Could not prepare the video for ${item.name} — ${error.message}` })
         }
       }
     }
