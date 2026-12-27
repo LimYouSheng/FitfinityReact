@@ -1,4 +1,4 @@
-import { submitReviewed } from '../../app/rejectedReview.js'
+import { profileCommand, submitReviewed } from '../../app/rejectedReview.js'
 import useProfileReview from '../../hooks/useProfileReview.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
@@ -12,8 +12,9 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
   const { trainers, clients } = db
   const sessions = db.sessions ?? []
   const reviewProfile = useProfileReview('trainers', trainer, revalidate)
-  const submitTrainer = save => submitReviewed(save, revalidate ? () => revalidate({ afterRejection: true }) : reload, 'trainer')
+  const submitTrainer = save => submitReviewed(() => profileCommand(save, reload), revalidate ? () => revalidate({ afterRejection: true }) : reload, 'trainer')
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
+  const emailEnabled = snapshot.capabilities?.trainerEmailWrites === true
   const { trainerService } = services
   return (
     <TrainerProfilePage
@@ -42,10 +43,11 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       generalReadOnly={apiMode && !snapshot.capabilities?.trainerPersonalWrites}
       onGeneralSaved={reload}
       ratesReadOnly={apiMode && !snapshot.capabilities?.trainerRateWrites}
-      emailVerification={snapshot.capabilities?.trainerEmailWrites && (user.role === 'trainer' ? user.trainerId === trainer.id : ['owner', 'admin'].includes(user.role)) ? {
+      emailVerification={(apiMode || emailEnabled) && (user.role === 'trainer' ? user.trainerId === trainer.id : ['owner', 'admin'].includes(user.role)) ? {
+        enabled: emailEnabled,
         auth: services.auth, self: user.role === 'trainer', onCompleted: reload,
         requiresApproval: snapshot.capabilities.trainerEmailApproval, managed: snapshot.capabilities.trainerEmailVerification === true,
-        cachedChange: user.role === 'trainer' ? snapshot.accountReads?.emailChange : undefined, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion, retryOnly) => trainerService.update({ id: trainer.id, patch, expectedVersion, ...(retryOnly && { retryOnly }) }) } : undefined}
+        cachedChange: user.role === 'trainer' ? snapshot.accountReads?.emailChange : undefined, canCorrect: snapshot.capabilities?.trainerEmailCorrections === true, onRequest: (patch, expectedVersion, retryOnly) => profileCommand(() => trainerService.update({ id: trainer.id, patch, expectedVersion, ...(retryOnly && { retryOnly }) }), reload) } : undefined}
       onRatesSaved={reload}
       autonomyReadOnly={apiMode && !snapshot.capabilities?.trainerApprovalWrites}
       onAutonomySaved={reload}
@@ -56,16 +58,16 @@ export default function TrainerProfileRoute({ revalidate, trainer, onPermissions
       clients={clients}
       sessions={sessions}
       onOpenClient={openClient}
-      onSaveAvailability={(blocks, expectedVersion, retryOnly) => runAction(() => trainerService.saveAvailability({
-        id: trainer.id, blocks, ...(retryOnly && { retryOnly }), ...(apiMode ? { expectedVersion } : {}),
-      }), result => scheduleNotification('Availability', result), { inlineReview: true })}
+      onSaveAvailability={(blocks, expectedVersion, retryOnly) => runAction(() => profileCommand(() => trainerService.saveAvailability({
+        id: trainer.id, blocks, ...(retryOnly && { retryOnly }), ...(expectedVersion === undefined ? {} : { expectedVersion }),
+      }), reload), result => scheduleNotification('Availability', result), { inlineReview: true })}
       onSaveAutonomy={async (settings, expectedVersion, retryOnly) => {
-        const result = await runAction(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(retryOnly && { retryOnly: true }), ...(apiMode ? { expectedVersion } : {}) }), { message: 'Permissions updated.' }, { inlineReview: true })
+        const result = await runAction(() => profileCommand(() => trainerService.updateAutonomy({ id: trainer.id, approvalNeeded: settings, ...(retryOnly && { retryOnly: true }), ...(expectedVersion === undefined ? {} : { expectedVersion }) }), reload), { message: 'Permissions updated.' }, { inlineReview: true })
         if (apiMode && result?.id === trainer.id && result.version === expectedVersion + 1 && result.approvalNeeded) onPermissionsSaved?.(result)
         return result
       }}
       onUpdate={async (patch, expectedVersion, retryOnly) => {
-        await runAction(() => trainerService.update({ id: trainer.id, patch, ...(retryOnly && { retryOnly: true }), ...(apiMode ? { expectedVersion } : {}) }), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' }, { inlineReview: true })
+        await runAction(() => profileCommand(() => trainerService.update({ id: trainer.id, patch, ...(retryOnly && { retryOnly: true }), ...(expectedVersion === undefined ? {} : { expectedVersion }) }), reload), { message: Object.hasOwn(patch, 'rates') ? 'Trainer rates updated.' : 'Trainer details saved.' }, { inlineReview: true })
       }}
       onDeactivate={ownerMode ? async replacements => {
         await runAction(() => trainerService.deactivate({ id: trainer.id, replacements }), { tone: 'warning', message: 'Account deactivated.' })

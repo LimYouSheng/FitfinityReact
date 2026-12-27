@@ -1,18 +1,22 @@
+import { unsavedEdits } from '../../app/rejectedReview.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useRef, useState } from 'react'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 
-export default function TrainerReactivationButton({ trainer, recovery, disabled, onReview, onReactivate }) {
+export default function TrainerReactivationButton({ trainer, recovery, disabled, available = true, authorityPending = false, onReview, onReactivate }) {
   const reviewKey = JSON.stringify([trainer.id, trainer.version, trainer.status, trainer.name, disabled])
-  const confirmAction = useActionConfirmation(reviewKey)
+  const confirmAction = useActionConfirmation(reviewKey, authorityPending, disabled ? undefined : {
+    revision: trainer.version, message: unsavedEdits('The trainer changed'),
+  })
   const working = useRef(false)
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(Boolean(recovery))
   const [saved, setSaved] = useState(false)
   const beginReview = useReviewLifetime(disabled, reviewKey)
-  if (saved) return null
-  return <button type="button" className="profile-menu-reactivate" disabled={disabled || busy} onClick={async () => {
+  // Keep a readable confirmation mounted when only the menu grant changes.
+  if (saved || (!available && !busy)) return null
+  return <button type="button" className="profile-menu-reactivate" disabled={disabled || authorityPending || busy} onClick={async () => {
     if (working.current) return
     working.current = true
     const isCurrent = beginReview()

@@ -130,3 +130,15 @@ it('rejects a changed demo Trainer login with an empty domain label while allowi
   expect(after.users.find(row => row.trainerId === id)).toMatchObject({ name: 'Updated Trainer', email })
   expect(after.trainers.find(row => row.id === id)).toMatchObject({ name: 'Updated Trainer', email })
 })
+
+it('allows own professional details but leaves public visibility and name to managers', async () => {
+  const actor = mockDb.read().users.find(user => user.role === 'trainer')
+  const profile = () => mockDb.read().trainers.find(row => row.id === actor.trainerId)
+  const before = profile()
+  for (const patch of [{ publicProfile: 'Hidden' }, { name: 'New name' }, { email: 'other@example.test' }]) {
+    await expect(trainerService.update(actor.trainerId, { trainerType: 'Strength', ...patch }, actor)).rejects.toThrow()
+    expect(profile()).toEqual(before)
+  }
+  await trainerService.update(actor.trainerId, { trainerType: 'Strength', qualifications: 'ACE' }, actor)
+  expect(profile()).toMatchObject({ trainerType: 'Strength', qualifications: 'ACE', publicProfile: before.publicProfile })
+})

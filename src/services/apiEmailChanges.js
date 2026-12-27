@@ -78,7 +78,12 @@ export function emailCommands(http, actionSession, readSession = actionSession) 
   const act = async (action, input, generation) => {
     const id = checkedId(input.id)
     if (action === 'verify' && !validVerificationCode(input.code)) throw new ApiError('INVALID_CODE', 'Enter the six-digit verification code.')
-    const { sessionGeneration } = await actionSession(generation)
+    let sessionGeneration
+    try { sessionGeneration = (await actionSession(generation)).sessionGeneration }
+    catch (error) {
+      // No email action reached the provider. An earlier unresolved attempt stays unresolved.
+      throw Object.assign(error, { commandPending: false })
+    }
     const original = reservationGeneration === sessionGeneration && reservations.get(id)
     let value
     try {

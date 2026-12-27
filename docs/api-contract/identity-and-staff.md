@@ -1,6 +1,6 @@
 # Identity and staff
 
-*Documentation review · 26 December 2026, 18:14 SGT*
+*Documentation review · 27 December 2026, 00:51 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -154,7 +154,7 @@ The [email editor](../../src/features/account/ProfileEmailEditor.jsx) retries a 
 
 The portal context exposes optional `trainerEmailApproval` and `trainerEmailVerification` flags. A Trainer can request their own address change. Managers review the versioned Trainer and any pending change. An Admin without Add and Edit Trainers cannot start a reservation. When managed verification is enabled a fresh reservation attempts delivery to the new address. The Owner, originating Admin or Trainer can use the send, verify, reconcile and cancel routes under their own authority. Only the affected account signs out after completion. `GET /auth/email-change` remains a self read. Managers read the Trainer’s pending request on the Trainer resource. The private `trainer_email_verification`, `trainer_email_superseded`, `trainer_email_cancelled` and `trainer_email_completed` messages contain no address, code or action.
 
-`POST /auth/email-change/{change_id}/cancel` requires the current session, Origin and CSRF token. The holder, Owner or initiating Admin can withdraw an unverified request within their existing scope. The same actor may repeat cancellation for that ID after response loss. The receipt has state `superseded`. Cancellation records the actor and time, releases the address and any corrected predecessors, closes the private notice and retains the send budget. It never switches the login. Verification in progress must settle or be reconciled before cancellation.
+`POST /auth/email-change/{change_id}/cancel` requires the current session, Origin and CSRF token. The holder, Owner or initiating Admin can withdraw an unverified request within their existing scope. The same actor may repeat cancellation for that ID after response loss. The receipt has state `superseded`. Cancellation records the actor and time, releases the address and any corrected predecessors, closes the private notice and retains the send budget. It never switches the login. Verification in progress must settle or be reconciled before cancellation. If a correction names a request already cancelled, the [reservation handler](../../backend/app/api/email_changes.py) returns HTTP 409 with `EMAIL_CHANGE_SUPERSEDED` even if the profile version stayed the same. Read the latest reservation and require a fresh decision before sending any code.
 
 Send, verify and reconcile lock the actor and target, record intent before a provider write, then recheck identity, session epoch, MFA and lease. Recover a lost response by reading back the original request. A completed change cannot resend a code.
 
@@ -214,6 +214,8 @@ Creating a Trainer requires Add and Edit Trainers. A successful transaction rese
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Compatibility and permissions
+
+An active Trainer can edit their own mobile number, birthday, gender, Trainer type and qualifications under [BR-037](../business-rules.md#br-037). The [Trainer write policy](../../backend/app/trainer_scope.py) checks the submitted field set. Any other field in the same command rejects the whole change. Manage Schedules controls scheduling separately. The Owner or an Admin with Add and Edit Trainers manages name and Public profile. Login email has its [own verification](#email-verification).
 
 The Trainer profile revision covers the saved values, including the Trainer’s permissions. The authority fingerprint identifies the viewer, the selected Trainer, the account status and the viewer’s access. When a manager edits another Trainer, changing that Trainer’s permissions refreshes the revision while preserving the manager’s draft for review. When the Trainer edits their own profile, a change to their grants also changes their authority fingerprint. A change of login, subject or authority retires the previous review.
 
@@ -279,7 +281,7 @@ An interrupted save belongs to the current sign-in and the selected staff member
 | `trainerService.getActive` | Connected | authenticated | [`test_directory_api.py`](../../backend/tests/test_directory_api.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 | `trainerService.getById` | Connected | authenticated | [`test_directory_api.py`](../../backend/tests/test_directory_api.py); [`records.spec.js`](../../tests-api/records.spec.js) |
 | `trainerService.isSelectableForAvailability` | Local | authenticated | [directory unit tests](../../src/services/apiDirectory.test.js); no HTTP operation |
-| `trainerService.update` | Connected | Manager profile/name edits; own active Trainer non-name profile fields; Owner or delegated rate editor for rates, verified email before switching | [profile](../../backend/tests/test_trainer_details.py); [rates](../../backend/tests/test_trainer_rates.py); [email](../../backend/tests/test_email_corrections.py); [browser](../../tests-api/email-corrections.spec.js) |
+| `trainerService.update` | Connected | Manager profile/name edits; the five permitted fields on an active Trainer’s own profile; Owner or delegated rate editor for rates, verified email before switching | [profile](../../backend/tests/test_trainer_details.py); [rates](../../backend/tests/test_trainer_rates.py); [email](../../backend/tests/test_email_corrections.py); [browser](../../tests-api/email-corrections.spec.js) |
 
 <!-- routes trainers trainers/personal-details trainer-detail-saves trainers/rates trainer-rate-saves trainers/availability trainer-availability-saves -->
 <!-- operations trainer-details-and-availability -->

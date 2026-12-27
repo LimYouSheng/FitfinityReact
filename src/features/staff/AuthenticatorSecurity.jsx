@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { ConfirmationChecking } from '../../hooks/useDialogReturn.js'
 import { createUuid } from '../../utils/uuid.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -16,7 +17,8 @@ const statuses = {
   offline: ['neutral', 'Status unavailable'],
 }
 
-export default function AuthenticatorSecurity({ demo, actorRole, role, profileId, name, email, onReset, onStaleProfile, readStatus, disabled }) {
+export default function AuthenticatorSecurity({ demo, actorRole, role, profileId, name, email, onReset, onStaleProfile, readStatus, disabled, authorityPending = false }) {
+  const checking = useContext(ConfirmationChecking) || authorityPending
   const { notify } = useNotifications()
   const form = useId()
   const [review, setReview] = useState(null)
@@ -66,9 +68,16 @@ export default function AuthenticatorSecurity({ demo, actorRole, role, profileId
     setReview(null); setCode(''); setError('')
   }
   const stale = disabled || !onReset || status !== 'available' || review?.role !== role || review?.email !== email || review?.profileId !== profileId || review?.name !== name
+  useEffect(() => {
+    if (!review || !stale || busy || submitting.current) return
+    setReview(null)
+    setCode('')
+    setError('')
+    notify({ tone: 'info', message: 'Staff details changed — check the current email before starting a new reset.' })
+  }, [review, stale, busy, notify])
   const submit = async event => {
     event.preventDefault()
-    if (submitting.current || stale || !review || !/^\d{6}$/.test(code)) return
+    if (submitting.current || checking || stale || !review || !/^\d{6}$/.test(code)) return
     submitting.current = true
     setBusy(true); setError(''); setCode('')
     try {
@@ -85,10 +94,17 @@ export default function AuthenticatorSecurity({ demo, actorRole, role, profileId
         setReview(null)
         setStatus('checking')
         try {
-          await onStaleProfile?.()
-          if (active.current) notify({ tone: 'info', message: 'Staff details changed. Check the email before starting a new reset.' })
-        } catch {
-          if (active.current) setStatus('offline')
+          const latest = await onStaleProfile?.()
+          if (!active.current || latest === null) return
+          notify({ tone: 'error', message: latest?.status === 'inactive'
+            ? 'The authenticator wasn’t reset because this staff account is inactive.'
+            : 'The authenticator wasn’t reset — check the current staff email before trying again.' })
+        } catch (reason) {
+          if (!active.current) return
+          setStatus('offline')
+          if (!reason.resourceDenied && ![401, 403, 404].includes(reason.status)) {
+            notify({ tone: 'error', message: 'The authenticator wasn’t reset and the latest staff details couldn’t be loaded — try again later.' })
+          }
         }
       } else if (failure.code === 'RESET_NOT_SENT' || failure.code === 'RESET_UNAVAILABLE') {
         setError(failure.message)
@@ -114,16 +130,16 @@ export default function AuthenticatorSecurity({ demo, actorRole, role, profileId
         </StatusBadge>
       </button>
     </div>
-    <button className="primary-button security-reset" data-action-size="form" type="button" disabled={disabled || !email || !onReset || busy || status !== 'available'}
+    <button className="primary-button security-reset" data-action-size="form" type="button" disabled={disabled || authorityPending || !email || !onReset || busy || status !== 'available'}
       onClick={() => setReview({ role, profileId, name, email, requestId: createUuid() })}>
       <ControlIcon name="reset" />Reset
     </button>
     <ConfirmDialog open={Boolean(review)} title="Reset Authenticator?" confirmForm={form} confirmLabel="Reset" danger className="security-confirmation"
-      busyTextOnly busyLabel={busy ? 'Resetting…' : undefined} confirmDisabled={stale || !/^\d{6}$/.test(code)} onCancel={close}>
+      busyTextOnly busyLabel={busy ? 'Resetting…' : undefined} confirmDisabled={checking || stale || !/^\d{6}$/.test(code)} onCancel={close}>
       <form className="account-form" autoComplete="off" id={form} onSubmit={submit}>
         <p>Verify <strong>{review?.name}’s</strong> identity before resetting their authenticator and signing them out on all devices.</p>
         <VerificationCode label={actorRole === 'admin' ? 'Your authenticator code' : 'Owner authenticator code'} hint={demo ? 'Demo code 123456' : 'Use a fresh 6-digit code from your own Authenticator.'} code={code} onChange={setCode} disabled={busy || stale} initialFocus />
-        {(error || stale) && <p role="alert">{stale ? 'Profile changed. Close and review it again.' : error}</p>}
+        {error && <p role="alert">{error}</p>}
       </form>
     </ConfirmDialog>
   </Panel>

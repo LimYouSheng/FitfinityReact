@@ -85,8 +85,13 @@ it('submits normalized details once and reports the requested email without expo
   expect(create).toHaveBeenCalledTimes(1)
   expect(create.mock.calls[0][0]).toEqual({ name: 'New Staff', email: 'staff@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Female' })
   expect(screen.getByLabelText('Staff name')).toBeDisabled()
-  finish({ id: crypto.randomUUID(), name: 'New Staff', email: 'staff@example.test', role: 'admin', invitation: 'sent' })
-  await waitFor(() => expect(created).toHaveBeenCalledWith(expect.objectContaining({ invitation: 'sent' })))
+  // The parent callback runs in a layout effect. Flush the confirmation's
+  // settlement too before inspecting the committed result of this reply.
+  await act(async () => {
+    finish({ id: crypto.randomUUID(), name: 'New Staff', email: 'staff@example.test', role: 'admin', invitation: 'sent' })
+  })
+  expect(created).toHaveBeenCalledTimes(1)
+  expect(created).toHaveBeenCalledWith(expect.objectContaining({ invitation: 'sent' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Staff name')).not.toBeInTheDocument()
 })
@@ -157,6 +162,7 @@ it('does not submit a late confirmation after the Admin workflow has been reset'
   fireEvent.click(screen.getByRole('button', { name: 'Create Admin' }))
   const confirm = await screen.findByRole('button', { name: 'Confirm', description: 'Create Admin' })
   await act(async () => creation.reset())
+  expect(screen.queryByRole('button', { name: 'Confirm', description: 'Create Admin' })).toBeNull()
   await act(async () => fireEvent.click(confirm))
   expect(onCreate).not.toHaveBeenCalled()
   expect(creation.getSnapshot()).toMatchObject({ submitted: false, requestKey: null, draft: { email: '' } })

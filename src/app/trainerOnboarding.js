@@ -50,15 +50,15 @@ export function trainerRateCents(value) {
 }
 
 /** Continue and the service write enforce the same fields, without writing mid-flow. */
-export function trainerStepErrors(draft, step, { requireComplete = true, today, existingEmail } = {}) {
+export function trainerStepErrors(draft, step, { requireComplete = true, today, existingEmail, self = false } = {}) {
   const errors = {}
   if (step === 'general') {
-    if (!text(draft.name)) errors.name = 'Trainer name is required.'
-    else if (!validText(draft.name, 200, { required: true })) errors.name = 'Enter a Trainer name of up to 200 characters.'
+    if (!self && !text(draft.name)) errors.name = 'Trainer name is required.'
+    else if (!self && !validText(draft.name, 200, { required: true })) errors.name = 'Enter a Trainer name of up to 200 characters.'
     const email = normalizeTrainerEmail(draft.email)
     const unchanged = !requireComplete && email === normalizeTrainerEmail(existingEmail)
-    if (!email) errors.email = 'Email is required.'
-    else if (!(unchanged ? validContactEmail : validStaffEmail)(draft.email)) errors.email = 'Enter a valid email address.'
+    if (!self && !email) errors.email = 'Email is required.'
+    else if (!self && !(unchanged ? validContactEmail : validStaffEmail)(draft.email)) errors.email = 'Enter a valid email address.'
     if (!GENDERS.includes(draft.gender)) errors.gender = 'Choose a gender.'
     if (!text(draft.trainerType)) errors.trainerType = 'Trainer type is required.'
     else if (!validText(draft.trainerType, 120, { required: true })) errors.trainerType = 'Enter a Trainer type of up to 120 characters.'
@@ -69,7 +69,7 @@ export function trainerStepErrors(draft, step, { requireComplete = true, today, 
     else if (draft.phone?.number !== '' && !validPhoneNumber(draft.phone)) errors.phoneNumber = 'Enter a valid phone number.'
     if (requireComplete && !draft.birthday) errors.birthday = 'Birthday is required.'
     else if (draft.birthday != null && draft.birthday !== '' && !validBirthday(draft.birthday, today)) errors.birthday = 'Choose a valid birthday that is not in the future.'
-    if (!['Visible', 'Hidden'].includes(draft.publicProfile)) errors.publicProfile = 'Choose the public profile visibility.'
+    if (!self && !['Visible', 'Hidden'].includes(draft.publicProfile)) errors.publicProfile = 'Choose the public profile visibility.'
   }
   if (step === 'rates') {
     if (trainerRateCents(draft.rates?.peak) === null) errors.peak = 'Enter a non-negative peak rate with at most two decimal places.'

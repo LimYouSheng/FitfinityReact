@@ -68,6 +68,20 @@ for (const screen of themeScreens(theme)) {
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     }
     await expect(page).toHaveScreenshot(screen.filename, { fullPage })
+    if (state === 109 || state === 110) {
+      // An availability restriction is independent of the Trainer's own profile.
+      const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
+      await expect(general.getByText('Public profile', { exact: true })).toHaveCount(0)
+      await general.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(ui.field('Trainer name')).toBeDisabled()
+      await expect(ui.field('Trainer email')).toBeDisabled()
+      await expect(ui.field('Trainer public profile')).toHaveCount(0)
+      await expect(ui.field('Trainer phone number')).toBeEnabled()
+      await expect(ui.field('Trainer type')).toBeEnabled()
+      await expect(ui.button('Add qualification')).toBeEnabled()
+      await general.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(general.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
+    }
     // Capture the resting row before testing the transient touch and focus styles.
     if (state === 337 || state === 341) await checkCoverHelp(ui)
     if (test.info().project.name === 'phone' && [297, 299, 301].includes(state)) {

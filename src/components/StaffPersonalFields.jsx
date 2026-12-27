@@ -4,10 +4,10 @@ import Field from './OnboardingField.jsx'
 import { COUNTRY_CODES, GENDERS } from '../app/contact.js'
 
 /** Shared personal information controls; role-specific fields belong to their owning form. */
-export default function StaffPersonalFields({ draft, errors = {}, onChange: update, label = 'Staff', requireComplete = true, emailReadOnly = false }) {
+export default function StaffPersonalFields({ draft, errors = {}, onChange: update, label = 'Staff', requireComplete = true, emailReadOnly = false, nameReadOnly = false }) {
   return <>
     <Field label={`${label} name`} required error={errors.name}>
-      <input autoComplete="off" aria-label={`${label} name`} placeholder="Full name" value={draft.name} onChange={event => update({ name: event.target.value })} />
+      <input autoComplete="off" aria-label={`${label} name`} placeholder="Full name" disabled={nameReadOnly} value={draft.name} onChange={event => update({ name: event.target.value })} />
     </Field>
     <Field label="Email" required error={errors.email}>
       <input autoComplete="off" aria-label={`${label} email`} placeholder="Email address" type="email" value={draft.email} readOnly={emailReadOnly} disabled={emailReadOnly} onChange={event => update({ email: event.target.value })} />

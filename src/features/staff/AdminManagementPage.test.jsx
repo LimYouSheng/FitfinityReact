@@ -1,9 +1,10 @@
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { ADMIN_APPROVAL_FIELDS } from '../../app/adminApprovals.js'
+import { ConfirmationChecking } from '../../hooks/useDialogReturn.js'
 import AdminManagementPage from './AdminManagementPage.jsx'
 
 afterEach(cleanup)
@@ -19,6 +20,86 @@ it('uses bounded Admin pages without first loading the complete directory', asyn
   await act(async () => {})
   expect(readPage).toHaveBeenLastCalledWith({ page: 1, query: '', status: 'inactive', gender: '' })
 })
+it.each(['updated', 'inactive', 'unavailable', 'denied'])('waits for the selected Admin profile after a rejected reset (%s)', async outcome => {
+  const record = { id: 'admin', role: 'admin', version: 1, status: 'active', approvalNeeded: {},
+    details: { name: 'Test Admin', email: 'admin@example.test' } }
+  const latest = Promise.withResolvers()
+  const getById = vi.fn().mockResolvedValueOnce(record).mockReturnValueOnce(latest.promise)
+  const resetAuthenticator = vi.fn().mockRejectedValue({ code: 'STALE_PROFILE', status: 409 })
+  const services = { staffService: { getById }, resetAuthenticator, authenticatorStatus: async () => 'available' }
+  render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id}
+    services={services} /></EditGuardProvider></ActionConfirmationProvider>)
+  await screen.findByRole('heading', { name: record.details.name })
+  fireEvent.click(screen.getByText('Security'))
+  await screen.findByRole('button', { name: 'Authenticator registered' })
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText('Owner authenticator code'), { target: { value: '123456' } })
+  fireEvent.click(dialog.getByRole('button', { name: 'Reset' }))
+  await waitFor(() => expect(getById).toHaveBeenLastCalledWith({ id: record.id, fresh: true }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText(/Staff details changed|authenticator wasn’t reset/)).toBeNull()
+  await act(async () => {
+    if (outcome === 'unavailable') latest.reject({ status: 503 })
+    else if (outcome === 'denied') latest.reject({ status: 403, message: 'Access denied.' })
+    else if (outcome === 'inactive') latest.resolve({ ...record, version: 2, status: 'inactive' })
+    else latest.resolve({ ...record, version: 2, details: { ...record.details, email: 'updated@example.test' } })
+  })
+  if (outcome === 'denied') {
+    expect(screen.queryByRole('heading', { name: record.details.name })).toBeNull()
+    expect(screen.queryByText(/authenticator wasn’t reset/)).toBeNull()
+  } else {
+    const notices = {
+      updated: 'The authenticator wasn’t reset — check the current staff email before trying again.',
+      inactive: 'The authenticator wasn’t reset because this staff account is inactive.',
+      unavailable: 'The authenticator wasn’t reset and the latest staff details couldn’t be loaded — try again later.',
+    }
+    expect(screen.getByText(notices[outcome])).toBeVisible()
+  }
+  expect(getById).toHaveBeenCalledTimes(2)
+  expect(resetAuthenticator).toHaveBeenCalledOnce()
+})
+
+it.each([false, true])('keeps the proposed Admin login email after rejection until a fresh decision (read interrupted %s)', async interrupted => {
+  const record = { id: 'admin', role: 'admin', version: 1, status: 'active', approvalNeeded: {},
+    details: { name: 'Test Admin', email: 'admin@example.test' } }
+  let finish
+  const getById = vi.fn().mockResolvedValueOnce(record)
+  if (interrupted) getById.mockRejectedValueOnce(new Error('Read unavailable'))
+  getById.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const email = 'proposed@example.test'
+  const request = vi.fn().mockRejectedValueOnce({ code: 'state_conflict', status: 409 })
+    .mockResolvedValueOnce({ id: 'pending', email, state: 'pending' })
+  const emailAuth = { pendingManagedAdminEmailChange: async () => null, requestManagedAdminEmailChange: request }
+  render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id}
+    emailAuth={emailAuth} services={{ staffService: { getById } }} /></EditGuardProvider></ActionConfirmationProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Change Login Email' }))
+  fireEvent.change(await screen.findByLabelText('New Admin login email'), { target: { value: email } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(getById).toHaveBeenLastCalledWith({ id: record.id, fresh: true }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(request).toHaveBeenCalledExactlyOnceWith({ id: record.id, email, expectedVersion: 1 })
+  if (interrupted) {
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('New Admin login email')).toHaveValue(email)
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(request).toHaveBeenCalledOnce()
+    expect(getById).toHaveBeenCalledTimes(3)
+  }
+  expect(screen.getByLabelText('New Admin login email')).toHaveValue(email)
+  expect(screen.getByRole('button', { name: 'Send code' })).toBeDisabled()
+  await act(async () => finish({ ...record, version: 2, details: { ...record.details, email: 'latest@example.test' } }))
+  expect(await screen.findByText('latest@example.test')).toBeVisible()
+  expect(screen.getByLabelText('New Admin login email')).toHaveValue(email)
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(request).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await screen.findByLabelText('Email verification code')
+  expect(request).toHaveBeenLastCalledWith({ id: record.id, email, expectedVersion: 2 })
+})
+
 it('keeps an uncertain Admin policy save frozen until the original attempt is recovered', async () => {
   const record = { id: 'admin', role: 'admin', version: 1, status: 'active',
     details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
@@ -248,6 +329,10 @@ it.each(['details', 'approvals'])('blocks another %s save when the fresh Admin p
   if (operation === 'approvals') click('Permissions')
   click('Edit')
   if (operation === 'details') fireEvent.change(screen.getByLabelText('Admin name'), { target: { value: 'My draft' } })
+  else {
+    click('Library & Content')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Manage Content' }))
+  }
   click('Save')
   click('Confirm')
   await screen.findByRole('alert')
@@ -256,6 +341,131 @@ it.each(['details', 'approvals'])('blocks another %s save when the fresh Admin p
   click('Cancel')
   expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
   expect(update).toHaveBeenCalledOnce()
+})
+
+it.each(['Deactivate', 'Reactivate'])('uses the latest checked Admin version for %s after a rejected change', async action => {
+  const active = action === 'Deactivate'
+  const record = { ...adminRecord('a', 'Jamie', 'Female', active ? 'active' : 'inactive'), version: active ? 1 : 2 }
+  const changed = { ...record, version: active ? 2 : 4 }
+  const latest = { ...record, version: active ? 3 : 6, details: { ...record.details, name: active ? 'Current name' : 'Jamie' } }
+  const getById = vi.fn().mockResolvedValueOnce(record).mockResolvedValueOnce(changed).mockResolvedValueOnce(latest)
+  const update = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict' })
+    .mockResolvedValue({ ...latest, version: latest.version + 1, status: active ? 'inactive' : 'active' })
+  const services = { staffService: { getById, update } }
+  const view = checking => <ActionConfirmationProvider><ConfirmationChecking value={checking}>
+    <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id} services={services} /></EditGuardProvider>
+  </ConfirmationChecking></ActionConfirmationProvider>
+  const { rerender } = render(view(false))
+  const open = async () => fireEvent.click(await screen.findByRole('button', { name: action + ' Admin' }))
+  const confirm = () => act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: active ? 'Deactivate Admin' : 'Confirm' })))
+  await open()
+  await confirm()
+  expect(screen.getByRole('alert')).toHaveTextContent('The Admin account changed')
+  await act(async () => rerender(view(true)))
+  rerender(view(false))
+  expect(getById).toHaveBeenCalledTimes(3)
+  await open()
+  expect(screen.getByRole('dialog')).toHaveTextContent(action + ' ' + latest.details.name + '?')
+  expect(update).toHaveBeenCalledOnce()
+  await confirm()
+  expect(update.mock.calls.map(([input]) => input.body.expectedVersion)).toEqual([record.version, latest.version])
+})
+
+it('releases the email editor when the checked Admin becomes inactive', async () => {
+  const record = adminRecord('admin', 'Test Admin')
+  const getById = vi.fn().mockResolvedValueOnce(record).mockResolvedValue({ ...record, version: 2, status: 'inactive' })
+  const request = vi.fn()
+  const emailAuth = { pendingManagedAdminEmailChange: async () => null, requestManagedAdminEmailChange: request }
+  const view = checking => <ActionConfirmationProvider><ConfirmationChecking value={checking}>
+    <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id} emailAuth={emailAuth}
+      services={{ staffService: { getById } }} /></EditGuardProvider>
+  </ConfirmationChecking></ActionConfirmationProvider>
+  const { rerender } = render(view(false))
+  fireEvent.click(await screen.findByRole('button', { name: 'Change Login Email' }))
+  fireEvent.change(await screen.findByLabelText('New Admin login email'), { target: { value: 'proposed@example.test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  await act(async () => rerender(view(true)))
+  rerender(view(false))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByLabelText('New Admin login email')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Reactivate Admin' })).toBeEnabled()
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['same', 'changed', 'unavailable', 'denied', 'inactive'])('checks only the selected Admin on app return (%s)', async outcome => {
+  const record = { id: 'admin', role: 'admin', version: 1, status: 'active',
+    details: { name: 'Test Admin', email: 'admin@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-01', gender: 'Other' },
+    approvalNeeded: Object.fromEntries(ADMIN_APPROVAL_FIELDS.map(([area]) => [area, false])),
+  }
+  const current = { ...record, version: 2, status: outcome === 'inactive' ? 'inactive' : 'active',
+    details: { ...record.details, name: 'Latest name' } }
+  const check = Promise.withResolvers()
+  const update = vi.fn().mockResolvedValue({ ...current, version: 3 })
+  const getById = vi.fn().mockResolvedValueOnce(record).mockReturnValueOnce(check.promise).mockResolvedValue(record)
+  const getAll = vi.fn(), readPage = vi.fn()
+  const services = { staffService: { getById, update, getAll } }
+  const view = (checking, revision) => <ActionConfirmationProvider><ConfirmationChecking value={checking}>
+    <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId="admin" today="2026-10-31"
+      services={services} readPage={readPage} readRevision={revision} /></EditGuardProvider>
+  </ConfirmationChecking></ActionConfirmationProvider>
+  const { rerender } = render(view(false, 'initial'))
+  const click = name => fireEvent.click(screen.getByRole('button', { name }))
+  await screen.findByRole('heading', { name: record.details.name })
+  click('Edit')
+  const input = screen.getByLabelText('Admin name')
+  fireEvent.change(input, { target: { value: 'My draft' } })
+  click('Save')
+  const dialog = screen.getByRole('dialog'), confirm = within(dialog).getByRole('button', { name: 'Confirm' })
+  rerender(view(false, 'background'))
+  expect(getById).toHaveBeenCalledOnce()
+  rerender(view(true, 'background'))
+  expect(confirm).toBeDisabled()
+  rerender(view(false, 'returned'))
+  expect(getById).toHaveBeenCalledTimes(2)
+  expect(getById).toHaveBeenLastCalledWith({ id: record.id, fresh: true })
+  expect(readPage).not.toHaveBeenCalled()
+  expect(getAll).not.toHaveBeenCalled()
+  expect(confirm).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  if (outcome === 'unavailable' || outcome === 'denied') {
+    await act(async () => check.reject({ status: outcome === 'denied' ? 403 : 503, message: 'Unavailable.' }))
+  } else await act(async () => check.resolve(outcome === 'same' ? record : current))
+  expect(update).not.toHaveBeenCalled()
+  if (outcome === 'denied') {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByLabelText('Admin name')).toBeNull()
+    return
+  }
+  expect(input).toHaveValue('My draft')
+  if (outcome === 'unavailable') {
+    expect(confirm).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    rerender(view(true, 'returned'))
+    await act(async () => rerender(view(false, 'restored')))
+    expect(getById).toHaveBeenCalledTimes(3)
+  }
+  if (outcome === 'changed' || outcome === 'inactive') {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(confirm)
+    expect(update).not.toHaveBeenCalled()
+    if (outcome === 'inactive') {
+      expect(screen.queryByText(/The Admin account changed and your edits/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+      return
+    }
+    expect(screen.getByRole('alert')).toHaveTextContent('The Admin account changed and your edits weren’t saved')
+    click('Save')
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Saved Latest name.*Your draft My draft/)
+  } else {
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(confirm).toBeEnabled()
+  }
+  expect(update).not.toHaveBeenCalled()
+  click('Confirm')
+  await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    body: expect.objectContaining({ expectedVersion: outcome === 'changed' ? 2 : 1, details: expect.objectContaining({ name: 'My draft' }) }),
+  })))
 })
 
 it.each(['details', 'approvals'])('checks the newer Admin profile before the next %s decision', async operation => {
@@ -285,4 +495,32 @@ it.each(['details', 'approvals'])('checks the newer Admin profile before the nex
   expect(screen.getByRole('dialog')).toHaveTextContent(operation === 'approvals' ? 'Manage Content' : current.details.name)
   await act(async () => click('Confirm'))
   expect(update.mock.calls[1][0].body).toEqual({ ...update.mock.calls[0][0].body, expectedVersion: 3 })
+})
+
+it.each(['details', 'approvals'])('only guards a changed Admin %s editor and releases it after restoration', async operation => {
+  const record = adminRecord('test', 'Test Admin')
+  const update = vi.fn()
+  render(<ActionConfirmationProvider><EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id}
+    services={{ staffService: { getById: async () => record, update } }} /></EditGuardProvider></ActionConfirmationProvider>)
+  const click = name => fireEvent.click(screen.getByRole('button', { name }))
+  const guarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  await screen.findByRole('heading', { name: 'Test Admin' })
+  if (operation === 'approvals') click('Permissions')
+  click('Edit')
+  const save = screen.getByRole('button', { name: 'Save' })
+  expect(save).toBeDisabled()
+  expect(guarded()).toBe(false)
+  if (operation === 'approvals') click('Library & Content')
+  const change = value => operation === 'details'
+    ? fireEvent.change(screen.getByLabelText('Admin name'), { target: { value } })
+    : fireEvent.click(screen.getByRole('checkbox', { name: 'Manage Content' }))
+  change('Changed name')
+  expect(save).toBeEnabled()
+  expect(guarded()).toBe(true)
+  change(record.details.name)
+  expect(save).toBeDisabled()
+  expect(guarded()).toBe(false)
+  click(operation === 'approvals' ? 'Overview' : 'Permissions')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(update).not.toHaveBeenCalled()
 })

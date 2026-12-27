@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render } from '../../test/renderWithNotifications.jsx'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import TrainerReactivationButton from './TrainerReactivationButton.jsx'
 
@@ -30,6 +31,26 @@ it('waits for account review and confirmation and prevents duplicate submissions
   await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
 })
 
+it('pauses reactivation until access returns and waits for a fresh tap', async () => {
+  const onReview = vi.fn().mockResolvedValue({ reviewed }), onReactivate = vi.fn()
+  const view = checking => <ActionConfirmationProvider>
+    <TrainerReactivationButton trainer={trainer} authorityPending={checking} onReview={onReview} onReactivate={onReactivate} />
+  </ActionConfirmationProvider>
+  const { rerender } = render(view(false))
+  fireEvent.click(screen.getByRole('button', { name: 'Reactivate Trainer' }))
+  const dialog = screen.getByRole('dialog'), confirm = within(dialog).getByRole('button', { name: 'Confirm' })
+  rerender(view(true))
+  expect(confirm).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  fireEvent.click(confirm)
+  rerender(view(false))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(confirm).toBeEnabled()
+  expect(onReview).not.toHaveBeenCalled()
+  fireEvent.click(confirm)
+  await waitFor(() => expect(onReactivate).toHaveBeenCalledExactlyOnceWith(reviewed))
+})
+
 it('cancellation performs no write', async () => {
   const onReactivate = vi.fn()
   show({ onReview: async () => ({ reviewed }), onReactivate })
@@ -49,6 +70,7 @@ it('withdraws a reactivation prompt when the Trainer changes before confirmation
   const confirm = screen.getByRole('button', { name: 'Confirm' })
   app.rerender(button(2))
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('The trainer changed and your edits weren’t saved')
   fireEvent.click(confirm)
   expect(onReview).not.toHaveBeenCalled()
   expect(onReactivate).not.toHaveBeenCalled()

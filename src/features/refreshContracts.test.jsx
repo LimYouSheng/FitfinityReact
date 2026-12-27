@@ -13,6 +13,11 @@ import { ActionConfirmationProvider } from '../components/ActionConfirmationProv
 import { EditGuardProvider } from '../components/EditGuardProvider.jsx'
 import ClientGeneralInformation from './clients/ClientGeneralInformation.jsx'
 import TrainerProfilePage from './trainers/TrainerProfilePage.jsx'
+import TrainerProfileRoute from './trainers/TrainerProfileRoute.jsx'
+import { PortalData } from '../hooks/usePortalData.js'
+import { createConfiguredPortalServices } from '../services/defaultPortalServices.js'
+import { mockDb } from '../services/mockDb.js'
+import { mockAccountPassword } from '../data/mockPolicy.js'
 import SessionNotes from './sessions/SessionNotes.jsx'
 import ExerciseLibraryMedia from './exercises/ExerciseLibraryMedia.jsx'
 
@@ -78,8 +83,8 @@ it('personal client edits retain client/person versions and close before refresh
   await waitFor(() => expect(refreshed).toHaveBeenCalledTimes(1))
 })
 
-it('approval edits retain the reviewed version across refresh and close before post-save reload', async () => {
-  const save = vi.fn().mockResolvedValue({ version: 2 })
+it('reviews refreshed Trainer permissions before saving the retained draft and closes before reload', async () => {
+  const save = vi.fn().mockResolvedValue({ version: 10 })
   const reloaded = vi.fn(() => expect(screen.queryByRole('button', { name: 'Save', exact: true })).not.toBeInTheDocument())
   const props = { trainer: { ...seed.trainers[0], version: 1 }, viewer: owner, trainers: seed.trainers, clients: seed.clients, sessions: seed.sessions, policy: seed.settings, readOnly: true, autonomyReadOnly: false, onSaveAutonomy: save, onAutonomySaved: reloaded }
   const { rerender } = render(<TrainerProfilePage {...props} />, { wrapper: Wrapper })
@@ -88,10 +93,20 @@ it('approval edits retain the reviewed version across refresh and close before p
   fireEvent.click(screen.getByRole('button', { name: 'Permissions' }))
   fireEvent.click(section().getByRole('button', { name: 'Edit', exact: true }))
   fireEvent.click(section().getByRole('checkbox', { name: 'Manage Schedules' }))
-  rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9 }} />)
   fireEvent.click(section().getByRole('button', { name: 'Save', exact: true }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Controls', exact: true }))
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ ...props.trainer.approvalNeeded, availability: false, sessionTime: false, fixedWeeklySchedule: false, trainerReassignment: false }, 1))
+  const old = await screen.findByRole('button', { name: 'Confirm', description: 'Save Controls', exact: true })
+  const next = { ...props.trainer.approvalNeeded, addClient: !props.trainer.approvalNeeded.addClient }
+  rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9, approvalNeeded: next }} />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(old)
+  expect(section().getByRole('checkbox', { name: 'Manage Schedules' })).toBeChecked()
+  fireEvent.click(section().getByRole('button', { name: 'Save', exact: true }))
+  const comparison = screen.getByRole('dialog')
+  expect(comparison).toHaveTextContent('Add and Edit Clients')
+  expect(comparison).toHaveTextContent(next.addClient ? /Saved Yes.*Your draft No/ : /Saved No.*Your draft Yes/)
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(within(comparison).getByRole('button', { name: 'Confirm', description: 'Save Controls', exact: true }))
+  await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ ...props.trainer.approvalNeeded, availability: false, sessionTime: false, fixedWeeklySchedule: false, trainerReassignment: false }, 9))
   await waitFor(() => expect(reloaded).toHaveBeenCalledTimes(1))
 })
 
@@ -191,8 +206,42 @@ it('general notes retain the reviewed version and draft through refresh and clos
   await waitFor(() => expect(refreshed).toHaveBeenCalledTimes(1))
 })
 
-it('rate edits retain the reviewed version and close before reload while general information stays locked', async () => {
-  const save = vi.fn().mockResolvedValue({ version: 2 })
+it('preserves another demo edit to the Trainer rates until the Owner reviews it', async () => {
+  const data = mockDb.reset()
+  const trainer = data.trainers[0]
+  const services = createConfiguredPortalServices({ mode: 'demo' })
+  await services.auth.signIn({ identifier: owner.id, password: mockAccountPassword })
+  const snapshot = { user: owner, data, policy: data.settings, capabilities: { demoControls: true } }
+  const refresh = vi.fn(async () => ({ data: mockDb.read() }))
+  const view = value => <PortalData value={{ snapshot, services, refresh }}><TrainerProfileRoute trainer={value} ownerMode /></PortalData>
+  const app = render(view(trainer), { wrapper: Wrapper })
+  const emailAction = () => screen.queryByRole('button', { name: 'Change Login Email' })
+  expect(emailAction()).toBeNull()
+  // The Oracle supplies managed email on this route independently of other API features.
+  snapshot.capabilities = { ...snapshot.capabilities, trainerEmailWrites: true, trainerEmailVerification: true }
+  app.rerender(view(trainer))
+  expect(emailAction()).toBeEnabled()
+  const panel = within(screen.getByRole('heading', { name: 'Training & Rates' }).closest('.panel'))
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  fireEvent.change(screen.getByLabelText('Peak rate'), { target: { value: '145' } })
+  const concurrent = { ...trainer.rates, offPeak: 200 }
+  const latest = await services.trainerService.update({ id: trainer.id, patch: { rates: concurrent } })
+  app.rerender(view(latest))
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(mockDb.read().trainers[0].rates).toEqual(concurrent)
+  expect(screen.getByLabelText('Peak rate')).toHaveValue(145)
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('200')
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(mockDb.read().trainers[0].rates).toEqual({ ...trainer.rates, peak: 145 })
+  await services.auth.signOut()
+})
+
+it('reviews refreshed Trainer rates before saving the retained draft and closes before reload while general information stays locked', async () => {
+  const save = vi.fn().mockResolvedValue({ version: 10 })
   const reload = vi.fn(() => expect(screen.queryByRole('button', { name: 'Save', exact: true })).not.toBeInTheDocument())
   const props = { trainer: { ...seed.trainers[0], version: 1 }, viewer: owner, trainers: seed.trainers, clients: seed.clients, sessions: seed.sessions, policy: seed.settings, readOnly: true, ratesReadOnly: false, onUpdate: save, onRatesSaved: reload }
   const { rerender } = render(<TrainerProfilePage {...props} />, { wrapper: Wrapper })
@@ -200,10 +249,19 @@ it('rate edits retain the reviewed version and close before reload while general
   expect(general().queryByRole('button', { name: 'Edit', exact: true })).not.toBeInTheDocument()
   fireEvent.click(panel.getByRole('button', { name: 'Edit', exact: true }))
   fireEvent.change(screen.getByLabelText('Peak rate'), { target: { value: '65.43' } })
-  rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9 }} />)
   fireEvent.click(panel.getByRole('button', { name: 'Save', exact: true }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Confirm', description: 'Save Rates', exact: true }))
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ rates: { offPeak: String(props.trainer.rates.offPeak), peak: '65.43' } }, 1))
+  const old = await screen.findByRole('button', { name: 'Confirm', description: 'Save Rates', exact: true })
+  rerender(<TrainerProfilePage {...props} trainer={{ ...props.trainer, version: 9, rates: { ...props.trainer.rates, peak: 72.64 } }} />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(old)
+  expect(screen.getByLabelText('Peak rate')).toHaveValue(65.43)
+  fireEvent.click(panel.getByRole('button', { name: 'Save', exact: true }))
+  const comparison = screen.getByRole('dialog')
+  expect(comparison).toHaveTextContent('Peak rate')
+  expect(comparison).toHaveTextContent(/Saved 72.64.*Your draft 65.43/)
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(within(comparison).getByRole('button', { name: 'Confirm', description: 'Save Rates', exact: true }))
+  await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ rates: { offPeak: String(props.trainer.rates.offPeak), peak: '65.43' } }, 9))
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
 })
 

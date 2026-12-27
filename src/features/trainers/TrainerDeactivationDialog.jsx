@@ -12,7 +12,7 @@ import { lifecycleFailure } from '../../app/lifecycleFailure.js'
 import { formatDate } from '../../utils/date.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 
-export default function TrainerDeactivationDialog({ saveDisabled = false, opening, trainer, trainers, clients, sessions, deactivateOpen, setDeactivateOpen, onDeactivate, reviewed, initialReplacements = {}, uncertain = false, onPreview }) {
+export default function TrainerDeactivationDialog({ replacementReadOnly = false, onSelectionChange, saveDisabled = false, opening, trainer, trainers, clients, sessions, deactivateOpen, setDeactivateOpen, onDeactivate, reviewed, initialReplacements = {}, uncertain = false, onPreview }) {
   const { guardNavigation } = useEditGuard()
   const [selection, setReplacements] = useState(null)
   const [preview, setView] = useState(null)
@@ -76,12 +76,13 @@ export default function TrainerDeactivationDialog({ saveDisabled = false, openin
                   <SelectField
                     aria-label={`Reassign ${client?.name ?? session.id}`}
                     value={selectableReplacements.some(item => item.id === replacements[session.id]) ? replacements[session.id] : ''}
-                    disabled={!selectableReplacements.length || busy || uncertain}
+                    disabled={replacementReadOnly || !selectableReplacements.length || busy || uncertain}
                     onChange={async event => {
                       const next = { ...replacements }
                       if (event.target.value) next[session.id] = event.target.value
                       else delete next[session.id]
                       setReplacements(next); setError(null)
+                      onSelectionChange?.(Object.keys(next).length > 0)
                       if (onPreview) {
                         try {
                           const current = await checking.read(() => onPreview({ reviewed: view, replacements: next }))

@@ -4,6 +4,7 @@ import { clientIsActive, clientPending } from '../../app/clientActivity.js'
 import RecordLink from '../../components/RecordLink.jsx'
 import usePendingResource from '../../hooks/usePendingResource.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
+import { DirectoryStatusBadge } from '../../components/StatusBadge.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import { useContext, useMemo } from 'react'
 import { PortalData } from '../../hooks/usePortalData.js'
@@ -74,7 +75,7 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, wee
         <div className="compact-list-head client-compact-grid"><span>Client</span><span>Type</span><span>View</span></div>
         {assignedClientPagination.items.map(client => (
           <RecordRow className={`compact-list-row client-compact-grid ${!clientPending(client) && !clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
-            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong>{!clientIsActive(client) && <span className="inline-inactive">{clientPending(client) ? 'Pending' : 'Client inactive'}</span>}</div>
+            <div className="compact-name-wrap"><strong className="compact-primary">{client.name}</strong><DirectoryStatusBadge pending={clientPending(client)} inactive={!clientIsActive(client)}>Client inactive</DirectoryStatusBadge></div>
             <span className="compact-secondary">{client.type}</span>
             <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>

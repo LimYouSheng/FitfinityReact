@@ -17,9 +17,6 @@ import { TRAINER_ONBOARDING_STEPS, createTrainerDraft, trainerCreationForRates, 
 
 export default function AddTrainerPage({ onName, viewer, policy, trainers, onCancel, onCreate, onCreated, recovery, realAuthentication = false }) {
   const rateAccess = canEditTrainerRates(viewer)
-  const confirmation = useRef(null)
-  useLayoutEffect(() => () => confirmation.current?.abort(), [rateAccess])
-  const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
   const { form, update: updateCreation, setter } = useCreationForm(recovery, () => {
     const initialDraft = { ...createTrainerDraft(policy, { includeRates: rateAccess, owner: viewer.role === 'owner' }), ...(realAuthentication ? { requestId: crypto.randomUUID() } : {}) }
@@ -88,6 +85,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
   }
 
   const version = recovery?.version()
+  const confirmAction = useActionConfirmation(JSON.stringify([viewer.id, viewer.role, rateAccess, version]))
   const save = async original => {
     if (!updateCreation({ saving: true, submitted: realAuthentication ? original : null, errors: {} }, version)) return
     try {
@@ -128,8 +126,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
     }
     submissionPending.current = true
     try {
-      confirmation.current = new AbortController()
-      await confirmAction({ busyLabel: 'Creating', signal: confirmation.current.signal,
+      await confirmAction({ busyLabel: 'Creating',
         title: `Create ${draft.name.trim()}?`,
         message: `Create this ${realAuthentication ? 'Trainer' : 'demo Trainer'}${includeRates ? '' : ' with default rates'}${realAuthentication ? ' and request a login invitation' : ' without sending an email'}?`,
         confirmLabel: 'Create Trainer',

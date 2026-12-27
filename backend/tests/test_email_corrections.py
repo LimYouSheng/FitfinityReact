@@ -78,6 +78,10 @@ def test_correction_preserves_login_and_old_reservation_until_verified(
         (current["id"], "trainer_email_verification", False),
         (original["id"], "trainer_email_superseded", True),
     ]
+    replaced = api.get("/api/portal/inbox", params={"query": "Email request replaced"}).json()
+    assert [item["id"] for item in replaced["items"]] == [original["id"]]
+    pending = api.get("/api/portal/inbox", params={"query": "Email change requested"}).json()
+    assert [item["id"] for item in pending["items"]] == [current["id"]]
     for action in ["send", "reconcile"]:
         assert post(api, original, action).status_code == 409
     assert post(api, original, "verify", code="123456").status_code == 409
@@ -95,6 +99,26 @@ def test_correction_preserves_login_and_old_reservation_until_verified(
         assert prior.state == "superseded" and prior.reservation_released_at is not None
         assert session.get(StaffUser, graph["user_id"]).email == "corrected@example.test"
         session.add(StaffUser(name="Released address", email="wrong@example.test", role="admin"))
+
+
+def test_holder_cancelling_a_correction_target_allows_a_new_review_at_the_same_version(
+    api, graph, email_flow, fake_cognito
+):
+    manager = manager_context(api, fake_cognito)
+    original = request_email(api, graph).json()
+    email_flow["login"]()
+    assert post(api, original, "cancel").status_code == 200
+    result = api.get("/api/portal/inbox", params={"query": "Email change cancelled"}).json()
+    assert [item["id"] for item in result["items"]] == [original["id"]]
+    manager()
+    stale = correct(api, graph, original)
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "EMAIL_CHANGE_SUPERSEDED"
+    assert api.get(f"/api/trainers/{graph['trainer_id']}/email-change").json() == {"change": None}
+    assert email_flow["sent"] == 0
+    fresh = request_email(api, graph, email="corrected@example.test")
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["id"] != original["id"]
 
 
 @pytest.mark.parametrize("state", ["sending", "verifying"])

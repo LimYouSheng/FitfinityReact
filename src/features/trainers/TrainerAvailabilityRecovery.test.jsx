@@ -16,7 +16,9 @@ function editor() {
   render(<TrainerProfileRoute trainer={{ id: 'trainer' }} />)
   render(<ActionConfirmationProvider><TrainerAvailabilityEditor policy={mockPolicy}
     trainerId="trainer" reviewedVersion={4} readCurrent={actions.props.onStaleProfile}
-    availability={{ Monday: [['10:00', '11:00']] }} onSave={(blocks, retry, version) => actions.props.onSaveAvailability(blocks, version, retry)} /></ActionConfirmationProvider>)
+    availability={{ Monday: [['10:00', '11:00']], Tuesday: [['09:00', '10:00']] }} onSave={(blocks, retry, version) => actions.props.onSaveAvailability(blocks, version, retry)} /></ActionConfirmationProvider>)
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: /^Remove Tuesday/ }))
 }
 async function submit() {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -81,6 +83,25 @@ it.each(['NETWORK_ERROR', 'SAVE_UNCERTAIN'])('keeps the original failure without
   await expect(actions.props.onSaveAvailability(pending.blocks, 4)).rejects.toMatchObject({ code })
   expect(actions.runAction).toHaveBeenCalledTimes(1)
   expect(actions.reload).not.toHaveBeenCalled()
+})
+
+it('compares a newer Trainer schedule before saving the original availability proposal', async () => {
+  const onSave = vi.fn()
+  const view = (currentVersion, times) => <ActionConfirmationProvider><TrainerAvailabilityEditor policy={mockPolicy}
+    trainerId="trainer" reviewedVersion={4} currentVersion={currentVersion} availability={{ Monday: [times], Tuesday: [['09:00', '10:00']] }} onSave={onSave} /></ActionConfirmationProvider>
+  const { rerender } = render(view(4, ['10:00', '11:00']))
+  fireEvent.click(screen.getByRole('button', { name: /^Remove Tuesday/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('dialog')).toBeVisible()
+  await act(async () => rerender(view(5, ['08:00', '09:00'])))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('The trainer changed and your edits weren’t saved')
+  expect(screen.getByLabelText('Proposed availability')).toHaveTextContent('10:00')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent(/Saved 08:00–09:00.*Your draft 10:00–11:00/)
+  expect(onSave).not.toHaveBeenCalled()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })))
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(pending.blocks, false, 5)
 })
 
 it('restores the submitted availability block identities when the editor reopens', async () => {

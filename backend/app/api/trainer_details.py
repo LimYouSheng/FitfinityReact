@@ -22,7 +22,7 @@ from app.authorization import conflict, unavailable
 from app.models.api import TrainerDetailReceipt
 from app.models.communications import Message
 from app.models.people import StaffUser, Trainer
-from app.trainer_scope import profile_writable
+from app.trainer_scope import profile_fields_allowed, profile_writable
 
 
 class TrainerProfilePatch(Contract):
@@ -67,10 +67,8 @@ class SaveTrainerDetails(Contract):
     patch: TrainerProfilePatch
 
 
-def allowed(principal, trainer_id, *, name=False):
-    if not principal.manages_operations and (
-        principal.role != "trainer" or principal.trainer_id != trainer_id or name
-    ):
+def allowed(principal, trainer_id, *, fields=frozenset()):
+    if not profile_fields_allowed(principal, trainer_id, fields):
         raise AuthError("forbidden", "This trainer profile change is unavailable.", 403)
 
 
@@ -106,14 +104,15 @@ def reconcile(session, principal, key):
     target="trainer_id",
 )
 def save(session, principal, trainer_id, key, body):
-    allowed(principal, trainer_id, name="name" in body.patch.model_fields_set)
+    fields = body.patch.model_fields_set
+    allowed(principal, trainer_id, fields=fields)
     # Match authentication/email writers' user -> trainer -> command-lock order.
     user_id = session.scalar(select(Trainer.user_id).where(Trainer.id == trainer_id))
     user = session.scalar(select(StaffUser).where(StaffUser.id == user_id).with_for_update())
     trainer = session.scalar(select(Trainer).where(Trainer.id == trainer_id).with_for_update())
     if trainer is None:
         raise unavailable()
-    if not profile_writable(principal, trainer, name="name" in body.patch.model_fields_set):
+    if not profile_writable(principal, trainer, fields=fields):
         raise conflict()
     previous = receipt(session, principal, key)
     digest = hashlib.sha256(
@@ -130,7 +129,7 @@ def save(session, principal, trainer_id, key, body):
     if trainer.version != body.expectedVersion:
         raise conflict()
     patch = body.patch
-    for field in patch.model_fields_set:
+    for field in fields:
         value = getattr(patch, field)
         if field == "phone":
             trainer.phone_country_code, trainer.phone_number = value.countryCode, value.number
@@ -140,7 +139,7 @@ def save(session, principal, trainer_id, key, body):
             trainer.trainer_type = value
         else:
             setattr(trainer, field, value.strip() if field == "qualifications" else value)
-    if "name" in patch.model_fields_set and user:
+    if "name" in fields and user:
         user.name = patch.name
     changes = changed_labels(trainer, {"phone_number": "Phone", "phone_country_code": "Phone"})
     trainer.version += 1

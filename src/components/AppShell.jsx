@@ -57,7 +57,7 @@ export default function AppShell({
   const [theme, setTheme] = useState(readTheme)
   useEffect(() => { applyTheme(theme) }, [theme])
   const confirmAction = useActionConfirmation()
-  const { activeEdit } = useEditGuard()
+  const { isolateEditor } = useEditGuard()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [wideNavigation, setWideNavigation] = useState(() => window.matchMedia('(min-width: 781px)').matches)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -104,7 +104,7 @@ export default function AppShell({
     return () => document.removeEventListener('keydown', key)
   }, [drawerOpen, profileOpen, accountBusy])
   useLayoutEffect(() => {
-    if (!activeEdit) return
+    if (!isolateEditor) return
     const main = document.querySelector('main.content.edit-active')
     if (!main) return
     const masked = new Set()
@@ -123,7 +123,7 @@ export default function AppShell({
       observer.disconnect()
       masked.forEach(el => el.removeAttribute('inert'))
     }
-  }, [activeEdit])
+  }, [isolateEditor])
 
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 781px)')
@@ -423,9 +423,9 @@ export default function AppShell({
         </header>
 
         <main
-          className={`content ${activeEdit ? 'edit-active' : ''}`.trim()}
+          className={`content ${isolateEditor ? 'edit-active' : ''}`.trim()}
           onClickCapture={event => {
-            if (activeEdit && !event.target.closest('.editing-section, .modal-backdrop')) {
+            if (isolateEditor && !event.target.closest('.editing-section, .modal-backdrop')) {
               event.preventDefault()
               event.stopPropagation()
             }

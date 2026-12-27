@@ -2,11 +2,40 @@ import { render } from '../../test/renderWithNotifications.jsx'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import StaffEmailVerification from './StaffEmailVerification.jsx'
+import { createConfiguredPortalServices } from '../../services/defaultPortalServices.js'
+import { failure, jsonResponse, sessionInfo } from '../../test/api.js'
+import { directoryId } from '../../test/directory.js'
 
 const pending = { id: 'pending-id', email: 'new@example.test', state: 'pending', signedOut: false }
 afterEach(cleanup)
 const button = name => screen.getByRole('button', { name })
 const enter = () => fireEvent.change(screen.getByLabelText('Email verification code'), { target: { value: '123456' } })
+
+it.each([['Verify Email', 'verify'], ['Resend Code', 'send']])('keeps the code editable when the %s account check failed before dispatch', async (action, path) => {
+  const change = { ...pending, id: directoryId(70) }
+  const posts = []
+  let offline = false
+  const fetchImpl = vi.fn(async (url, { method }) => {
+    if (url.endsWith('/me')) return offline ? failure('unavailable', 503) : jsonResponse(sessionInfo())
+    if (url.endsWith('/auth/email-change')) return jsonResponse({ change })
+    if (method === 'POST') { posts.push(url.split('/').pop()); return jsonResponse(change) }
+    throw new Error('Unexpected email request')
+  })
+  const { auth } = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl }).forSession(0)
+  const initial = await auth.pendingEmailChange()
+  render(<StaffEmailVerification auth={auth} initialChange={initial} onCancel={vi.fn()} />)
+  enter()
+  offline = true
+  fireEvent.click(button(action))
+  await screen.findByRole('alert')
+  expect(posts).toEqual([])
+  expect(button('Cancel')).toBeEnabled()
+  expect(screen.getByLabelText('Email verification code')).toBeEnabled()
+  expect(screen.getByLabelText('Email verification code')).toHaveValue('123456')
+  offline = false
+  fireEvent.click(button(action))
+  await waitFor(() => expect(posts).toEqual([path]))
+})
 
 it('checks a lost verification once without repeating the write', async () => {
   const auth = {

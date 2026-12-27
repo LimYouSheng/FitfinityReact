@@ -171,6 +171,46 @@ async function confirmAddress() {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
 }
 
+it('requires a new decision at the same profile version after a pending change was cancelled elsewhere', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValueOnce(pending).mockResolvedValue(null) }
+  const email = 'correct@example.test'
+  const request = vi.fn()
+    .mockRejectedValueOnce(Object.assign(new Error('Cancelled'), { code: 'EMAIL_CHANGE_SUPERSEDED', status: 409 }))
+    .mockResolvedValue({ ...pending, id: 'another-id', email })
+  render(<Wrapper trainer={trainer} auth={auth} request={request} />)
+  await openEmail()
+  fireEvent.click(await screen.findByRole('button', { name: 'Correct Pending Email' }))
+  fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: email } })
+  await confirmAddress()
+  await waitFor(() => expect(auth.pendingTrainerEmailChange).toHaveBeenLastCalledWith({ id: trainer.id, fresh: true }))
+  expect(await screen.findByLabelText('New trainer login email')).toHaveValue(email)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(request).toHaveBeenCalledExactlyOnceWith({ email, supersedes: pending.id }, 1)
+  await confirmAddress()
+  expect(await screen.findByRole('region', { name: 'Email verification' })).toBeVisible()
+  expect(request.mock.calls).toEqual([[{ email, supersedes: pending.id }, 1], [{ email }, 1]])
+})
+
+it('retires an obsolete email confirmation but keeps the proposal for a new decision', async () => {
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
+  const request = vi.fn().mockResolvedValue(pending)
+  const view = version => <Wrapper trainer={{ ...trainer, version }} auth={auth} request={request} />
+  const { rerender } = render(view(1))
+  await openEmail()
+  const input = await screen.findByLabelText('New trainer login email')
+  fireEvent.change(input, { target: { value: pending.email } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  rerender(view(2))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(input).toHaveValue(pending.email)
+  fireEvent.click(confirm)
+  expect(request).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(request).toHaveBeenCalledExactlyOnceWith({ email: pending.email }, 2))
+})
+
 it('blocks double submission during a profile recheck and accepts one decision when access returns', async () => {
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
   let finish
@@ -222,7 +262,7 @@ it('reads the other editor’s pending change after a race without sending anoth
   expect(request).toHaveBeenCalledTimes(1)
 })
 
-it('refreshes a rejected profile version and keeps the draft for a fresh decision', async () => {
+it.each([false, true])('refreshes a rejected profile version and keeps the draft for a fresh decision (status interrupted %s)', async interrupted => {
   const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValue(null) }
   const request = vi.fn().mockRejectedValueOnce(Object.assign(new Error('Review'), { status: 409, code: 'state_conflict' })).mockResolvedValue(pending)
   const refresh = vi.fn()
@@ -230,10 +270,30 @@ it('refreshes a rejected profile version and keeps the draft for a fresh decisio
   const { rerender } = render(view(1))
   await openEmail()
   fireEvent.change(await screen.findByLabelText('New trainer login email'), { target: { value: pending.email } })
+  if (interrupted) {
+    const failure = Object.assign(new Error('Unavailable'), { status: 503 })
+    auth.pendingTrainerEmailChange.mockRejectedValueOnce(failure).mockRejectedValueOnce(failure)
+  }
   await confirmAddress()
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+  if (!interrupted) {
+    // A stale projection still has the rejected version. Send can only refresh that read.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send code' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
+  }
   rerender(view(2))
+  if (interrupted) {
+    await waitFor(() => expect(auth.pendingTrainerEmailChange).toHaveBeenCalledTimes(3))
+    expect(screen.getByLabelText('New trainer login email')).toHaveValue(pending.email)
+    expect(screen.getByRole('button', { name: 'Send code' })).toBeDisabled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t be loaded')
+    await act(async () => window.dispatchEvent(new Event('online')))
+    expect(auth.pendingTrainerEmailChange).toHaveBeenCalledTimes(4)
+  }
   expect(await screen.findByLabelText('New trainer login email')).toHaveValue(pending.email)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Send code' })).toBeEnabled())
   expect(request).toHaveBeenCalledTimes(1)
   await confirmAddress()
   const verification = await screen.findByRole('region', { name: 'Email verification' })
@@ -259,6 +319,37 @@ it('keeps an overlong login address editable without offering to send a truncate
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.')
   expect(input).toHaveValue(email)
   expect(screen.queryByRole('dialog')).toBeNull()
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['Owner', 'Admin', 'trainer'])('retains the %s email decision when a checked reservation follows a recovered read', async role => {
+  const first = Promise.withResolvers()
+  const auth = { pendingEmailChange: vi.fn().mockReturnValueOnce(first.promise)
+    .mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce(null) }
+  const request = vi.fn()
+  const view = (cachedChange, saveDisabled = false) => <Wrapper trainer={trainer} auth={auth} request={request}
+    self accountRole={role === 'trainer' ? undefined : role} cachedChange={cachedChange} saveDisabled={saveDisabled} />
+  const { rerender } = render(view())
+  await act(async () => first.reject({ status: 503 }))
+  await openEmail()
+  const input = await screen.findByLabelText(`New ${role} login email`)
+  fireEvent.change(input, { target: { value: 'proposed@example.test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  const dialog = screen.getByRole('dialog')
+  const confirm = within(dialog).getByRole('button', { name: 'Confirm' })
+  rerender(view(undefined, true))
+  expect(confirm).toBeDisabled()
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  await act(async () => rerender(view(null)))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(confirm).toBeEnabled()
+  expect(input).toHaveValue('proposed@example.test')
+  expect(auth.pendingEmailChange).toHaveBeenCalledTimes(3)
+  expect(auth.pendingEmailChange).toHaveBeenLastCalledWith({ fresh: true })
+  await act(async () => rerender(view(pending)))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('The profile changed')
+  expect(auth.pendingEmailChange).toHaveBeenCalledTimes(3)
   expect(request).not.toHaveBeenCalled()
 })
 
@@ -312,7 +403,9 @@ it.each(['completed', 'superseded'])('retires a recovered %s reservation without
     expect(screen.getByText(pending.email)).toBeVisible()
   } else {
     expect(onStaleProfile).toHaveBeenCalledOnce()
-    expect(auth.pendingTrainerEmailChange).toHaveBeenLastCalledWith({ id: trainer.id, fresh: true })
+    // Closing the editor renders the pencil before the status effect reads again.
+    await waitFor(() => expect(auth.pendingTrainerEmailChange).toHaveBeenLastCalledWith({ id: trainer.id, fresh: true }))
+    expect(auth.pendingTrainerEmailChange).toHaveBeenCalledTimes(2)
   }
 })
 
