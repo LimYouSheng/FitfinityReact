@@ -1,5 +1,6 @@
 """Session and catalogue inputs must fail before entering write and upload workflows."""
 
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -8,6 +9,8 @@ from pydantic import ValidationError
 from app.api.content import ContentDraft
 from app.api.library_schemas import SaveLibrary
 from app.api.packages import PackageDraft
+from app.api.report_email import report_text
+from app.api.report_sharing import automatic_summary
 from app.api.session_acknowledgements import SaveAcknowledgement
 from app.api.session_booking_review import SaveSessionBooking
 from app.api.session_changes import ChangeTime
@@ -107,3 +110,45 @@ def test_library_and_recording_validate_upload_names_and_metadata_before_reserva
     rejected(SaveLibrary, **(library | {"name": "\u200b"}))
     rejected(SaveLibrary, **library, description="bad\x00description")
     rejected(SaveRecording, **recording, caption="bad\x00caption")
+
+
+def test_session_report_preserves_prescribed_counts_and_free_text():
+    detail = SimpleNamespace(
+        acknowledgementHistory=[],
+        session=SimpleNamespace(startsAt="10:00", endsAt="10:01", status="planned"),
+        exercisePlan=[
+            PlanItem(
+                id="a",
+                name="Squat",
+                weight="",
+                reps="1",
+                rounds="1",
+                rest="2 min",
+                customDetails=[],
+            ),
+            PlanItem(
+                id="b", name="Row", weight="", reps="8–10", rounds="2", rest="", customDetails=[]
+            ),
+        ],
+    )
+    assert automatic_summary(detail).splitlines() == [
+        "Session duration: 1 minute",
+        "Planned exercises (2).",
+        "- Squat — 1 rep · 1 round · 2 min rest",
+        "- Row — 8–10 reps · 2 rounds",
+    ]
+
+
+def test_report_email_reflects_measured_rep_and_set_counts():
+    exercise = {
+        "name": "Row",
+        "points": [
+            {"date": "2026-10-01", "load": 10, "reps": 1, "sets": 1},
+            {"date": "2026-10-02", "load": 15, "reps": 2, "sets": 3},
+        ],
+    }
+    reviewed = SimpleNamespace(inputs={"client": {"strengthProgress": [exercise]}})
+    assert report_text(reviewed).splitlines()[-2:] == [
+        "2026-10-01: 10 kg · 1 rep · 1 set",
+        "2026-10-02: 15 kg · 2 reps · 3 sets",
+    ]

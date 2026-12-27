@@ -486,8 +486,8 @@ def test_pdf_worker_accepts_the_same_64_kib_utf8_answers_as_the_registry():
         read_pdf(health_pdf(dict.fromkeys(answers, "健" * 1100)))
 
 
-@pytest.mark.parametrize("fraction", [0, 0.5])
-def test_pdf_worker_preserves_mixed_numbers_and_utf8_at_the_exact_byte_limit(fraction):
+@pytest.mark.parametrize("fraction, suffix", [(0, ""), (0.5, ""), (0.5, "0")])
+def test_pdf_worker_preserves_mixed_numbers_and_utf8_at_the_exact_byte_limit(fraction, suffix):
     form = next(item for item in FORMS if item["form_id"] == "health_history")
     definition = form["definition"]
     fields = definition["fields"]
@@ -501,10 +501,14 @@ def test_pdf_worker_preserves_mixed_numbers_and_utf8_at_the_exact_byte_limit(fra
     )
     assert len(json.dumps(answers, ensure_ascii=False).encode()) == 65536
     assert validate_answers(answers, definition, completed=True) == answers
-    raw = health_pdf(answers)
+    written = {
+        key: str(value) + suffix if fields[key]["type"] == "number" else value
+        for key, value in answers.items()
+    }
+    raw = health_pdf(written)
     file = PdfFile(filename=form["source_filename"], content=base64.b64encode(raw).decode())
     decoded = parse_files([file])[0][2]["answers"]
-    assert decoded == {key: str(value) for key, value in answers.items()}
+    assert decoded == written
     assert validated_pdf_answers(decoded, definition) == answers
     # A real extra byte must still fail after the private parser hands over
     # string values. Numeric-looking text is never coerced without a registry field.

@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 27 December 2026, 16:22 SGT*
+*Documentation review · 27 December 2026, 22:10 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -162,7 +162,7 @@ A tap opens the file picker synchronously. If access verification is still runni
 
 Import Forms accepts 1–11 individual PDFs for a single person, one per form. Extract any ZIP before selecting files. Import inside an opened form accepts only its matching PDF. Review returns `replace` for each eligible form or `blocked` for a voided form. One blocked item prevents saving the whole batch.
 
-The 65,536-byte limit applies to the [UTF-8 JSON answer payload](../../backend/app/assessment_validation.py) after validation restores numeric types. The PDF parser allows for quotes around numeric field text during extraction. The final check counts quotes for text answers and rejects even one byte over the limit.
+The 65,536-byte limit applies to the [UTF-8 JSON answer payload](../../backend/app/assessment_validation.py) after validation restores numeric types. The [PDF parser](../../backend/app/assessment_pdf.py) accounts for numeric text such as 1.50 taking more space during extraction than the validated number. Only reject an input early when it is already too large even with the shortest valid numeric values. The final check counts quotes for text answers and rejects even one byte over the limit.
 
 **Confirmation**
 

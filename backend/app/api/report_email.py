@@ -13,6 +13,7 @@ from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError
 from app.authorization import unavailable
+from app.count import quantity
 from app.email_delivery import enqueue
 from app.models.email_delivery import EmailReportReceipt
 from app.models.people import ClientPerson
@@ -80,7 +81,8 @@ def report_text(viewed):
         lines.append(f"\n{exercise['name']}")
         for point in exercise["points"]:
             lines.append(
-                f"{point['date']}: {point['load']} kg · {point['reps']} reps · {point['sets']} sets"
+                f"{point['date']}: {point['load']} kg · "
+                f"{quantity(point['reps'], 'rep')} · {quantity(point['sets'], 'set')}"
             )
     return "\n".join(lines)
 

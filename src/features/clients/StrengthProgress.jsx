@@ -11,6 +11,7 @@ import { reportShareError } from '../../services/reportService.js'
 import useReportService from '../../hooks/useReportService.js'
 import usePreparedReport from '../../hooks/usePreparedReport.js'
 import useReportSharing from '../../hooks/useReportSharing.js'
+import { countUnit } from '../../utils/count.js'
 
 import StrengthProgressChart from './StrengthProgressChart.jsx'
 import { progressNumber, progressSummary, progressChange } from './progressChart.js'
@@ -76,7 +77,11 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
   const report = usePreparedReport(reportService.progressFile, { client, timeZone }, !loading && reportsAvailable && exercises.length > 0)
   const sharing = useReportSharing({ kind: 'progress', targetId: client.id, purchaseId: client.reportPackageId, includeSummary: true, videoIds: [] }, { client, timeZone }, reportService.progressFile)
   const file = sharing.file ?? report.file
-  const [shareFallback, setShareFallback] = useState(false)
+  // Open PDF and its instructions belong only to the file the browser could not share.
+  // Retire them together without clearing an outstanding history receipt.
+  const [viewer, setViewer] = useState(null)
+  const shareFallback = viewer && viewer.file === (sharing.enabled ? sharing.file : file)
+  if (viewer && !shareFallback) setViewer(null)
   const acting = useRef(false)
 
   const saveHistory = async (action, retryOnly = false) => {
@@ -117,10 +122,9 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
         await saveHistory(previous, true)
         return
       }
-      setShareFallback(false)
+      setViewer(null)
       if (!reportService.canShare(file)) {
-        setShareFallback(true)
-        setActionError('PDF sharing is unavailable in this browser. Open the PDF to save a copy.')
+        setViewer({ file, message: 'PDF sharing is unavailable in this browser. Open the PDF to save a copy.' })
         return
       }
       const action = {
@@ -134,8 +138,7 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
       await saveHistory(action)
     } catch (error) {
       if (error.name !== 'AbortError') {
-        setShareFallback(true)
-        setActionError(reportShareError(error, 'progress'))
+        setViewer({ file, message: reportShareError(error, 'progress') })
       }
     } finally {
       activeShares.delete(services)
@@ -144,23 +147,25 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
     }
   }
   const openReport = () => {
-    if (checking || !reportsAvailable) return
-    try { reportService.open(file); setActionError('') }
-    catch (error) { setActionError(error.message) }
+    if (checking || !reportsAvailable || !shareFallback) return
+    setActionError('')
+    try { reportService.open(file); setViewer({ file }) }
+    catch (error) { setViewer({ file, message: error.message }) }
   }
 
-  const actionFeedback = actionError && <FailureFeedback error={actionError} />
+  const feedback = actionError || viewer?.message
+  const sharingBusy = sharing.busy || busy
 
   return <>
-      {actionFeedback}
+      {feedback && <FailureFeedback error={feedback} />}
       {sharing.message && !shareFallback && !busy && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
-      {report.preparing && <LoadingIndicator variant="spinner" label="Preparing PDF…" />}
+      {report.preparing && !sharingBusy && <LoadingIndicator variant="spinner" label="Preparing PDF…" />}
       {report.error && <FailureFeedback error={report.error} />}
-      {reportsAvailable && shareFallback && file && (!sharing.enabled || sharing.file) && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={checking || busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
+      {reportsAvailable && shareFallback && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={checking || busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
       <div className="progress-tools">
-        <div><strong>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completed} / ${total}`}</strong> sessions completed</div>
+        <div><strong>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completed} / ${total}`}</strong> {countUnit(total, 'session')} completed</div>
         {reportsAvailable && (exercises.length > 0 || unsavedAction) && <div className="strength-progress-actions">
-          <PdfAction label="Share Progress Report PDF" busy={sharing.busy || busy} disabled={checking || (!unsavedAction && !file && !report.error)} onClick={shareReport} />
+          <PdfAction label="Share Progress Report PDF" busy={sharingBusy} disabled={checking || (!unsavedAction && !file && !report.error)} onClick={shareReport} />
         </div>}
       </div>
   </>

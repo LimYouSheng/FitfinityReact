@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { PortalData } from '../../hooks/usePortalData.js'
 import StrengthProgress from './StrengthProgress.jsx'
+import PackageProgress from './PackageProgress.jsx'
 import { progressReportPdf } from './progressReportPdf.jsx'
 
 vi.mock('./progressReportPdf.jsx', () => ({ progressReportPdf: vi.fn() }))
@@ -396,6 +397,36 @@ it.each([
   expect(history.pendingInput(0)).toBeNull()
 })
 
+it('keeps Progress sharing busy through a corrected name until the original check settles', async () => {
+  const original = Promise.withResolvers()
+  const corrected = { ...client, name: 'Amanda Lee' }
+  const share = nativeShare()
+  const services = { prepareReportSharing: vi.fn().mockReturnValueOnce(original.promise)
+    .mockResolvedValue({ inputs: { client: corrected } }) }
+  const view = record => <PortalData value={{ services, snapshot: { user: owner } }}>
+    <StrengthProgress client={record} completed={1} total={2} />
+  </PortalData>
+  const { rerender } = render(view(client))
+  const action = await prepareShare()
+  fireEvent.click(action)
+  const preparing = Promise.withResolvers()
+  vi.mocked(progressReportPdf).mockReturnValueOnce(preparing.promise)
+  await act(async () => rerender(view(corrected)))
+  expect(action).toHaveAttribute('aria-busy', 'true')
+  expect(screen.queryByText('Preparing PDF…')).toBeNull()
+  await act(async () => preparing.resolve(new Blob(['%PDF-1.4'])))
+  expect(action).toBeDisabled()
+  expect(action).toHaveAttribute('aria-busy', 'true')
+  await act(async () => original.resolve({ inputs: { client } }))
+  expect(action).toBeEnabled()
+  expect(screen.queryByText(/Tap Share again/)).toBeNull()
+  expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+  fireEvent.click(action)
+  await screen.findByText(/Tap Share again/)
+  expect(services.prepareReportSharing).toHaveBeenCalledTimes(2)
+  expect(share).not.toHaveBeenCalled()
+})
+
 it('finishes a launched report once after the only exercise is removed, without preparing a new PDF', async () => {
   const share = nativeShare()
   const pending = { id: 'report-original', kind: 'pdf_share_opened', packageId: 'first' }
@@ -410,6 +441,53 @@ it('finishes a launched report once after the only exercise is removed, without 
   expect(share).not.toHaveBeenCalled()
   expect(progressReportPdf).not.toHaveBeenCalled()
 })
+
+it.each(['notes', 'name', 'client version', 'purchase version', 'measurements'])(
+  'keeps Open PDF feedback with its authorized file after a change to %s', async change => {
+    const purchase = { id: 'purchase', version: 1, name: 'Current', total: 4, used: 1, status: 'active',
+      startDate: '2026-09-01', endDate: '2026-09-30' }
+    const profile = { ...client, version: 1, package: purchase }
+    const data = [{ id: 'row', name: 'Row', points: [{ id: 'result', packageId: purchase.id,
+      date: '2026-09-02', load: 10, reps: 2, sets: 1 }] }]
+    const reportService = { progressFile: vi.fn(async () => ({})), canShare: () => false, open: vi.fn() }
+    const services = { reportService, prepareReportSharing: vi.fn()
+      .mockResolvedValueOnce({ inputs: { client: profile } }).mockRejectedValueOnce(Error('Report check failed.')) }
+    const record = vi.fn()
+    const view = (details, progress = data) => <PortalData value={{ services, snapshot: { user: owner } }}>
+      <PackageProgress client={details} user={owner} today="2026-09-05" progressData={progress} onRecordAction={record} />
+    </PortalData>
+    const { rerender } = render(view(profile))
+    const share = await prepareShare()
+    fireEvent.click(share)
+    await screen.findByText(/Tap Share again/)
+    fireEvent.click(share)
+    const open = await screen.findByRole('button', { name: 'Open PDF' })
+    const approved = await reportService.progressFile.mock.results.at(-1).value
+    if (change === 'notes') {
+      rerender(view({ ...profile, notesAvailable: true, remarks: 'Now loaded' }))
+      expect(screen.getByRole('button', { name: 'Open PDF' })).toBe(open)
+      fireEvent.click(open)
+      expect(reportService.open).toHaveBeenCalledExactlyOnceWith(approved)
+      expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+      expect(reportService.progressFile).toHaveBeenCalledTimes(2)
+    } else {
+      const next = { ...profile }
+      if (change === 'name') next.name = 'Another name'
+      if (change === 'client version') next.version++
+      if (change === 'purchase version') next.package = { ...purchase, version: 2 }
+      const progress = structuredClone(data)
+      if (change === 'measurements') progress[0].points[0].load = 15
+      rerender(view(next, progress))
+      expect(open).not.toBeInTheDocument()
+      expect(screen.queryByText(/Open the PDF/)).toBeNull()
+      expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+      fireEvent.click(await prepareShare())
+      expect(await screen.findByText('Report check failed.')).toBeVisible()
+      expect(reportService.open).not.toHaveBeenCalled()
+    }
+    expect(record).not.toHaveBeenCalled()
+  },
+)
 
 it('withholds prepared report actions during verification and clears them after permission loss', async () => {
   const reportService = { progressFile: vi.fn().mockResolvedValue({}), canShare: () => false, open: vi.fn() }

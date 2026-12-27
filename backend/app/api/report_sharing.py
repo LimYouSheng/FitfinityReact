@@ -21,6 +21,7 @@ from app.api.routes import RequestKey
 from app.api.schemas import ERROR_RESPONSES, Contract
 from app.auth.errors import AuthError
 from app.authorization import client_record, conflict, report_purchase, unavailable
+from app.count import quantity
 from app.models.admin_requests import AdminOperationRequest
 
 router = APIRouter(prefix="/api/report-sharing", tags=["Report sharing"], responses=ERROR_RESPONSES)
@@ -75,14 +76,14 @@ def automatic_summary(detail):
     heading = "Exercises completed" if completed else "Planned exercises"
     empty = "No exercises recorded as completed." if completed else "No exercises planned."
     lines = [
-        f"Session duration: {duration} minutes",
+        f"Session duration: {quantity(duration, 'minute')}",
         f"{heading} ({len(detail.exercisePlan)})." if detail.exercisePlan else empty,
     ]
     for item in detail.exercisePlan:
         values = [
             item.weight,
-            f"{item.reps} reps" if item.reps else "",
-            f"{item.rounds} rounds" if item.rounds else "",
+            quantity(item.reps, "rep") if item.reps else "",
+            quantity(item.rounds, "round") if item.rounds else "",
             f"{item.rest} rest" if item.rest else "",
             *(part.value for part in item.customDetails),
         ]

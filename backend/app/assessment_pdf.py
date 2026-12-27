@@ -3,7 +3,6 @@
 import hashlib
 import io
 import json
-import re
 from pathlib import Path
 from uuid import UUID
 
@@ -306,16 +305,18 @@ def read_pdf(source):
                     raise ValueError("Select only one choice for each question")
                 value = item["value"]
             answers[item["id"]] = value
-        # The isolated parser sees every numeric widget as text. Reserve only
-        # its two JSON quotes here. The versioned registry applies the exact
-        # byte limit after it identifies and converts the actual number fields.
+        # The parser sees only text. Numeric spellings such as 1.50 can shrink
+        # by more than their quotes. Reject only a provable excess here. The
+        # versioned registry counts the exact typed payload before import.
         size = len(json.dumps(answers, ensure_ascii=False).encode("utf-8"))
         if size > 65536:
-            numbers = sum(
-                isinstance(value, str)
-                and re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", value) is not None
-                for value in answers.values()
-            )
-            if size - 2 * numbers > 65536:
+            for value in answers.values():
+                try:
+                    float(value)
+                except (ValueError, TypeError):
+                    continue
+                # Even the shortest JSON number occupies one byte.
+                size -= len(json.dumps(value, ensure_ascii=False).encode("utf-8")) - 1
+            if size > 65536:
                 raise ValueError("Form answers are too large")
         return {"identity": identity, "answers": answers}
