@@ -6,7 +6,14 @@ import { withClientNotes } from '../../services/apiClientNotes.js'
 
 // Preserve the reviewed profile while editing so background versions cannot erase
 // child drafts. A changed identity, assignment or active status retires it immediately.
-export default function useClientNotes(client, enabled, clientService, generation, readClientNotes, editing = false, revalidate) {
+export default function useClientNotes(selected, enabled, clientService, generation, readClientNotes, editing = false, revalidate) {
+  const scope = JSON.stringify([selected.id, generation, selected.trainerId, selected.status, selected.temporaryCover === true, selected.people?.map(person => person.id), enabled])
+  // An assessment can open before the separate notes request finishes.
+  // Keep its directory version even when that request fails or is unavailable.
+  const [review, setReview] = useState(null)
+  if (editing && review?.scope !== scope) setReview({ scope, client: selected })
+  if (!editing && review) setReview(null)
+  const client = editing && review?.scope === scope ? review.client : selected
   const refreshProfile = useEffectEvent(() => revalidate?.())
   const recovering = useRef(null)
   useReadRetention(enabled ? [clientReadKey('notes', client)] : [])
@@ -25,8 +32,8 @@ export default function useClientNotes(client, enabled, clientService, generatio
   }, [readKey, observeRead])
   const source = JSON.stringify(client)
   const clientId = client.id
-  const scope = JSON.stringify([clientId, generation, client.trainerId, client.status, client.temporaryCover === true, client.people?.map(person => person.id)])
   const holding = editing && result?.scope === scope && Boolean(result.value) && !result.error
+  if (!enabled && result) setResult(null)
   useEffect(() => {
     if (!enabled || holding) return
     let current = true
@@ -55,6 +62,7 @@ export default function useClientNotes(client, enabled, clientService, generatio
   }, [source, clientId, clientService, enabled, generation, retry, readClientNotes, editing, scope, holding])
   const matched = result?.scope === scope
   const retained = enabled && !matched ? services?.peekRead?.({ key: readKey }) : null
-  return { client: enabled ? (matched ? result.value : retained ? withClientNotes(client, retained.value) : null) : client, error: enabled && matched && result.error,
+  const profile = matched ? result.value : retained ? withClientNotes(client, retained.value) : null
+  return { directory: client, client: enabled ? profile : client, error: enabled && matched && result.error,
     retry: () => { recovering.current = null; setRetry(value => value + 1) } }
 }

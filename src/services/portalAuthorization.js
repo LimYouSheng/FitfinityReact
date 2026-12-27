@@ -1,7 +1,7 @@
 import { canSeeBooking } from '../app/sessionCover.js'
-import { adminAllows, canReadForms, canExchangeForms, canViewRemuneration, canManageRemuneration, managesOperations, canEditTrainerRates, canManageTrainerGrants, canAddClient, canEditClientGeneral, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
+import { adminAllows, canReadForms, canExchangeForms, canViewRemuneration, canManageRemuneration, managesOperations, canEditTrainerRates, canManageTrainerGrants, canAddClient, canEditClientGeneral, canEditClientCoachingNotes, canManageClientPackage, editsClientDetails } from '../app/permissions.js'
 import { messageVisibleTo } from '../app/messageInbox.js'
-import { clientAssignedToTrainer, clientPackages } from '../app/clientPackages.js'
+import { clientAssignedToTrainer, clientPackages, requireActiveClient } from '../app/clientPackages.js'
 import { PortalContractError } from './portalContracts.js'
 
 const deny = message => { throw new PortalContractError('FORBIDDEN', message) }
@@ -50,8 +50,15 @@ const policies = {
   },
   clientEdit(input, actor, db) {
     if (managesOperations(actor)) return
-    if (!editsClientDetails(input.patch)) return assignedClient(input, actor, db)
     const client = db.clients.find(item => item.id === input.id)
+    if (!editsClientDetails(input.patch)) {
+      if (client?.status === 'inactive') {
+        assignedClient(input, actor, db)
+        requireActiveClient(client)
+      }
+      if (!client || !canEditClientCoachingNotes(actor, client)) deny('This client is unavailable for your account.')
+      return
+    }
     if (!canEditClientGeneral(actor, client, db.trainers)) deny('The owner must allow contact edits for assigned clients.')
   },
   reportClient(input, actor, db) {

@@ -1,3 +1,4 @@
+import { ClientReview } from './useClientDecision.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -195,4 +196,47 @@ it('keeps the completed answers ready while the same client access is rechecked'
   await act(async () => fireEvent.click(confirm))
   expect(onSave).toHaveBeenCalledTimes(1)
   expect(onSave.mock.calls[0][0].record.answers.eyes_open_1).toBe(8)
+})
+
+it.each([true, false])('pauses a decision to leave the worksheet while checking access (unconfirmed %s)', async pending => {
+  const { verify, onClose, onSave } = show(pending
+    ? { pending: { event: 'draft', record: { date: '2026-10-13', answers: { eyes_open_1: 7 } } } }
+    : {})
+  const answer = () => screen.getByLabelText('Eyes open — trial 1 (seconds)')
+  if (!pending) fireEvent.change(answer(), { target: { value: '7' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  const dialog = within(screen.getByRole('dialog', { name: pending ? 'Leave this form?' : 'Discard form changes?' }))
+  const leave = dialog.getByRole('button', { name: pending ? 'Leave Form' : 'Discard Changes' })
+  const cancel = dialog.getByRole('button', { name: 'Cancel' })
+  verify(true)
+  expect(leave).toBeDisabled()
+  expect(cancel).toBeEnabled()
+  verify(false)
+  expect(leave).toBeVisible()
+  expect(leave).toBeEnabled()
+  await act(async () => fireEvent.click(cancel))
+  if (pending) expect(answer()).toHaveTextContent('7')
+  else expect(answer()).toHaveValue(7)
+  expect(onSave).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+})
+
+it('retires completion only when the selected person changes', async () => {
+  const actions = { onEditChange: vi.fn(), onClose: vi.fn(), onSave: vi.fn() }
+  const page = version => <ActionConfirmationProvider><ClientReview value={{ people: [{ ...person, version }, { id: 'other', version: 9 }] }}>
+    <AssessmentRecordDialog definition={definition} person={person} businessDate="2026-10-13"
+      viewer={{ name: 'Owner' }} timeZone="Asia/Singapore" editable services={{}} {...actions} />
+  </ClientReview></ActionConfirmationProvider>
+  const { rerender } = render(page(4))
+  const field = screen.getByLabelText('Eyes open — trial 1 (seconds)')
+  fireEvent.change(field, { target: { value: '12' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Complete' }))
+  const confirm = screen.getByRole('button', { name: 'Confirm' })
+  rerender(page(4))
+  expect(confirm).toBeEnabled()
+  expect(actions.onClose).not.toHaveBeenCalled()
+  await act(async () => rerender(page(5)))
+  expect(confirm).not.toBeInTheDocument()
+  expect(actions.onClose).toHaveBeenCalledExactlyOnceWith()
+  expect(actions.onSave).not.toHaveBeenCalled()
 })

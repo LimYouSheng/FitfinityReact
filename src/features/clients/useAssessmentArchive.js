@@ -2,45 +2,45 @@ import { useCallback, useEffect, useRef } from 'react'
 import { formArchive, formFiles } from '../../utils/formPdfFiles.js'
 
 /** One audited export per mounted assessment revision. Only an explicit tap may retry. */
-export default function useAssessmentArchive({ person, services, enabled, idle }) {
+export default function useAssessmentArchive({ person, services, shared, owner, enabled, idle }) {
   const toolbar = useRef(null)
-  const pending = useRef(null)
-  const attempted = useRef(false)
-  // A response can be lost after the manifest commits. Retry only that exact
-  // person and revision, within the same mounted exchange and login.
-  const exportAttempt = useRef(null)
+  const local = useRef(null)
+  const preparation = shared ?? local
+  // The workspace owns shared preparations even while a profile refresh
+  // temporarily replaces its toolbar with loading controls.
+  const ownsPreparation = owner || !shared
+  const scope = JSON.stringify([person.id, person.version])
   const discard = useCallback(() => {
-    attempted.current = true
-    pending.current = null
-    exportAttempt.current = null
-  }, [])
+    preparation.current = { scope }
+  }, [preparation, scope])
   const prepare = useCallback(() => {
-    if (pending.current) return pending.current
-    attempted.current = true
-    const scope = JSON.stringify([person.id, person.version])
-    if (exportAttempt.current?.scope !== scope) exportAttempt.current = { scope, key: crypto.randomUUID() }
-    const task = services.exportAssessmentPdfs({ personId: person.id, version: person.version, requestId: exportAttempt.current.key })
+    const previous = preparation.current?.scope === scope ? preparation.current : null
+    if (previous?.task) return previous.task
+    // Reuse the manifest key after an interrupted export.
+    const requestId = previous?.requestId ?? crypto.randomUUID()
+    const task = services.exportAssessmentPdfs({ personId: person.id, version: person.version, requestId })
       .then(async encoded => {
-        if (pending.current !== task) return null
+        if (preparation.current?.task !== task) return null
         const files = formFiles(encoded)
         const archive = await formArchive(files)
-        return pending.current === task ? { files, archive } : null
+        return preparation.current?.task === task ? { files, archive } : null
       })
-    pending.current = task
-    task.catch(() => { if (pending.current === task) pending.current = null })
+    preparation.current = { scope, requestId, task }
+    task.catch(() => { if (preparation.current?.task === task) preparation.current = { scope, requestId } })
     return task
-  }, [person.id, person.version, services])
+  }, [person.id, person.version, services, preparation, scope])
 
   useEffect(() => {
-    if (!enabled) pending.current = null
-    return () => { pending.current = null; exportAttempt.current = null }
-  }, [enabled, person.id, person.version])
+    if (!ownsPreparation) return
+    if (!enabled) preparation.current = null
+    if (!shared) return () => { preparation.current = null }
+  }, [enabled, ownsPreparation, preparation, scope, shared])
   useEffect(() => {
-    if (!enabled || !idle || attempted.current || !globalThis.IntersectionObserver) return
+    if (!enabled || !idle || preparation.current || !globalThis.IntersectionObserver) return
     let visible = false
     let active = true
     let timer
-    const eligible = () => active && visible && !attempted.current && !document.hidden
+    const eligible = () => active && visible && !preparation.current && !document.hidden
       && !toolbar.current?.closest('[inert]') && navigator.onLine !== false
     const warm = () => {
       // Scrolling past a toolbar or switching clients briefly should not create audit records.
@@ -61,6 +61,6 @@ export default function useAssessmentArchive({ person, services, enabled, idle }
       document.removeEventListener('visibilitychange', warm)
       window.removeEventListener('online', warm)
     }
-  }, [enabled, idle, prepare])
+  }, [enabled, idle, prepare, preparation])
   return { toolbar, prepare, discard }
 }

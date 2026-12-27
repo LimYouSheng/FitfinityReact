@@ -202,3 +202,15 @@ it('never applies an old weekly approval to a later purchase with matching slots
   await expect(requestService.resolve(request.id, 'approved', owner)).rejects.toThrow('changed')
   expect(mockDb.read()).toEqual(before)
 })
+
+it('does not save a malformed year when shifting the last calendar date to Sunday', async () => {
+  mockDb.mutate(db => {
+    const client = db.clients.find(item => item.id === 'c1')
+    const slot = client.fixedWeeklySchedule[0]
+    db.sessions = [{ ...db.sessions[0], weeklySlotId: slot.id, date: '9999-12-31', packageId: client.package.id }]
+    nextSlots[0].day = 'Sunday'
+  })
+  const before = mockDb.read()
+  await expect(clientService.saveFixedWeeklySchedule('c1', nextSlots, owner)).rejects.toThrow(/within the calendar/)
+  expect(mockDb.read()).toEqual(before)
+})

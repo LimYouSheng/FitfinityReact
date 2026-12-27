@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections import defaultdict
 from typing import Literal
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from app.api.client_details import client_trainer_users
 from app.api.client_reactivation import ReactivationDates, prepare
 from app.api.locked_updates import apply_locked
 from app.api.schemas import Contract
+from app.api.session_booking_save import renumber_bookings
 from app.api.session_mutation_journal import journal, remember_locked
 from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
@@ -156,7 +158,7 @@ def notify(session, principal, client):
 
 
 def apply_dates(session, principal, rows, kind, bookings):
-    """Apply only reviewed date changes, preserving all other booking terms."""
+    """Restore chronological positions within each purchase whose dates changed."""
     changes = {}
     for row in rows:
         if row.date == row.originalDate:
@@ -175,3 +177,13 @@ def apply_dates(session, principal, rows, kind, bookings):
         )
         changes[booking] = row.date
     apply_locked(session, TrainingSession, changes, TrainingSession.training_date, Date())
+    if changes:
+        # The review locks all bookings, including completed sessions omitted
+        # from the editable calendar. Their display positions count as well.
+        affected = {booking.purchase_id for booking in changes}
+        purchases = defaultdict(list)
+        for booking in bookings.values():
+            if booking.purchase_id in affected:
+                purchases[booking.purchase_id].append(booking)
+        for purchase in purchases.values():
+            renumber_bookings(session, purchase)

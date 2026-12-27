@@ -1,3 +1,4 @@
+import { ClientFileActivity, useChangedPerson, useObsoleteDecision } from './useClientDecision.js'
 import { rejectedReview, unavailableReview, unsavedEdits } from '../../app/rejectedReview.js'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { ASSESSMENT_FORMS } from '../../app/assessmentForms.js'
@@ -5,19 +6,25 @@ import { recordReturnEvent } from '../../app/returnDiagnostics.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import PdfAction from '../../components/PdfAction.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import { browserReportService, reportShareError } from '../../services/reportService.js'
 import useAssessmentArchive from './useAssessmentArchive.js'
+import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { encodeFormFiles, validPdfContent } from '../../utils/formPdfFiles.js'
 
-export default function AssessmentPdfExchange({ person, definition, services, disabled, verifying = false, onSaved, onRejected, onRecovered, onEditChange, autoPrepare = true }) {
+export default function AssessmentPdfExchange({ archive: shared, person, definition, services, disabled, verifying = false, onSaved, onRejected, onRecovered, onEditChange, onSubmitting, autoPrepare = true }) {
   const { runAction } = useNotifications()
   const input = useRef(null)
   const [state, setState] = useState(null)
   const [retained, setRetained] = useState(null)
   const [action, setAction] = useState(null)
   const [waiting, setWaiting] = useState(null)
+  useLayoutEffect(() => {
+    if (action !== 'save' || !onSubmitting) return
+    onSubmitting(true)
+    return () => onSubmitting(false)
+  }, [action, onSubmitting])
   const busy = action !== null
   // Returning from a native share sheet rechecks access. Keep the prepared
   // dialog mounted, but allow no file actions until that check settles.
@@ -27,7 +34,25 @@ export default function AssessmentPdfExchange({ person, definition, services, di
   const [error, setError] = useState('')
   const live = useRef(true)
   const [recovered, setRecovered] = useState(false)
-  const archive = useAssessmentArchive({ person, services, enabled: !disabled, idle: autoPrepare && !definition && recovered && !locked && !verifying })
+  const archive = useAssessmentArchive({ person, services, shared, owner: !definition, enabled: !disabled, idle: autoPrepare && !definition && recovered && !locked && !verifying })
+  const changed = useChangedPerson(person)
+  const beginFile = useReviewLifetime(Boolean(changed), JSON.stringify([person.id, person.version]))
+  const setFileTasks = useContext(ClientFileActivity)
+  const active = Boolean(waiting || action || state)
+  useLayoutEffect(() => {
+    if (!active || !setFileTasks) return
+    setFileTasks(count => count + 1)
+    return () => setFileTasks(count => count - 1)
+  }, [active, setFileTasks])
+  // A preparation can outlive the original person. Allow a submitted import
+  // or native share to finish under its own receipt or result.
+  const preparing = Boolean(waiting || action === 'export' || action === 'import')
+  useObsoleteDecision(changed && (preparing || Boolean(state && !state.uncertain && !busy)), () => {
+    setWaiting(null)
+    setState(null)
+    archive.discard()
+    if (definition && state) void onRejected?.().catch(() => {})
+  }, preparing || state?.mode === 'export' ? 'The client changed — review the latest details before trying again.' : undefined)
   const confirmed = useEffectEvent(receipt => onRecovered?.(receipt.input.personId, receipt.result.importId))
   useEffect(() => {
     live.current = true
@@ -51,14 +76,15 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     if (blocked) return
     setAction(name)
     setError('')
-    try { await work() }
-    catch (failure) { if (live.current) setError(failure.message || 'The form operation could not be completed.') }
+    const current = name === 'import' || name === 'export' ? beginFile() : () => live.current
+    try { await work(current) }
+    catch (failure) { if (current()) setError(failure.message || 'The form operation could not be completed.') }
     finally { if (live.current) setAction(null) }
   }
-  const prepare = () => perform('export', async () => {
+  const prepare = () => perform('export', async current => {
     recordReturnEvent('pdf-export-request')
     const result = await archive.prepare()
-    if (!live.current) return
+    if (!current()) return
     if (!result) throw new Error('The forms changed. Try exporting again.')
     recordReturnEvent('pdf-export-ready')
     if (definition) {
@@ -68,24 +94,25 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     }
     setState({ mode: 'export', ...result })
   })
-  const review = files => perform('import', async () => {
+  const review = files => perform('import', async current => {
     if (definition && (files.length !== 1 || files[0].name !== definition.source)) throw new Error('Choose the original PDF for this form.')
     if (new Set(files.map(file => file.name)).size !== files.length || files.some(file => !ASSESSMENT_FORMS.some(form => form.source === file.name))) {
       throw new Error('Choose each original assessment PDF once with its original filename.')
     }
     const input = { personId: person.id, files: await encodeFormFiles(files) }
+    if (!current()) return
     if (input.files.some(file => !validPdfContent(file.content))) throw new Error('Choose the original assessment PDFs with valid PDF content.')
-    if (!live.current) return
     recordReturnEvent('pdf-preview-request')
     const preview = await services.reviewAssessmentPdfs(input)
+    if (!current()) return
     if (definition && preview.rows?.some(row => row.formId !== definition.id)) throw new Error('The returned PDF does not match this form.')
-    if (live.current) setState({ mode: 'import', input: { ...input, expected: preview.expected }, preview })
+    setState({ mode: 'import', input: { ...input, expected: preview.expected }, preview })
   })
   // Android can report focus before the picker delivers its files. Only defer
   // preparation, never the native gesture, the share itself or a confirmed write.
   const start = (name, files) => {
     if (locked) return
-    if (verifying) {
+    if (verifying || changed) {
       recordReturnEvent('pdf-wait-access')
       setError('')
       setWaiting({ name, files })
@@ -98,7 +125,7 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     else void prepare()
   })
   useEffect(() => {
-    if (!waiting) return
+    if (!waiting || changed) return
     const cancel = () => {
       setWaiting(null)
       setError('Could not verify access to the forms. Please try again.')
@@ -107,7 +134,7 @@ export default function AssessmentPdfExchange({ person, definition, services, di
     if (!verifying) return resume()
     const timer = setTimeout(cancel, 10000)
     return () => clearTimeout(timer)
-  }, [waiting, verifying, disabled, state])
+  }, [waiting, verifying, disabled, state, changed])
   const openPicker = () => {
     archive.discard()
     if (retained) {

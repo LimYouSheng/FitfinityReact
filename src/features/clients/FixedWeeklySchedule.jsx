@@ -1,3 +1,4 @@
+import { useClientConfirmation } from './useClientDecision.js'
 import { availabilityBlockError } from '../../app/availability.js'
 import SelectField from '../../components/SelectField.jsx'
 import { DAYS } from '../../app/constants.js'
@@ -5,8 +6,8 @@ import SavingLabel from '../../components/SavingLabel.jsx'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useState } from 'react'
-import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
+import { hasChanges } from '../../app/edits.js'
+import { useEffect, useState } from 'react'
 
 function cloneSlots(slots) {
   return (slots ?? []).map(slot => ({ ...slot }))
@@ -14,6 +15,7 @@ function cloneSlots(slots) {
 
 export default function FixedWeeklySchedule({
   slots,
+  onDirtyChange,
   editable,
   editing,
   editDisabled,
@@ -24,18 +26,27 @@ export default function FixedWeeklySchedule({
   uncertain = false,
   recordLoading = false,
   saveDisabled = false,
+  reviewKey, onRetired,
 }) {
-  const confirmAction = useActionConfirmation(editable, recordLoading || saveDisabled)
+  const confirmAction = useClientConfirmation(null, reviewKey, editing, recordLoading || saveDisabled, onRetired)
   // A delayed preview must never open after a permission check starts.
   // Once displayed, the same decision may pause and resume with unchanged access.
   const beginReview = useReviewLifetime(recordLoading || saveDisabled || !editable)
-  const beginDecision = useReviewLifetime(!editable)
+  const beginDecision = useReviewLifetime(!editing)
+  const [initial, setInitial] = useState(() => cloneSlots(slots))
   const [draft, setDraft] = useState(() => cloneSlots(slots))
+  const changed = uncertain || hasChanges(initial, draft)
+  useEffect(() => {
+    if (!editing) return
+    onDirtyChange?.(changed)
+    return () => onDirtyChange?.(false)
+  }, [editing, changed, onDirtyChange])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   const begin = () => {
     setError('')
+    setInitial(cloneSlots(slots))
     setDraft(cloneSlots(onBeginEdit() ?? slots))
   }
 
@@ -50,7 +61,7 @@ export default function FixedWeeklySchedule({
   }
 
   const save = async () => {
-    if (saving || recordLoading || saveDisabled || !editable) return
+    if (!changed || saving || recordLoading || saveDisabled || !editable) return
     if (new Set(draft.map(slot => slot.day)).size !== draft.length) return setError('Choose a different day for each session.')
     if (!draft.length || draft.some(slot => availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }))) return setError('Choose an end time after the start time.')
     let isCurrent = beginReview()
@@ -94,7 +105,7 @@ export default function FixedWeeklySchedule({
       <div className="section-head">
         <h2>Fixed Weekly Schedule</h2>
 
-        {editable && (!editing ? (
+        {(editable || editing) && (!editing ? (
           <button data-action-size="edit" type="button" className="text-action" disabled={editDisabled || recordLoading} onClick={begin}>Edit</button>
         ) : (
           <div className="inline-actions">
@@ -107,15 +118,15 @@ export default function FixedWeeklySchedule({
               Cancel
             </button>
 
-            <button data-action-size="form"
+            {editable && <button data-action-size="form"
               type="button"
               className="text-action"
-              disabled={saving || recordLoading || saveDisabled}
+              disabled={!changed || saving || recordLoading || saveDisabled}
               onClick={save}
               aria-busy={saving} aria-label={saving ? 'Saving' : 'Save'}
             >
               {saving ? <SavingLabel /> : 'Save'}
-            </button>
+            </button>}
           </div>
         ))}
       </div>
@@ -127,14 +138,14 @@ export default function FixedWeeklySchedule({
             {editing && !recordLoading ? <>
               <label>Day
                 <SelectField aria-label={`Training day ${index + 1}`} value={slot.day}
-                  disabled={saving || uncertain} onChange={event => update(index, 'day', event.target.value)}>
+                  disabled={!editable || saving || uncertain} onChange={event => update(index, 'day', event.target.value)}>
                   {DAYS.map(day => <option key={day} value={day}>{day}</option>)}
                 </SelectField>
               </label>
               {['from', 'to'].map(field => (
                 <label key={field}>{field === 'from' ? 'From' : 'To'}
                   <input autoComplete="off" type="time" aria-label={`${slot.day} ${field}`}
-                    value={slot[field]} disabled={saving || uncertain}
+                    value={slot[field]} disabled={!editable || saving || uncertain}
                     onChange={event => update(index, field, event.target.value)} />
                 </label>
               ))}

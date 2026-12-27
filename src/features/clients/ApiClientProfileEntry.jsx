@@ -27,10 +27,14 @@ export default function ApiClientProfileEntry({ subject, parts, navigate, openSe
       clientNoteWrites: snapshot.capabilities.clientNoteWrites && scope.coachingNotes,
     } : snapshot.capabilities,
   } }), [portal, snapshot, selected, subject, scope, remote.directory])
-  const denied = useReturnAfterCoverLoss(subject, scope?.temporaryCover, remote.error, navigate)
+  // A purchase revision changes the API scope hash even when the same people
+  // and sections remain readable. Keep editors keyed to their actual readers.
+  const reader = JSON.stringify([snapshot.sessionGeneration, snapshot.user.id, snapshot.user.role,
+    subject, selected?.people?.map(person => person.id)])
+  const denied = useReturnAfterCoverLoss(subject, scope?.temporaryCover, remote.error, navigate, selected && 'clients')
   if (denied) return <p>This client is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
-    <ClientProfileRoute revalidate={remote.revalidateProfile} key={`${subject}/${scope?.authority ?? 'pending'}`} selectedClient={selected ?? empty} progressAuthorized={scope ? scope.coachingNotes : true} loading={!selected} authorityPending={remote.authorityPending} parts={parts} navigate={navigate} openSession={openSession} />
+    <ClientProfileRoute revalidate={remote.revalidateProfile} key={reader} selectedClient={selected ?? empty} progressAuthorized={scope ? scope.coachingNotes : true} loading={!selected} authorityPending={remote.authorityPending} parts={parts} navigate={navigate} openSession={openSession} />
   </PortalData>
 }

@@ -14,6 +14,7 @@ from app.api.schemas import Contract, DirectoryPackage
 from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
+from app.count import quantity
 from app.models.api import PackageSaveReceipt
 from app.models.communications import Message
 from app.models.people import StaffUser
@@ -173,8 +174,9 @@ def save(session, principal, key, body):
     notice = Message(
         kind="package_setup",
         title=f"Package {'updated' if body.id else 'created'}: {revision.name}",
-        body=f"{revision.total_sessions} sessions · {revision.validity_days} days · "
-        f"{template.status}.\nChanged · {', '.join(changes)}\nUpdated by {principal.name}\n"
+        body=f"{quantity(revision.total_sessions, 'session')} · "
+        f"{quantity(revision.validity_days, 'day')} · {template.status}.\n"
+        f"Changed · {', '.join(changes)}\nUpdated by {principal.name}\n"
         "Existing client packages keep their purchased terms.",
         package_template_id=template.id,
         actor_id=principal.user_id,

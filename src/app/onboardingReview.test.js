@@ -20,6 +20,13 @@ const trainer = () => ({ ...createTrainerDraft(mockPolicy), phone: { countryCode
 const rows = section => Object.fromEntries(section.groups.flatMap(group => group.rows).map(row => [row.label, row.value]))
 
 describe('onboarding review', () => {
+  it('shows a one-session package with one day of validity', () => {
+    const draft = client()
+    draft.packageDefinition = { ...draft.packageDefinition, total: 1, validityDays: 1 }
+    expect(rows(clientReviewSections(draft, { name: 'Rachel' }, mockPolicy)[1])).toMatchObject({
+      'PT Package': '1 session', Validity: '1 day', 'Total sessions': '1',
+    })
+  })
   it('displays blank optional values without inventing content and preserves zero', () => {
     expect(reviewValue('  ')).toBe('—')
     expect(reviewValue(null)).toBe('—')

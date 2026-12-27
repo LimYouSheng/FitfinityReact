@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 01:41 SGT*
+*Last updated · 27 December 2026, 16:22 SGT*
+
+## Client reviews and package changes
+
+*27 December 2026*
+
+[#266](https://github.com/LimYouSheng/FitfinityReact/pull/266) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52080740311). This is change 4 of seven under the [approved rules](business-rules.md#cross-screen-behaviour-review).
+
+Keep client edits, health worksheets, imports and exports tied to the correct person as permissions, packages or notes refresh. Recheck the selected Trainer, match, schedule and template before saving a package. Preserve the choice during temporary checks. Cancellation discards any late preview. A reactivation that moves dates restores chronological session numbers within each affected purchase. Weekly schedules reject dates outside the calendar.
+
+Opening a client section keeps the background dimmed even before the first edit. Save and Leave use the change comparison from BR-067. The navigation test now checks disabled Save on opening, changes the email and verifies that Stay keeps the edit.
+
+**Local evidence.** The initial isolated run exposed 14 cases whose client code was scheduled for later changes. Moving the worksheet controls and weekly date check together with their tests preserved the combined source. All 371 focused unit tests in 18 files passed. Discovery counted 2,949 unit cases in 224 files. All 85 focused PostgreSQL tests passed. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Staff profiles and account changes
 

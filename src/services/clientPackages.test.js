@@ -13,7 +13,7 @@ import { progressForPackage } from '../app/clientPackages.js'
 import { updateClientProgress } from '../app/progress.js'
 import { remunerationDraft } from '../app/remuneration.js'
 import { signatureFixture } from '../test/fixtures/signature.js'
-import { packageDraftForClient } from '../app/packageRenewal.js'
+import { packageDraftForClient, renewalSource } from '../app/packageRenewal.js'
 import { requestService } from './requestService.js'
 import { clientReactivationSnapshot } from '../app/clientReactivation.js'
 import { clientPackages } from '../app/clientPackages.js'
@@ -743,4 +743,30 @@ it('preserves future bookings on a separate active purchase held in legacy histo
   expect(sessions(before)).toHaveLength(12)
   expect(sessions(mockDb.reload())).toEqual(sessions(before))
   expect(client().fixedWeeklySchedule).toEqual(slots)
+})
+
+it('uses the second assigned Trainer’s own package for coaching edits and renewal, preserving the first', async () => {
+  const trainer = mockDb.read().users.find(item => item.trainerId === 't3')
+  localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: trainer.id, expiresAt: Date.now() + 3600000 }))
+  const slots = [{ id: 'own-slot', day: 'Wednesday', from: '10:00', to: '11:00' }]
+  mockDb.mutate(db => {
+    const coach = db.trainers.find(item => item.id === trainer.trainerId)
+    coach.approvalNeeded.managePackages = true
+    coach.availability.Wednesday = [['09:00', '12:00']]
+    const row = db.clients.find(item => item.id === 'c1')
+    row.additionalPackages = [{ ...row.package, id: 'own', trainerId: trainer.trainerId, status: 'active',
+      startDate: '2027-04-01', endDate: '2027-09-27', used: 0, total: 24, templateId: 'package-24',
+      validityDays: 180, sessionsPerWeek: 1, fixedWeeklySchedule: slots, clientPreferences: [] }]
+  })
+  const initial = client()
+  const invoke = (operation, input) => mockPortalAdapter.invoke({ service: 'clientService', operation, input: { id: 'c1', ...input } })
+  await invoke('update', { patch: { remarks: 'Updated by second trainer' } })
+  expect(client().remarks).toBe('Updated by second trainer')
+  const draft = packageDraftForClient(renewalSource(client(), trainer), [], mockDb.read().packages, '2027-09-27')
+  expect(draft).toMatchObject({ trainerId: trainer.trainerId, packageId: 'package-24', expectedPackageId: 'own',
+    fixedWeeklySchedule: slots, startDate: '2027-09-29' })
+  await invoke('renewPackage', { draft: { ...draft, packageVersion: 1 } })
+  expect(client().package).toEqual(initial.package)
+  expect(client().additionalPackages).toHaveLength(2)
+  expect(addedPurchase()).toMatchObject({ trainerId: trainer.trainerId, total: 24, fixedWeeklySchedule: slots })
 })

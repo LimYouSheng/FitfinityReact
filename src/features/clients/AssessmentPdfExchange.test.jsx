@@ -1,3 +1,5 @@
+import { browserReportService } from '../../services/reportService.js'
+import { ClientReview } from './useClientDecision.js'
 import { assessmentPdfCommands } from '../../services/apiAssessmentPdfs.js'
 import { ApiError } from '../../services/apiClient.js'
 import { render } from '../../test/renderWithNotifications.jsx'
@@ -7,7 +9,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 import { ASSESSMENT_FORMS } from '../../app/assessmentForms.js'
 
-afterEach(() => { vi.useRealTimers(); cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { vi.useRealTimers(); cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const person = { id: 'person', version: 1, name: 'Synthetic Client' }
 const original = new NodeFile(['%PDF-test'], '35_Static_Balance_Assessment_Form.pdf', { type: 'application/pdf' })
 const preview = { expected: 'a'.repeat(64), rows: [{ filename: original.name, formId: 'balance', title: 'Static Balance', status: 'replace', changes: { eyes_open_1: 12 }, reason: 'Replace all answers, including blanks.' }] }
@@ -303,4 +305,44 @@ it.each([
   expect(screen.getByRole('alert')).toHaveTextContent(message)
   expect(onSaved).not.toHaveBeenCalled()
   expect(services.importAssessmentPdfs).toHaveBeenCalledOnce()
+})
+
+it('withdraws a pending PDF import when the reviewed person changes', async () => {
+  const services = service()
+  const page = version => <ClientReview value={{ people: [{ ...person, version }] }}>
+    <AssessmentPdfExchange person={person} services={services} />
+  </ClientReview>
+  const { rerender } = render(page(1))
+  fireEvent.change(screen.getByLabelText('Import returned assessment PDFs'), { target: { files: [original] } })
+  const dialog = await screen.findByRole('dialog')
+  rerender(page(2))
+  expect(dialog).not.toBeInTheDocument()
+  expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+})
+
+it.each(['download', 'selection', 'preview'])('retires the single worksheet %s if the person changes during preparation', async stage => {
+  vi.stubGlobal('File', NodeFile)
+  const services = service()
+  const gate = Promise.withResolvers()
+  const file = new NodeFile(['%PDF-test'], original.name, { type: 'application/pdf' })
+  const download = vi.spyOn(browserReportService, 'download').mockImplementation(() => {})
+  const read = vi.fn(() => gate.promise)
+  if (stage === 'download') services.exportAssessmentPdfs.mockReturnValueOnce(gate.promise)
+  if (stage === 'selection') vi.spyOn(file, 'slice').mockReturnValue({ arrayBuffer: read })
+  if (stage === 'preview') services.reviewAssessmentPdfs.mockReturnValueOnce(gate.promise)
+  const page = version => <ClientReview value={{ people: [{ ...person, version }] }}>
+    <AssessmentPdfExchange person={person} definition={ASSESSMENT_FORMS.find(form => form.source === original.name)} services={services} />
+  </ClientReview>
+  const { rerender } = render(page(1))
+  if (stage === 'download') fireEvent.click(screen.getByRole('button', { name: 'Export this form' }))
+  else fireEvent.change(screen.getByLabelText('Import returned assessment PDFs'), { target: { files: [file] } })
+  await waitFor(() => expect(stage === 'download' ? services.exportAssessmentPdfs : stage === 'preview' ? services.reviewAssessmentPdfs : read).toHaveBeenCalledOnce())
+  await act(async () => rerender(page(2)))
+  const response = stage === 'download' ? [{ filename: file.name, content: btoa('%PDF-test') }] : stage === 'preview' ? preview : await file.arrayBuffer()
+  await act(async () => gate.resolve(response))
+  expect(screen.getByRole('alert')).toHaveTextContent('The client changed')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(services.reviewAssessmentPdfs).toHaveBeenCalledTimes(stage === 'preview' ? 1 : 0)
+  expect(services.importAssessmentPdfs).not.toHaveBeenCalled()
+  expect(download).not.toHaveBeenCalled()
 })

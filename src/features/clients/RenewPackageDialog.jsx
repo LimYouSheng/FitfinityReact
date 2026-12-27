@@ -1,4 +1,4 @@
-import { rejectedReview } from '../../app/rejectedReview.js'
+import { refusedEdit, rejectedReview } from '../../app/rejectedReview.js'
 import { useCreationReturn } from '../../hooks/useCreationReturn.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useEffect, useState } from 'react'
@@ -8,7 +8,7 @@ import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { packageDraftForClient } from '../../app/packageRenewal.js'
 import ClientOnboardingForm from './ClientOnboardingForm.jsx'
 
-export default function RenewPackageDialog({ saveDisabled = false, client, clients = [], trainers, sessions, packages, policy, today, onSave, onClose, renewalWorkflow }) {
+export default function RenewPackageDialog({ editable = true, saveDisabled = false, client, clients = [], trainers, sessions, packages, policy, today, onSave, onClose, renewalWorkflow }) {
   const creationReturn = useCreationReturn()
   const { guardNavigation } = useEditGuard()
   const [initial, setInitial] = useState(() => renewalWorkflow ? null : packageDraftForClient(client, sessions, packages, today))
@@ -44,7 +44,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
   const cancel = () => { if (!saving) guardNavigation(onClose) }
   return <CreationDialog open className="add-purchase" title={`Add Package · ${client.name}`} onCancel={cancel}>
     {!initial && error && <FailureFeedback error={error} onRecover={() => { setError(''); setAttempt(value => value + 1) }} reading retained />}
-    {<ClientOnboardingForm submittedPackage={submitted} saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
+    {<ClientOnboardingForm editable={editable} onStalePackage={renewalWorkflow && initial ? onClose : undefined} submittedPackage={submitted} saveDisabled={saveDisabled} key={initial ? 'reviewed' : 'loading'} loading={!initial} today={today} packageDraft={initial ?? packageDraftForClient(client, sessions, packages, today)} previewMatches={renewalWorkflow?.preview} matchBody={renewalWorkflow ? renewalMatchBody : undefined} packages={packages} policy={policy} trainers={trainers} sessions={sessions} clients={clients}
       onCancel={cancel} onCreated={(_id, result) => {
         onClose()
         if (!result.presented) creationReturn?.reveal('purchase', { id: result.purchaseId })
@@ -54,7 +54,7 @@ export default function RenewPackageDialog({ saveDisabled = false, client, clien
           const result = retryOnly ? await onSave(draft, true) : await onSave(draft)
           return result ?? { id: client.id }
         } catch (error) {
-          if (rejectedReview(error)) onClose()
+          if (refusedEdit(error) || rejectedReview(error)) onClose()
           throw error
         } finally { setSaving(false) }
       }} />}

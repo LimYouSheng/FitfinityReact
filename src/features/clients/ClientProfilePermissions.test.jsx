@@ -43,7 +43,7 @@ async function profile({ inactivePurchase = false, inactive = false } = {}) {
     previewClientReactivation: vi.fn().mockResolvedValue(review),
     previewPackageReactivation: vi.fn().mockResolvedValue(review),
     reviewClientRenewal: vi.fn(() => new Promise(() => {})),
-    reviewClientWeeklySchedule: vi.fn().mockResolvedValue({ slots: client.fixedWeeklySchedule, reviewed: weeklyInput().reviewed }),
+    reviewClientWeeklySchedule: vi.fn().mockResolvedValue({ slots: client.fixedWeeklySchedule, reviewed: { ...weeklyInput().reviewed, version: client.version, purchaseId: client.package.id, purchaseVersion: client.package.version } }),
     previewClientWeeklySchedule: vi.fn().mockResolvedValue({ updatedSessions: 1 }),
   }
   const refresh = vi.fn().mockResolvedValue(snapshot)
@@ -57,7 +57,7 @@ async function profile({ inactivePurchase = false, inactive = false } = {}) {
   </PortalData>
   const { rerender } = render(view({}))
   await screen.findByText('Stored remarks')
-  return { client, services, drafts, permissions: (rules, serverAt) => rerender(view(rules, serverAt)) }
+  return { client, services, drafts, refresh, permissions: (rules, serverAt) => rerender(view(rules, serverAt)) }
 }
 
 const begin = name => {
@@ -71,7 +71,7 @@ it.each([
   ['Remarks', 'Remarks', 'clientDetails'],
   ['General Information', 'Client name', 'clientDetails'],
   ['Fixed Weekly Schedule', 'Monday from', 'sessionScheduling'],
-])('withdraws only the %s editor and its unsubmitted decision after an Admin grant change', async (title, label, grant) => {
+])('preserves the %s draft and already-open review after an Admin editing grant change', async (title, label, grant) => {
   const { services, drafts, permissions } = await profile()
   const panel = begin(title)
   const input = screen.getByLabelText(label)
@@ -82,12 +82,18 @@ it.each([
   expect(screen.getByRole('dialog')).toBe(dialog)
   expect(input).toBeInTheDocument()
   permissions({ [grant]: true })
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(input).not.toBeInTheDocument()
-  expect(guard()).toBe('')
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' })))
+  expect(input).toBeDisabled()
+  expect(guard()).not.toBe('')
+  expect(panel.queryByRole('button', { name: 'Save' })).toBeNull()
   expect(drafts.size).toBe(0)
   permissions({})
-  expect(screen.queryByDisplayValue('Proposed value')).toBeNull()
+  expect(input).toHaveValue(label === 'Monday from' ? '11:00' : 'Proposed value')
+  expect(panel.getByRole('button', { name: 'Save' })).toBeEnabled()
+  fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
+  expect(guard()).toBe('')
   expect(panel.getByRole('button', { name: 'Edit' })).toBeEnabled()
   expect(services.clientService.update).not.toHaveBeenCalled()
   expect(services.clientService.saveFixedWeeklySchedule).not.toHaveBeenCalled()
@@ -123,13 +129,14 @@ it('ignores a late weekly schedule preview after revocation and regrant', async 
   permissions({})
   await act(async () => preview.resolve({ updatedSessions: 1 }))
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(guard()).toBe('')
-  expect(panel.getByRole('button', { name: 'Edit' })).toBeEnabled()
+  expect(guard()).not.toBe('')
+  expect(screen.getByLabelText('Monday from')).toHaveValue('11:00')
+  expect(panel.getByRole('button', { name: 'Save' })).toBeEnabled()
   expect(services.clientService.saveFixedWeeklySchedule).not.toHaveBeenCalled()
 })
 
-it.each([true, false])('keeps a dispatched save busy but clears revoked notes after settlement (accepted %s)', async accepted => {
-  const { services, drafts, permissions } = await profile()
+it.each([true, false])('keeps a dispatched save locked and retains readable notes after rejection (accepted %s)', async accepted => {
+  const { services, drafts, permissions, refresh } = await profile()
   const pending = Promise.withResolvers()
   services.clientService.update.mockReturnValueOnce(pending.promise)
   const panel = begin('Remarks')
@@ -143,16 +150,27 @@ it.each([true, false])('keeps a dispatched save busy but clears revoked notes af
   expect(screen.getByRole('dialog')).toBe(dialog)
   expect(confirm).toBeDisabled()
   expect(confirm).toHaveAttribute('aria-busy', 'true')
-  expect(screen.queryByDisplayValue('Pending edit')).toBeNull()
+  expect(screen.getByDisplayValue('Pending edit')).toBeDisabled()
+  expect(dialog.querySelectorAll('.saving-spinner')).toHaveLength(1)
   await act(async () => {
     if (accepted) pending.resolve({ id: directoryId(7), version: 2 })
     else pending.reject(Object.assign(new Error('Editing disabled.'), { status: 403, code: 'forbidden' }))
   })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(services.clientService.update).toHaveBeenCalledOnce()
-  expect(guard()).toBe('')
   expect(drafts.size).toBe(0)
+  if (accepted) expect(guard()).toBe('')
+  else {
+    expect(screen.getByDisplayValue('Pending edit')).toBeDisabled()
+    expect(guard()).not.toBe('')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(refresh).toHaveBeenCalledOnce()
+  }
   permissions({})
+  if (!accepted) {
+    expect(screen.getByDisplayValue('Pending edit')).toBeEnabled()
+    fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
+  }
   expect(screen.queryByDisplayValue('Pending edit')).toBeNull()
   expect(panel.getByRole('button', { name: 'Edit' })).toBeEnabled()
 })
@@ -162,7 +180,7 @@ it.each([
   ['Reactivate Package', 'clientPackages'],
   ['Add Package', 'clientPackages'],
   ['Reactivate Client', 'clientLifecycle'],
-])('retires %s and its navigation guard without reopening it on regrant', async (action, grant) => {
+])('keeps the existing %s review and guard on editing-only loss without creating another review', async (action, grant) => {
   const { permissions, services } = await profile({ inactive: action === 'Reactivate Client', inactivePurchase: action === 'Reactivate Package' })
   if (action !== 'Reactivate Client') fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
   fireEvent.click(await screen.findByRole('button', { name: action, exact: true }))
@@ -171,12 +189,14 @@ it.each([
   else await waitFor(() => expect(guard()).not.toBe(''))
   permissions({ assessments: true })
   expect(screen.getByRole('dialog')).toBe(dialog)
+  const initialGuard = guard()
   permissions({ [grant]: true })
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(guard()).toBe('')
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(guard()).toBe(initialGuard)
   permissions({})
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('button', { name: action, exact: true })).toBeEnabled()
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(guard()).toBe(initialGuard)
+  expect(services.clientService.reassignTrainer).not.toHaveBeenCalled()
   expect(services.reviewClientRenewal).toHaveBeenCalledTimes(action === 'Add Package' ? 1 : 0)
 })
 

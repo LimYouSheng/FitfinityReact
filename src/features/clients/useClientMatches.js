@@ -1,11 +1,13 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { clientMatchBody } from '../../services/apiClientCreation.js'
 
 export default function useClientMatches(preview, draft, trainers, enabled, matchBody = clientMatchBody) {
   const [result, setResult] = useState({ request: null, matches: [], error: '' })
   const [attempt, setAttempt] = useState(0)
   const query = preview && enabled ? JSON.stringify(matchBody(draft)) : null
-  const request = query ? JSON.stringify([query, attempt]) : null
+  // Returning from Availability starts a new check even if the draft is unchanged.
+  // Only an uninterrupted visit to Matching and Review shares its result.
+  const request = useMemo(() => query ? { query, attempt, preview } : null, [query, attempt, preview])
   const resolveMatches = useEffectEvent(matches => matches.map(match => {
     // Current matching responses own their display label. Older servers require
     // an exact reviewed roster row; a bounded page never stands in for that row.
@@ -19,7 +21,7 @@ export default function useClientMatches(preview, draft, trainers, enabled, matc
     if (!request) return
     let current = true
     const check = async () => {
-      const matches = await preview(JSON.parse(query))
+      const matches = await request.preview(JSON.parse(request.query))
       return current ? resolveMatches(matches) : []
     }
     void check().catch(error => {
@@ -29,7 +31,7 @@ export default function useClientMatches(preview, draft, trainers, enabled, matc
       if (current) setResult({ request, matches, error: '' })
     }).catch(error => { if (current) setResult({ request, matches: [], error: error.message }) })
     return () => { current = false }
-  }, [query, request, preview])
+  }, [request])
   const retry = () => setAttempt(value => value + 1)
   return result.request === request ? { ...result, loading: false, retry } : { matches: [], error: '', loading: Boolean(request), retry }
 }

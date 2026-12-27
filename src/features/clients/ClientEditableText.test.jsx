@@ -54,7 +54,7 @@ it('opens the original unconfirmed note on Edit without reusing a newer version 
 
 it('retains overlong pasted remarks for correction and permits the exact Unicode limit or a cleared note', () => {
   const onSave = vi.fn()
-  render(<ActionConfirmationProvider><ClientEditableText title="Remarks" value="" editable multiline editing onSave={onSave} /></ActionConfirmationProvider>)
+  render(<ActionConfirmationProvider><ClientEditableText title="Remarks" value="Existing note" editable multiline editing onSave={onSave} /></ActionConfirmationProvider>)
   const field = screen.getByRole('textbox', { name: 'Remarks' })
   const save = screen.getByRole('button', { name: 'Save' })
   const limit = '🙂'.repeat(10000)

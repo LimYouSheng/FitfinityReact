@@ -143,6 +143,25 @@ it.each([
   expect(result.current.client).toBeNull()
 })
 
+it('holds only the permitted projection for an editor without coaching access', async () => {
+  const client = { id: 'one', version: 1, people: [{ id: 'first' }, { id: 'second' }] }
+  const read = vi.fn(async row => ({ ...row, healthNotes: 'Private' }))
+  const { result, rerender } = renderHook(({ row, enabled, editing }) => useClientNotes(row, enabled, null, 1, read, editing),
+    { initialProps: { row: client, enabled: true, editing: false } })
+  await waitFor(() => expect(result.current.client?.healthNotes).toBe('Private'))
+  rerender({ row: client, enabled: false, editing: true })
+  const fresh = { ...client, version: 2, people: [{ id: 'first', version: 2 }, { id: 'second' }] }
+  rerender({ row: fresh, enabled: false, editing: true })
+  expect(result.current.client).toBe(client)
+  rerender({ row: fresh, enabled: false, editing: false })
+  expect(result.current.client).toBe(fresh)
+  rerender({ row: fresh, enabled: false, editing: true })
+  const other = { ...fresh, people: [{ id: 'other' }] }
+  rerender({ row: other, enabled: false, editing: true })
+  expect(result.current.client).toBe(other)
+  expect(read).toHaveBeenCalledOnce()
+})
+
 it.each([401, 403, 404])('removes a previously loaded client after a %s scoped read rejection', async status => {
   const client = { id: 'one', version: 1 }
   const service = { getById: vi.fn().mockResolvedValueOnce(client).mockRejectedValueOnce(Object.assign(new Error('Denied'), { status })) }

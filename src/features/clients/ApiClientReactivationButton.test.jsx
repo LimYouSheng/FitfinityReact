@@ -10,11 +10,11 @@ import ApiClientReactivationButton from './ApiClientReactivationButton.jsx'
 
 afterEach(cleanup)
 const reviewed = reactivationReview()
-function Harness({ workflow }) {
+function Harness({ workflow, packageName }) {
   const { setActiveEdit, guardNavigation } = useEditGuard()
-  return <ApiClientReactivationButton workflow={{ ...workflow, saved: () => guardNavigation(workflow.saved) }} onEditing={editing => setActiveEdit(editing ? 'Client reactivation' : null)} />
+  return <ApiClientReactivationButton packageName={packageName} workflow={{ ...workflow, saved: () => guardNavigation(workflow.saved) }} onEditing={editing => setActiveEdit(editing ? 'Client reactivation' : null)} />
 }
-const show = workflow => render(<ActionConfirmationProvider><EditGuardProvider><Harness workflow={workflow} /></EditGuardProvider></ActionConfirmationProvider>)
+const show = (workflow, packageName) => render(<ActionConfirmationProvider><EditGuardProvider><Harness workflow={workflow} packageName={packageName} /></EditGuardProvider></ActionConfirmationProvider>)
 const workflowFor = patch => ({ review: vi.fn().mockResolvedValue({ reviewed, dates: {}, uncertain: false }), preview: vi.fn(), save: vi.fn().mockResolvedValue({}), saved: vi.fn().mockResolvedValue(), ...patch })
 
 it('requires confirmation and blocks duplicate saves until successful close', async () => {
@@ -23,8 +23,10 @@ it('requires confirmation and blocks duplicate saves until successful close', as
   show(workflow)
   fireEvent.click(screen.getByRole('button', { name: 'Reactivate Client' }))
   const dialog = await screen.findByRole('dialog')
+  expect(dialog).toHaveTextContent('1 retained session checked.')
   expect(workflow.save).not.toHaveBeenCalled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Reactivate Client' }))
+  expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Checking' }))
   expect(workflow.save).toHaveBeenCalledTimes(1)
   finish()
@@ -54,6 +56,31 @@ it('does not turn a confirmed save into an uncertain retry when the following re
   expect(workflow.save).toHaveBeenCalledTimes(1)
 })
 
+it.each(['Client', 'Package'])('allows cancelling a pending %s replacement date check without reopening it', async target => {
+  const check = Promise.withResolvers()
+  const rows = reviewed.rows.map(row => ({ ...row, error: 'Conflicting booking.' }))
+  const workflow = workflowFor({
+    review: async () => ({ reviewed: { ...reviewed, rows }, dates: {}, uncertain: false }),
+    preview: vi.fn(() => check.promise),
+  })
+  show(workflow, target === 'Package' ? 'Monthly' : undefined)
+  const label = 'Reactivate ' + target
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(await dialog.findByRole('textbox'), { target: { value: '08/09/2026' } })
+  expect(workflow.preview).toHaveBeenCalledOnce()
+  expect(dialog.getByRole('button', { name: 'Checking' })).toBeDisabled()
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  await screen.findByText('Conflicting booking.')
+  await act(async () => check.resolve(reviewed))
+  expect(screen.getByText('Conflicting booking.')).toBeVisible()
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: label })).toBeDisabled()
+  expect(workflow.save).not.toHaveBeenCalled()
+})
+
 it('withdraws a previous all-clear until a changed date has been checked successfully', async () => {
   const rows = reviewed.rows.map(row => ({ ...row, error: 'Conflicting booking.' }))
   let rejectCheck
@@ -78,6 +105,15 @@ it('withdraws a previous all-clear until a changed date has been checked success
   expect(await dialog.findByText(clear)).toBeVisible()
   change('')
   checkPending()
+  for (const partial of ['0', '08', '081', '0812', '08122', '081220', '0812202']) {
+    change(partial)
+    expect(dialog.getByRole('textbox')).toBeEnabled()
+    expect(dialog.getByRole('button', { name: 'Reactivate Client' })).toBeDisabled()
+    expect(workflow.preview).toHaveBeenCalledOnce()
+  }
+  change('08122027')
+  expect(workflow.preview).toHaveBeenCalledTimes(2)
+  expect(workflow.preview.mock.calls[1][0].dates).toEqual({ [rows[0].id]: '2027-12-08' })
   await act(async () => rejectCheck(new Error('Choose a date.')))
   checkPending()
   expect(dialog.getByRole('button', { name: 'Reactivate Client' })).toBeDisabled()

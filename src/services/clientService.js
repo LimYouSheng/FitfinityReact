@@ -1,14 +1,14 @@
 import { staleEdit } from '../app/rejectedReview.js'
 import { mutateSessionRecords } from './sessionMutation.js'
 import { applyClientReactivationDates } from '../app/clientReactivation.js'
-import { canAddClient, hasPackagePermission, managesOperations, canEditClientGeneral, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
+import { canAddClient, hasPackagePermission, managesOperations, canEditClientGeneral, ownsCurrentSchedule, canManageClientPackage, editsClientDetails, canEditClientCoachingNotes } from '../app/permissions.js'
 import { applyTrainerReassignment } from '../app/trainerReassignment.js'
 import { clientAssignedToTrainer, clientPackages, clientPackageTrainers, deletablePackageSessions, ensureClientPackageReferences, requireActiveClient } from '../app/clientPackages.js'
 import { deactivatePurchase, restoreClientPurchases, restorePurchase } from '../app/packageLifecycle.js'
 import { businessClock } from '../app/clock.js'
 import { saveClientAssessment } from './mockAssessments.js'
 import { flushExerciseVideoDeletions, queueExerciseVideoDeletion } from './exerciseVideoRetention.js'
-import { buildPackageRenewal } from '../app/packageRenewal.js'
+import { buildPackageRenewal, renewalSource } from '../app/packageRenewal.js'
 import { PROGRESS_REPORT_ACTIONS } from '../app/progress.js'
 import { formatDate } from '../utils/date.js'
 import { requireSessionSlotAvailable } from '../app/bookingAvailability.js'
@@ -180,7 +180,8 @@ export const clientService = {
         if (existing.renewalRequest !== request) throw new Error('This renewal request ID has already been used.')
         return
       }
-      if (client.package?.id !== draft.expectedPackageId || client.trainerId !== draft.expectedTrainerId || !sameSlots(client.fixedWeeklySchedule, draft.expectedSchedule)) throw staleEdit('The client’s package, trainer or schedule changed')
+      const source = renewalSource(client, staff)
+      if (source.package?.id !== draft.expectedPackageId || source.trainerId !== draft.expectedTrainerId || !sameSlots(source.fixedWeeklySchedule, draft.expectedSchedule)) throw staleEdit('The client’s package, trainer or schedule changed')
       const { purchasedPackage, sessions } = buildPackageRenewal(db, client, draft, packageId)
       if (!client.package) {
         client.package = { ...purchasedPackage, renewalRequest: request }
@@ -385,7 +386,7 @@ export const clientService = {
       if (sameSlots(previousSlots, nextSlots)) throw new Error('Change a weekly day or time before saving.')
 
       if (!managesOperations(staff)) {
-        if (staff.role !== 'trainer' || staff.trainerId !== client.trainerId) {
+        if (!ownsCurrentSchedule(staff, client)) {
           throw new Error('Only the assigned trainer can edit this client schedule.')
         }
         const trainer = db.trainers.find(item => item.id === staff.trainerId)

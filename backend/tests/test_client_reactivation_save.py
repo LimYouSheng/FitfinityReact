@@ -95,8 +95,10 @@ def test_date_changes_keep_booking_identity_terms_and_immutable_history(api, dom
     with domain_db.transaction() as session:
         booking = session.get(TrainingSession, graph["session_id"])
         assert str(booking.training_date) == day
+        assert before["session_number"] == 1 and booking.session_number == 2
+        assert session.get(TrainingSession, graph["second_session_id"]).session_number == 1
         for name, value in before.items():
-            if name not in {"training_date", "version", "updated_at"}:
+            if name not in {"training_date", "session_number", "version", "updated_at"}:
                 assert getattr(booking, name) == value
         event = session.scalar(select(SessionEvent).where(SessionEvent.session_id == booking.id))
         assert event.old_date == before["training_date"] and str(event.new_date) == day

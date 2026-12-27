@@ -1,4 +1,4 @@
-import { rejectedReview } from '../../app/rejectedReview.js'
+import { refusedEdit, rejectedReview } from '../../app/rejectedReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
@@ -12,7 +12,7 @@ import { businessClock } from '../../app/clock.js'
 import { trainerReassignmentAvailabilityError, trainerReassignmentSnapshot } from '../../app/trainerReassignment.js'
 import { formatTimestamp } from '../../utils/date.js'
 
-export default function ReassignTrainerDialog({ opening, client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false, saveDisabled = false }) {
+export default function ReassignTrainerDialog({ editable = true, opening, client, purchaseId = client.package?.id, trainers, sessions, packageCreditTransactions = [], timeZone, onSave, onClose, reviewed, initialTrainerId = '', uncertain = false, saveDisabled = false }) {
   const confirmAction = useActionConfirmation(`${client.id}/${purchaseId}`, saveDisabled)
   const beginReview = useReviewLifetime(false, `${client.id}/${purchaseId}`)
   const { guardNavigation } = useEditGuard()
@@ -36,7 +36,7 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
   const count = initial.expected.sessions?.length ?? 0
   const eligible = `${count} eligible upcoming session${count === 1 ? '' : 's'}`
   const save = async () => {
-    if (saving || saveDisabled || !selected || selected.availabilityError) return
+    if (!editable || saving || saveDisabled || !selected || selected.availabilityError) return
     const isCurrent = beginReview()
     setError('')
     try {
@@ -48,10 +48,10 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
       }
       await confirmAction({ busyLabel: 'Reassigning', title: `Reassign trainer for ${client.name}?`, confirmLabel: 'Reassign Trainer',
         message: `Reassign the selected package and ${eligible} from ${previous?.name ?? 'the current trainer'} to ${selected.name}, keeping completed and acknowledged sessions unchanged?` }, commit)
-    } catch (failure) { if (rejectedReview(failure)) onClose(); else setError(failure.message || 'Trainer reassignment failed.') }
+    } catch (failure) { if (refusedEdit(failure) || rejectedReview(failure)) onClose(); else setError(failure.message || 'Trainer reassignment failed.') }
     finally { setSaving(false) }
   }
-  return <ConfirmDialog explicitClose open title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel="Review Reassignment"
+  return <ConfirmDialog explicitClose open hideConfirm={!editable} title="Permanently Reassign Trainer" busyLabel={saving && 'Reassigning'} confirmLabel="Review Reassignment"
     confirmDisabled={opening?.pending || saving || saveDisabled || !selected || Boolean(selected.availabilityError)} onConfirm={save} onCancel={() => { if (opening?.pending) opening.cancel(); else if (!saving) guardNavigation(onClose) }}>
     {opening?.pending ? <div className="stack-gap">
       {['Package', 'Current trainer', 'New trainer', 'Eligible upcoming sessions'].map(label =>
@@ -59,7 +59,7 @@ export default function ReassignTrainerDialog({ opening, client, purchaseId = cl
     </div> : <div className="stack-gap">
       <p>Package: <strong>{reviewed?.purchases[0]?.name ?? [client.package, ...(client.additionalPackages ?? [])].find(item => item?.id === purchaseId)?.name ?? purchaseId}</strong></p>
       <p>Current trainer: <strong>{previous?.name ?? 'Unknown trainer'}</strong></p>
-      <Field label="New trainer" required><SelectField aria-label="New trainer" value={trainerId} disabled={saving || uncertain} onChange={event => setTrainerId(event.target.value)}>
+      <Field label="New trainer" required><SelectField aria-label="New trainer" value={trainerId} disabled={!editable || saving || uncertain} onChange={event => setTrainerId(event.target.value)}>
         <option value="">Choose trainer</option>{choices.map(trainer => <option key={trainer.id} value={trainer.id} disabled={Boolean(trainer.availabilityError)}>{trainer.name}{trainer.availabilityError ? ' — Unavailable' : ''}</option>)}
       </SelectField></Field>
       {!choices.length && <p>No other active trainers.</p>}

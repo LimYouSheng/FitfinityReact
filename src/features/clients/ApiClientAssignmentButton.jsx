@@ -1,3 +1,5 @@
+import { actionAvailable } from '../../hooks/useSubmissionAccess.js'
+import { useClientDecision } from './useClientDecision.js'
 import useClientReviewGuard from './useClientReviewGuard.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -6,15 +8,18 @@ import { useEffect, useRef, useState } from 'react'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import ReassignTrainerDialog from './ReassignTrainerDialog.jsx'
 
-export default function ApiClientAssignmentButton({ client, workflow, timeZone, disabled, saveDisabled = false, onEditing }) {
+export default function ApiClientAssignmentButton({ allowed = true, client, workflow, timeZone, disabled, saveDisabled = false, onEditing }) {
   const { activeEdit } = useEditGuard()
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const available = actionAvailable(allowed, saving)
+  useClientDecision(draft?.reviewed, saving || saved || draft?.uncertain, () => { setDraft(null); setError('') })
   const submittedVersion = useRef(null)
   const locked = useRef(false), finishing = useRef(false)
-  const opening = useOpeningReview(disabled, `${client.id}/${client.status}`)
+  const opening = useOpeningReview(disabled || !allowed, `${client.id}/${client.status}`)
   useClientReviewGuard(Boolean(draft) && !saved, onEditing)
   useEffect(() => {
     // An interrupted post-save read may be repaired by a later portal refresh.
@@ -35,10 +40,10 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
       }).catch(() => {})
     }
   }, [saved, activeEdit, workflow, client.version])
-  if (saved) return null
+  if (saved || (!available && !draft)) return null
   return <>
 
-    <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={disabled || busy || Boolean(draft)} onClick={async () => {
+    {available && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={disabled || busy || Boolean(draft)} onClick={async () => {
       if (locked.current) return
       locked.current = true; setBusy(true); setError('')
       try {
@@ -47,16 +52,17 @@ export default function ApiClientAssignmentButton({ client, workflow, timeZone, 
         setDraft(reviewed)
       } catch (failure) { setError(failure.message) }
       finally { locked.current = false; setBusy(false) }
-    }}><ControlIcon name="pencil" /></button>
-    {(opening.pending || draft) && <ReassignTrainerDialog opening={opening} client={client} purchaseId={draft?.reviewed.purchases[0].id} trainers={[]} sessions={[]} timeZone={timeZone}
+    }}><ControlIcon name="pencil" /></button>}
+    {(opening.pending || draft) && <ReassignTrainerDialog editable={available} opening={opening} client={client} purchaseId={draft?.reviewed.purchases[0].id} trainers={[]} sessions={[]} timeZone={timeZone}
       saveDisabled={saveDisabled}
       reviewed={draft?.reviewed} initialTrainerId={draft?.trainerId} uncertain={draft?.uncertain}
       onSave={async value => {
+        setSaving(true)
         try { await workflow.save(draft.uncertain ? { ...value, retryOnly: true } : value); setSaved(true) }
         catch (failure) {
           setDraft(current => ({ ...current, trainerId: value.trainerId, uncertain: failure.commandPending ?? !(failure.status >= 400 && failure.status < 500) }))
           throw failure
-        }
+        } finally { setSaving(false) }
       }} onClose={() => setDraft(null)} />}
     {error && <FailureFeedback error={error} />}
   </>

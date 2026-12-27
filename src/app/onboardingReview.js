@@ -1,3 +1,4 @@
+import { quantity } from '../utils/count.js'
 import { weeklyFrequencyLabel } from './packages.js'
 import { TRAINER_PERMISSIONS, isTrainerGrant } from './constants.js'
 import { packageForDraft } from './clientOnboarding.js'
@@ -40,7 +41,7 @@ export function clientReviewSections(draft, trainer, policy) {
       })),
     ] },
     { key: 'package', title: 'Package Details', groups: [group([
-      row('PT Package', `${pack.total} sessions`), row('Validity', `${pack.validityDays} days`),
+      row('PT Package', quantity(pack.total, 'session')), row('Validity', quantity(pack.validityDays, 'day')),
       ...(draft.packageName ? [row('Package name', draft.packageName)] : []),
       row('Start date', formatDate(pack.startDate)), row('Expiry date', formatDate(pack.endDate)),
       row('Weekly frequency', weeklyFrequencyLabel(draft.sessionsPerWeek)),

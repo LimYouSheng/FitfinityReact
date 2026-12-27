@@ -19,6 +19,7 @@
     "tests/test_client_field_validation.py",
     "tests/test_client_matching.py",
     "tests/test_client_notes.py",
+    "tests/test_client_profile_scope.py",
     "tests/test_client_reactivation_review.py",
     "tests/test_client_reactivation_save.py",
     "tests/test_client_renewal_review.py",
