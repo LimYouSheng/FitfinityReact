@@ -7,22 +7,26 @@ import { createApiClient } from '../services/apiClient.js'
 import ConnectionIndicator from './ConnectionIndicator.jsx'
 import { NotificationProvider } from './NotificationProvider.jsx'
 import { ActionConfirmationProvider } from './ActionConfirmationProvider.jsx'
-import { EditGuardProvider, useEditGuard } from './EditGuardProvider.jsx'
+import { EditGuardProvider, useSectionEditGuard } from './EditGuardProvider.jsx'
 
 function Session({ prepare, edit }) {
   const [locked, setLocked] = useState(false)
-  const { setActiveEdit } = useEditGuard()
+  const [section, setSection] = useState(false)
+  const { setActiveEdit } = useSectionEditGuard(section)
   useEffect(() => { prepare(); setActiveEdit(edit) }, [edit, prepare, setActiveEdit])
   useEffect(() => {
     const lock = () => setLocked(true)
     const unlock = () => setLocked(false)
-    const finish = () => setActiveEdit(null)
+    const restore = () => { setSection(true); setActiveEdit(null) }
+    const finish = () => { setSection(false); setActiveEdit(null) }
+    window.addEventListener('restore-input', restore)
     window.addEventListener('finish-edit', finish)
     window.addEventListener('lock-test', lock)
     window.addEventListener('unlock-test', unlock)
     return () => {
       window.removeEventListener('lock-test', lock)
       window.removeEventListener('unlock-test', unlock)
+      window.removeEventListener('restore-input', restore)
       window.removeEventListener('finish-edit', finish)
     }
   }, [setActiveEdit])
@@ -310,10 +314,14 @@ it('an activation timeout restores access and late worker events cannot restart 
 it('remembers one tap across an edit, a dialog and navigation, then reloads once', async () => {
   const { install, installed, worker, reload, message, control } = setup({ edit: 'Owner details' })
   const page = await screen.findByText('Dashboard')
+  // Reverting the last change ends the Leave warning, not the editor.
+  fireEvent(window, new Event('restore-input'))
   install()
   installed()
   fireEvent.click(reloadButton())
   fireEvent.click(reloadButton())
+  expect(screen.getByText('OneFitfinity will update automatically when you finish editing.')).toBeVisible()
+  expect(worker.postMessage).not.toHaveBeenCalled()
   const layer = document.createElement('div')
   layer.dataset.modalLayer = ''
   page.after(layer)

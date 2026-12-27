@@ -51,7 +51,11 @@ for (const [label, button, Component, result] of cases) it.each(['removed', 'dis
     onEditing.mockClear()
     editing = true
     view.rerender(app(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const saveSchedule = screen.getByRole('button', { name: 'Save' })
+    expect(saveSchedule).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Monday from'), { target: { value: '09:00' } })
+    expect(saveSchedule).toBeEnabled()
+    fireEvent.click(saveSchedule)
   }
   expect(review).toHaveBeenCalledTimes(1)
   if (change === 'record changed') view.rerender(app(true, false, 'second'))

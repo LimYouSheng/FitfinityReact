@@ -50,20 +50,29 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         t.id == principal.trainer_id and t.status == "active" and t.can_add_client
         for t in value.trainers
     )
+    own_purchases = [
+        p
+        for p in record.purchases
+        if p.trainer_id == principal.trainer_id
+        and p.status == "active"
+        and p.used < p.total_sessions
+    ]
     assigned = granted and (
         (
             record.intake_pending
             and not record.purchases
             and record.trainer_id == principal.trainer_id
         )
-        or any(
-            p.trainer_id == principal.trainer_id
-            and p.status == "active"
-            and p.used < p.total_sessions
-            for p in record.purchases
-        )
+        or bool(own_purchases)
     )
     personal = record.status == "active" and (principal.manages_operations or assigned)
+    # A start date can change coaching access, but another purchase starting
+    # must not discard an open editor when the viewer's rights stay the same.
+    temporary_cover = (
+        principal.role == "trainer"
+        and coaching
+        and not any(p.start_date <= value.businessDate for p in own_purchases)
+    )
     facts = [
         str(principal.user_id),
         principal.role,
@@ -71,6 +80,7 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         str(record.id),
         record.status,
         coaching,
+        temporary_cover,
         personal,
         sorted(
             (
@@ -78,7 +88,6 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
                 str(p.trainer_id),
                 p.status,
                 p.stage,
-                p.start_date <= value.businessDate,
                 p.used < p.total_sessions,
                 p.has_unfinished_cover,
             )
@@ -86,15 +95,7 @@ def subject_scope(session, principal, resource, value, *, coaching=None):
         ),
     ]
     return DirectoryScope(
-        temporaryCover=principal.role == "trainer"
-        and coaching
-        and not any(
-            p.trainer_id == principal.trainer_id
-            and p.status == "active"
-            and p.used < p.total_sessions
-            and p.start_date <= value.businessDate
-            for p in record.purchases
-        ),
+        temporaryCover=temporary_cover,
         coachingNotes=coaching,
         personalWrite=personal,
         personalNameWrite=personal,

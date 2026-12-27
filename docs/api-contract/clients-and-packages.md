@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 26 December 2026, 18:14 SGT*
+*Documentation review · 27 December 2026, 16:22 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -255,7 +255,7 @@ Use **Deactivate and Reactivate Clients** for the whole client. Use **Manage Cli
 
 If daily verification or a temporary service failure interrupts a lifecycle action before submission, retain the review and allow the same confirmation after verification. Keep the dates and choices fixed for an unresolved write and check its original receipt before retrying. A conflicting server version requires a fresh review.
 
-Read acknowledgements, debits and occupancy together for the locked bookings. Restore only records belonging to the selected deactivation. Recheck conflicts and calendar versions when applying the reviewed dates.
+Read acknowledgements, debits and occupancy together for the locked bookings. Restore only records belonging to the selected deactivation. Recheck conflicts and calendar versions when applying the reviewed dates. If the dates move, [renumber](../../backend/app/api/client_reactivation_save.py) the bookings in each affected purchase in chronological order. Include completed sessions in that order without changing their dates or outcomes.
 
 **Browser operations**
 
@@ -308,7 +308,7 @@ Group lifecycle events by purchase and deduplicate weekly requirements. Limit [c
 
 ## Weekly schedules
 
-Review the existing slots and future bookings, then preview the same slot IDs with distinct weekdays and valid start and end times. A weekday or time change replaces manual overrides on all eligible upcoming bookings for that schedule. The preview reports the affected count. Blocked changes return HTTP 403. Recheck the original schedule and booking versions before applying. Record both dates and times for Undo and renumber in date order. See [BR-041](../business-rules.md#br-041).
+Review the existing slots and future bookings, then preview the same slot IDs with distinct weekdays and valid start and end times. A weekday or time change replaces manual overrides on all eligible upcoming bookings for that schedule. The preview reports the affected count. Blocked changes return HTTP 403. Recheck the original schedule and booking versions before applying. Keep the original dates and times in the change history and renumber in date order. A weekly edit offers no Undo under [BR-016](../business-rules.md#br-016). If a proposed date falls beyond the calendar, reject preview and save with HTTP 422 and preserve the original times. See [BR-041](../business-rules.md#br-041).
 
 Project only required booking and Trainer columns on preview. Share [conflict checks](../../backend/app/api/calendar_conflicts.py) and exclude only bookings being moved. Save locks full rows, rechecks schedule permission and updates both endpoints together.
 

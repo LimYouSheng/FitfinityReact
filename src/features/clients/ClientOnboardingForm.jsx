@@ -1,3 +1,7 @@
+import { quantity } from '../../utils/count.js'
+import { useAccessNotice } from '../../components/NotificationProvider.jsx'
+import { unavailableReview, unsavedEdits } from '../../app/rejectedReview.js'
+import { useClientDecision } from './useClientDecision.js'
 import { hasPackagePermission } from '../../app/permissions.js'
 import CreateLabel from '../../components/CreateLabel.jsx'
 import usePackageChoices from './usePackageChoices.js'
@@ -47,9 +51,9 @@ const emptyPerson = policy => ({
 // Only an outstanding purchase can enter retry-only mode. Client creation
 // retains its separately confirmed input across daily verification.
 function releaseSubmission(error, addingPackage) {
-  if (addingPackage && error.commandPending !== undefined) return error.commandPending ? {} : { submitted: null }
-  return !error.commandPending && error.code !== 'DAILY_MFA_REQUIRED' &&
-    error.status >= 400 && error.status < 500 ? { submitted: null } : {}
+  if (!addingPackage && error.code === 'DAILY_MFA_REQUIRED') return {}
+  if (error.commandPending !== undefined) return error.commandPending ? {} : { submitted: null }
+  return error.status >= 400 && error.status < 500 ? { submitted: null } : {}
 }
 
 const emptyDraft = policy => ({
@@ -62,12 +66,11 @@ const emptyDraft = policy => ({
   trainerId: '',
 })
 
-export default function ClientOnboardingForm({ onName, packageAllowed, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, packageDraft, submittedPackage = null, previewMatches, matchBody, recovery }) {
+export default function ClientOnboardingForm({ editable = true, onName, packageAllowed, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, onStalePackage, packageDraft, submittedPackage = null, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
   const trainerCreation = user?.role === 'trainer'
   const steps = CLIENT_ONBOARDING_STEPS.filter(step => !addingPackage || step.key !== 'general')
   const formSteps = [...steps, ONBOARDING_REVIEW_STEP]
-  const confirmAction = useActionConfirmation()
   const { activeEdit, setActiveEdit } = useEditGuard()
   const { form: creation, update: updateCreation, setter } = useCreationForm(recovery, () => {
     const retainedDurations = new Set(packageDraft?.fixedWeeklySchedule?.map(sessionDurationMinutes))
@@ -79,6 +82,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   })
   const { initialDraft, draft, stepIndex, returningToReview, activePerson, selectedDays,
     from, to, errors, saving, created, submitted } = creation
+  useClientDecision(onStalePackage && packageDraft, saving || submitted || created, onStalePackage)
   const mayIncludePackage = packageAllowed ?? hasPackagePermission(user, trainers)
   const removedPackage = !addingPackage && !mayIncludePackage && draft.includePackage && !submitted && !saving && !created
   const pendingOnly = !addingPackage && !draft.includePackage
@@ -93,7 +97,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   useLayoutEffect(()=>onName?.(titleName),[titleName,onName])
   const choices = usePackageChoices(draft.packageId, fallbackPackages)
   const packages = choices.items
-  const beginReview = useReviewLifetime(saveDisabled || loading || (!pendingOnly && choices.pending))
+  const beginReview = useReviewLifetime(false, packageDraft?.clientId ?? user?.id)
   useEffect(() => {
     if (!pendingOnly && !draft.packageId && choices.defaultId && !addingPackage) updateCreation(current => ({ draft: { ...current.draft, packageId: choices.defaultId }, initialDraft: { ...current.initialDraft, packageId: choices.defaultId } }))
   }, [addingPackage, pendingOnly, draft.packageId, choices.defaultId, updateCreation])
@@ -101,13 +105,6 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   const setActivePerson = setter('activePerson'), setSelectedDays = setter('selectedDays')
   const setFrom = setter('from'), setTo = setter('to'), setErrors = setter('errors')
   const submissionPending = useRef(false)
-  const pendingConfirmation = useRef(null)
-  const confirmReview = async (options, commit) => {
-    const controller = new AbortController()
-    pendingConfirmation.current = controller
-    try { return await confirmAction({ ...options, signal: controller.signal }, commit) }
-    finally { if (pendingConfirmation.current === controller) pendingConfirmation.current = null }
-  }
   const navigationCompleted = useRef(false)
   const stepHeading = useRef(null)
   const previousStepIndex = useRef(0)
@@ -163,13 +160,20 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
     }),
     [previewMatches, trainers, trainerCreation, user?.trainerId, draft, selectedPack, sessions, clients, packageDraft?.clientId],
   )
+  // A pending exact lookup can retain this offer. Keep the existing match
+  // until we know whether the package version actually changed.
   const remoteMatches = useClientMatches(previewMatches, { ...draft, packageVersion: selectedPack?.version }, trainers,
-    !removedPackage && ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) && !correction && !checkingPackage, matchBody)
+    !removedPackage && ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) &&
+    !correction && (!checkingPackage || choices.checking), matchBody)
   const visibleMatches = previewMatches ? remoteMatches.matches : localMatches
   const matchingBusy = saveDisabled || loading || (previewMatches && remoteMatches.loading)
   const matchingFailed = previewMatches && remoteMatches.error
+  const retryMatching = () => {
+    if (errors.save === matchingFailed) setErrors({})
+    remoteMatches.retry()
+  }
   const matchingBlocked = step.key === 'matching' && !submitted && (matchingBusy || matchingFailed || !visibleMatches.length)
-  const stepBlocked = loading || saveDisabled || saving || (!submitted && !correction &&
+  const stepBlocked = !editable || loading || saveDisabled || saving || (!submitted && !correction &&
     (matchingBlocked || checkingPackage || (step.key === 'package' && choices.pending) || (reviewing && remoteMatches.loading)))
   const selectedMatch = visibleMatches.find(result => result.trainer.id === draft.trainerId)
   const selectedTrainer = submitted ? { id: submitted.trainerId, name: submitted.trainerName } : selectedMatch?.trainer ?? null
@@ -182,11 +186,34 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
   const reviewScope = JSON.stringify(pendingOnly
     ? [user?.id, user?.trainerId, draft.type, draft.people, draft.remarks]
     : [user?.id, user?.trainerId, packageDraft?.clientId, draft, step.key,
-    selectedPack?.id, selectedPack?.version, selectedPack?.total, selectedPack?.validityDays,
+    selectedPack?.id, selectedPack?.version, selectedPack?.name, selectedPack?.total, selectedPack?.validityDays,
     completeDraft.trainerId, completeDraft.trainerVersion, completeDraft.trainerName, fixedWeeklySchedule])
+  // A catalogue refresh can temporarily remove the selected row and its
+  // match. Compare the completed review with the original before resuming.
+  const checking = loading || saveDisabled || checkingPackage || (reviewing && (choices.checking || remoteMatches.loading))
+  const confirmAction = useActionConfirmation(undefined, checking)
+  const notify = useAccessNotice()
+  const pendingConfirmation = useRef(null)
+  const confirmReview = async (options, commit) => {
+    const review = { controller: new AbortController(), scope: reviewScope }
+    pendingConfirmation.current = review
+    try { return await confirmAction({ ...options, signal: review.controller.signal }, commit) }
+    finally { if (pendingConfirmation.current === review) pendingConfirmation.current = null }
+  }
   useLayoutEffect(() => {
-    if (!saving && !submitted && !created) pendingConfirmation.current?.abort()
-  }, [reviewScope, stepBlocked, correction, removedPackage, saving, submitted, created])
+    const review = pendingConfirmation.current
+    if (!review || saving || submitted || created) return
+    if (review.controller.signal.aborted) return
+    if (correction || (!checking && (removedPackage || review.scope !== reviewScope))) {
+      review.controller.abort()
+      // Date and inactive template errors already explain the withdrawal.
+      // A new match can replace the original trainer or leave no match.
+      if (reviewing && !correction && !removedPackage) {
+        notify?.({ tone: 'error', message: matchingFailed
+          ? unavailableReview('package') : unsavedEdits('The package details changed') })
+      }
+    }
+  }, [reviewScope, checking, correction, removedPackage, saving, submitted, created, reviewing, matchingFailed, notify])
 
   useEffect(() => {
     if (!previewMatches || remoteMatches.loading || remoteMatches.error || submitted || !['matching', 'review'].includes(step.key)) return
@@ -324,7 +351,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
       const displayName = (draft.type === 'Couple' ? draft.people : draft.people.slice(0, 1)).map(person => person.name.trim()).join(' & ')
       await confirmReview({ busyLabel: addingPackage ? 'Adding' : 'Creating',
         title: addingPackage ? `Add package for ${packageDraft.clientName}?` : `Create ${displayName}?`,
-        message: `Assign ${selectedTrainer.name} and create ${selectedPack.total} sessions with ${selectedPack.validityDays}-day validity${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? ' and gym membership' : ''}?`,
+        message: `Assign ${selectedTrainer.name} and create ${quantity(selectedPack.total, 'session')} with ${selectedPack.validityDays}-day validity${freeGymEligible(draft.sessionsPerWeek, policy.freeGymMinimumFrequency) ? ' and gym membership' : ''}?`,
         confirmLabel: addingPackage ? 'Add Package' : 'Create Client',
       }, async () => {
         if (!isCurrent()) return
@@ -368,7 +395,7 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
             <span className="onboarding-step-count" aria-label="Creation progress">Step {stepIndex + 1} of {pendingOnly ? 1 : formSteps.length}</span>
           </div>
           <div className="step-track" aria-hidden="true">{(pendingOnly ? formSteps.slice(0, 1) : formSteps).map((item,n)=><i key={item.key} className={n<=stepIndex?'done':''}/>)}</div>
-          <fieldset className="onboarding-step-body" disabled={loading || saveDisabled || saving || Boolean(submitted) || (reviewing && checkingPackage)}>
+          <fieldset className="onboarding-step-body" disabled={!editable || loading || saveDisabled || saving || Boolean(submitted) || (reviewing && checkingPackage)}>
             <legend className="visually-hidden">{step.title}</legend>
 
             {step.key === 'general' && (
@@ -408,13 +435,13 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
                   </SelectField>
                 </Field>
                 {previewMatches && remoteMatches.loading && <LoadingIndicator label="Checking trainer availability…" />}
-                {previewMatches && remoteMatches.error && <FailureFeedback error={remoteMatches.error} onRecover={() => remoteMatches.retry()} reading />}
+                {matchingFailed && <FailureFeedback error={matchingFailed} onRecover={retryMatching} reading />}
                 {!visibleMatches.length && !matchingBusy && !matchingFailed && <p className="onboarding-hint" role="status">No active trainer is free for every session on these days and times. Go back to adjust the availability date, session length, or times.</p>}
                 {visibleMatches.length > 0 && (
                   <>
                     {selectedMatch && <MatchingTimes choice={choice} duration={draft.sessionMinutes}
                       onChange={matchChoice => update({ matchChoice })} />}
-                    <p className="onboarding-hint">{selectedPack?.total} sessions · {selectedPack?.validityDays}-day validity</p>
+                    <p className="onboarding-hint">{selectedPack && quantity(selectedPack.total, 'session')} · {selectedPack?.validityDays}-day validity</p>
                   </>
                 )}
               </div>
@@ -424,6 +451,9 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
               sections={checkingPackage ? null : clientReviewSections(completeDraft, selectedTrainer, policy).filter(section => steps.some(step => step.key === section.key))}
               onEdit={editReviewSection} />}
           </fieldset>
+          {(step.key === 'package' || pastPackageStep) && choices.remote?.error &&
+            <FailureFeedback error={choices.remote.error} onRecover={choices.remote.retry} reading retained />}
+          {reviewing && matchingFailed && <FailureFeedback error={matchingFailed} onRecover={retryMatching} reading retained />}
           {errors.save && <FailureFeedback error={errors.save} />}
           {correction
             ? <p className="onboarding-error" role="alert">{packageErrors.startDate ? `The “Available from” date is no longer valid. ${packageErrors.startDate}` : packageErrors.packageId}</p>
@@ -432,11 +462,11 @@ export default function ClientOnboardingForm({ onName, packageAllowed, loading =
             {!addingPackage && mayIncludePackage && step.key === 'general' && !returningToReview && <label className="include-package">
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saveDisabled || saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
-            {(!submitted || saving) && (!returningToReview || step.key === 'matching') && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
-            <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={Boolean(stepBlocked)} aria-busy={saving}
+            {editable && (!submitted || saving) && (!returningToReview || step.key === 'matching') && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
+            {editable && <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={Boolean(stepBlocked)} aria-busy={saving}
               aria-label={correction || (saving ? (addingPackage ? 'Saving' : 'Create Client') : pendingOnly ? 'Create Client' : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`)}>
               {correction || (saving && addingPackage ? <BusyLabel>Add Package</BusyLabel> : pendingOnly || reviewing || saving ? (addingPackage ? <span className="create-label">Add Package</span> : <CreateLabel busy={saving} />) : returningToReview ? "Review & Confirm" : 'Continue')}
-            </button>
+            </button>}
           </div>
         </Panel>
       </form>

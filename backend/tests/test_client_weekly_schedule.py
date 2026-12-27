@@ -1,7 +1,7 @@
 """Weekly time edits preserve purchased history and enforce current assignment/approval."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -67,6 +67,23 @@ def save(api, graph, body, key=None):
         json=body,
         headers={"Idempotency-Key": str(key or uuid4())},
     )
+
+
+def test_weekly_change_past_the_last_calendar_date_rejects_preview_and_save(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, graph["second_session_id"]).training_date = date.max
+    before = snapshot(domain_db)
+    body = payload(api, graph)
+    body["slots"][0]["weekday"] = 6
+    for endpoint in ["weekly-schedule-review", "weekly-schedule"]:
+        response = api.post(
+            f"/api/clients/{graph['client_id']}/{endpoint}",
+            json=body,
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "SCHEDULE_DATE_RANGE"
+        assert snapshot(domain_db) == before
 
 
 def test_owner_review_preview_and_atomic_save_preserve_purchased_terms(

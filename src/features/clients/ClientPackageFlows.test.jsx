@@ -1,3 +1,4 @@
+import { ClientReview } from './useClientDecision.js'
 import { createCreationState } from '../../app/creationState.js'
 import { CreationReturn } from '../../hooks/useCreationReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
@@ -644,7 +645,7 @@ it('keeps reassignment selection after cancelled confirmation and a failed save'
   expect(onClose).not.toHaveBeenCalled()
 })
 
-it('API renewal keeps the reviewed trainer and exact saved slots while remote matching loads', async () => {
+it.each([true, false])('API renewal keeps the reviewed trainer and exact saved slots while remote matching loads (client changed %s)', async changed => {
   const client = { ...seed.clients[0], version: 7 }
   const trainers = seed.trainers.map(t => ({ ...t, version: 1 }))
   const reviewed = { id: client.id, version: 7, name: client.name, trainerId: client.trainerId, genderPreference: client.genderPreference,
@@ -656,18 +657,45 @@ it('API renewal keeps the reviewed trainer and exact saved slots while remote ma
     return [{ trainerId: client.trainerId, trainerVersion: 1, matches: 1, total: 1, schedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] }]
   })
   const onSave = vi.fn().mockResolvedValue({ id: client.id }), onClose = vi.fn(), saved = vi.fn()
-  render(<CreationReturn value={{ reveal: saved }}><RenewPackageDialog client={client} trainers={trainers} sessions={[]} packages={seed.packages} policy={seed.settings} today="2026-09-09"
-    onSave={onSave} onClose={onClose} renewalWorkflow={{ review: async () => reviewed, preview }} /></CreationReturn>, { wrapper: Wrapper })
+  const renewal = (checking, current = client) => <ClientReview value={current}><CreationReturn value={{ reveal: saved }}><RenewPackageDialog saveDisabled={checking} client={client} trainers={trainers} sessions={[]} packages={seed.packages} policy={seed.settings} today="2026-09-09"
+    onSave={onSave} onClose={onClose} renewalWorkflow={{ review: async () => reviewed, preview }} /></CreationReturn></ClientReview>
+  const { rerender } = render(renewal(false), { wrapper: Wrapper })
   await waitFor(() => expect(screen.getByLabelText('Available from')).toHaveValue('16/11/2026'))
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Client Availability' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Trainer Matching' }))
   await waitFor(() => expect(screen.getByLabelText('Matched trainer')).toHaveValue(client.trainerId))
   expect(screen.getByLabelText('Fixed Weekly Schedule')).toHaveTextContent('18:00–19:00')
+  const repeated = Promise.withResolvers()
+  preview.mockReturnValueOnce(repeated.promise)
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Client Availability' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to Trainer Matching' }))
+  expect(screen.getByText('Checking trainer availability…')).toBeInTheDocument()
+  expect(screen.getByLabelText('Matched trainer')).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Continue to Review & Confirm' })).toBeDisabled()
+  expect(onSave).not.toHaveBeenCalled()
+  expect(preview.mock.calls[1]).toEqual(preview.mock.calls[0])
+  await act(async () => repeated.resolve(await preview.mock.results[0].value))
+  expect(screen.getByLabelText('Matched trainer')).toHaveValue(client.trainerId)
   fireEvent.click(await screen.findByRole('button', { name: 'Continue to Review & Confirm' }))
   await waitFor(() => expect(screen.queryByText('Checking trainer availability…')).not.toBeInTheDocument())
+  expect(preview).toHaveBeenCalledTimes(2)
   fireEvent.click(await screen.findByRole('button', { name: 'Add Package', exact: true }))
   const confirm = await screen.findByRole('dialog', { name: `Add package for ${client.name}?` })
-  fireEvent.click(within(confirm).getByRole('button', { name: 'Confirm', description: 'Add Package', exact: true }))
+  const decision = within(confirm).getByRole('button', { name: 'Confirm', description: 'Add Package', exact: true })
+  rerender(renewal(true))
+  expect(confirm).toBeVisible()
+  expect(decision).toBeDisabled()
+  expect(within(confirm).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  if (changed) {
+    rerender(renewal(false, { ...client, version: 8 }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onSave).not.toHaveBeenCalled()
+    return
+  }
+  rerender(renewal(false))
+  expect(decision).toBeEnabled()
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(decision)
   await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
   expect(onClose).toHaveBeenCalledTimes(1)
   expect(onSave.mock.calls[0][0]).toMatchObject({ renewalExpected: reviewed.expected, expectedVersion: 7, trainerId: client.trainerId,
@@ -794,7 +822,130 @@ async function packageDraftBeforeMidnight(stage, initialPortal = null) {
     refresh: portal => view.rerender(form('2026-11-29', portal)) }
 }
 
-it.each(['active', 'inactive', 'failed'])('rechecks an off-page template before confirming an open review (%s)', async result => {
+it.each(['review', 'confirmation'])('recovers a failed Trainer match during %s without reopening a decision', async stage => {
+  let selected = { ...seed.packages[0], version: 2 }
+  const readCataloguePage = vi.fn(async () => ({ items: [selected], pageCount: 1, currentPage: 1, total: 1 }))
+  const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
+  const { refresh, onCreate, previewMatches } = await packageDraftBeforeMidnight(stage, portal('initial'))
+  const matches = previewMatches.mock.calls.length
+  selected = { ...selected, name: 'Edited offer', total: 17, version: 3 }
+  previewMatches.mockRejectedValueOnce(Object.assign(new Error('Matching unavailable'), { status: 503 }))
+  await act(async () => refresh(portal('return')))
+  expect(previewMatches).toHaveBeenCalledTimes(matches + 1)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const summary = screen.getByLabelText('Form summary')
+  expect(summary).not.toHaveTextContent(seed.trainers[0].name)
+  const add = screen.getByRole('button', { name: 'Add Package' })
+  fireEvent.click(add)
+  await screen.findByText('Matching unavailable')
+  await act(async () => window.dispatchEvent(new Event('online')))
+  expect(previewMatches).toHaveBeenCalledTimes(matches + 2)
+  expect(summary).toHaveTextContent('Edited offer')
+  expect(summary).toHaveTextContent(seed.trainers[0].name)
+  expect(screen.queryByText('Matching unavailable')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(add)
+  await screen.findByRole('dialog', { name: 'Add package for Date check?' })
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it.each(['list', 'detail', 'both'])('recovers failed template reads during confirmation without repeating a save (%s)', async failure => {
+  const offPage = failure !== 'list'
+  const selected = { ...seed.packages[0], version: 2 }
+  const alternative = { ...selected, id: 'alternative' }
+  let unavailable = false
+  const readCataloguePage = vi.fn(async ({ subject }) => {
+    if (unavailable && (failure === 'both' || Boolean(subject) === offPage)) throw Object.assign(new Error('Template unavailable'), { status: 503 })
+    return { items: [offPage && !subject ? alternative : selected], pageCount: 1, currentPage: 1, total: 1 }
+  })
+  const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
+  const { refresh, onCreate, previewMatches } = await packageDraftBeforeMidnight('confirmation', portal('initial'))
+  const decision = screen.getByRole('button', { name: 'Confirm' })
+  const summary = screen.getByLabelText('Form summary').textContent
+  const matches = previewMatches.mock.calls.length
+  unavailable = true
+  await act(async () => refresh(portal('return')))
+  expect(decision).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  expect(screen.getByLabelText('Form summary').textContent).toBe(summary)
+  const reads = readCataloguePage.mock.calls.length
+  unavailable = false
+  await act(async () => window.dispatchEvent(new Event('online')))
+  expect(readCataloguePage).toHaveBeenCalledTimes(reads + (failure === 'both' ? 2 : 1))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBe(decision)
+  expect(decision).toBeEnabled()
+  expect(screen.getByLabelText('Form summary').textContent).toBe(summary)
+  expect(previewMatches).toHaveBeenCalledTimes(matches)
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it.each([false, true])('keeps Confirm paused while the selected template is rechecked (off page %s)', async offPage => {
+  const selected = { ...seed.packages[0], version: 2 }
+  const alternative = { ...selected, id: 'replacement' }
+  const page = row => ({ items: [row], pageCount: 1, currentPage: 1, total: 1 })
+  let returning
+  const readCataloguePage = vi.fn(async ({ subject }) => {
+    if (returning && Boolean(subject) === offPage) return returning.promise
+    return page(offPage && !subject ? alternative : selected)
+  })
+  const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
+  const { refresh, onCreate, previewMatches } = await packageDraftBeforeMidnight('confirmation', portal('initial'))
+  const decision = screen.getByRole('button', { name: 'Confirm' })
+  const summary = screen.getByLabelText('Form summary').textContent
+  const matches = previewMatches.mock.calls.length
+  for (const stage of ['same', 'changed']) {
+    returning = Promise.withResolvers()
+    await act(async () => refresh(portal(stage)))
+    expect(decision).toBeVisible()
+    expect(decision).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    expect(screen.getByLabelText('Form summary').textContent).toBe(summary)
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(decision)
+    expect(onCreate).not.toHaveBeenCalled()
+    await act(async () => returning.resolve(page(stage === 'same' ? selected : { ...selected, name: 'Edited offer', total: 17, version: 3 })))
+    if (stage === 'same') {
+      expect(decision).toBeEnabled()
+      expect(previewMatches).toHaveBeenCalledTimes(matches)
+    }
+  }
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent('The package details changed')
+  expect(screen.getByLabelText('Form summary')).toHaveTextContent('Edited offer')
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it('keeps the reviewed terms when a template leaves the page after another refresh', async () => {
+  const original = { ...seed.packages[0], version: 2, total: 12 }
+  const updated = { ...original, version: 3, total: 17 }
+  const page = row => ({ items: [row], pageCount: 1, currentPage: 1, total: 1 })
+  const detail = Promise.withResolvers()
+  let visible = original
+  const readCataloguePage = vi.fn(async ({ subject }) => subject && visible.id !== original.id ? detail.promise : page(visible))
+  const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
+  const { refresh, onCreate, previewMatches } = await packageDraftBeforeMidnight('review', portal('initial'))
+  visible = updated
+  await act(async () => refresh(portal('updated')))
+  fireEvent.click(screen.getByRole('button', { name: 'Add Package' }))
+  const confirm = await screen.findByRole('button', { name: 'Confirm' })
+  const review = screen.getByLabelText('Form summary')
+  const terms = review.textContent
+  expect(terms).toContain('17 sessions')
+  const matches = previewMatches.mock.calls.length
+  visible = { ...original, id: 'replacement' }
+  await act(async () => refresh(portal('off-page')))
+  expect(confirm).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  expect(review.textContent).toBe(terms)
+  expect(previewMatches).toHaveBeenCalledTimes(matches)
+  await act(async () => detail.resolve(page(updated)))
+  expect(confirm).toBeEnabled()
+  expect(review.textContent).toBe(terms)
+  expect(previewMatches).toHaveBeenCalledTimes(matches)
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
+it.each(['active', 'inactive', 'failed', 'changed', 'unmatched', 'cancelled'])('rechecks an off-page template before confirming an open review (%s)', async result => {
   const selected = seed.packages[0]
   const alternative = { ...selected, id: 'replacement', name: 'Alternate template' }
   const page = row => ({ items: [row], pageCount: 1, currentPage: 1, total: 1 })
@@ -802,9 +953,12 @@ it.each(['active', 'inactive', 'failed'])('rechecks an off-page template before 
   const detail = new Promise((resolve, fail) => { release = resolve; reject = fail })
   const readCataloguePage = vi.fn(async query => query.subject ? detail : page(visible))
   const portal = serverAt => ({ snapshot: { user: owner, capabilities: { readCaching: true }, serverAt }, services: { readCataloguePage } })
-  const { refresh, onCreate } = await packageDraftBeforeMidnight('confirmation', portal('2026-11-29T14:00:00Z'))
+  const { refresh, onCreate, previewMatches } = await packageDraftBeforeMidnight('confirmation', portal('2026-11-29T14:00:00Z'))
   const review = screen.getByLabelText('Form summary')
   const original = review.textContent
+  const matches = previewMatches.mock.calls.length
+  const decision = screen.getByRole('button', { name: 'Confirm' })
+  if (result === 'unmatched') previewMatches.mockResolvedValue([])
   visible = alternative
   refresh(portal('2026-11-29T14:01:00Z'))
   await screen.findByText('Checking selected package…')
@@ -812,15 +966,29 @@ it.each(['active', 'inactive', 'failed'])('rechecks an off-page template before 
   expect(review.textContent).toBe(original)
   expect(review.parentElement.querySelector('.resource-loading')).toBeNull()
   expect(review.querySelector('button')).toBeDisabled()
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Add Package' })).toBeDisabled()
+  expect(decision).toBeVisible()
+  expect(decision).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
   await act(async () => {
     if (result === 'failed') reject(new Error('Package lookup failed'))
-    else release(page({ ...selected, status: result }))
+    else if (['changed', 'unmatched', 'cancelled'].includes(result)) {
+      if (result === 'cancelled') fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      release(page({ ...selected, version: 30, name: 'Edited offer', total: 17, validityDays: 107 }))
+    } else release(page({ ...selected, status: result }))
   })
   if (result === 'active') {
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add Package' })).toBeEnabled())
+    await waitFor(() => expect(decision).toBeEnabled())
+    expect(previewMatches).toHaveBeenCalledTimes(matches)
+    expect(decision).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Add Package' })).toBeEnabled()
+  } else if (['changed', 'unmatched', 'cancelled'].includes(result)) {
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByLabelText('Form summary')).toHaveTextContent('Edited offer')
+    if (result !== 'cancelled') expect(screen.getByRole('alert')).toHaveTextContent('The package details changed and your edits weren’t saved')
+    else expect(screen.queryByRole('alert')).toBeNull()
   } else {
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('alert')).toHaveTextContent('Choose an active PT package.')
     fireEvent.click(screen.getByRole('button', { name: 'Edit package' }))
     const field = screen.getByLabelText('PT Package')
@@ -1109,19 +1277,30 @@ function contactCreation(onCreate) {
   return { recovery, onCreated: props.onCreated, verify: disabled => view.rerender(form(disabled)) }
 }
 
-it('retires an open creation confirmation when verification starts and requires a fresh confirmation', async () => {
-  const onCreate = vi.fn()
+it.each([true, false])('pauses the original creation decision until verification ends or the user cancels (cancel %s)', async cancel => {
+  const onCreate = vi.fn().mockResolvedValue({ id: 'created' })
   const { verify } = contactCreation(onCreate)
   fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
-  await screen.findByRole('dialog', { name: 'Create New Client?' })
+  const dialog = await screen.findByRole('dialog', { name: 'Create New Client?' })
+  const confirm = within(dialog).getByRole('button', { name: 'Confirm' })
+  const dismiss = within(dialog).getByRole('button', { name: 'Cancel' })
   verify(true)
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(dialog).toBeVisible()
+  expect(confirm).toBeDisabled()
+  expect(dismiss).toBeEnabled()
+  if (cancel) fireEvent.click(dismiss)
   await act(async () => verify(false))
-  expect(screen.getByLabelText('Client name')).toHaveValue('New Client')
   expect(onCreate).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
-  expect(await screen.findByRole('dialog', { name: 'Create New Client?' })).toBeVisible()
-  expect(onCreate).not.toHaveBeenCalled()
+  if (cancel) {
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Client name')).toHaveValue('New Client')
+  } else {
+    expect(confirm).toBeVisible()
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(onCreate).toHaveBeenCalledOnce())
+    expect(onCreate.mock.calls[0][0].people[0].name).toBe('New Client')
+  }
 })
 
 it('preserves a confirmed creation across preflight verification and submits only on the original action', async () => {
@@ -1140,4 +1319,98 @@ it('preserves a confirmed creation across preflight verification and submits onl
   await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
   expect(onCreate).toHaveBeenCalledTimes(2)
   expect(onCreate.mock.calls[1][0]).toEqual(onCreate.mock.calls[0][0])
+})
+
+it('unlocks an unsent client draft after a failed access read and confirms the revised proposal', async () => {
+  const failure = Object.assign(new Error('Service unavailable.'), { status: 503, commandPending: false })
+  const onCreate = vi.fn().mockRejectedValueOnce(failure)
+  const { recovery } = contactCreation(onCreate)
+  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(recovery.getSnapshot().form.saving).toBe(false))
+  expect(recovery.getSnapshot().form.submitted).toBeNull()
+  const field = screen.getByLabelText('Client name')
+  expect(field).toBeEnabled()
+  expect(field).toHaveValue('New Client')
+  fireEvent.change(field, { target: { value: 'Updated Client' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create Client' }))
+  expect(await screen.findByRole('dialog', { name: 'Create Updated Client?' })).toBeVisible()
+  expect(onCreate).toHaveBeenCalledOnce()
+})
+
+it('shows an available profile tab if a previous visit selected forms before the last credit was used', () => {
+  const source = seed.clients[0]
+  const client = { ...source, package: { ...source.package, trainerId: source.trainerId, used: source.package.total },
+    additionalPackages: [], packageHistory: [] }
+  const user = { role: 'trainer', trainerId: source.trainerId }
+  const values = { [`client.${client.id}.tab`]: 'assessments' }
+  render(<PageState value={{ values }}><ClientProfilePage client={client} user={user} sessions={[]}
+    trainers={seed.trainers} policy={seed.settings} today="2026-11-13" /></PageState>, { wrapper: Wrapper })
+  expect(screen.queryByRole('button', { name: 'Health & Assessments' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
+})
+
+it.each([true, false])('checks the current purchase when the Trainer also covers a different booking (API %s)', apiBackedWorkflows => {
+  const trainer = seed.trainers[0]
+  const user = { role: 'trainer', trainerId: trainer.id, canManageSchedules: true }
+  const original = seed.clients[0]
+  const client = { ...original, trainerId: trainer.id, temporaryCover: true,
+    package: { ...original.package, trainerId: trainer.id, status: 'active', startDate: '2099-01-01', used: 0 },
+    additionalPackages: [{ ...original.package, id: 'other', trainerId: 'another' }] }
+  const capabilities = { apiBackedWorkflows, clientWeeklyScheduleWrites: true }
+  const view = selectedClient => <PortalData value={{ snapshot: { user, policy: seed.settings, data: seed, capabilities },
+    today: '2026-12-25', services: { clientService: {} } }}>
+    <ClientProfileRoute selectedClient={selectedClient} parts={['clients', client.id]} />
+  </PortalData>
+  const { rerender } = render(view(client), { wrapper: Wrapper })
+  const panel = () => within(screen.getByRole('heading', { name: 'Fixed Weekly Schedule' }).closest('.panel'))
+  expect(panel().getByRole('button', { name: 'Edit' })).toBeEnabled()
+  rerender(view({ ...client, temporaryCover: false, package: { ...client.package, status: 'inactive' } }))
+  expect(panel().queryByRole('button', { name: 'Edit' })).toBeNull()
+})
+
+it.each([false, true])('keeps the open Add Package review after permission loss without submitting automatically (submitted %s)', async submitted => {
+  const client = { ...seed.clients[0], version: 7 }
+  const trainers = seed.trainers.map(row => ({ ...row, version: 1 }))
+  const renewalWorkflow = {
+    review: async () => ({ ...client, expected: 'a'.repeat(64), minimumStartDate: '2026-11-15',
+      clientPreferences: [{ days: ['Monday'], from: '17:00', to: '20:00' }] }),
+    preview: async () => [{ trainerId: client.trainerId, trainerVersion: 1, matches: 1, total: 1, schedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] }],
+  }
+  const gate = Promise.withResolvers(), write = vi.fn(() => gate.promise), reveal = vi.fn()
+  const page = restricted => <CreationReturn value={{ reveal }}><ClientProfileTabs tab="package" client={client}
+    user={{ id: 'a', role: 'admin', approvalNeeded: { clientPackages: restricted } }} trainers={trainers}
+    readOnly renewalReadOnly={false} sessions={[]} packages={seed.packages} today="2026-09-09" policy={seed.settings}
+    renewalWorkflow={renewalWorkflow} onRenewPackage={write} /></CreationReturn>
+  const { rerender } = render(page(false), { wrapper: Wrapper })
+  const click = async (name, scope = screen) => fireEvent.click(await scope.findByRole('button', { name, exact: true }))
+  await click('Add Package')
+  await waitFor(() => expect(screen.getByLabelText('Available from')).toHaveValue('16/11/2026'))
+  await click('Continue to Client Availability')
+  await click('Continue to Trainer Matching')
+  await waitFor(() => expect(screen.getByLabelText('Matched trainer')).toHaveValue(client.trainerId))
+  await click('Continue to Review & Confirm')
+  await click('Add Package', within(screen.getByRole('dialog')))
+  const confirm = await screen.findByRole('dialog', { name: 'Add package for ' + client.name + '?' })
+  if (submitted) {
+    await click('Confirm', within(confirm))
+    await waitFor(() => expect(write).toHaveBeenCalledOnce())
+  }
+  rerender(page(true))
+  if (submitted) {
+    expect(within(confirm).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(document.querySelectorAll('.saving-spinner')).toHaveLength(1)
+    await act(async () => gate.resolve({ id: client.id, purchaseId: 'purchase' }))
+  } else {
+    expect(confirm).toBeVisible()
+    expect(within(confirm).getByRole('button', { name: 'Confirm' })).toBeEnabled()
+    await click('Cancel', within(confirm))
+    expect(screen.queryByRole('button', { name: 'Add Package' })).toBeNull()
+    expect(screen.getByRole('dialog')).toBeVisible()
+    rerender(page(false))
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add Package' })).toBeEnabled()
+  }
+  if (submitted) expect(screen.queryByRole('dialog')).toBeNull()
+  expect(write).toHaveBeenCalledTimes(submitted ? 1 : 0)
+  expect(reveal).toHaveBeenCalledTimes(submitted ? 1 : 0)
 })

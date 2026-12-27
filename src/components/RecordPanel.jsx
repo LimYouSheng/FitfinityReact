@@ -2,7 +2,7 @@ import {Children,useState,useId} from 'react'
 import Panel from './Panel.jsx'
 import ListHeading, { ListCount } from './ListHeading.jsx'
 
-export default function RecordPanel({ title, icon, as = 'h1', count, unit, pending, action, accessory, filters = [], children }) {
+export default function RecordPanel({ title, icon, as = 'h1', count, unit, pending, action, keepDirectory = false, accessory, filters = [], children }) {
   const [open,setOpen]=useState(false)
   const id=useId()
   const rows=Children.toArray(children)
@@ -19,9 +19,9 @@ export default function RecordPanel({ title, icon, as = 'h1', count, unit, pendi
     {accessory}</ListHeading>
     {rows.map(row=>row===controls ? <div key={id} id={id} hidden={!open}>{controls}</div> : row)}
   </Panel>
-  if (!action) return panel
+  if (!action && !keepDirectory) return panel
   return <div className="record-directory">
-    <div className="record-create">{action}</div>
+    {action && <div className="record-create">{action}</div>}
     {panel}
   </div>
 }

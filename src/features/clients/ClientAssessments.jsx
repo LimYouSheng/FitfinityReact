@@ -1,4 +1,5 @@
-import { rejectedReview } from '../../app/rejectedReview.js'
+import { useChangedPerson, useObsoleteDecision } from './useClientDecision.js'
+import { refusedEdit, rejectedReview } from '../../app/rejectedReview.js'
 import ClientPersonSelect from './ClientPersonSelect.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
@@ -139,22 +140,33 @@ function AssessmentPaper({ definition, person, draft, errors, onChange, readOnly
 }
 
 export function AssessmentDialog({ definition, person, record, onSave, onSaveDraft, onClose, readOnly, assessor, timeZone,
-  fileActions, onEditFilled, actions, guardUncertain = false, pendingEvent, saveDisabled = false, verifying = false }) {
+  onDirtyChange, writable = true, fileActions, onEditFilled, actions, guardUncertain = false, pendingEvent, saveDisabled = false, verifying = false }) {
   const [initial] = useState(() => record ?? { date: businessClock(new Date(), timeZone).date, assessor: assessor ?? '', answers: {} })
-  const [draft, setDraft] = useState(initial)
+  const [answers, setAnswers] = useState(initial.answers)
   const [failedPages, setFailedPages] = useState([])
   const blocked = verifying || saveDisabled || failedPages.length > 0
   const [errors, setErrors] = useState({})
   const [savingAction, setSavingAction] = useState(null)
   const saving = savingAction !== null
-  const [uncertain, setUncertain] = useState(Boolean(pendingEvent))
+  const [pendingDraft, setPendingDraft] = useState(pendingEvent ? initial : null)
+  const uncertain = Boolean(pendingDraft)
+  const draft = pendingDraft ?? { ...initial, date: record?.date ?? initial.date, answers }
   const submitted = useRef(pendingEvent ? { completed: pendingEvent !== 'draft', handler: pendingEvent === 'draft' ? onSaveDraft : onSave, record: initial } : null)
   const pendingSave = useRef(false)
-  const confirmAction = useActionConfirmation()
-  const confirmCompletion = useActionConfirmation(JSON.stringify([person.id, person.version, definition.id, failedPages.length, readOnly, saveDisabled]), verifying)
+  const changed = useChangedPerson(person)
+  const [confirming, setConfirming] = useState(false)
+  useObsoleteDecision(confirming && changed, onClose)
+  const confirmAction = useActionConfirmation(JSON.stringify([person.id, person.version, definition.id, readOnly]), verifying)
+  const confirmCompletion = useActionConfirmation(JSON.stringify([person.id, person.version, definition.id, failedPages.length, readOnly, saveDisabled, changed]), verifying)
   const body = useRef(null)
   const closing = useRef(false)
-  const dirty = JSON.stringify(initial) !== JSON.stringify(draft)
+  const dirty = Object.keys({ ...initial.answers, ...answers }).some(id =>
+    String(initial.answers[id] ?? '') !== String(answers[id] ?? ''))
+  const protect = !readOnly && (dirty || uncertain || saving || confirming)
+  useEffect(() => {
+    onDirtyChange?.(protect)
+    return () => onDirtyChange?.(false)
+  }, [protect, onDirtyChange])
   const close = async () => {
     if (closing.current || pendingSave.current) return
     closing.current = true
@@ -170,7 +182,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
   }
   useSwipeBack({ enabled: Boolean(readOnly), onBack: close, surface: '.assessment-dialog', routeKey: definition.id })
   const save = async (completed = true) => {
-    if (pendingSave.current || closing.current || blocked || readOnly || (uncertain && submitted.current.completed !== completed)) return
+    if (!writable || pendingSave.current || closing.current || blocked || readOnly || (uncertain && submitted.current.completed !== completed)) return
     const validation = uncertain ? {} : assessmentErrors(definition.id, draft, { completed })
     // A partial number can appear empty to JavaScript while the browser still displays it.
     const invalidNumber = body.current?.querySelector('input[type="number"]:invalid')
@@ -185,8 +197,12 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       queueMicrotask(() => body.current?.querySelector('[aria-invalid="true"], [role="alert"]')?.focus())
       return
     }
+    // Keep the worksheet while editing. Only an attempted save or an open
+    // completion can become obsolete, never an original receipt check.
+    if (changed && !uncertain) return setConfirming(true)
     pendingSave.current = true
     const commit = async () => {
+      setConfirming(false)
       if (!uncertain) submitted.current = { completed, handler: completed ? onSave : onSaveDraft, record: saveAssessment(definition.id, draft, new Date().toISOString(), { completed }) }
       const { handler, record } = submitted.current
       // The confirmation owns busy feedback. Leave the worksheet and its
@@ -198,6 +214,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     }
     try {
       if (completed && !uncertain) {
+        setConfirming(true)
         await confirmCompletion({
           title: 'Complete form?', message: `Mark ${definition.title} as complete for ${person.name}?`,
           confirmLabel: 'Complete',
@@ -205,15 +222,19 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
       } else await commit()
     } catch (error) {
       setSavingAction(null)
-      if (rejectedReview(error)) return onClose()
-      if (guardUncertain) setUncertain((error.commandPending ?? !(error.status >= 400 && error.status < 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code))
+      if (refusedEdit(error) || rejectedReview(error)) return onClose()
+      if (guardUncertain) {
+        const unresolved = (error.commandPending ?? !(error.status >= 400 && error.status < 500)) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden'].includes(error.code)
+        setPendingDraft(unresolved ? draft : null)
+      }
       setErrors({ save: error.message || 'We couldn’t save your answers.' })
     } finally {
+      setConfirming(false)
       pendingSave.current = false
     }
   }
   const changeAnswer = useCallback((id, value) => {
-    setDraft(current => ({ ...current, answers: { ...current.answers, [id]: value } }))
+    setAnswers(current => ({ ...current, [id]: value }))
     setErrors(current => Object.keys(current).length ? {} : current)
   }, [])
   const fields = Object.values(FORM_FIELDS[definition.id])
@@ -229,8 +250,8 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
     </div>}
     formStatus={readOnly && record?.status==='filled' && <StatusBadge tone="green">Completed</StatusBadge>}
     headerActions={fileActions?.(saving || uncertain)}
-    draftAction={!readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || blocked || (uncertain && submitted.current.completed)} aria-busy={savingAction === 'draft'} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
-    cancelLabel={readOnly ? (onEditFilled ? null : 'Close') : 'Cancel'} hideConfirm={readOnly && !onEditFilled} onConfirm={onEditFilled ?? (() => save())} onCancel={close}
+    draftAction={writable && !readOnly && onSaveDraft && <button data-action-size="assessment" type="button" className="secondary-button save-partial" disabled={saving || blocked || (uncertain && submitted.current.completed)} aria-busy={savingAction === 'draft'} onClick={() => save(false)}>{savingAction === 'draft' ? <BusyLabel>Saving</BusyLabel> : 'Save as Draft'}</button>}
+    cancelLabel={readOnly ? (onEditFilled ? null : 'Close') : 'Cancel'} hideConfirm={!writable || (readOnly && !onEditFilled)} onConfirm={onEditFilled ?? (() => save())} onCancel={close}
     onKeyDown={event => { if (readOnly && event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); void close() } }}>
     <div ref={body} className="assessment-form">
       {errors.save && <FailureFeedback error={errors.save} />}
@@ -241,7 +262,7 @@ export function AssessmentDialog({ definition, person, record, onSave, onSaveDra
         <p className="assessment-answer"><strong>Name</strong><span>{person.name}</span></p>
         <p className="assessment-answer"><strong>Assessment date</strong><span>{formatDate(draft.date)}</span></p>
       </div>
-      <AssessmentPaper failedPages={failedPages} setFailedPages={setFailedPages} person={person} definition={definition} draft={draft} errors={errors} onChange={changeAnswer} readOnly={readOnly || saving || uncertain} />
+      <AssessmentPaper failedPages={failedPages} setFailedPages={setFailedPages} person={person} definition={definition} draft={draft} errors={errors} onChange={changeAnswer} readOnly={readOnly || !writable || saving || uncertain} />
     </div>
   </ConfirmDialog>
 }
@@ -251,6 +272,8 @@ export default function ClientAssessments({ people, activePerson, setActivePerso
   const [openForm, setOpenForm] = useState(null)
   const person = people[activePerson] ?? people[0] ?? {}
   const records = person.assessments ?? {}
+  // Management controls govern opening a new worksheet. A currently readable
+  // worksheet keeps its entered answers until the user leaves or access ends.
   const count = ASSESSMENT_FORMS.filter(form => records[form.id]?.status === 'filled').length
   return <div className="client-assessments">
     <ClientPersonSelect people={people} activePerson={activePerson} setActivePerson={setActivePerson} disabled={loading} />

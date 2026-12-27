@@ -45,6 +45,13 @@ export function coverOnly(user, client) {
     client.status === 'active' && assignedPurchase(user, client))
 }
 
+// A separate cover booking neither grants nor removes the current purchase's schedule.
+export function ownsCurrentSchedule(user, client) {
+  return user?.role === 'trainer' && Boolean(user.trainerId) && !coverOnly(user, client) &&
+    client.status === 'active' && client.package && client.package.status !== 'inactive' &&
+    (client.package.trainerId ?? client.trainerId) === user.trainerId
+}
+
 export function canReadForms(user, client) {
   return managesOperations(user) ||
     (user?.role === 'trainer' && Boolean(user.trainerId) && client?.status === 'active' && (client.temporaryCover || assignedPurchase(user, client)))

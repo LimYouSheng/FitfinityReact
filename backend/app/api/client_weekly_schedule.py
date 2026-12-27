@@ -264,15 +264,22 @@ def changes(session, viewed, slots, bookings, now, body):
                 )
             selected = after[previous.id]
         start, end = time.fromisoformat(selected.startsAt), time.fromisoformat(selected.endsAt)
-        day = booking.training_date + timedelta(
-            days=selected.weekday - booking.training_date.weekday()
-        )
-        # Keep the calendar week where possible. A weekday that has passed
-        # rolls forward, preserving distinct occurrences of the same slot.
-        if day < now.date():
-            day += timedelta(days=7)
-        if selected.id in last_date:
-            day = max(day, last_date[selected.id] + timedelta(days=7))
+        try:
+            day = booking.training_date + timedelta(
+                days=selected.weekday - booking.training_date.weekday()
+            )
+            # Keep the calendar week where possible. A weekday that has passed
+            # rolls forward, preserving distinct occurrences of the same slot.
+            if day < now.date():
+                day += timedelta(days=7)
+            if selected.id in last_date:
+                day = max(day, last_date[selected.id] + timedelta(days=7))
+        except OverflowError:
+            raise AuthError(
+                "SCHEDULE_DATE_RANGE",
+                "Choose a weekly day that keeps all sessions within the calendar.",
+                422,
+            ) from None
         last_date[selected.id] = day
         if datetime.combine(day, start) <= now:
             raise conflict()

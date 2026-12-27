@@ -1,4 +1,6 @@
+import { countUnit } from '../../utils/count.js'
 import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
+import { renewalSource } from '../../app/packageRenewal.js'
 import { isCoveredSession } from '../../app/sessionCover.js'
 import { useAnnounceRow, useCreatedList } from '../../hooks/useCreationReturn.js'
 import { adminAllows } from '../../app/permissions.js'
@@ -52,7 +54,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
     return () => setActiveEdit(null)
   }, [assignmentPackage, setActiveEdit])
   const [deletePackage, setDeletePackage] = useState(null)
-  const [renewOpen, setRenewOpen] = useState(false)
+  const [renewal, setRenewal] = useState(null)
   const [deactivateOpen, setDeactivateOpen] = useState(null)
   const [reactivateOpen, setReactivateOpen] = useState(null)
   const [deleteUpcoming, setDeleteUpcoming] = useState(false)
@@ -67,19 +69,28 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   if (deleteUpcoming && !deletionCount) setDeleteUpcoming(false)
   const purchases = clientPackages(client)
   const renewalAvailable = !renewalReadOnly && canManageClientPackage(user, client, trainers) && client.status !== 'inactive'
-  useEffect(() => { if (!renewalAvailable) setRenewOpen(false) }, [renewalAvailable])
+  const renewOpen = renewal === 'saving' || renewal === 'review'
+  const savePurchase = async (...args) => {
+    setRenewal('saving')
+    try { return await onRenewPackage(...args) }
+    catch (error) { setRenewal('review'); throw error }
+  }
   const { current, past } = groupPurchases(purchases, today, packageCreditTransactions)
   const arrival = useCreatedList('purchase')
   useAnnounceRow(arrival, current.some(row => row.id === arrival?.id), recordLoading || renewOpen)
   const pagination = usePagination(past, client.id, 'client.packageHistoryPage')
-  const [expandedPackage, setExpandedPackage] = useState(client.package?.id ?? null)
+  // The user can open this tab before its first purchase arrives. An explicit
+  // collapse (null) stays collapsed on subsequent reads.
+  const [selection, setExpandedPackage] = useState()
+  const expandedPackage = selection === undefined ? client.package?.id : selection
 
-  const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && adminAllows(user, 'trainerAssignment') && purchased?.status !== 'inactive' && (
-    assignmentWorkflow ? <ApiClientAssignmentButton saveDisabled={saveDisabled} key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={recordLoading || Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
-      : !readOnly && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={saveDisabled || Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
+  const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && purchased?.status !== 'inactive' && (
+    assignmentWorkflow ? <ApiClientAssignmentButton allowed={adminAllows(user, 'trainerAssignment')} saveDisabled={saveDisabled} key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={recordLoading || Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
+      : !readOnly && adminAllows(user, 'trainerAssignment') && <button type="button" className="pencil-button" aria-label="Reassign Trainer" disabled={saveDisabled || Boolean(activeEdit)} onClick={() => setAssignmentPackage(purchased.id)}><ControlIcon name="pencil" /></button>
   )
   const renderPurchase = (item, pending = false) => {
         const canManage = canManageClientPackage(user, client, trainers, item, sessions)
+        const showDeactivate = packageActionWorkflow ? !pending || canManage : !readOnly && canManage
         const expanded = pending ? item.id === 'pending-current' : expandedPackage === item.id
         const status = pending ? null : packageDisplayStatus(item, today)
         const usage = item.total ? Math.min(100, Math.max(0, item.used / item.total * 100)) : 0
@@ -93,19 +104,19 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
             <div className="purchase-details">
             <dl className="package-facts">
               <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{pending ? <LoadingIndicator label="Loading package trainer…" /> : packageTrainerName(item, trainers, client.trainerId)}</strong>{!pending && assignment(item)}</dd></div>
-              <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays} days</>}</dd></div>
+              <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays}{` ${countUnit(item.validityDays, 'day')}`}</>}</dd></div>
               <div><dt>Frequency</dt><dd>{pending ? <LoadingIndicator label="Loading frequency…" /> : <>{weeklyFrequencyLabel(item.sessionsPerWeek, true)}</>}</dd></div>
               <div><dt>Start Date</dt><dd>{pending ? <LoadingIndicator label="Loading start date…" /> : <><time dateTime={item.startDate}>{formatDate(item.startDate)}</time></>}</dd></div>
               <div><dt>End Date</dt><dd>{pending ? <LoadingIndicator label="Loading end date…" /> : <><time dateTime={item.endDate}>{formatDate(item.endDate)}</time></>}</dd></div>
             </dl>
-            {client.status !== 'inactive' && item.status !== 'inactive' && canManage && (packageActionWorkflow || !readOnly) && (
+            {client.status !== 'inactive' && item.status !== 'inactive' && showDeactivate && (
               pending ? <LifecycleAction label="Deactivate Package" disabled />
-                : packageActionWorkflow ? <ApiPackageActionButton purchase={item} saveDisabled={saveDisabled} recordId={item.id} operation="deactivate" disabled={recordLoading || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'deactivate')} />
+                : packageActionWorkflow ? <ApiPackageActionButton allowed={canManage} purchase={item} saveDisabled={saveDisabled} recordId={item.id} operation="deactivate" disabled={recordLoading || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'deactivate')} />
                   : <LifecycleAction label="Deactivate Package" disabled={saveDisabled || Boolean(activeEdit)} onClick={() => { setDeleteUpcoming(false); setDeactivationError(''); setDeactivateOpen(item) }} />
             )}
             </div>
             <div className="client-package-progress" role="progressbar" aria-label="Sessions completed" aria-valuemin={0} aria-valuemax={item.total} aria-valuenow={pending ? undefined : item.used}>
-              <span style={{ width: `${usage}%` }} /><strong>{pending ? <LoadingIndicator label="Loading sessions completed…" /> : <>{item.used} / {item.total} sessions completed</>}</strong>
+              <span style={{ width: `${usage}%` }} /><strong>{pending ? <LoadingIndicator label="Loading sessions completed…" /> : <>{item.used} / {item.total}{` ${countUnit(item.total, 'session')} completed`}</>}</strong>
             </div>
             {item.status === 'inactive' && <div className="package-purchase-history">
               {item.deactivatedAt && <p>Deactivated <time dateTime={item.deactivatedAt}>{formatTimestamp(item.deactivatedAt, policy.timeZone)}</time> · {item.deactivatedBy?.name}</p>}
@@ -114,8 +125,8 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
             {!pending && item.status === 'inactive' && <div className="package-footer-actions">
                 {!readOnly && canManage && <button data-action-size="package" type="button" className="text-action" disabled={!eligibleCount(item)} onClick={() => { setDeactivationError(''); setDeletePackage(item) }} aria-label={`Delete Upcoming Sessions (${eligibleCount(item)})`}>Delete Sessions ({eligibleCount(item)})</button>}
                 {!readOnly && canManage && client.status !== 'inactive' && <button data-action-size="package" type="button" className="secondary-button" onClick={() => setReactivateOpen(item.id)}>Reactivate Package</button>}
-                {canManage && packageActionWorkflow && <ApiPackageActionButton purchase={item} saveDisabled={saveDisabled} recordId={item.id} operation="delete_sessions" disabled={recordLoading || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'delete_sessions')} />}
-                {packageReactivationWorkflow && canManage && client.status !== 'inactive' && <ApiClientReactivationButton saveDisabled={saveDisabled} recordId={item.id} packageName={item.name ?? `${item.total} Sessions`} disabled={recordLoading || Boolean(activeEdit)} workflow={packageReactivationWorkflow(item.id)} onEditing={editing => setActiveEdit(editing ? 'Package reactivation' : null)} />}
+                {packageActionWorkflow && <ApiPackageActionButton allowed={canManage} purchase={item} saveDisabled={saveDisabled} recordId={item.id} operation="delete_sessions" disabled={recordLoading || Boolean(activeEdit)} workflow={packageActionWorkflow(item.id, 'delete_sessions')} />}
+                {packageReactivationWorkflow && client.status !== 'inactive' && <ApiClientReactivationButton allowed={canManage} saveDisabled={saveDisabled} recordId={item.id} packageName={item.name ?? `${item.total} Sessions`} disabled={recordLoading || Boolean(activeEdit)} workflow={packageReactivationWorkflow(item.id)} onEditing={editing => setActiveEdit(editing ? 'Package reactivation' : null)} />}
             </div>}
           </div>}
         </PurchaseRow>
@@ -123,12 +134,14 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   return (
     <div className="stack-gap">
       {assignmentPackage && <ReassignTrainerDialog client={client} purchaseId={assignmentPackage} trainers={trainers} sessions={sessions} packageCreditTransactions={packageCreditTransactions} timeZone={policy.timeZone} onSave={onReassignTrainer} onClose={() => setAssignmentPackage(null)} />}
-      {renewOpen && renewalAvailable && <RenewPackageDialog saveDisabled={saveDisabled} client={client} clients={clients} trainers={managesOperations(user) ? trainers : trainers.filter(row => row.id === user.trainerId)} sessions={sessions} packages={packages} policy={policy} today={today} onSave={onRenewPackage} renewalWorkflow={renewalWorkflow} onClose={() => setRenewOpen(false)} />}
+      {renewOpen && <RenewPackageDialog editable={renewalAvailable || renewal === 'saving'} saveDisabled={saveDisabled} client={renewalWorkflow ? client : renewalSource(client, user)} clients={clients} trainers={managesOperations(user) ? trainers : trainers.filter(row => row.id === user.trainerId)} sessions={sessions} packages={packages} policy={policy} today={today} onSave={savePurchase} renewalWorkflow={renewalWorkflow} onClose={() => setRenewal(null)} />}
       {reactivateOpen && !readOnly && purchases.some(item => item.id === reactivateOpen && canManageClientPackage(user, client, trainers, item, sessions)) && client.status !== 'inactive' && <ClientReactivationDialog
         key={reactivateOpen} packageId={reactivateOpen} client={client} clients={clients} trainers={trainers} sessions={sessions}
         packageCreditTransactions={packageCreditTransactions} onSave={onReactivatePackage} onClose={() => setReactivateOpen(null)} />}
-      <RecordPanel as="h2" icon="packages" title="Packages" count={current.length} unit="package" pending={recordLoading}
-        action={renewalAvailable && <LifecycleAction add label="Add Package" disabled={recordLoading || Boolean(activeEdit)} onClick={() => setRenewOpen(true)} />}>
+      {/* Adding a package and saving a row have independent permissions.
+          A change to the Add button must never remount a submitted row. */}
+      <RecordPanel keepDirectory as="h2" icon="packages" title="Packages" count={current.length} unit="package" pending={recordLoading}
+        action={renewalAvailable && <LifecycleAction add label="Add Package" disabled={recordLoading || Boolean(activeEdit)} onClick={() => setRenewal('review')} />}>
         {current.map(item => renderPurchase(item))}
         {recordLoading && !purchases.length && renderPurchase({ id: 'pending-current' }, true)}
         {!recordLoading && !current.length && <p className="empty">No current packages.</p>}

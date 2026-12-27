@@ -4,6 +4,8 @@ import { ActionConfirmationProvider } from '../components/ActionConfirmationProv
 import { EditGuardProvider } from '../components/EditGuardProvider.jsx'
 import { useNotifications } from '../components/NotificationProvider.jsx'
 import { seed } from '../data/seed.js'
+import ClientProfileRoute from '../features/clients/ClientProfileRoute.jsx'
+import ApiClientProfileEntry from '../features/clients/ApiClientProfileEntry.jsx'
 import ApiTrainerProfileEntry from '../features/trainers/ApiTrainerProfileEntry.jsx'
 import AdminManagementPage from '../features/staff/AdminManagementPage.jsx'
 import TrainerProfileRoute from '../features/trainers/TrainerProfileRoute.jsx'
@@ -19,32 +21,41 @@ afterEach(() => {
 })
 
 // Exercise the same route exit and notification owner used by PortalWorkspace.
-function Workspace({ trainer }) {
+function Workspace({ client, trainer }) {
   const { clear } = useNotifications()
   const { path, navigate } = useAppNavigation('owner', clear)
+  if (path === `clients/${client.id}`) return <ClientProfileRoute selectedClient={client} parts={path.split('/')} navigate={navigate} />
   if (path === `trainers/${trainer.id}`) return <TrainerProfileRoute ownerMode trainer={trainer} navigate={navigate} />
   return <button onClick={() => navigate('dashboard')}>{path}</button>
 }
 
 it.each([
+  ['Deactivate Client', 'clients', 'Client deactivated.'],
+  ['Reactivate Client', 'clients', 'Client reactivated.'],
   ['Deactivate Trainer', 'trainers', 'Trainer deactivated.'],
 ])('keeps the %s result through the directory redirect only', async (action, directory, message) => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const status = action === 'Reactivate Client' ? 'inactive' : 'active'
+  const purchase = { ...seed.clients[0].package, id: 'purchase', version: 1, status }
+  const client = { ...seed.clients[0], version: 1, status, package: purchase, additionalPackages: [], packageHistory: [] }
   const trainer = { ...seed.trainers[0], version: 1, status: 'active' }
-  history.replaceState(null, '', `/#/${directory}/${trainer.id}`)
+  const subject = directory === 'clients' ? client : trainer
+  history.replaceState(null, '', `/#/${directory}/${subject.id}`)
   const snapshot = {
     user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings,
-    data: { trainers: [trainer], clients: [], sessions: [] },
-    capabilities: { apiBackedWorkflows: true, trainerDeactivationWrites: true },
+    data: { trainers: [trainer], clients: [client], sessions: [] },
+    capabilities: { apiBackedWorkflows: true, clientDeactivationWrites: true, clientReactivationWrites: true, trainerDeactivationWrites: true },
   }
-  const save = vi.fn().mockResolvedValue({ id: trainer.id, version: 2 })
+  const save = vi.fn().mockResolvedValue({ id: subject.id, version: 2 })
   const services = {
-    trainerService: { deactivate: save },
+    clientService: { deactivate: save, reactivate: save }, trainerService: { deactivate: save },
+    previewClientDeactivation: async () => ({ reviewed: { ...client, purchases: [purchase] } }),
+    previewClientReactivation: async () => ({ reviewed: { ...client, rows: [], purchaseIds: [purchase.id] }, dates: {} }),
     reviewTrainerDeactivation: async () => ({ reviewed: { ...trainer, sessions: [] }, replacements: {} }),
   }
   const refresh = vi.fn().mockResolvedValue(snapshot)
   render(<PortalData value={{ snapshot, services, refresh, today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider>
-    <Workspace trainer={trainer} />
+    <Workspace client={client} trainer={trainer} />
   </EditGuardProvider></ActionConfirmationProvider></PortalData>)
   fireEvent.click(screen.getByRole('button', { name: action }))
   const review = within(await screen.findByRole('dialog'))
@@ -60,9 +71,10 @@ it.each([
   expect(screen.queryByRole('status')).toBeNull()
 })
 
-it.each(['Admin', 'Trainer'])('waits for the first %s status before showing the matching action', async kind => {
+it.each(['Admin', 'Client', 'Trainer'])('waits for the first %s status before showing the matching action', async kind => {
   const record = {
     Admin: { id: 'admin', role: 'admin', details: { name: 'Manager', email: 'admin@example.test' }, approvalNeeded: {} },
+    Client: seed.clients[0],
     Trainer: seed.trainers[0],
   }[kind]
   const inactive = { ...record, version: 2, status: 'inactive' }
@@ -70,18 +82,19 @@ it.each(['Admin', 'Trainer'])('waits for the first %s status before showing the 
   const next = Promise.withResolvers()
   const read = vi.fn().mockReturnValueOnce(detail.promise).mockReturnValue(next.promise)
   const services = {
-    readDirectoryPage: read, staffService: { getById: read }, trainerService: {},
-    previewTrainerReactivation: vi.fn(),
+    readDirectoryPage: read, staffService: { getById: read }, clientService: {}, trainerService: {},
+    previewClientDeactivation: vi.fn(), previewTrainerReactivation: vi.fn(),
   }
   const snapshot = {
     user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings,
     data: { trainers: [], clients: [], sessions: [] },
-    capabilities: { readCaching: true, apiBackedWorkflows: true,
+    capabilities: { readCaching: true, apiBackedWorkflows: true, clientDeactivationWrites: true, clientReactivationWrites: true,
       trainerDeactivationWrites: true, trainerReactivationWrites: true },
   }
   const page = serverAt => <PortalData value={{ snapshot: { ...snapshot, serverAt }, services, today: '2026-10-13' }}>
     <ActionConfirmationProvider><EditGuardProvider><ConfirmationChecking value={serverAt === 'second'}>
       {kind === 'Admin' && <AdminManagementPage services={services} viewerRole="owner" selectedId={record.id} readRevision={serverAt} />}
+      {kind === 'Client' && <ApiClientProfileEntry subject={record.id} parts={['clients', record.id]} />}
       {kind === 'Trainer' && <ApiTrainerProfileEntry subject={record.id} ownerMode />}
     </ConfirmationChecking></EditGuardProvider></ActionConfirmationProvider>
   </PortalData>

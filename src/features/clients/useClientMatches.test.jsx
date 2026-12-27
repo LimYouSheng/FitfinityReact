@@ -8,6 +8,22 @@ const draft = { packageId: 'package', packageVersion: 1, startDate: '2027-06-07'
 const match = { trainerId: 'trainer', trainerVersion: 1, matches: 1, total: 1, schedule: [{ day: 'Monday', from: '18:00', to: '19:00' }] }
 const trainers = [trainer]
 
+it('waits for the current onboarding preview when returning to a previously matched draft', async () => {
+  const first = Promise.withResolvers(), other = Promise.withResolvers(), current = Promise.withResolvers()
+  const preview = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(other.promise).mockReturnValueOnce(current.promise)
+  const { result, rerender } = renderHook(({ day }) => useClientMatches(preview, { ...draft, startDate: day }, trainers, true), { initialProps: { day: draft.startDate } })
+  await act(async () => first.resolve([match]))
+  expect(result.current.matches).toHaveLength(1)
+  rerender({ day: '2027-06-14' })
+  rerender({ day: draft.startDate })
+  expect(result.current).toMatchObject({ loading: true, matches: [] })
+  await act(async () => other.resolve([match]))
+  expect(result.current).toMatchObject({ loading: true, matches: [] })
+  await act(async () => current.resolve([]))
+  expect(result.current).toMatchObject({ loading: false, matches: [] })
+  expect(preview).toHaveBeenCalledTimes(3)
+})
+
 it('ignores a late match from an older draft', async () => {
   const resolve = []
   const preview = vi.fn(() => new Promise(done => resolve.push(done)))

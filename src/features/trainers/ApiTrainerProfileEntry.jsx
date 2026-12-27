@@ -1,3 +1,4 @@
+import useProfileReaderKey from '../../hooks/useProfileReaderKey.js'
 import { useMemo, useState } from 'react'
 import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import usePortalData, { PortalData } from '../../hooks/usePortalData.js'
@@ -35,13 +36,14 @@ export default function ApiTrainerProfileEntry({ subject, ownerMode, navigate, o
       trainerAvailabilityWrites: snapshot.capabilities.trainerAvailabilityWrites && scope.ownAvailability,
     } : snapshot.capabilities,
   } }), [portal, snapshot, selected, subject, scope])
+  const reader = useProfileReaderKey(snapshot, subject, selected?.status)
   const denied = useReturnAfterCoverLoss(subject, false, remote.error, navigate, selected && ownerMode && 'trainers')
   if (denied) return <p>This trainer is unavailable for your account.</p>
   return <PortalData value={context}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
     {/* A receipt can seed the next edit immediately, but cannot validate its confirmation. */}
     <ConfirmationCheckScope pending={remote.authorityPending}>
-      <TrainerProfileRoute revalidate={remote.revalidateProfile} key={JSON.stringify([snapshot.sessionGeneration, snapshot.user.id, snapshot.user.role, subject, selected?.status])} trainer={selected ?? empty} loading={!selected}
+      <TrainerProfileRoute revalidate={remote.revalidateProfile} key={reader} trainer={selected ?? empty} loading={!selected}
         onPermissionsSaved={result => setReceipt({ scopeKey, result })}
         authorityPending={remote.authorityPending && !saved} ownerMode={ownerMode} navigate={navigate} openClient={openClient} />
     </ConfirmationCheckScope>

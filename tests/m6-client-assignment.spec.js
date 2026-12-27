@@ -87,15 +87,28 @@ test('API successful reassignment remains successful after a failed directory re
   await assigned(page)
   expect(staffApi.state.clientAssignmentAttempts).toHaveLength(1)
 })
-test('API retains the original open review after background version change and rejects its stale save', async ({ page, staffApi }) => {
+test('API closes a superseded assignment review and rejects a race after the last check', async ({ page, staffApi }) => {
   await open(page, staffApi)
   await review(page)
   staffApi.state.directory.clients[0].version++
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(dialog(page)).toBeVisible()
-  await confirm(page)
-  await expect(page.getByRole('alert')).toContainText('weren’t saved')
+  // A verified change during the return check retires the review without a write.
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('The client changed and your edits weren’t saved')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(staffApi.state.clientAssignmentAttempts ?? []).toHaveLength(0)
+  expect(staffApi.state.directory.clients[0].trainer_id).toBe(directoryId(1))
+  await page.getByRole('button', { name: 'Dismiss notification' }).click()
+
+  // A change after the last read must still be rejected by the API.
+  await review(page)
+  const reviewed = staffApi.state.directory.clients[0].version
+  staffApi.state.directory.clients[0].version++
+  await confirm(page)
+  await expect(alert).toContainText('weren’t saved')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(staffApi.state.clientAssignmentAttempts).toHaveLength(1)
+  expect(staffApi.state.clientAssignmentAttempts[0].body.expected).toBe(reviewed.toString(16).padStart(64, '0'))
   expect(staffApi.state.directory.clients[0].trainer_id).toBe(directoryId(1))
 })
 test('API assigned Trainer cannot permanently reassign the client', async ({ page, staffApi }) => {

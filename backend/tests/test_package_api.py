@@ -30,6 +30,19 @@ def save(api, body=None, key=None):
     )
 
 
+def test_single_session_day_notice(api, domain_db):
+    draft = {"name": "One visit", "total": 1, "validityDays": 1, "status": "active"}
+    result = save(api, payload(draft=draft))
+    assert result.status_code == 200, result.text
+    with domain_db.transaction() as session:
+        notice = session.scalar(
+            select(Message).where(
+                Message.kind == "package_setup", Message.title == "Package created: One visit"
+            )
+        )
+        assert notice.body.startswith("1 session · 1 day · active.\n")
+
+
 def test_create_update_lifecycle_preserves_purchases_and_audits(api, domain_db, graph):
     before = api.get("/api/directory").json()
     result = save(api).json()

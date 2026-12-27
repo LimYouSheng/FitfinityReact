@@ -1,3 +1,5 @@
+import { hasChanges } from '../../app/edits.js'
+import { useCheckedClient, useClientConfirmation } from './useClientDecision.js'
 import ConflictReview from '../../components/ConflictReview.jsx'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import ClientPersonSelect from './ClientPersonSelect.jsx'
@@ -8,7 +10,6 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import { useEffect, useRef, useState } from 'react'
 import Panel from '../../components/Panel.jsx'
-import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import ClientGeneralFields from './ClientGeneralFields.jsx'
 import { clientProfileDraft, clientStepErrors } from '../../app/clientOnboarding.js'
 import { clientPackageTrainers } from '../../app/clientPackages.js'
@@ -40,15 +41,24 @@ function displayEmergency(contact) {
   return <>{[contact.name, contact.relationship].filter(Boolean).join(' · ')} <span className="emergency-phone">{profilePhone(contact)}</span></>
 }
 
-export default function ClientGeneralInformation({ client, conflict, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, pendingDetails, loading = false, saveDisabled = false }) {
-  const confirmAction = useActionConfirmation(JSON.stringify([client.id, personalEditable]), loading || saveDisabled)
-  const beginReview = useReviewLifetime(!personalEditable, client.id)
+export default function ClientGeneralInformation({ onDirtyChange, client, conflict, activePerson = 0, setActivePerson, membership, trainer, trainers = [], policy, ownerEditable, personalEditable = ownerEditable, contactOnly = false, activeEditor, setActiveEditor, onUpdate, onSaved, pendingDetails, loading = false, saveDisabled = false }) {
+  const [uncertain, setUncertain] = useState(false)
+  const checked = useCheckedClient()
+  const editing = activeEditor === 'general'
+  const confirmAction = useClientConfirmation(client.id, uncertain ? null : checked?.version, editing, loading || saveDisabled, conflict?.onRetired)
+  const beginReview = useReviewLifetime(!editing, client.id)
   const value = (label, content) => loading ? <LoadingIndicator label={`Loading ${label.toLowerCase()}…`} /> : content
   const [draft, setDraft] = useState(() => clientProfileDraft(client, policy))
+  const [initial, setInitial] = useState(null)
+  const changed = uncertain || hasChanges(initial, draft)
+  useEffect(() => {
+    if (!editing) return
+    onDirtyChange?.(changed)
+    return () => onDirtyChange?.(false)
+  }, [editing, changed, onDirtyChange])
   const [generalErrors, setGeneralErrors] = useState({})
   const generalFields = useRef(null)
   const reviewed = useRef(null)
-  const [uncertain, setUncertain] = useState(false)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -72,6 +82,7 @@ export default function ClientGeneralInformation({ client, conflict, activePerso
     }
     // Capture the record and version together. A late read must never reset a resumed edit.
     const current = clientProfileDraft(client, policy)
+    setInitial(current)
     setDraft(resume ? { ...current, people: pending.people, remarks: pending.remarks } : current)
     setUncertain(resume)
     setGeneralErrors({})
@@ -79,7 +90,7 @@ export default function ClientGeneralInformation({ client, conflict, activePerso
   }
 
   const saveGeneral = async () => {
-    if (!personalEditable || busy || loading || saveDisabled || conflict?.needsRead()) return
+    if (!changed || !personalEditable || busy || loading || saveDisabled || conflict?.needsRead()) return
     const isCurrent = beginReview()
     const errors = clientStepErrors(draft, 'general', { requireComplete: false })
     if (Object.keys(errors).length) {
@@ -87,10 +98,14 @@ export default function ClientGeneralInformation({ client, conflict, activePerso
       if (draft.type === 'Couple') setActivePerson(Number(Object.keys(errors)[0].split('.')[1]) || 0)
       return
     }
-    const latest = conflict?.latest
+    const versionToCheck = conflict?.latest?.version ?? reviewed.current.expectedVersion
+    const needsComparison = !uncertain && conflict?.canCompare && checked?.version > versionToCheck
+    const latest = needsComparison ? await conflict.refresh(versionToCheck) : conflict?.latest
+    if (!isCurrent() || (needsComparison && !(latest?.version >= checked.version))) return
     const proposal = latest ? { ...reviewed.current, expectedVersion: latest.version,
       people: latest.people.map(person => ({ id: person.id, expectedVersion: person.version })) } : reviewed.current
     await confirmAction({
+      comparisonRevision: latest?.version,
       detail: latest && <ConflictReview fields={changedFields(latest, draft, contactOnly, proposal.notesEnabled)} />,
       title: 'Save client information?',
       message: 'This will update the client’s contact and personal information.',
@@ -118,7 +133,6 @@ export default function ClientGeneralInformation({ client, conflict, activePerso
     if (Object.keys(generalErrors).length) generalFields.current?.querySelector('[aria-invalid="true"]')?.focus()
   }, [generalErrors, activePerson])
 
-  const editing = personalEditable && activeEditor === 'general'
   const people = editing ? draft.people : client.people
   // Older demo couples can have a single combined record with the account type in gender.
   const person = client.people?.length === 2 ? client.people[activePerson]
@@ -130,7 +144,7 @@ export default function ClientGeneralInformation({ client, conflict, activePerso
       <div className="section-head">
         <h2>General Information</h2>
 
-        {personalEditable && (activeEditor !== 'general' ? (
+        {(personalEditable || editing) && (!editing ? (
           <button data-action-size="edit"
             type="button"
             className="text-action"
@@ -152,13 +166,13 @@ export default function ClientGeneralInformation({ client, conflict, activePerso
             >
               Cancel
             </button>
-            <button data-action-size="form" type="button" className="primary-button" disabled={busy || saveDisabled || loading} onClick={saveGeneral} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>
+            {personalEditable && <button data-action-size="form" type="button" className="primary-button" disabled={!changed || busy || saveDisabled || loading} onClick={saveGeneral} aria-busy={busy}>{busy ? <BusyLabel>Save</BusyLabel> : 'Save'}</button>}
           </div>
         ))}
       </div>
 
       <ClientPersonSelect people={people} activePerson={activePerson} setActivePerson={setActivePerson} disabled={loading || busy} />
-      {editing ? <fieldset className="onboarding-step-body" ref={generalFields} disabled={uncertain || busy}>
+      {editing ? <fieldset className="onboarding-step-body" ref={generalFields} disabled={!personalEditable || uncertain || busy}>
         {client.type === 'Couple' && client.people?.length !== 2 && <p className="helper">This older couple profile has one combined record. Review both clients’ names and details before saving.</p>}
         <ClientGeneralFields editing contactOnly={contactOnly} draft={draft} errors={generalErrors} activePerson={activePerson} setActivePerson={setActivePerson}
           onChange={patch => { setDraft(current => ({ ...current, ...patch })); setGeneralErrors({}) }} />

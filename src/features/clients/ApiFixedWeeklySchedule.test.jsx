@@ -1,14 +1,15 @@
+import { ClientReview } from './useClientDecision.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { useEffect, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 import { weeklyInput, weeklyReview, weeklyResult } from '../../test/clientWeeklySchedule.js'
 import { weeklySlots } from '../../services/apiClientWeeklySchedule.js'
 import ApiFixedWeeklySchedule from './ApiFixedWeeklySchedule.jsx'
 afterEach(cleanup)
-function Harness({ workflow, version = 1 }) {
+function Harness({ workflow, version = weeklyReview().version }) {
   const [editing, setEditing] = useState(false)
   const { setActiveEdit, guardNavigation } = useEditGuard()
   useEffect(() => { setActiveEdit(editing ? 'Weekly schedule' : null) }, [editing, setActiveEdit])
@@ -64,12 +65,12 @@ it('resumes the original times only on Edit and requires Save before resubmittin
 it('keeps a confirmed save after failed refresh and never invites another write', async () => {
   const workflow = workflowFor({ saved: vi.fn().mockRejectedValue(new Error('refresh unavailable')) })
   const paint = version => <ActionConfirmationProvider><EditGuardProvider><Harness workflow={workflow} version={version} /></EditGuardProvider></ActionConfirmationProvider>
-  const view = render(paint(1))
+  const view = render(paint(2))
   await confirm()
   await waitFor(() => expect(workflow.saved).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Edit', exact: true })).toBeNull()
-  view.rerender(paint(2))
+  view.rerender(paint(3))
   expect(await screen.findByRole('button', { name: 'Edit', exact: true })).toBeEnabled()
   expect(workflow.saved).toHaveBeenCalledTimes(1)
   expect(workflow.save).toHaveBeenCalledTimes(1)
@@ -77,9 +78,17 @@ it('keeps a confirmed save after failed refresh and never invites another write'
 
 it('blocks a stale draft and presents saved times on a fresh decision', async () => {
   const slots = weeklySlots(weeklyReview())
-  const reviewed = { ...weeklyReview(), expected: 'b'.repeat(64) }
-  const workflow = workflowFor({ review: vi.fn().mockResolvedValue({ reviewed, slots: slots.map(row => ({ ...row, from: '09:01' })) }) })
-  show(workflow)
+  const reviewed = { ...weeklyReview(), version: 4, expected: 'b'.repeat(64) }
+  const preview = Promise.withResolvers()
+  const workflow = workflowFor({ preview: vi.fn().mockReturnValue(preview.promise) })
+  workflow.review.mockResolvedValueOnce({ reviewed: { ...weeklyReview(), version: 3 }, slots })
+    .mockResolvedValue({ reviewed, slots: slots.map(row => ({ ...row, from: '09:01' })) })
+  const view = version => <ActionConfirmationProvider><EditGuardProvider>
+    <ClientReview value={{ version, package: { id: reviewed.purchaseId, version: reviewed.purchaseVersion } }}>
+      <Harness workflow={workflow} />
+    </ClientReview>
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(2))
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
   fireEvent.change(screen.getByLabelText('Monday from'), { target: { value: '12:00' } })
   fireEvent.change(screen.getByLabelText('Monday to'), { target: { value: '13:00' } })
@@ -90,6 +99,10 @@ it('blocks a stale draft and presents saved times on a fresh decision', async ()
   expect(workflow.preview).not.toHaveBeenCalled()
   expect(workflow.save).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(workflow.preview).toHaveBeenCalledOnce())
+  // The read for this comparison updates the profile before the preview replies.
+  rerender(view(4))
+  await act(async () => preview.resolve({ outcome: 'applied', updatedSessions: 1 }))
   const dialog = await screen.findByRole('dialog')
   expect(dialog).toHaveTextContent('09:01–11:00')
   expect(dialog).toHaveTextContent('12:00–13:00')
@@ -112,4 +125,39 @@ it('previews the edited weekday with the original slot ID and discloses manual c
   expect(workflow.preview).toHaveBeenCalledWith(expected)
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm', description: 'Save Schedule' }))
   await waitFor(() => expect(workflow.save).toHaveBeenCalledWith(expected))
+})
+
+it('withdraws obsolete weekly confirmation while retaining the edited times', async () => {
+  const workflow = workflowFor()
+  const view = version => <ActionConfirmationProvider><EditGuardProvider>
+    <ClientReview value={{ version, package: { id: weeklyReview().purchaseId, version: 1 } }}>
+      <Harness workflow={workflow} />
+    </ClientReview>
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(2))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.change(screen.getByLabelText('Monday from'), { target: { value: '12:00' } })
+  fireEvent.change(screen.getByLabelText('Monday to'), { target: { value: '13:00' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('dialog')
+  rerender(view(3))
+  expect(screen.getByRole('alert')).toHaveTextContent('The client changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByLabelText('Monday from')).toHaveValue('12:00')
+  expect(workflow.save).not.toHaveBeenCalled()
+  const comparison = { ...weeklyReview(), version: 4, expected: 'c'.repeat(64) }
+  workflow.review.mockResolvedValue({ reviewed: comparison, slots: weeklySlots(comparison) })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const dialog = await screen.findByRole('dialog')
+  // The exact reviewed revision may arrive after opening the comparison.
+  rerender(view(4))
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  rerender(view(5))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(workflow.save).not.toHaveBeenCalled()
+  const checked = { ...weeklyReview(), version: 5, expected: 'b'.repeat(64) }
+  workflow.review.mockResolvedValue({ reviewed: checked, slots: weeklySlots(checked) })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(workflow.save).toHaveBeenCalledExactlyOnceWith({ reviewed: checked, slots: weeklyInput().slots }))
 })

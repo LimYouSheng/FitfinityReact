@@ -1,8 +1,19 @@
 import { businessClock } from './clock.js'
 import { addDays, buildClientSessions, clientStepErrors, firstSessionDate, packageForDraft, scheduleFitsWindows } from './clientOnboarding.js'
-import { requireActiveClient } from './clientPackages.js'
+import { requireActiveClient, clientPackages } from './clientPackages.js'
 import { sessionBookingConflict } from './bookingAvailability.js'
 import { selectedPackage } from './packages.js'
+
+/** Match the API review source without changing the client's actual current purchase. */
+export function renewalSource(client, user) {
+  if (user?.role !== 'trainer' || !client.package) return client
+  const purchase = clientPackages(client).filter(item =>
+    item.trainerId === user.trainerId && item.status !== 'inactive')
+    .sort((a, b) => b.startDate.localeCompare(a.startDate) || b.id.localeCompare(a.id))[0]
+  if (purchase === client.package) return client
+  return { ...client, trainerId: user.trainerId, package: purchase,
+    fixedWeeklySchedule: purchase?.fixedWeeklySchedule ?? [], clientPreferences: purchase?.clientPreferences ?? [] }
+}
 
 /** The saved weekly schedule remains authoritative when opening a new purchase. */
 export function packageDraftForClient(client, sessions, packages, today, reviewedMinimumStartDate) {

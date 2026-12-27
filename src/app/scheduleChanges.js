@@ -83,10 +83,11 @@ export function weeklyScheduleChanges(db, client, nextSlots, now = new Date()) {
     const slot = nextSlots.find(item => item.id === prior.id)
     const target = parseDateOnly(session.date)
     target.setUTCDate(target.getUTCDate() + DAYS.indexOf(slot.day) - DAYS.indexOf(day))
-    if (target.toISOString().slice(0, 10) < clock.date) target.setUTCDate(target.getUTCDate() + 7)
+    if (target < parseDateOnly(clock.date)) target.setUTCDate(target.getUTCDate() + 7)
     const key = JSON.stringify([session.packageId, slot.id])
     const previous = lastDates.get(key)
     if (previous && target <= previous) target.setTime(previous.getTime() + 7 * 86400000)
+    if (target.getUTCFullYear() > 9999) throw new Error('Choose a weekly day that keeps all sessions within the calendar.')
     lastDates.set(key, target)
     return { ...session, date: target.toISOString().slice(0, 10), from: slot.from, to: slot.to }
   }).filter(session => {
