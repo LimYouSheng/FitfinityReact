@@ -94,18 +94,22 @@ test('competing booking refresh preserves reviewed draft and stale rejection, th
   await staleFocus(page)
   expect((await refreshed).status()).toBe(200)
   await expect(page.getByLabel('Session start time', { exact: true })).toHaveValue('14:00')
-  await panel.getByRole('button', { name: 'Save', exact: true }).click()
   const writes = []
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().endsWith(`/api/sessions/${id}/booking`)) writes.push(request)
   })
-  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText('This part of the session changed and your edits weren’t saved — cancel your edit to see the latest details.')
+  // The return check already saw the newer booking. A stale edit cannot reach Confirm.
+  await panel.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('The session changed and your edits weren’t saved — cancel your edit to see the latest details.')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(writes).toHaveLength(0)
   await expect(page.getByLabel('Session start time', { exact: true })).toHaveValue('14:00')
+  await expect(page.getByLabel('Session end time', { exact: true })).toHaveValue('15:00')
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(panel).toContainText('16:00–17:00')
-  expect((await read(page, `/api/sessions/${id}/details`)).session.startsAt).toBe('16:00')
+  await expect(page.getByLabel('Session end time', { exact: true })).toHaveCount(0)
+  expect((await read(page, `/api/sessions/${id}/details`)).session).toMatchObject({ startsAt: '16:00', endsAt: '17:00' })
+  expect(writes).toHaveLength(0)
 })
 
 test('assignment change retires a Trainer plan draft while retaining only historical read access', async ({ page, browser }, info) => {
