@@ -1,6 +1,21 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 04:24 SGT*
+*Last updated · 28 December 2026, 06:51 SGT*
+
+## Checking before and after Confirm
+
+*28 December 2026*
+
+[#271](https://github.com/LimYouSheng/FitfinityReact/pull/271) merged at `5d3a397b`. Its tree matched the [tested revision](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52169386713) exactly. All 32 PR jobs passed. All 31 jobs across four main workflows passed. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52175189203/attempts/3) needed two retries because desktop and phone received no runners and ran zero steps. Both passed when assigned. The [first run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52165708937) exposed a test that could miss the initial profile read. The test now holds that read explicitly. The [next run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52166787358) found an assertion that expected an empty cache even after the authorised replacement had loaded. Check eviction at invalidation and the new grant after the foreground read. See [editing during access changes](#editing-during-access-changes).
+
+The [return and reconnect rule](business-rules.md#return-and-reconnect) and [interrupted actions](business-rules.md#interrupted-actions) cover two different moments.
+
+- **Before Confirm.** An unsuccessful check could enable the action. The [shared checks](../src/hooks/useDialogReturn.js) now keep that review paused until the required reads succeed. Cancel still works and a late check cannot submit. Five [return cases](../src/components/ActionConfirmationProvider.test.jsx) failed on the merged base. A sixth reproduced the device losing and regaining connectivity entirely while hidden. It now checks when the user comes back.
+- **After Confirm (Staff03).** Reopening Content could discard a verified save result and leave the original form waiting. The [service](../src/services/apiContent.js) passes the verified result for that specific request to the [editor](../src/features/content/ContentManagementPage.jsx). Four cases failed on the base. The [creation test](../src/App.catalogue.test.jsx) checks for one write, the usual banner and the highlighted row. The [edit test](../src/features/content/ContentManagementPage.test.jsx) keeps a newer version visible. The [service tests](../src/services/apiContent.test.js) distinguish a confirmed save from a refusal.
+
+All 96 focused tests passed after the corrections. The unit inventory rose from 3,108 to 3,116 in 226 files. All 3,116 passed locally, along with 241 checks of the test and workflow scripts. Browser checks run on GitHub. An installed device still needs physical verification.
+
+**Visual approval.** Of 1,817 saved visual references, 1,802 matched #262 exactly. The approved differences were Trainer self-editing without the public visibility option (12 images) and an empty action space while checking a package template (three images). The approved [Client → Packages](ui-ux/index.md#screen-directory) view keeps its disabled bin during loading. Removing that bin in an isolated copy failed the [client loading test](../src/features/clients/ClientPackageFlows.test.jsx). All 93 client package and template cases passed with the approved behaviour. Neither recovery change updates a visual reference.
 
 ## Editing during access changes
 

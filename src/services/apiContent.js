@@ -46,28 +46,31 @@ export function contentCommands(http, actionSession, reconciled = () => {}) {
     const checking = save.hasPending(generation, scope)
     const session = !checking && verifiedSession ? verifiedSession : await actionSession(generation)
     if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Only the Owner or Admin can manage content.', 403)
+    let receipt = null
     if (checking) {
       try {
-        await save.reconcile(generation, { scope, receiptSession: () => session, retireDeniedReceipt: true })
+        receipt = await save.reconcile(generation, { scope, receiptSession: () => session, retireDeniedReceipt: true })
       } catch (error) {
         // A temporary receipt outage leaves only this login's original command available.
         const interrupted = ['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code) || error.status === 429 || error.status >= 500
         if (!scope || !interrupted || generation !== http.generation() || !save.hasPending(generation, scope)) throw error
       }
     }
-    return { session, pending: save.pendingInput(session.sessionGeneration, scope) }
+    // A vanished pending command can also mean refusal. Only pass back
+    // a validated receipt to the matching detail or creation request.
+    return { session, pending: save.pendingInput(session.sessionGeneration, scope), ...(scope && receipt && { receipt }) }
   }
   return {
     save: (input, generation) => save(commandInput(input), generation, { retryOnly: input.retryOnly }),
     recover,
     pending: save.pendingInput,
     async read(generation, scope) {
-      const { session, pending } = await recover(generation, undefined, scope)
+      const { session, ...recovery } = await recover(generation, undefined, scope)
       const value = await http.get('/api/content', { expectedGeneration: session.sessionGeneration })
       if (!Array.isArray(value) || value.length > 2000) invalid()
       const entries = value.map(contentRecord)
       if (new Set(entries.map(row => row.id)).size !== entries.length || new Set(entries.map(row => row.key)).size !== entries.length) invalid()
-      return { entries, pending }
+      return { entries, ...recovery }
     },
   }
 }

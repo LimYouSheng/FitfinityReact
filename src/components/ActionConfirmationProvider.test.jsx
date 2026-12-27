@@ -1,6 +1,6 @@
 import { StrictMode, useLayoutEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider, useActionConfirmation } from './ActionConfirmationProvider.jsx'
 import ConfirmDialog, { ConfirmationCheckScope } from './ConfirmDialog.jsx'
 import SavingLabel from './SavingLabel.jsx'
@@ -287,16 +287,16 @@ it('keeps a prepared decision paused until its owner is ready, then lets a singl
 describe('returning to a confirmation', () => {
   async function openReview() {
     const snapshot = { user: { id: 'owner', role: 'owner' }, data: {}, capabilities: { realAuthentication: true } }
-    const check = Promise.withResolvers()
+    const check = Promise.withResolvers(), retry = Promise.withResolvers()
     let loads = 0
-    const services = { load: async () => ++loads === 1 ? snapshot : check.promise }
+    const services = { load: async () => ++loads === 1 ? snapshot : loads === 2 ? check.promise : retry.promise }
     const outcomes = {}
     await act(async () => {
       render(<ActionConfirmationProvider>
         <PortalDataProvider services={services}><ReviewHarness outcomes={outcomes} /></PortalDataProvider>
       </ActionConfirmationProvider>)
     })
-    return { check, snapshot, outcomes, loads: () => loads }
+    return { check, retry, snapshot, outcomes, loads: () => loads }
   }
 
   it.each(['Review', 'Confirm'])('keeps the original %s on screen across visibility and focus and waits for a deliberate tap', async label => {
@@ -367,6 +367,77 @@ describe('returning to a confirmation', () => {
     rerender(view(false, false))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(calls).toBe(1)
+  })
+
+  it.each(['network', 'service', 'page'])('keeps the original Confirm paused after a failed %s check until one successful reconnect', async failure => {
+    const { check, retry, snapshot, outcomes, loads } = await openReview()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    act(() => { fireEvent(document, new Event('visibilitychange')); fireEvent.focus(window) })
+    expect(loads()).toBe(2)
+    await act(async () => {
+      if (failure === 'page') check.resolve({ ...snapshot, resources: { calendar: { ready: true, error: 'Unavailable' } } })
+      else check.reject(Object.assign(new Error('Unavailable'), { code: failure === 'network' ? 'NETWORK_ERROR' : 'UNAVAILABLE', status: 503 }))
+    })
+    expect(confirm).toBeDisabled()
+    expect(confirm.querySelector('.saving-spinner')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    fireEvent.click(confirm)
+    act(() => { fireEvent(window, new Event('online')); fireEvent(window, new Event('online')) })
+    expect(loads()).toBe(3)
+    expect(confirm).toBeDisabled()
+    await act(async () => retry.resolve(snapshot))
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBe(confirm)
+    expect(confirm).toBeEnabled()
+    expect(outcomes.review).toBeUndefined()
+    await act(async () => fireEvent.click(confirm))
+    expect(outcomes.review).toBe(true)
+  })
+
+  it('pauses an already open review on an offline return and waits for the connected check', async () => {
+    const { check, snapshot, loads } = await openReview()
+    const review = screen.getByRole('button', { name: 'Review' })
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      fireEvent(document, new Event('visibilitychange'))
+      expect(review).toBeDisabled()
+      expect(loads()).toBe(1)
+      online.mockReturnValue(true)
+      fireEvent(window, new Event('online'))
+      expect(loads()).toBe(2)
+      expect(review).toBeDisabled()
+      await act(async () => check.resolve(snapshot))
+      expect(review).toBeEnabled()
+    } finally { online.mockRestore() }
+  })
+
+  it('checks the open review on return when connectivity was restored in the background', async () => {
+    const { check, snapshot, loads } = await openReview()
+    const review = screen.getByRole('button', { name: 'Review' })
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      fireEvent(document, new Event('visibilitychange'))
+      fireEvent(window, new Event('offline'))
+      fireEvent(window, new Event('online'))
+      expect(loads()).toBe(1)
+      hidden.mockReturnValue(false)
+      fireEvent(document, new Event('visibilitychange'))
+      expect(review).toBeDisabled()
+      expect(loads()).toBe(2)
+      await act(async () => check.resolve(snapshot))
+      expect(review).toBeEnabled()
+    } finally { hidden.mockRestore() }
+  })
+
+  it('retires a failed return check when a local review is cancelled', async () => {
+    const { check, loads } = await openReview()
+    fireEvent.focus(window)
+    await act(async () => check.reject(new Error('Unavailable')))
+    expect(screen.getByRole('button', { name: 'Review' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent(window, new Event('online'))
+    expect(loads()).toBe(2)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('keeps cancellation final when a pending return check finishes', async () => {

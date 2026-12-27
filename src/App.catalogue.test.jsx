@@ -6,7 +6,11 @@ import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { DEFAULT_EXERCISES } from './data/mockExercises.js'
 import { DEFAULT_PACKAGES } from './data/mockPackages.js'
 import { mockPolicy } from './data/mockPolicy.js'
-import { contentState } from './test/contentApi.js'
+import { contentDraft, contentState } from './test/contentApi.js'
+import { staff, sessionInfo, jsonResponse, failure } from './test/api.js'
+import { confirmReceipt } from './services/confirmReceipt.js'
+import { createApiPortalAdapter } from './services/apiPortalAdapter.js'
+import { createPortalServices } from './services/portalService.js'
 import { directoryId } from './test/directory.js'
 import { render } from './test/renderWithNotifications.jsx'
 
@@ -180,6 +184,49 @@ it.each([
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
   expect(screen.getByDisplayValue('Unfinished proposal')).toBeEnabled()
   expect(save).not.toHaveBeenCalled()
+})
+
+it('returns one recovered Content creation to its list after leaving and reopening Add Content', async () => {
+  const reply = Promise.withResolvers(), writes = [], checks = []
+  const fetchImpl = async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), readCaching: true })
+    if (url.endsWith('/api/staff/admins')) return jsonResponse([])
+    if (options.method === 'POST') { writes.push(options.headers['Idempotency-Key']); throw new Error('Lost reply') }
+    if (url.includes('/content-saves/')) {
+      checks.push(url.split('/').at(-1))
+      if (checks.length <= 3) return failure('not_found', 404)
+      await reply.promise
+      return jsonResponse(contentState())
+    }
+    throw new Error('Unexpected request ' + url)
+  }
+  const api = createPortalServices(createApiPortalAdapter({ fetchImpl,
+    confirmReceipt: (read, active, delays = [0, 0, 0]) => confirmReceipt(read, active, delays) })).forSession(0)
+  await api.staffService.getAll()
+  const readContentPage = vi.fn(async () => ({ items: checks.length > 3 ? [contentState()] : [], currentPage: 1, pageCount: 1, total: checks.length > 3 ? 1 : 0 }))
+  await show('content', { readContentPage, readContent: api.readContent, peekRecovery: api.peekRecovery, contentService: api.contentService }, () => staff)
+  await press('Add Content')
+  await screen.findByLabelText('Content title')
+  for (const field of ['title', 'key', 'body']) change('Content ' + field, contentDraft[field])
+  await press('Create Content')
+  await press('Confirm')
+  await waitFor(() => expect(checks).toHaveLength(3))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await press('Cancel')
+  await press('Leave')
+  await screen.findByRole('button', { name: 'Add Content' })
+  expect(checks).toHaveLength(3)
+  await press('Add Content')
+  await waitFor(() => expect(checks).toHaveLength(4))
+  expect(screen.getByLabelText('Content title')).toHaveValue(contentDraft.title)
+  expect(screen.getByLabelText('Content title')).toBeDisabled()
+  await act(async () => reply.resolve())
+  await screen.findByText('Content created.')
+  expect(document.querySelector('[data-created-row]')).toHaveTextContent(contentDraft.title)
+  expect(readContentPage).toHaveBeenCalledWith({ locate: contentState().id })
+  expect(screen.queryByLabelText('Content title')).toBeNull()
+  expect(writes).toHaveLength(1)
+  expect(checks).toEqual(Array(4).fill(writes[0]))
 })
 
 it('clears matching search and status only after confirmed Content creation and locates the saved row', async () => {

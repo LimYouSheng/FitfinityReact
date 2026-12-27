@@ -1,6 +1,6 @@
 # OneFitfinity UI and interaction guide
 
-*Review · 28 December 2026, 00:30 SGT*
+*Review · 28 December 2026, 06:06 SGT*
 
 Look up the task in the [screen directory](#screen-directory), then check every row that names it. If a change affects a shared control, follow the other screen IDs in that row. For example, changing a date filter in Sessions also calls for a check in client history and Messages. The calendar period selector has a different job.
 
@@ -140,8 +140,8 @@ Check these six paths on five screens. The Client profile contains two independe
 - **Admin (A2).** The profile menu explains that the Admin will be signed out on all devices. The account and its history remain. Check for one “Admin deactivated.” warning on success.
 - **Trainer (A4).** The profile menu opens a check for remaining sessions. Try both an empty result and two bookings. In the second case, choose an eligible replacement for each booking before submitting. The Trainers list keeps the account banner.
 - **Client (C2).** The profile menu checks active purchases. Compare zero, one and several. Deactivation affects those packages and preserves sessions and credits. The assigned Trainer retains viewing access. Both deactivation and reactivation keep the banner on return to Clients.
-- **Purchased package (C2).** Use the bin beside the purchase. With no eligible upcoming sessions, there is no deletion checkbox. Otherwise compare keeping sessions, deleting them later and deleting them together with the package deactivation. Only the combined action restores both in a single Undo. Check the message, restored bookings and purchase status.
-- **Package template (L2).** Wait for the saved status before offering the bin or Reactivate on Package details. The template becomes inactive and existing purchases keep their terms.
+- **Purchased package (C2).** On Client → Packages, keep the [disabled bin](../../src/features/clients/ClientPackageFlows.test.jsx) visible while the purchase loads for a user who can manage it. Remove it if the client has no current purchase. Once loaded, follow the purchase status and the user’s permissions. With no eligible upcoming sessions, there is no deletion checkbox. Otherwise compare keeping sessions, deleting them later and deleting them together with the package deactivation. Only the combined action restores both in a single Undo. Check the message, restored bookings and purchase status.
+- **Package template (L2).** On Package Template details, [reserve blank space](../../src/features/setup/PackagesPage.test.jsx) until the saved status determines whether to show the bin or Reactivate. The template becomes inactive and existing purchases keep their terms.
 - **Exercise (L4).** Use the bin on the exercise. The exercise becomes inactive for new plans and remains in existing plans.
 
 ## Files, messages and delivery

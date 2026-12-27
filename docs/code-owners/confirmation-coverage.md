@@ -1,6 +1,6 @@
 # Confirmations and interrupted saves
 
-*Review · 28 December 2026, 00:30 SGT*
+*Review · 28 December 2026, 05:43 SGT*
 
 Start with the [UI and interaction guide](../ui-ux/index.md) for the wider app, including entry, navigation, filters, permissions, files and delivery. Use this map to compare a change with every other screen that makes the same decision. [Business rules](../business-rules.md#br-009) define the behaviour. The [technical guide](technical-behavior.md#interaction-feedback) explains recovery. The [Owner worksheet](../uat/owner.md) covers device checks.
 
@@ -14,7 +14,7 @@ Count a screen once per rule, regardless of role combinations, theme, viewport, 
 
 | Rule | Screens | Screen IDs | Expected behaviour |
 | --- | ---: | --- | --- |
-| Return before submitting | 22 | All | Keep the current confirmation and the entries behind it. Pause the primary action until both access and the relevant details have been checked. Keep Cancel available. An unchanged result enables the action without submitting. |
+| Return before submitting | 22 | All | Keep the current confirmation and the entries behind it. Pause the primary action until both access and the relevant details have been checked. Keep Cancel available through a failed read. Recheck on reconnect. An unchanged result enables the action without submitting. |
 | Cancel during a check | 22 | All | Cancel or Close ends that decision. A late reply cannot restore it, submit it or show a changed-record notice for it. Closing a confirmation does not by itself discard the underlying editor. |
 | Two-button confirmation | 22 | All | Where there is a pair, the two buttons share the padded footer equally. The primary action is on the right. Inline Edit, Cancel and Save controls keep their section sizes. |
 | After submitting | 22 | All | Accept one deliberate submission. While the confirmation owns a pending write, disable its actions and show one inline spinner. Keep the background still. Returning cannot replay the write. |
@@ -82,4 +82,4 @@ The [router](../../src/App.jsx), [decision provider](../../src/components/Action
 
 ## Verification
 
-[Coverage checks](../../src/components/confirmationCoverage.test.js) compare the directory and rule counts and flag unlisted direct dialog owners. [Return tests](../../src/components/ActionConfirmationProvider.test.jsx) exercise pause, dismissal, duplicate resume events and submitted actions. Screen tests cover the individual business decisions. A matching count does not verify the logic in a new caller. Trace it through its actual route and add a regression before updating the map. Physical app switching, browser restoration and installed-device results belong in the role worksheets.
+[Coverage checks](../../src/components/confirmationCoverage.test.js) compare the directory and rule counts and flag unlisted direct dialog owners. [Return tests](../../src/components/ActionConfirmationProvider.test.jsx) exercise pause, failed return reads, reconnect, dismissal, duplicate resume events and submitted actions. [Content creation](../../src/App.catalogue.test.jsx) and [editing](../../src/features/content/ContentManagementPage.test.jsx) also check a verified result arriving after reopening. Screen tests cover the individual business decisions. A matching count does not verify the logic in a new caller. Trace it through its actual route and add a regression before updating the map. Physical app switching, browser restoration and installed-device results belong in the role worksheets.
