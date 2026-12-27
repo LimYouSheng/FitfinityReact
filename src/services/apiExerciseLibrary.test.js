@@ -3,6 +3,7 @@ import { Blob, File, Buffer } from 'node:buffer'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError, createApiClient } from './apiClient.js'
 import { exerciseLibraryCommands } from './apiExerciseLibrary.js'
+import { portalRequest } from './portalContracts.js'
 import { fileDigest, getLibraryMedia } from './apiLibraryMedia.js'
 import { directoryId as id } from '../test/directory.js'
 import { directoryData } from '../test/directory.js'
@@ -42,6 +43,18 @@ it('keeps reservations and original attachments independent across exercise reco
   expect(keys.slice(2)).toEqual([keys[1], keys[1]])
   http.clear()
   expect(service.pendingInput(0, 'new')).toBeNull()
+})
+
+it('keeps an unconfirmed status action with the original exercise without sending it as a field', async () => {
+  const update = { id: id(20), expectedVersion: 4, statusOnly: true, draft: { ...input().draft, status: 'inactive' } }
+  const http = { generation: () => 0, post: vi.fn().mockRejectedValue(new Error('Connection interrupted')) }
+  const service = exerciseLibraryCommands(http, actor)
+  const request = portalRequest({ service: 'exerciseLibraryService', operation: 'save', input: update }, 'api')
+  await expect(service.save(request.input, 0)).rejects.toMatchObject({ commandPending: true })
+  expect(service.pendingInput(0, update.id)).toEqual(update)
+  expect(http.post).toHaveBeenCalledExactlyOnceWith('/api/exercise-library/save-intents', {
+    id: update.id, expectedVersion: 4, ...update.draft, upload: null, removeMedia: false,
+  }, expect.anything())
 })
 
 it('does not freeze the exercise editor on a session check failure before reservation', async () => {

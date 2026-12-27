@@ -63,12 +63,12 @@ export const PORTAL_CONTRACTS = Object.freeze({
     acknowledge: contract({ 'sessionId': 'string', 'acknowledgement': 'object', 'reviewed?': 'object' }, 'session', 'AcknowledgementResult | AcknowledgementSaved', true),
   }),
   packageService: Object.freeze({
-    save: contract({ 'id?': 'string', 'expectedVersion?': 'number', 'retryOnly?': 'boolean', 'draft': 'object' }, 'operations', 'PackageDefinition', true),
+    save: contract({ 'id?': 'string', 'expectedVersion?': 'number', 'retryOnly?': 'boolean', 'statusOnly?': 'boolean', 'draft': 'object' }, 'operations', 'PackageDefinition', true),
   }),
   exerciseLibraryService: Object.freeze({
     loadMedia: contract({ 'id': 'string' }, 'authenticated', 'Blob | null', true),
     getAll: contract({}, 'authenticated', 'LibraryExercise[]', true),
-    save: contract({ 'id?': 'string', 'expectedVersion?': 'number', 'retryOnly?': 'boolean', 'draft': 'object', 'mediaFile?': 'blob', 'removeMedia?': 'boolean' }, 'operations', 'LibraryExercise', true),
+    save: contract({ 'id?': 'string', 'expectedVersion?': 'number', 'retryOnly?': 'boolean', 'statusOnly?': 'boolean', 'draft': 'object', 'mediaFile?': 'blob', 'removeMedia?': 'boolean' }, 'operations', 'LibraryExercise', true),
   }),
   messageService: Object.freeze({
     dismissRenewal: contract({ 'id': 'string', 'expectedClientVersion?': 'number', 'retryOnly?': 'boolean' }, 'message', 'PersonalMessage | RenewalState', true),

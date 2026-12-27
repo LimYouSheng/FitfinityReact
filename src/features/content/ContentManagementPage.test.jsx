@@ -40,17 +40,51 @@ it('freezes an uncertain edit and checks the original values without another con
   expect(onSave).toHaveBeenCalledTimes(2)
   expect(onSave.mock.calls[1][0]).toEqual({ ...onSave.mock.calls[0][0], retryOnly: true })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Content' }))
+  expect(screen.getByLabelText('Content title')).toBeEnabled()
+  fireEvent.change(screen.getByLabelText('Content title'), { target: { value: 'Second edit' } })
+  await submit()
+  expect(onSave).toHaveBeenLastCalledWith({ id: saved.id, expectedVersion: 2, draft: { ...contentDraft, title: 'Second edit' } })
 })
 
-it('retains the reviewed version when a newer record arrives during editing', async () => {
+it('submits the reviewed content version after a background update and keeps the rejected draft', async () => {
   const { options, rerender, view } = show({ onSave: vi.fn().mockRejectedValue(Object.assign(new Error('Changed elsewhere'), { status: 409 })) })
   fireEvent.change(screen.getByLabelText('Content body'), { target: { value: 'My edit' } })
   rerender(view({ ...options, entries: [{ ...saved, version: 2, body: 'Someone else' }] }))
-  await submit()
+  fireEvent.click(screen.getByRole('button', { name: 'Save Content' }))
+  const review = within(await screen.findByRole('dialog'))
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('Someone else')
+  expect(screen.getByLabelText('Content body')).toHaveValue('My edit')
+  expect(options.onSave).not.toHaveBeenCalled()
+  fireEvent.click(review.getByRole('button', { name: 'Confirm' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('The content changed and your edits weren’t saved — review the latest details before trying again.')
   expect(screen.getByLabelText('Content body')).toHaveValue('My edit')
   expect(options.onSave).toHaveBeenCalledWith({ id: saved.id, expectedVersion: 1, draft: { ...contentDraft, body: 'My edit' } })
   expect(screen.getByLabelText('Content body')).toBeEnabled()
+})
+
+it.each([false, true])('keeps the latest verified content after a conflict and further refresh (reverted %s)', async reverted => {
+  const intermediate = { ...saved, body: 'Intermediate copy', version: 2 }
+  const latest = { ...saved, body: 'Latest saved copy', version: 3 }
+  const proposal = reverted ? 'New edit' : 'Retained proposal'
+  const onSave = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict' })
+    .mockResolvedValue({ ...latest, body: proposal, version: 4 })
+  const { options, view, rerender } = show({ onSave, readCurrent: async () => intermediate })
+  const field = screen.getByLabelText('Content body')
+  fireEvent.change(field, { target: { value: 'Retained proposal' } })
+  await submit()
+  await screen.findByRole('alert')
+  if (reverted) fireEvent.change(field, { target: { value: intermediate.body } })
+  await act(async () => rerender(view({ ...options, entries: [latest] })))
+  expect(field).toHaveValue(reverted ? latest.body : proposal)
+  if (reverted) fireEvent.change(field, { target: { value: proposal } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Content' }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).not.toHaveTextContent(intermediate.body)
+  if (!reverted) expect(dialog).toHaveTextContent(/Saved Latest saved copy.*Your draft Retained proposal/)
+  expect(onSave).toHaveBeenCalledOnce()
+  await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' })))
+  expect(onSave).toHaveBeenLastCalledWith({ id: saved.id, expectedVersion: 3, draft: { ...contentDraft, body: proposal } })
 })
 
 it('uses the confirmed revision when explicitly editing again after success', async () => {
@@ -63,6 +97,32 @@ it('uses the confirmed revision when explicitly editing again after success', as
   await submit()
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
   expect(onSave.mock.calls[1][0]).toMatchObject({ expectedVersion: 2, draft: { title: 'Second edit' } })
+})
+
+it.each([false, true])('shows the newest checked details after saving Content (read only %s)', async readOnly => {
+  const committed = { ...saved, version: 2, body: 'My published copy' }
+  const latest = { ...saved, version: 3, title: 'New title', status: 'ready', body: 'Updated elsewhere' }
+  const { options, view, rerender } = show({ onSave: vi.fn().mockResolvedValue(committed) })
+  fireEvent.change(screen.getByLabelText('Content body'), { target: { value: committed.body } })
+  await submit()
+  await screen.findByText(committed.body)
+  rerender(view({ ...options, readOnly, entries: [latest] }))
+  expect(screen.getByRole('heading', { name: latest.title })).toBeVisible()
+  expect(screen.getByText(latest.body)).toBeVisible()
+  expect(screen.queryByText(committed.body)).toBeNull()
+  const edit = screen.queryByRole('button', { name: 'Edit Content' })
+  if (readOnly) {
+    expect(edit).toBeNull()
+    expect(screen.queryByLabelText('Content body')).toBeNull()
+  } else {
+    fireEvent.click(edit)
+    const field = screen.getByLabelText('Content body')
+    expect(field).toHaveValue(latest.body)
+    fireEvent.change(field, { target: { value: 'Unsaved proposal' } })
+    rerender(view({ ...options, entries: [{ ...latest, version: 4, body: 'Later edit' }] }))
+    expect(field).toHaveValue('Unsaved proposal')
+  }
+  expect(options.onSave).toHaveBeenCalledOnce()
 })
 
 it('retires loaded content immediately on a changed login generation', async () => {
@@ -94,15 +154,34 @@ it('replaces the editor with an honest submitted state after approval submission
   expect(onSave).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the content form geometry while unknown values load without a guessed status', () => {
-  const { container, options } = show({ loading: true, entries: [] })
+it.each([[saved.id, 'Save'], ['new', 'Create']])('keeps the correct form and action while content %s loads', (detailId, action) => {
+  const { container, options } = show({ detailId, loading: true, entries: [] })
   expect(container.querySelector('.content-form')).toBeInTheDocument()
   expect(container.querySelector('textarea')).toHaveAttribute('rows', '10')
   expect(container.querySelector('fieldset')).toBeDisabled()
   expect(screen.getAllByRole('status')).toHaveLength(4)
   expect(container.querySelectorAll('.resource-loading-bar')).toHaveLength(4)
-  expect(screen.getByRole('button', { name: 'Create Content' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: action + ' Content' })).toBeDisabled()
   expect(options.onSave).not.toHaveBeenCalled()
+})
+
+it('keeps View and the read-only summary through both content reads', async () => {
+  const list = Promise.withResolvers()
+  const detail = Promise.withResolvers()
+  const services = { readContent: vi.fn().mockReturnValueOnce(list.promise).mockReturnValueOnce(detail.promise) }
+  const view = detailId => wrap(<ApiContentWorkspace services={services} generation={1} readOnly detailId={detailId} />)
+  const { rerender, container } = render(view())
+  expect(screen.getByRole('button', { name: 'View' })).toBeDisabled()
+  await act(async () => list.resolve({ entries: [saved] }))
+  expect(screen.getByRole('button', { name: 'View ' + saved.title })).toBeEnabled()
+  rerender(view(saved.id))
+  expect(container.querySelector('.content-preview')).toBeInTheDocument()
+  expect(screen.getAllByRole('status')).toHaveLength(4)
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Create|Save|Edit/ })).not.toBeInTheDocument()
+  await act(async () => detail.resolve({ entries: [saved] }))
+  expect(screen.getByText(saved.body)).toBeVisible()
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 })
 
 it('finds a stored title by its visible or pasted text without rewriting it', () => {
@@ -152,9 +231,10 @@ it('opens a direct content editor without downloading the full collection', asyn
 it.each([true, false])('retains the correct interrupted content draft when switching entries (cached %s)', async cached => {
   const entries = [contentState(), contentState({ id: directoryId(71), key: 'studio/hours', title: 'Hours' })]
   const writes = []
+  let receiptUnavailable = false
   const fetchImpl = vi.fn(async (url, options) => {
     if (url.endsWith('/me')) return jsonResponse({ ...sessionInfo(), readCaching: cached })
-    if (url.includes('/content-saves/')) return failure('not_found', 404)
+    if (url.includes('/content-saves/')) return receiptUnavailable ? failure('unavailable', 503) : failure('not_found', 404)
     if (options.method === 'POST') {
       writes.push(JSON.parse(options.body))
       throw new Error('Interrupted')
@@ -163,7 +243,7 @@ it.each([true, false])('retains the correct interrupted content draft when switc
     throw new Error('Unexpected content request')
   })
   const services = createPortalServices(createApiPortalAdapter({ fetchImpl })).forSession(0)
-  const readPage = cached ? vi.fn(async ({ subject }) => ({ items: entries.filter(row => row.id === subject).map(contentRecord) })) : undefined
+  const readPage = cached ? vi.fn(async ({ subject }) => ({ items: entries.filter(row => !subject || row.id === subject).map(contentRecord), currentPage: 1, pageCount: 1, total: subject ? 1 : entries.length })) : undefined
   const node = detailId => wrap(<ApiContentWorkspace services={services} generation={0} detailId={detailId} readPage={readPage} />)
   const app = render(node(entries[0].id))
   for (const row of entries) {
@@ -176,6 +256,16 @@ it.each([true, false])('retains the correct interrupted content draft when switc
     expect(screen.getByLabelText('Content title')).toBeDisabled()
   }
   expect(writes.map(row => row.id)).toEqual(entries.map(row => row.id))
+  receiptUnavailable = true
+  app.rerender(node())
+  expect(await screen.findByText('Hours')).toBeVisible()
+  await act(async () => app.rerender(node(entries[0].id)))
+  expect(screen.getByLabelText('Content title')).toHaveValue(entries[0].title + ' draft')
+  expect(screen.getByLabelText('Content title')).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Save Content' })).toBeEnabled()
+  expect(writes).toHaveLength(2)
+  receiptUnavailable = false
+  app.rerender(node())
   for (const row of entries) {
     app.rerender(node(row.id))
     await waitFor(() => expect(screen.getByLabelText('Content title')).toHaveValue(row.title + ' draft'))
@@ -205,6 +295,17 @@ it('does not restart receipt recovery or lose a draft on an unrelated passive re
 })
 
 it('rejects invalid and oversized content without silently discarding pasted text', () => {
+  const blank = show({ detailId: 'new', entries: [] })
+  const create = screen.getByRole('button', { name: 'Create Content' })
+  expect(create).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Content title'), { target: { value: 'Studio hours' } })
+  expect(create).toBeEnabled()
+  fireEvent.click(create)
+  expect(screen.getByLabelText('Content key')).toHaveFocus()
+  expect(screen.getByLabelText('Content key')).toHaveAttribute('aria-invalid', 'true')
+  expect(blank.options.onSave).not.toHaveBeenCalled()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  blank.unmount()
   const { options } = show()
   for (const [label, value] of [['Content title', '\u200b'], ['Content key', 'a'.repeat(121)], ['Content body', 'x'.repeat(20001)]]) {
     const input = screen.getByLabelText(label)
@@ -236,4 +337,67 @@ it('reads current content after a rejection and requires review before replacing
   expect(save).toHaveBeenCalledOnce()
   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
   await waitFor(() => expect(save).toHaveBeenLastCalledWith({ id: saved.id, expectedVersion: 8, draft: { ...contentDraft, body: 'Typed here' } }))
+})
+
+it('pauses the content decision through a direct detail read without remounting the editor', async () => {
+  const check = Promise.withResolvers()
+  const services = { readContent: vi.fn().mockResolvedValue({ pending: null }), contentService: { save: vi.fn() } }
+  const readPage = vi.fn().mockResolvedValueOnce({ items: [saved] }).mockReturnValueOnce(check.promise)
+  const view = revision => wrap(<ApiContentWorkspace services={services} readPage={readPage} generation={1} revision={revision} detailId={saved.id} />)
+  const { rerender } = render(view(1))
+  await waitFor(() => expect(screen.getByLabelText('Content body')).toHaveValue(saved.body))
+  fireEvent.change(screen.getByLabelText('Content body'), { target: { value: 'Edited content' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save Content' }))
+  const confirm = await screen.findByRole('button', { name: 'Confirm' })
+  rerender(view(2))
+  expect(confirm).toBeDisabled()
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+  await act(async () => check.resolve({ items: [saved] }))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBe(confirm)
+  expect(confirm).toBeEnabled()
+  expect(services.contentService.save).not.toHaveBeenCalled()
+})
+
+it('reviews updated content on the next Save without replacing the proposed body', async () => {
+  const { options, view, rerender } = show({ onSave: vi.fn().mockResolvedValue({ ...saved, version: 4 }) })
+  fireEvent.change(screen.getByLabelText('Content body'), { target: { value: 'My proposed copy' } })
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save Content' }))
+  save()
+  expect(screen.getByRole('dialog')).toBeVisible()
+  await act(async () => rerender(view({ ...options, entries: [{ ...saved, body: 'Revised paragraph', version: 3 }] })))
+  expect(screen.getByRole('alert')).toHaveTextContent('The content changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  save()
+  expect(screen.getByRole('dialog')).toHaveTextContent('Revised paragraph')
+  expect(options.onSave).not.toHaveBeenCalled()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })))
+  expect(options.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    expectedVersion: 3, draft: expect.objectContaining({ body: 'My proposed copy' }),
+  }))
+})
+
+it('protects changed Content while read only and suppresses an unchanged submission on Enter', () => {
+  const { options, view, rerender } = show()
+  const field = screen.getByLabelText('Content body')
+  const guarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  const save = () => screen.getByRole('button', { name: 'Save Content' })
+  expect(save()).toBeDisabled()
+  expect(guarded()).toBe(false)
+  fireEvent.change(field, { target: { value: 'Proposed copy' } })
+  expect(save()).toBeEnabled()
+  expect(guarded()).toBe(true)
+  fireEvent.click(save())
+  rerender(view({ ...options, readOnly: true }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByDisplayValue('Proposed copy')).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Save Content' })).toBeNull()
+  expect(guarded()).toBe(true)
+  rerender(view(options))
+  expect(field).toBeEnabled()
+  fireEvent.change(field, { target: { value: saved.body } })
+  expect(save()).toBeDisabled()
+  expect(guarded()).toBe(false)
+  fireEvent.submit(field.form)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(options.onSave).not.toHaveBeenCalled()
 })

@@ -69,6 +69,27 @@ it('rejects Trainer reads and writes before content access', async () => {
   expect(fetch.mock.calls.every(([url]) => url.endsWith('/me'))).toBe(true)
 })
 
+it('keeps a pending creation through a receipt outage only after authenticating the same session', async () => {
+  let sessionUnavailable = false, denied = false
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return sessionUnavailable ? failure('unavailable', 503) : jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('offline')
+    if (url.includes('/content-saves/')) return denied ? failure('forbidden', 403) : failure('unavailable', 503)
+    throw new Error('Unexpected content read')
+  })
+  const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch })).forSession(0)
+  const recover = () => services.readContent({ recoveryOnly: true, id: 'new' })
+  await expect(services.contentService.save({ draft: contentDraft })).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+  sessionUnavailable = true
+  await expect(recover()).rejects.toMatchObject({ status: 503 })
+  sessionUnavailable = false
+  expect((await recover()).pending).toMatchObject({ draft: contentDraft })
+  await expect(services.contentService.save({ draft: contentDraft, retryOnly: true })).rejects.toMatchObject({ commandPending: true })
+  denied = true
+  expect((await recover()).pending).toBeNull()
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
 it('rejects a read from an old rendered login generation', async () => {
   const fetch = vi.fn(async () => jsonResponse(sessionInfo()))
   const services = createPortalServices(createApiPortalAdapter({ fetchImpl: fetch })).forSession(999)

@@ -43,9 +43,18 @@ export function contentCommands(http, actionSession, reconciled = () => {}) {
   })
   async function recover(generation, verifiedSession, scope) {
     if (generation !== http.generation()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
-    const session = verifiedSession ?? await actionSession(generation)
+    const checking = save.hasPending(generation, scope)
+    const session = !checking && verifiedSession ? verifiedSession : await actionSession(generation)
     if (!['owner', 'admin'].includes(session.user.role)) throw new ApiError('forbidden', 'Only the Owner or Admin can manage content.', 403)
-    if (save.hasPending(session.sessionGeneration, scope)) await save.reconcile(session.sessionGeneration, { scope, retireDeniedReceipt: true })
+    if (checking) {
+      try {
+        await save.reconcile(generation, { scope, receiptSession: () => session, retireDeniedReceipt: true })
+      } catch (error) {
+        // A temporary receipt outage leaves only this login's original command available.
+        const interrupted = ['NETWORK_ERROR', 'SAVE_UNCERTAIN'].includes(error.code) || error.status === 429 || error.status >= 500
+        if (!scope || !interrupted || generation !== http.generation() || !save.hasPending(generation, scope)) throw error
+      }
+    }
     return { session, pending: save.pendingInput(session.sessionGeneration, scope) }
   }
   return {

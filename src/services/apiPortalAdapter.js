@@ -597,7 +597,10 @@ export function createApiPortalAdapter(options = {}) {
     },
     async recoverProfileSaves({ kind, statusChange } = {}, { expectedGeneration = http.generation() } = {}) {
       if (statusChange) {
-        const commands = { admins: adminManagement.update }
+        // Package setup already participates in idle profile recovery. Share
+        // its exact confirmed result instead of starting another receipt read.
+        if (kind === 'packages') return { recovered: savePackage.confirmed(expectedGeneration, statusChange) }
+        const commands = { admins: adminManagement.update, exercises: exerciseLibrary }
         return recoverStatus(Object.hasOwn(commands, kind) && commands[kind], expectedGeneration, statusChange)
       }
       return profileRecovery.read(expectedGeneration, kind)

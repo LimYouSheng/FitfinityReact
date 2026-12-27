@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 26 December 2026, 18:06 SGT*
+*Documentation review · 28 December 2026, 00:30 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -536,6 +536,8 @@ These twelve categories explain how existing rules work together across applicab
 **How to resolve a discrepancy.** Find the applicable permission, record and action first. Apply the same rule everywhere that action occurs. Keep exceptions required by the operation, such as a signature, an explicit file handoff or a provider reset. Verify the user-visible outcome against the applicable rule and the Oracle. Escalate only a choice that the agreed rules and earlier decisions leave unresolved.
 
 ### Scope of the review
+
+The [interaction guide](ui-ux/index.md) lists the screens for each shared behaviour. The [confirmation map](code-owners/confirmation-coverage.md) links each decision to its implementation and acceptance checks. Use these maps to locate related screens. The approved rules here govern the behaviour.
 
 Count each of the 22 task screens once across roles, devices and themes. The inventory also includes eight lists and two entry screens. Only applicable controls are in scope. The same screen can appear under several rules. An action count can exceed the screen count. For example, deactivating a client and deactivating a purchased package both start on C2. Calendar and day details belong to Dashboard. Each health form belongs to the client profile.
 

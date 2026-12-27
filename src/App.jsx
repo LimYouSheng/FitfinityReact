@@ -211,6 +211,14 @@ function StaffPortal({ navigation }) {
     replacePath('dashboard'); await reload()
   })
   const libraryExercises = db.exerciseLibrary ?? []
+  const saveCatalogue = async (service, label, options) => {
+    try {
+      return await runAction(() => service.save(options), catalogueNotification(label, options), { inlineReview: Boolean(options.id) })
+    } catch (failure) {
+      if (failure.status === 403 && failure.code === 'forbidden') void reload()
+      throw failure
+    }
+  }
 
   const clients = db.clients
   const trainers = db.trainers
@@ -343,7 +351,7 @@ function StaffPortal({ navigation }) {
       today={snapshot.capabilities?.readCaching ? snapshot.businessDate ?? today : today} onOpenSession={id => navigate(`sessions/${id}`, { replace: Boolean(calendarDay) })}
       onAddClient={clientCreationEnabled ? openAddClient : undefined} onAddTrainer={trainerCreationEnabled ? openAddTrainer : undefined}
     />
-  if (apiMode && (!enabledRoutes.includes(route) || (creatingClient && !clientCreationEnabled) || (creatingTrainer && !trainerCreationEnabled) || (route === 'packages' && detailId === 'new' && packageReadOnly) || (route === 'clients' && parts[2] && !(snapshot.capabilities?.sessionOutcomeWrites && parts[2] === 'progress' && parts.length <= 4)))) {
+  if (apiMode && (!enabledRoutes.includes(route) || (creatingClient && !clientCreationEnabled) || (creatingTrainer && !trainerCreationEnabled) || (route === 'clients' && parts[2] && !(snapshot.capabilities?.sessionOutcomeWrites && parts[2] === 'progress' && parts.length <= 4)))) {
     page = <UnavailablePage message="This workflow is not available yet." />
   } else if (creatingClient && (apiMode ? clientCreationEnabled : canAddClient(user, trainers))) {
     page = (
@@ -460,8 +468,8 @@ function StaffPortal({ navigation }) {
     page = <ExerciseLibraryPage retained={apiMode && detailId ? services.peekRecovery?.({ resource: 'exerciseDraft', id: detailId }) : null} readPage={snapshot.capabilities?.readCaching ? services.readCataloguePage : undefined} revision={snapshot.serverAt} apiRecovery={apiMode} categories={policy.exerciseCategories ?? []} key={user.id} user={user} exercises={libraryExercises} detailId={detailId}
       readCurrent={async id => (await exerciseLibraryService.getAll()).find(exercise => exercise.id === id)}
       onNavigate={navigate} onBack={() => goBack('exercises')} onLoadMedia={id => exerciseLibraryService.loadMedia({ id })}
-      onSave={async ({ statusOnly, ...options }) => {
-        const saved = await runAction(() => exerciseLibraryService.save(options), catalogueNotification('Exercise', { ...options, statusOnly }), { inlineReview: Boolean(options.id) })
+      onSave={async options => {
+        const saved = await saveCatalogue(exerciseLibraryService, 'Exercise', options)
         if (!options.id) return creationReturn.prepare('exercises', saved)
         await reload()
         return saved
@@ -473,8 +481,8 @@ function StaffPortal({ navigation }) {
         const fresh = await reload()
         return fresh && packageDefinitions(fresh.data).find(row => row.id === detailId)
       }}
-      onSave={async ({ statusOnly, ...options }) => {
-        const saved = await runAction(() => packageService.save(options), catalogueNotification('Package', { ...options, statusOnly }), { inlineReview: Boolean(options.id) })
+      onSave={async options => {
+        const saved = await saveCatalogue(packageService, 'Package', options)
         if (!options.id) return creationReturn.prepare('packages', saved)
         return saved
       }} />
