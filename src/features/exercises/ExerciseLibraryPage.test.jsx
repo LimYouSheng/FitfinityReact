@@ -2,7 +2,7 @@ import { CreationReturn } from '../../hooks/useCreationReturn.js'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { mockPolicy } from '../../data/mockPolicy.js'
 import { useState } from 'react'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import AppShell from '../../components/AppShell.jsx'
@@ -48,6 +48,23 @@ async function confirm(name) {
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', name === 'Leave' || name === 'Deactivate Exercise' ? { name, exact: true } : { name: 'Confirm', description: name, exact: true }))
 }
 describe('exercise library form and summary', () => {
+  it.each([true, false])('keeps Edit visibility consistent while exercise details load (read only %s)', async readOnly => {
+    const item = DEFAULT_EXERCISES[0]
+    const result = Promise.withResolvers()
+    const user = { id: 'admin', role: 'admin', approvalNeeded: { exerciseLibrary: readOnly } }
+    render(<ActionConfirmationProvider><EditGuardProvider><ExerciseLibraryPage
+      user={user} exercises={[]} categories={mockPolicy.exerciseCategories} detailId={item.id}
+      readPage={() => result.promise} /></EditGuardProvider></ActionConfirmationProvider>)
+    const edit = () => screen.queryByRole('button', { name: /^Edit/ })
+    expect(screen.getByText('Loading exercise name…')).toBeInTheDocument()
+    if (readOnly) expect(edit()).toBeNull()
+    else expect(edit()).toBeDisabled()
+    await act(async () => result.resolve({ items: [item], currentPage: 1, pageCount: 1, total: 1 }))
+    expect(screen.getByRole('heading', { name: item.name })).toBeVisible()
+    if (readOnly) expect(edit()).toBeNull()
+    else expect(edit()).toBeEnabled()
+  })
+
   it('keeps creation disabled before catalogue readiness is published and submits the displayed category once ready', async () => {
     const save = vi.fn().mockResolvedValue({ id: 'created' })
     const view = categories => <ActionConfirmationProvider><EditGuardProvider><ExerciseLibraryPage
@@ -174,7 +191,7 @@ it('rejects a HEIC replacement and still saves new text with the original attach
   })))
 })
 
-it.each(['permission', 'status'])('withdraws a pending exercise decision after the %s changes', change => {
+it.each(['permission', 'status'])('does not submit a cancelled or superseded exercise decision after the %s changes', change => {
   const first = DEFAULT_EXERCISES[0]
   const onSave = vi.fn()
   const node = changed => <ActionConfirmationProvider><EditGuardProvider>
@@ -185,6 +202,10 @@ it.each(['permission', 'status'])('withdraws a pending exercise decision after t
   click('Deactivate Exercise')
   const decision = within(screen.getByRole('dialog')).getByRole('button', { name: 'Deactivate Exercise' })
   app.rerender(node(true))
+  if (change === 'permission') {
+    expect(decision).toBeEnabled()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+  }
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Deactivate Exercise' })).toBeNull()
   fireEvent.click(decision)
@@ -242,6 +263,32 @@ it('allows correction after an unsuccessful session check and isolates unresolve
   expect(writes).toHaveLength(2)
 })
 
+it.each(['state_conflict', 'STALE_DEMO_RECORD'])('shows a same-name attachment replacement on the next review (%s)', async code => {
+  const exercise = { ...DEFAULT_EXERCISES[0], version: 3, media: null }
+  const latest = { ...exercise, version: 4, media: { id: directoryId(7), name: 'demo.png', type: 'image/png', size: 42 } }
+  const onSave = vi.fn().mockRejectedValueOnce({ status: 409, code, message: 'Exercise changed.' }).mockResolvedValueOnce(latest)
+  const readCurrent = vi.fn().mockResolvedValue(latest)
+  const file = new File(['mine'], 'demo.png', { type: 'image/png' })
+  render(<ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[exercise]}
+      detailId={exercise.id} readCurrent={readCurrent} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>)
+  click('Edit Exercise')
+  fireEvent.change(screen.getByLabelText('Photo / video'), { target: { files: [file] } })
+  click('Save Exercise')
+  await confirm('Save Exercise')
+  await screen.findByRole('alert')
+  expect(readCurrent).toHaveBeenCalledExactlyOnceWith(exercise.id)
+  click('Save Exercise')
+  const decision = screen.getByRole('dialog')
+  expect(decision).toHaveTextContent('Attachment')
+  expect(decision).toHaveTextContent('demo.png (42 bytes)')
+  expect(decision).toHaveTextContent('demo.png (4 bytes)')
+  expect(onSave).toHaveBeenCalledOnce()
+  await confirm('Save Exercise')
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ expectedVersion: 4, mediaFile: file }))
+})
+
 it('shows the other exercise description before a deliberate save against the fresh version', async () => {
   const exercise = DEFAULT_EXERCISES[0]
   const latest = { ...exercise, version: 4, description: 'Other description' }
@@ -265,4 +312,115 @@ it('shows the other exercise description before a deliberate save against the fr
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
     expectedVersion: 4, draft: expect.objectContaining({ description: 'Draft description' }),
   })))
+})
+
+it('pauses the exercise decision through a direct detail read and respects Cancel', async () => {
+  const exercise = DEFAULT_EXERCISES[0], check = Promise.withResolvers(), onSave = vi.fn()
+  const readPage = vi.fn().mockResolvedValueOnce({ items: [exercise] }).mockReturnValueOnce(check.promise)
+  const view = revision => <ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage apiRecovery categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[]}
+      detailId={exercise.id} readPage={readPage} revision={revision} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(1))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Exercise' }))
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Reviewed description' } })
+  click('Save Exercise')
+  const confirm = await screen.findByRole('button', { name: 'Confirm' })
+  rerender(view(2))
+  expect(confirm).toBeDisabled()
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+  await act(async () => check.resolve({ items: [exercise] }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByLabelText('Description')).toHaveValue('Reviewed description')
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+it('reviews a changed exercise on the next Save while retaining the attachment decision', async () => {
+  const item = DEFAULT_EXERCISES[0], onSave = vi.fn().mockResolvedValue({ ...item, version: 7 })
+  const view = exercise => <ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage apiRecovery categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[exercise]}
+      detailId={item.id} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(item))
+  click('Edit Exercise')
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'My new description' } })
+  click('Save Exercise')
+  expect(screen.getByRole('dialog')).toBeVisible()
+  await act(async () => rerender(view({ ...item, version: 6, description: 'Description from tablet' })))
+  expect(screen.getByRole('alert')).toHaveTextContent('The exercise changed and your edits weren’t saved')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  click('Save Exercise')
+  expect(screen.getByRole('dialog')).toHaveTextContent('Description from tablet')
+  expect(onSave).not.toHaveBeenCalled()
+  await confirm('Save Exercise')
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    expectedVersion: 6, draft: expect.objectContaining({ description: 'My new description' }), mediaFile: null, removeMedia: false,
+  }))
+})
+
+it('uses the latest checked exercise for a status change after a conflict', async () => {
+  const item = { ...DEFAULT_EXERCISES[0], status: 'inactive', version: 1 }
+  const previous = { ...item, version: 2, name: 'Earlier exercise', description: 'Older description' }
+  const current = { ...item, version: 3, name: 'Current exercise', description: 'New description' }
+  const readPage = vi.fn().mockResolvedValueOnce({ items: [item] }).mockResolvedValueOnce({ items: [previous] }).mockResolvedValue({ items: [current] })
+  const onSave = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict' }).mockResolvedValue({ ...current, status: 'active', version: 4 })
+  const view = revision => <ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage apiRecovery categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[]}
+      detailId={item.id} readPage={readPage} revision={revision} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const { rerender } = render(view(1))
+  fireEvent.click(await screen.findByRole('button', { name: 'Reactivate Exercise' }))
+  await confirm('Reactivate Exercise')
+  await screen.findByRole('heading', { name: previous.name })
+  rerender(view(2))
+  await screen.findByRole('heading', { name: current.name })
+  click('Reactivate Exercise')
+  const review = screen.getByRole('dialog')
+  expect(review).toHaveTextContent('“Current exercise”')
+  expect(within(review).getAllByRole('term').map(term => term.textContent)).toEqual(['Status'])
+  expect(onSave).toHaveBeenCalledOnce()
+  await confirm('Reactivate Exercise')
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({
+    expectedVersion: 3, draft: expect.objectContaining({ name: current.name, description: current.description, status: 'active' }),
+  })))
+})
+
+it('compares restored fields to the original exercise even if a background refresh renamed it', () => {
+  const item = DEFAULT_EXERCISES[0], onSave = vi.fn()
+  const page = exercise => <ActionConfirmationProvider><EditGuardProvider>
+    <ExerciseLibraryPage categories={mockPolicy.exerciseCategories} user={{ role: 'owner' }} exercises={[exercise]} detailId={item.id} onSave={onSave} />
+  </EditGuardProvider></ActionConfirmationProvider>
+  const view = render(page(item))
+  click('Edit Exercise')
+  const guarded = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  const save = screen.getByRole('button', { name: 'Save Exercise' })
+  expect(save).toBeDisabled()
+  view.rerender(page({ ...item, version: item.version + 1, name: 'Different name' }))
+  expect(nameField()).toHaveValue(item.name)
+  expect(save).toBeDisabled()
+  expect(guarded()).toBe(false)
+  setName('Different name')
+  expect(save).toBeEnabled()
+  expect(guarded()).toBe(true)
+  setName(item.name)
+  expect(save).toBeDisabled()
+  expect(guarded()).toBe(false)
+  fireEvent.submit(nameField().form)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+it('focuses the first exercise error and leaves other invalid fields marked until corrected', () => {
+  mount({ detailId: 'new' })
+  const description = screen.getByLabelText('Description')
+  fireEvent.change(description, { target: { value: 'q'.repeat(2001) } })
+  click('Create Exercise')
+  expect(nameField()).toHaveFocus()
+  setName('Test exercise')
+  expect(nameField()).toHaveAttribute('aria-invalid', 'false')
+  expect(description).toHaveAttribute('aria-invalid', 'true')
+  click('Create Exercise')
+  expect(description).toHaveFocus()
+  fireEvent.change(description, { target: { value: 'Corrected' } })
+  expect(description).toHaveAttribute('aria-invalid', 'false')
 })

@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 27 December 2026, 16:22 SGT*
+*Documentation review · 28 December 2026, 00:30 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -12,6 +12,8 @@ This document owns code navigation. [Database schema](../architecture/database-s
 See [Technical behavior](technical-behavior.md) for named functions, visible behavior, guards, failures, recovery and evidence. Retained image-scan recovery is owned by `image_recovery.py`, `image_recovery_source.py` and the shared authenticated archive reader in `inline_recovery_artifacts.py`; see its [function map](technical-behavior.md#retained-image-scan-recovery). Explicit standalone scan holds use `standalone_image.py` and the existing coordinator/stage owners; see [standalone handoff](technical-behavior.md#standalone-image-handoff).
 
 ## 1. Overview
+
+Use the [interaction guide](../ui-ux/index.md) to locate every task affected by a shared control. The [confirmation map](confirmation-coverage.md) connects each decision with its callers. The [coverage test](../../src/components/confirmationCoverage.test.js) checks screen counts, Oracle coverage and the source paths that need to stay aligned. A matching count alone cannot establish that an interaction works.
 
 ```mermaid
 flowchart TB

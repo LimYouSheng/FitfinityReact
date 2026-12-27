@@ -29,7 +29,7 @@ export function useCreationDestination({ path, navigate }, services, cached, ref
     const read = operation => readAfterSave(() => operation(), current)
     try {
       if (cached) {
-        if (resource === 'content') result.content = await read(() => services.readContent({ recoveryOnly: true }))
+        if (resource === 'content') result.content = await read(() => services.readContent({ recoveryOnly: true, id }))
         const query = { locate: id }
         const page = await read(() => resource === 'admins' ? services.readAdminPage(query)
           : resource === 'content' ? services.readContentPage(query)
@@ -43,7 +43,7 @@ export function useCreationDestination({ path, navigate }, services, cached, ref
         await refresh().catch(() => null)
         result.admins = await read(() => services.staffService.getAll())
       } else if (resource === 'content' && services.readContent) {
-        result.content = await read(() => services.readContent())
+        result.content = await read(() => services.readContent({ id }))
       } else await read(refresh)
     } catch {
       // The write has committed. A failed read must never offer to submit it again.

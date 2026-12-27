@@ -168,6 +168,35 @@ it('retires only the explicitly denied profile receipt and checks the other pend
   expect(new Set(keys).size).toBe(3)
 })
 
+it('checks only the exact status receipt and shares a confirmed result with a returning profile', async () => {
+  const input = { id, expectedVersion: 1, statusOnly: true, draft: { name: 'Original Package', total: 12, status: 'inactive' } }
+  const saved = { id, version: 2, name: 'Original Package', status: 'inactive', revision: 2, total_sessions: 12, validity_days: 90 }
+  let available = false
+  const fetch = vi.fn(async (url, options) => {
+    if (options.method === 'POST') throw new Error('Interrupted transmission')
+    if (url.includes('/saves/')) return available ? jsonResponse(saved) : failure('not_found', 404)
+    return jsonResponse(sessionInfo())
+  })
+  const adapter = createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch })
+  const check = statusChange => adapter.recoverProfileSaves({ kind: 'packages', statusChange })
+  await expect(adapter.invoke({ service: 'packageService', operation: 'save', input })).rejects.toMatchObject({ commandPending: true })
+  const before = fetch.mock.calls.length
+  const post = fetch.mock.calls.find(([, options]) => options.method === 'POST')[1]
+  expect(JSON.parse(post.body)).toEqual({ id, expectedVersion: 1, draft: input.draft })
+  await expect(check({ ...input, statusOnly: false })).resolves.toEqual({ recovered: false })
+  await expect(check({ ...input, id: directoryId(8) })).resolves.toEqual({ recovered: false })
+  await expect(check({ ...input, expectedVersion: 2 })).resolves.toEqual({ recovered: false })
+  expect(fetch).toHaveBeenCalledTimes(before)
+  await expect(check(input)).resolves.toEqual({ recovered: false })
+  available = true
+  await expect(adapter.recoverProfileSaves({})).resolves.toMatchObject({ recovered: true })
+  await expect(check(input)).resolves.toEqual({ recovered: true })
+  const after = fetch.mock.calls.length
+  await expect(check(input)).resolves.toEqual({ recovered: true })
+  expect(fetch).toHaveBeenCalledTimes(after)
+  expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+})
+
 it('reads an interrupted Admin status without a replacement write or consuming a different intent', async () => {
   const [, , service, operation, input, saved] = staffRows.find(([kind]) => kind === 'admins')
   let available = false

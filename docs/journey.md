@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 22:49 SGT*
+*Last updated · 28 December 2026, 00:30 SGT*
+
+## Catalogue and cross-screen coverage
+
+*28 December 2026*
+
+[#269](https://github.com/LimYouSheng/FitfinityReact/pull/269) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52137783960). This is change 7 of seven under the [approved rules](business-rules.md#cross-screen-behaviour-review).
+
+Keep the original exercise, package template or content review during a temporary check. On a rejection, refresh the authorised details for comparison before the next decision. Keep creation feedback with the destination list. The [interaction guide](ui-ux/index.md) covers 32 task screens, including eight lists and two entry screens. The [confirmation map](code-owners/confirmation-coverage.md) covers the 22 tasks with decisions. Each table counts a shared rule once per task.
+
+The package editor keeps the existing background dimming throughout the edit. The browser tests check that a pristine creation form closes immediately, and that reverting the package name disables ordinary Save again.
+
+**Local evidence.** All 161 focused unit tests passed in nine files, including the screen and shared-control counts. Discovery counted 3,103 unit cases in 226 files. Browser references for catalogue loading cover phone, iPad and desktop. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Report sharing and PDF imports
 
