@@ -20,7 +20,7 @@ import { progressNumber, progressSummary, progressChange } from './progressChart
 // command has an ID in the session, including its first receipt lookup.
 const activeShares = new WeakSet()
 
-export default function StrengthProgress({ loading = false, authorityPending = false, client, completed, total, timeZone, onRecordAction, reportsAvailable = true }) {
+export default function StrengthProgress({ progressPending = false, loading = false, authorityPending = false, client, completed, total, timeZone, onRecordAction, reportsAvailable = true }) {
   const exercises = client.strengthProgress ?? []
   const exerciseScope = `${client.id}.${client.reportPackageId ?? 'legacy'}`
   const exercisePages = usePagination(exercises, exerciseScope, `client.${exerciseScope}.exercisePage`, null, null, loading)
@@ -32,7 +32,7 @@ export default function StrengthProgress({ loading = false, authorityPending = f
   const reportKey = JSON.stringify([snapshot?.sessionGeneration, snapshot?.user?.id, exerciseScope, reportsAvailable])
   return (
     <div className="stack-gap strength-progress" aria-label="Strength progress">
-      <ProgressTools key={reportKey} client={client} reportsAvailable={reportsAvailable} loading={loading}
+      <ProgressTools key={reportKey} progressPending={progressPending} client={client} reportsAvailable={reportsAvailable} loading={loading}
         authorityPending={authorityPending} completed={completed} total={total} timeZone={timeZone} onRecordAction={onRecordAction} />
       {!loading && !exercises.length ? <div className="empty">No completed exercise loads yet.</div> : <>
         <div className="strength-progress-list" aria-label="Exercise progress">
@@ -50,7 +50,7 @@ export default function StrengthProgress({ loading = false, authorityPending = f
   )
 }
 
-function ProgressTools({ client, reportsAvailable, loading, authorityPending, completed, total, timeZone, onRecordAction }) {
+function ProgressTools({ progressPending, client, reportsAvailable, loading, authorityPending, completed, total, timeZone, onRecordAction }) {
   const exercises = client.strengthProgress ?? []
   const checking = loading || authorityPending
   const [busy, setBusy] = useState(false)
@@ -75,7 +75,13 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
   }, [confirmed, busy])
   const reportService = useReportService()
   const report = usePreparedReport(reportService.progressFile, { client, timeZone }, !loading && reportsAvailable && exercises.length > 0)
-  const sharing = useReportSharing({ kind: 'progress', targetId: client.id, purchaseId: client.reportPackageId, includeSummary: true, videoIds: [] }, { client, timeZone }, reportService.progressFile)
+  // A Trainer's progress rows can be withheld during a return check. Keep
+  // only the review tied to the last measurements. The chart and the device
+  // action still wait for current data, and any real change retires the file.
+  const [measurements, setMeasurements] = useState(client.strengthProgress)
+  if (!progressPending && measurements !== client.strengthProgress) setMeasurements(client.strengthProgress)
+  const reviewedClient = progressPending ? { ...client, strengthProgress: measurements } : client
+  const sharing = useReportSharing({ kind: 'progress', targetId: client.id, purchaseId: client.reportPackageId, includeSummary: true, videoIds: [] }, { client: reviewedClient, timeZone }, reportService.progressFile)
   const file = sharing.file ?? report.file
   // Open PDF and its instructions belong only to the file the browser could not share.
   // Retire them together without clearing an outstanding history receipt.
@@ -158,7 +164,7 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
 
   return <>
       {feedback && <FailureFeedback error={feedback} />}
-      {sharing.message && !shareFallback && !busy && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
+      {!checking && sharing.message && !shareFallback && !busy && (sharing.failed ? <FailureFeedback error={sharing.message} /> : <p role="status">{sharing.message}</p>)}
       {report.preparing && !sharingBusy && <LoadingIndicator variant="spinner" label="Preparing PDF…" />}
       {report.error && <FailureFeedback error={report.error} />}
       {reportsAvailable && shareFallback && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={checking || busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}

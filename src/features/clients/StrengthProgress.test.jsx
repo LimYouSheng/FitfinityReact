@@ -1,3 +1,4 @@
+import ClientProfileTabs from './ClientProfileTabs.jsx'
 import { progressReportCommands } from '../../services/apiProgressReports.js'
 import { ApiError } from '../../services/apiClient.js'
 import { directoryId } from '../../test/directory.js'
@@ -524,4 +525,44 @@ it('withholds prepared report actions during verification and clears them after 
   await screen.findByText(/Tap Share again/)
   expect(services.prepareReportSharing).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('button', { name: 'Open PDF' })).toBeNull()
+})
+
+it.each(['unchanged', 'changed', 'late'])('keeps a Trainer PDF review through a temporary progress read only for identical measurements (%s)', async result => {
+  const user = { id: 'staff', role: 'trainer', trainerId: 'trainer' }
+  const purchase = { id: 'purchase', trainerId: user.trainerId, version: 1, name: 'Current', total: 4,
+    used: 1, status: 'active', startDate: '2026-09-01', endDate: '2026-09-30' }
+  const profile = { id: 'c1', version: 1, name: 'Amanda', package: purchase }
+  const data = load => ({ exercises: [{ id: 'row', name: 'Row', points: [{ id: 'result', packageId: purchase.id,
+    date: '2026-09-02', load, reps: 2, sets: 1 }] }], completedByPackage: { purchase: 1 } })
+  const refresh = Promise.withResolvers(), approval = Promise.withResolvers()
+  const services = { readClientProgress: vi.fn().mockResolvedValueOnce(data(10)).mockReturnValue(refresh.promise),
+    prepareReportSharing: vi.fn().mockReturnValue(approval.promise) }
+  const share = nativeShare(), record = vi.fn()
+  const capabilities = { apiBackedWorkflows: true, sessionOutcomeWrites: true }
+  const view = serverAt => <PortalData value={{ services, snapshot: { user, sessionGeneration: 3, capabilities, serverAt } }}>
+    <ClientProfileTabs tab="progress" client={profile} user={user} today="2026-09-05" sessions={[]} onRecordProgressReport={record} />
+  </PortalData>
+  const { rerender } = render(view(1))
+  await screen.findByText('Row')
+  fireEvent.click(await prepareShare())
+  expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+  rerender(view(2))
+  await screen.findByText('Loading completed sessions…')
+  const finish = () => act(async () => approval.resolve({ inputs: { client: profile } }))
+  if (result === 'late') await finish()
+  expect(screen.queryByText(/Tap Share again/)).toBeNull()
+  await act(async () => refresh.resolve(data(result === 'changed' ? 15 : 10)))
+  await screen.findByText('Row')
+  if (result !== 'late') await finish()
+  expect(services.prepareReportSharing).toHaveBeenCalledOnce()
+  expect(share).not.toHaveBeenCalled()
+  expect(record).not.toHaveBeenCalled()
+  if (result === 'changed') {
+    expect(screen.queryByText(/Tap Share again/)).toBeNull()
+    return
+  }
+  expect(await screen.findByText(/Tap Share again/)).toBeVisible()
+  fireEvent.click(await prepareShare())
+  await waitFor(() => expect(record).toHaveBeenCalledOnce())
+  expect(share).toHaveBeenCalledOnce()
 })

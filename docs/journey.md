@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 01:41 SGT*
+*Last updated · 28 December 2026, 02:19 SGT*
 
 ## Catalogue and cross-screen coverage
 
@@ -14,7 +14,9 @@ The package editor keeps the existing background dimming throughout the edit. Th
 
 The [first visual run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52144636505) showed an enabled Create button on a blank Content form and changed spacing on the phone package list. Keep Create disabled on the untouched form. Once an entry changes, Create focuses the first invalid field before any confirmation or write. The package caption preserves the original spacing with singular or plural units. The regression tests cover both cases without replacing these references.
 
-**Local evidence.** All 161 focused unit tests passed in nine files, including the screen and shared-control counts. Discovery counted 3,103 unit cases in 226 files. Browser references for catalogue loading cover phone, iPad and desktop. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
+The next run passed all visual checks. A [desktop progress test](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52148639578/job/161254773159) exposed an overlap between history recovery and a new PDF review. Temporarily withheld measurements could cancel the review even when the same values returned. The [Trainer checks](../src/features/clients/StrengthProgress.test.jsx) now cover both read orders, changed measurements and a single handoff only after another tap. The 40 focused progress checks passed.
+
+**Local evidence.** All 161 focused unit tests passed in nine files, including the screen and shared-control counts. With the three progress regressions, discovery counted 3,106 unit cases in 226 files. Browser references for catalogue loading cover phone, iPad and desktop. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Report sharing and PDF imports
 
