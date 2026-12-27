@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 27 December 2026, 16:22 SGT*
+*Last updated · 27 December 2026, 20:02 SGT*
 
 ## Current work
 
-[#266](https://github.com/LimYouSheng/FitfinityReact/pull/266) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52080740311). Change 4 of seven covers [Client reviews and package changes](docs/journey.md#client-reviews-and-package-changes). The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
+[#267](https://github.com/LimYouSheng/FitfinityReact/pull/267) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52105240938). Change 5 of seven covers [Session changes and remuneration](docs/journey.md#session-changes-and-remuneration). The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
 
-**Next action.** Verify this PR and its merge on main. Next come sessions and remuneration, reports and media, then catalogue and cross-screen coverage. Keep the three clean audit rounds separate from CI. No deployment is included.
+**Next action.** Verify this PR and its merge on main. Next come reports and sharing, then catalogue and cross-screen coverage. Keep the three clean audit rounds separate from CI. No deployment is included.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

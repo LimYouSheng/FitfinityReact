@@ -27,11 +27,17 @@ export function sessionPostponementCommands(http, actionSession) {
     },
   })
   return {
-    async review({ sessionId }, generation) {
+    async review({ sessionId, expectedVersion }, generation) {
       if (!uuid(sessionId)) throw new ApiError('INVALID_REQUEST', 'Choose a session before postponing.')
       const session = await actionSession(generation)
       const { sessionGeneration } = session
-      const pending = await pendingSession(save, session, sessionId)
+      let pending = await pendingSession(save, session, sessionId)
+      // An Open booking can be scheduled again under the same ID. Resolve
+      // the earlier receipt before asking the user about the new slot.
+      if (pending && expectedVersion > pending.reviewed.version) {
+        await save.reconcile(sessionGeneration, { scope: sessionId, receiptSession: async () => session })
+        pending = save.pendingInput(sessionGeneration, sessionId)
+      }
       if (pending) {
         return { ...preview(pending.reviewed), requestKey: pending.requestKey, uncertain: true }
       }

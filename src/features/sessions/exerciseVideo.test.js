@@ -27,6 +27,13 @@ describe('exercise video rules', () => {
     } }])
     expect(normalized.video).toMatchObject({ ...video, duration: null, audioIncluded: null, processingStatus: 'deferred' })
   })
+  it.each([
+    ['1', '1 second'], ['60 sec', '1 minute'], ['120s', '2 minutes'], ['45 seconds', '45 seconds'],
+    ['2 min', '2 min'], ['1 minute', '1 minute'], ['30–45 sec', '30–45 sec'], ['1.5 minutes', '1.5 minutes'],
+  ])('keeps the prescribed rest interval in recording captions for %s', (rest, caption) => {
+    expect(exerciseVideoCaption({ name: 'Squat', reps: '1', rounds: '1', rest }))
+      .toBe(`Squat — 1 rep · 1 round · ${caption} rest interval`)
+  })
   it('uses planned details as the caption and enforces the upload limits', () => {
     expect(exerciseVideoCaption({
       name: 'Romanian Deadlift',
@@ -293,7 +300,7 @@ it('includes a microphone only on request and never saves an interrupted recordi
   expect(capture.addTrack).toHaveBeenCalledWith(capture.microphone)
   window.dispatchEvent(new Event('pagehide'))
   await vi.advanceTimersByTimeAsync(60000)
-  expect(capture.failed).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('interrupted'))
+  expect(capture.failed).toHaveBeenCalledExactlyOnceWith('The camera stopped before saving — keep OneFitfinity open and record again.')
   expect(capture.microphone.stop).toHaveBeenCalledTimes(1)
   expect(capture.complete).not.toHaveBeenCalled()
 })

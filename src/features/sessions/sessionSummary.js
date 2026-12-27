@@ -1,3 +1,14 @@
+import { quantity } from '../../utils/count.js'
+
+export function exerciseDetails(item, rest = item.rest && `${item.rest} rest`) {
+  return [
+    item.weight,
+    item.reps && quantity(item.reps, 'rep'),
+    item.rounds && quantity(item.rounds, 'round'),
+    rest,
+  ].filter(Boolean)
+}
+
 export function automaticClientSummary(session, outcome) {
   if (session.acknowledgement?.method === 'late_no_show') {
     return 'Late / no-show. No exercises recorded as completed.'
@@ -7,16 +18,13 @@ export function automaticClientSummary(session, outcome) {
   const heading = completed ? 'Exercises completed' : 'Planned exercises'
   const empty = completed ? 'No exercises recorded as completed.' : 'No exercises planned.'
   const lines = [
-    `Session duration: ${outcome.durationMinutes} minutes`,
+    `Session duration: ${quantity(outcome.durationMinutes, 'minute')}`,
     items.length ? `${heading} (${items.length}).` : empty,
   ]
 
   items.forEach(item => {
     const details = [
-      item.weight,
-      item.reps && `${item.reps} reps`,
-      item.rounds && `${item.rounds} rounds`,
-      item.rest && `${item.rest} rest`,
+      ...exerciseDetails(item),
       ...(item.customDetails ?? []).map(detail => typeof detail === 'string' ? detail : detail.value).filter(Boolean),
     ].filter(Boolean).join(' · ')
 

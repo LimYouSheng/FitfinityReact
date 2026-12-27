@@ -1,6 +1,6 @@
 # Reporting and operations
 
-*Documentation review · 26 December 2026, 22:53 SGT*
+*Documentation review · 27 December 2026, 20:02 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -56,6 +56,8 @@ Project only the requested report and recipient. Look up actor receipts by exact
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Pay review
+
+For one Trainer or [Approve All](../../src/features/remuneration/ApproveAll.jsx), a temporary check on return keeps an open confirmation visible. Pause Confirm and keep Cancel available. If the pay details change, retire the obsolete review. A rejected individual approval closes the popup before the new breakdown arrives. A submitted action stays with its original receipt. Reconnecting can read the cycle again without approving it.
 
 The cycle list accepts any combination of `year` (YYYY), `month` (01–12) and `status` (`current` or `closed`). Omit an option to include all values. A cycle from 16 December to 15 January belongs to January of the new year. The server scopes history to the signed-in user before it derives available `years`, then filters before counting and paging. An empty match returns page 1 of 1 with zero items. Opening a cycle shows totals and the authorized breakdown.
 

@@ -22,6 +22,23 @@ function show(services, user, capabilities, child) {
   </PortalData.Provider>)
 }
 
+it.each(['admin', 'trainer'])('keeps known %s restrictions while session details load', role => {
+  const readPortalView = vi.fn(() => new Promise(() => {}))
+  const user = role === 'trainer'
+    ? { ...staff, role, trainerId: sessionDetailData().trainer.id, canManageSchedules: false }
+    : { ...staff, role, approvalNeeded: { sessionScheduling: true, sessionContent: true, sessionAcknowledgement: true, sessionPdfSharing: true, progressReportSharing: true } }
+  show({ readPortalView }, user, { readCaching: true }, <ApiSessionEntry id={sessionDetailData().session.id} />)
+  expect(readPortalView).toHaveBeenCalledOnce()
+  expect(screen.getByLabelText('Loading session…')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Postpone' })).toBeNull()
+  expect(screen.queryAllByRole('button', { name: 'Edit' })).toHaveLength(role === 'trainer' ? 3 : 0)
+  for (const name of ['Export Summary', 'Client Sign', 'Trainer Sign']) {
+    const action = screen.queryByRole('button', { name })
+    if (role === 'trainer') expect(action).toBeDisabled()
+    else expect(action).toBeNull()
+  }
+})
+
 const sections = ['session-overview', 'exercise-plan', 'session-outcome', 'client-summary']
 for (const role of ['owner', 'trainer']) {
   it.each(sections)(role + ' opens and cancels cached %s without HTTP', async section => {

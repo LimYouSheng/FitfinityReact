@@ -1,12 +1,13 @@
+import { planNotification } from '../../app/actionNotifications.js'
 import { submitReviewed, rejectedReview } from '../../app/rejectedReview.js'
 import { useAccessNotice } from '../../components/NotificationProvider.jsx'
 import { readAfterSave } from '../../services/readAfterSave.js'
-import { reviewSession, sameSessionInputs } from './reviewSession.js'
+import { changedSessionNotice, reviewSession, sameSessionInputs, sessionReviewFields } from './reviewSession.js'
 import { completionNotice } from '../../app/sessionSignoffs.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import SessionDetailsLoading from './SessionDetailsLoading.jsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import usePortalData from '../../hooks/usePortalData.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
@@ -18,10 +19,13 @@ import { packageForRecord } from '../../app/clientPackages.js'
 // Versions and booking times may change during a review; authority changes may not
 // carry an old editor into the newly scoped record.
 const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer.status, packageForRecord(client, session)?.trainerId, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
+const sameSigningInputs = (before, after) =>
+  before.client.name === after.client.name && before.trainer.name === after.trainer.name &&
+  sameSessionInputs(before.session, after.session, ['exercisePlan', 'exerciseResults', 'outcome', 'clientSummary', 'signoffHistory'])
 const uncertainSave = error => error.commandPending ?? (error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500))
 const scopeDenied = error => [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code)
 
-export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved, verifiedDetail, viewScope, readDetail }) {
+export default function ApiSessionDetailsRoute({ selectedSession, navigate, openClient, onChangeSaved, verifiedDetail, verifiedRead, viewScope, readDetail }) {
   const { snapshot, services, today, refresh } = usePortalData()
   const { user, policy, sessionGeneration, serverAt, data } = snapshot
   const { activeEdit } = useEditGuard()
@@ -43,7 +47,10 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const [changeNotice, setChangeNotice] = useState('')
   const finishing = useRef(false)
   const [storedState, setState] = useState(null), [attempt, setAttempt] = useState(0)
-  const [refreshError, setRefreshError] = useState('')
+  const [failedRefresh, setFailedRefresh] = useState(null)
+  const refreshError = failedRefresh && 'Your changes were saved, but the latest session details are unavailable.'
+  const lastRead = verifiedDetail ? verifiedRead : serverAt
+  const rememberFailure = useEffectEvent(portal => setFailedRefresh({ read: lastRead, portal }))
   const editing = useRef(false)
   const staleReview = useRef(false)
   const conflictRead = useRef(null)
@@ -71,7 +78,11 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const selectionScope = viewScope ? JSON.stringify([id, sessionGeneration, viewScope.authority]) : JSON.stringify([id, sessionGeneration, user.id, user.role, user.trainerId, selectedSession.clientId, selectedSession.trainerId, selectedSession.packageId, selectedSession.scheduleState, ['completed', 'cancelled'].includes(selectedSession.status) ? selectedSession.status : 'editable', packageForRecord(assignedClient, selectedSession)?.trainerId, assignedClient?.status, calendarClient?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.status, calendarClient && packageForRecord(calendarClient, selectedSession)?.stage])
   const state = storedState?.id === id && storedState.generation === sessionGeneration && storedState.selectionScope === selectionScope ? storedState : verifiedDetail ? { id, generation: sessionGeneration, selectionScope, value: verifiedDetail } : null
   useEffect(() => {
-    if (!saved || activeEdit || finishing.current || refreshError) return
+    if (!saved || activeEdit || finishing.current) return
+    // A later authorized read can finish a committed save even when the device
+    // never went offline. An error or retained pre-save record cannot unlock it.
+    if (failedRefresh && (!lastRead || lastRead === failedRefresh.read)) return
+    let portalPending = failedRefresh?.portal ?? Boolean(saved === 'portal' || saved.finish)
     finishing.current = true
     const token = lifetime.current
     // A committed command stays committed even if either subsequent read fails.
@@ -79,9 +90,12 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       try {
         // Signatures append detail history without changing calendar, client or credit state.
         const current = () => lifetime.current === token
-        if (saved === 'portal' || saved.finish) await readAfterSave(() => refresh(), current)
+        if (portalPending) {
+          await readAfterSave(() => refresh(), current)
+          portalPending = false
+        }
         if (!current()) return
-        const value = await readAfterSave(force => readDetail ? readDetail(force)
+        const value = failedRefresh && verifiedDetail ? verifiedDetail : await readAfterSave(force => readDetail ? readDetail(force)
           : services.readSessionDetails({ id, ...(force && { revalidate: true }) }), current)
         if (lifetime.current !== token) return
         refreshedDetail.current = selectionScope
@@ -92,12 +106,12 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
           else if (saved.notice) onChangeSaved?.(saved.notice)
         }
         setState({ id, generation: sessionGeneration, selectionScope, value })
-        setSaved(null); setBooking(null)
+        setSaved(null); setBooking(null); setFailedRefresh(null)
       } catch {
-        if (lifetime.current === token) setRefreshError('Your changes were saved, but the latest session details are unavailable.')
+        if (lifetime.current === token) rememberFailure(portalPending)
       } finally { finishing.current = false; saved.finish?.() }
     })()
-  }, [saved, activeEdit, refresh, services, id, sessionGeneration, refreshError, selectionScope, readDetail, onChangeSaved])
+  }, [saved, activeEdit, refresh, services, id, sessionGeneration, failedRefresh, selectionScope, readDetail, onChangeSaved, lastRead, verifiedDetail])
   useEffect(() => {
     if (finishing.current || saved) return
     if (refreshedDetail.current) { const matched = refreshedDetail.current === selectionScope; refreshedDetail.current = null; if (matched) return }
@@ -105,7 +119,11 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     // Keep same-session drafts mounted while refreshing; identity/generation checks below still hide stale scope.
     const reading = verifiedDetail ? Promise.resolve(verifiedDetail) : services.readSessionDetails({ id })
     reading.then(value => {
-      if (current) setState(previous => ({ id, generation: sessionGeneration, selectionScope, value: editing.current && previous?.id === id && previous.generation === sessionGeneration && previous.selectionScope === selectionScope && previous.value && recordScope(previous.value) === recordScope(value) ? previous.value : value }))
+      if (current) setState(previous => {
+        const hold = editing.current && previous?.id === id && previous.generation === sessionGeneration &&
+          previous.selectionScope === selectionScope && previous.value && recordScope(previous.value) === recordScope(value)
+        return { id, generation: sessionGeneration, selectionScope, value: hold ? previous.value : value, checked: hold ? value : null }
+      })
     }).catch(error => { if (current) setState(previous => ({ id, generation: sessionGeneration, selectionScope, error, value: !scopeDenied(error) && previous?.id === id && previous.generation === sessionGeneration && previous.selectionScope === selectionScope ? previous.value : null })) })
     return () => { current = false }
   }, [id, version, sessionGeneration, serverAt, services, attempt, saved, selectionScope, verifiedDetail])
@@ -114,8 +132,8 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   const beginSave = useReviewLifetime(!scope, scope)
   const detailError = refreshError || (!detailPending && state.error)
   if (detailPending || (state.error && !state.value)) return <>
-    {detailError && <FailureFeedback error={detailError} onRecover={() => { setRefreshError(''); if (readDetail) void readDetail().catch(() => {}); else setAttempt(n => n + 1) }} reading retained />}
-    <SessionDetailsLoading label={detailError ? 'Waiting for content…' : 'Loading session…'} />
+    {detailError && <FailureFeedback error={detailError} onRecover={() => { setFailedRefresh(null); if (readDetail) void readDetail().catch(() => {}); else setAttempt(n => n + 1) }} reading retained />}
+    <SessionDetailsLoading user={user} label={detailError ? 'Waiting for content…' : 'Loading session…'} />
   </>
   const { session, client, trainer } = state.value
   const fullClient = viewScope?.clientProfile ?? data.clients.some(c => c.id === client.id)
@@ -175,18 +193,44 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       viewed = await review(fresh.session.version)
     }
     if (signal?.aborted) return
-    if (signing && !viewed.uncertain && viewed.reviewed.signoffs.some(row => row.kind === 'client')) {
-      if (!fresh) await refreshConflict()
+    const clientSignature = signing && !viewed.uncertain && viewed.reviewed.signoffs.find(row => row.kind === 'client')
+    if (clientSignature) {
+      if (!fresh?.session.signoffHistory?.some(row => row.id === clientSignature.id)) await refreshConflict()
       return { closed: true }
     }
-    if (fresh && !viewed.uncertain && (!sameSessionInputs(session, fresh.session,
-      ['exercisePlan', 'exerciseResults', 'outcome', 'clientSummary', 'signoffHistory']) ||
-      fresh.client.name !== client.name || fresh.trainer.name !== trainer.name)) {
-      throw new Error('Session details changed. Review the updated session before signing.')
+    // Participant names can change without advancing the booking version.
+    // A detail used to retry a stale version predates the new signing evidence.
+    // Verify the participants after the successful review in either path.
+    if (!viewed.uncertain) fresh = await refreshConflict()
+    if (signal?.aborted) return
+    if (!viewed.uncertain && (!fresh || recordScope(fresh) !== recordScope(state.value))) return { closed: true }
+    if (fresh && !viewed.uncertain && !sameSigningInputs(state.value, fresh)) {
+      throw new Error('Review the updated session before signing because the details changed.')
     }
     setAcknowledgement(viewed)
     return { ...viewed.draft, signoffs: viewed.reviewed.signoffs }
   }
+  // Ordinary edits keep their reviewed snapshot. Signature consent cannot
+  // move to a different participant, training record or signature history.
+  const checked = verifiedDetail ?? state.checked
+  const displayChecked = () => setState({ ...state, value: checked, checked: null })
+  const retireSigning = acknowledgement && !acknowledgement.uncertain && checked &&
+    !sameSigningInputs(state.value, checked) ? () => {
+      setAcknowledgement(null)
+      displayChecked()
+    } : undefined
+  // Recording reviews bind the booking version even when a replacement
+  // leaves the camera tick unchanged. Expiry can clear it without a version bump.
+  const recording = video?.reviewed
+  const retireVideo = recording && !video.uncertain && checked && checked.session !== session && (
+    checked.session.version > recording.version ||
+    (checked.session.version === recording.version &&
+      checked.session.exercisePlan.find(item => item.id === recording.exerciseId)?.videoAttached !== Boolean(recording.media))
+  ) ? () => {
+    setVideo(null)
+    editorRead.current = true
+    displayChecked()
+  } : undefined
   const loadVideo = async (exerciseId, forExport) => {
     const input = { sessionId: id, exerciseId }
     if (forExport !== true) return checkAccess(() => services.sessionService.loadVideo(input))
@@ -241,7 +285,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   }
   // Bind each confirmation to the version visible to the editor. A review failure
   // happens before submission and must never turn into an uncertain write.
-  const verified = async (previous, review, fields = []) => {
+  const verified = async (previous, review) => {
     if (previous?.uncertain) return previous
     const current = beginSave()
     let result
@@ -250,7 +294,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       const next = await refreshConflict(true)
       return next && recordScope(next) === recordScope(state.value) ? next.session : null
     }
-    try { result = await reviewSession({ session, review: input => checkAccess(() => review(input)), fields, refresh: refreshDraft, current }) } catch (error) {
+    try { result = await reviewSession({ session, review: input => checkAccess(() => review(input)), refresh: refreshDraft, current }) } catch (error) {
       if (current() && error.status === 409) staleReview.current = true
       throw error
     }
@@ -272,14 +316,13 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }
   }
   const saveSummary = async draft => {
-    const fields = session.clientSummary ? ['clientSummary'] : ['clientSummary', 'exercisePlan', 'status', 'acknowledgement']
-    const view = await verified(summary, services.reviewSessionSummary, fields)
+    const view = await verified(summary, services.reviewSessionSummary)
     return saveSection({ ...view, summary: draft }, setSummary,
       () => services.sessionService.saveClientSummary({ sessionId: id, reviewed: view.reviewed, summary: draft, ...(view.uncertain && { retryOnly: true }) }),
       view.uncertain ? 'Original client summary confirmed.' : 'Client-facing summary saved.')
   }
   const saveOutcome = async draft => {
-    const view = await verified(outcome, services.reviewSessionOutcome, ['outcome', 'exerciseResults'])
+    const view = await verified(outcome, services.reviewSessionOutcome)
     // This editor changes comments only. Never turn prescribed values into measurements.
     const payload = view.uncertain ? view.payload : { ...draft, exerciseResults: view.reviewed.rows
       .filter(row => row.loadKg !== null)
@@ -289,23 +332,30 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       view.uncertain ? 'Original personal notes confirmed.' : 'Personal notes saved.')
   }
   const savePlan = async items => {
-    const view = await verified(plan, services.reviewSessionPlan, ['exercisePlan', 'retiredPlanItemIds'])
+    const view = await verified(plan, services.reviewSessionPlan)
     return saveSection({ ...view, items }, setPlan,
-      () => services.sessionService.saveExercisePlan({ sessionId: id, reviewed: view.reviewed, items, ...(view.uncertain && { retryOnly: true }) }), 'Exercise plan saved.')
+      () => services.sessionService.saveExercisePlan({ sessionId: id, reviewed: view.reviewed, items, ...(view.uncertain && { retryOnly: true }) }),
+      planNotification(view.reviewed.items ?? session.exercisePlan, items))
   }
   const previewPreviousPlan = async () => {
     const read = () => checkAccess(() => services.sessionService.previousPlanFor({ sessionId: id }))
     const viewed = await read()
     if (viewed.uncertain || viewed.target.version === session.version) return viewed
-    const latest = await refreshConflict()
+    // Opening and cancelling a copy must not move the inline draft onto a
+    // newer plan. The user has not reviewed those changes.
+    const latest = await refreshConflict(true)
     if (!latest || recordScope(latest) !== recordScope(state.value)) throw new Error('The session is no longer available for copying.')
+    if (!sameSessionInputs(session, latest.session, sessionReviewFields(session, 'exercise'))) {
+      staleReview.current = true
+      throw new Error(changedSessionNotice)
+    }
     const next = await read()
-    if (next.target.version !== latest.session.version) throw new Error('The plan changed again. Open Previous Plan to review it.')
+    if (next.target.version !== latest.session.version) throw new Error('Open Previous Plan again to review the changed plan.')
     return next
   }
   const copyPreviousPlan = async viewed => {
     const result = await submitSession(() => services.sessionService.copyPreviousPlan({ sessionId: id, reviewed: viewed.target, copySource: viewed.source, ...(viewed.uncertain && { retryOnly: true }) }))
-    onChangeSaved?.('Previous exercise plan copied.')
+    onChangeSaved?.(planNotification(viewed.target.items ?? session.exercisePlan, result?.items ?? [], { copied: true }))
     setSaved('portal')
     return result
   }
@@ -318,14 +368,16 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
       () => services.sessionService.updateDetails({ sessionId: id, reviewed: view.reviewed, patch, ...(view.uncertain && { retryOnly: true }) }), 'Session updated.')
   }
   const previewPostponement = async signal => {
-    const viewed = await checkAccess(() => services.sessionService.previewPostponement({ sessionId: id }))
+    const viewed = await checkAccess(() => services.sessionService.previewPostponement({ sessionId: id, expectedVersion: session.version }))
     if (signal?.aborted) return
     setPostponement(viewed)
     return viewed
   }
   const postpone = async (expected, requestKey) => {
     const result = await submitSession(() => services.sessionService.postpone({ sessionId: id, expected, requestKey, reviewed: postponement.reviewed }))
-    const message = result.outcome === 'requested' ? 'Postponement submitted for approval.' : 'Session postponed.'
+    const message = postponement.uncertain && result.session?.version < session.version
+      ? 'The earlier postponement was confirmed and the current booking is unchanged.'
+      : result.outcome === 'requested' ? 'Postponement submitted for approval.' : 'Session postponed.'
     // The refreshed booking scope can remount this route; the shared notice survives it.
     if (onChangeSaved) onChangeSaved(message, result.messageId)
     else setPostponementNotice(message)
@@ -381,7 +433,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     }
     if (!current()) return receipt
     const row = value.session.exercisePlan.find(item => item.id === receipt.exerciseId)
-    if (row?.videoAttached !== Boolean(receipt.media)) onChangeSaved?.('The recording changed again. Showing the latest session.')
+    if (row?.videoAttached !== Boolean(receipt.media)) onChangeSaved?.('Showing the latest session because the recording changed again.')
     staleReview.current = false
     editorRead.current = true
     editing.current = false
@@ -418,7 +470,8 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     return confirmMedia(result, current)
   }
   return <ConfirmationRefreshing value={Boolean(saved && !refreshError)}>
-    <SessionDetailsPage committed={Boolean(saved?.finish)} onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={loadVideo} onSaveVideo={(exerciseId, file, metadata) => changeVideo(exerciseId, { file, metadata })} onRemoveVideo={exerciseId => changeVideo(exerciseId)} onRecoverVideo={recoverVideo} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryRecovery={summary?.summary} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeRecovery={outcome?.payload} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planRecovery={plan?.items} requestRecovery={retained?.change} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={reviewRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(retainedBooking)} bookingRecovery={retainedBooking?.draft} onLoadTrainers={loadTrainers} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
+    <SessionDetailsPage checkedSession={checked?.session} onRetireVideo={retireVideo} onRetirePostponement={displayChecked}
+      committed={Boolean(saved?.finish)} onInlineEditorClosed={inlineEditorClosed} key={recordScope(state.value)} videoWorkflows={Boolean(snapshot.capabilities?.sessionMediaWorkflows && !saved)} videoUncertain={Boolean(video?.uncertain)} onBeginVideo={beginVideo} onLoadVideo={loadVideo} onSaveVideo={(exerciseId, file, metadata) => changeVideo(exerciseId, { file, metadata })} onRemoveVideo={exerciseId => changeVideo(exerciseId)} onRecoverVideo={recoverVideo} summaryExportEnabled={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && (managesOperations(user) || session.trainerId === user.trainerId) && !saved)} acknowledgementEditable={Boolean(snapshot.capabilities?.sessionAcknowledgementWrites && canCorrectOutcome && !saved)} acknowledgementUncertain={Boolean(acknowledgement?.uncertain)} onBeginAcknowledgement={beginAcknowledgement} onRetireSigning={retireSigning} onAcknowledge={saveAcknowledgement} onSaveSignoff={saveSignoff} summaryEditable={Boolean(snapshot.capabilities?.sessionSummaryWrites && canCorrectOutcome && !saved)} summaryRecovery={summary?.summary} onSaveClientSummary={saveSummary} outcomeEditable={Boolean(snapshot.capabilities?.sessionOutcomeWrites && canCorrectOutcome && !saved)} outcomeRecovery={outcome?.payload} onSaveOutcome={saveOutcome} onPreviewPreviousPlan={previewPreviousPlan} onCopyPreviousPlan={copyPreviousPlan} readOnly planEditable={Boolean(snapshot.capabilities?.sessionPlanWrites && !saved)} planRecovery={plan?.items} requestRecovery={retained?.change} onSavePlan={savePlan} requestEditable={Boolean(snapshot.capabilities?.sessionChangeWrites && !saved)} onBeginRequest={reviewRequest} onRequestTimeChange={(patch, reviewed) => requestChange('time', patch, reviewed)} onRequestTrainerChange={(id, reviewed) => requestChange('trainer', id, reviewed)} postponementEditable={Boolean(snapshot.capabilities?.sessionPostponementWrites && !saved)} onPreviewPostponement={previewPostponement} onPostpone={postpone} bookingEditable={Boolean(snapshot.capabilities?.sessionBookingWrites && !saved)} bookingUncertain={Boolean(retainedBooking)} bookingRecovery={retainedBooking?.draft} onLoadTrainers={loadTrainers} onSaveDetails={saveDetails} today={today} policy={policy} user={user} session={session} client={client} trainer={trainer}
     exerciseCatalog={data.exerciseLibrary}
     trainers={data.sessionTrainers ?? data.trainers} messages={data.messages ?? []}
     onOpenClient={canOpenClient ? () => openClient(client.id) : undefined}
@@ -426,7 +479,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
     {state.error && <FailureFeedback error={state.error} onRecover={() => setAttempt(n => n + 1)} reading retained />}
 
     {refreshError && <FailureFeedback error={refreshError} />}
-    {refreshError && <FailureFeedback error={refreshError} onRecover={() => setRefreshError('')} reading retained />}
+    {refreshError && <FailureFeedback error={refreshError} onRecover={() => setFailedRefresh(null)} reading retained />}
     {changeNotice && <p role="status">{changeNotice}</p>}
     {postponementNotice && <p role="status">{postponementNotice}</p>}
 

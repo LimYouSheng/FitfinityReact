@@ -1,7 +1,7 @@
 import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
-import { pendingSession } from './sessionRecovery.js'
+import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const keys = (v, fields) => v && Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k))
@@ -33,7 +33,7 @@ export function sessionSummaryCommands(http, actionSession) {
       }
       const viewed = await http.get(`/api/sessions/${id}/summary-review`, { expectedGeneration: sessionGeneration })
       if (!validReview(viewed) || viewed.sessionId !== id) fail()
-      if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing its summary.', 409)
+      requireSessionVersion(viewed.version, expectedVersion)
       return { reviewed: viewed, draft: viewed.summary, uncertain: false }
     },
     async save(input, generation) {

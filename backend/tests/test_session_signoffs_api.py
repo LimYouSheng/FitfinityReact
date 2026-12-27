@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import func, select, text
 
 from app.models.communications import Message
+from app.models.people import StaffUser, Trainer
 from app.models.session_signoffs import SessionSignoff
 from app.models.training import CreditDebit, TrainingSession
 from tests.request_budget import request_budget
@@ -15,6 +16,7 @@ from tests.test_session_acknowledgements_api import save as complete
 from tests.test_session_outcomes_api import STROKES
 from tests.test_staff_api import api as api
 from tests.test_staff_api import trainer_login
+from tests.test_trainer_details import save as save_profile
 
 pytestmark = pytest.mark.database
 
@@ -132,6 +134,63 @@ def test_only_assigned_trainer_can_sign_and_both_signatures_precede_credit(
     with domain_db.transaction() as session:
         assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
         assert session.scalar(select(func.count()).select_from(SessionSignoff)) == 2
+
+
+def test_manager_reviews_a_renamed_trainer_without_invalidating_saved_client_evidence(api, graph):
+    identity, key = graph["session_id"], uuid4()
+    opened = review(api, identity)
+    assert save_profile(api, graph, {"name": "Corrected Trainer"}).status_code == 200
+    assert sign(api, identity, opened, "client").status_code == 409
+    fresh = review(api, identity)
+    assert fresh["version"] == opened["version"]
+    assert fresh["expected"] != opened["expected"]
+    assert fresh["signoffs"] == []
+    # An unrelated profile change does not replace the reviewed participants.
+    assert save_profile(api, graph, {"qualifications": "Updated"}, version=2).status_code == 200
+    signed = sign(api, identity, fresh, "client", key)
+    assert signed.status_code == 200, signed.text
+    assert save_profile(api, graph, {"name": "New Trainer Name"}, version=3).status_code == 200
+    assert sign(api, identity, fresh, "client", key).json() == signed.json()
+    assert api.get(f"/api/session-sign-offs/{key}").json() == signed.json()
+    assert review(api, identity)["signoffs"] == [signed.json()]
+
+
+@pytest.mark.parametrize("attended", [False, True])
+def test_trainer_rename_during_completion_requires_a_new_review(
+    api, domain_db, graph, auth_settings, auth_service, fake_cognito, attended
+):
+    identity, key = graph["session_id"], uuid4()
+    body = {"trainerSignature": STROKES}
+    if attended:
+        assert sign(api, identity, review(api, identity), "client").status_code == 200
+        body.update(method="signature", signerName="Client", signature=STROKES)
+    trainer_login(api, domain_db, graph, auth_settings, auth_service, fake_cognito)
+    opened = review(api, identity)
+
+    def rename(name):
+        with domain_db.transaction() as session:
+            trainer = session.get(Trainer, graph["trainer_id"])
+            session.get(StaffUser, trainer.user_id).name = trainer.name = name
+            trainer.version += 1
+
+    rename("Corrected Trainer")
+    assert sign(api, identity, opened, "trainer").status_code == 409
+    assert complete(api, identity, opened, **body).status_code == 409
+    fresh = review(api, identity)
+    assert fresh["version"] == opened["version"]
+    assert fresh["signoffs"] == opened["signoffs"]
+    assert fresh["used"] == opened["used"]
+    result = complete(api, identity, fresh, key, **body)
+    assert result.status_code == 200, result.text
+    rename("Updated Again")
+    assert complete(api, identity, fresh, key, **body).json() == result.json()
+    assert api.get(f"/api/session-acknowledgements/{key}").json() == result.json()
+    with domain_db.transaction() as session:
+        assert session.scalar(select(func.count()).select_from(CreditDebit)) == 1
+        trainer_names = session.scalars(
+            select(SessionSignoff.signer_name).where(SessionSignoff.kind == "trainer")
+        )
+        assert list(trainer_names) == ["Corrected Trainer"]
 
 
 def test_content_change_requires_fresh_signatures_without_erasing_originals(

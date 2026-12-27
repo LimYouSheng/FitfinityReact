@@ -35,7 +35,7 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
     failed(message)
   }
   function interrupt() {
-    fail('Camera interrupted. Nothing was saved. Keep OneFitfinity open and record again.')
+    fail('The camera stopped before saving — keep OneFitfinity open and record again.')
   }
   function hidden() { if (document.hidden) interrupt() }
   function finish() {
@@ -44,14 +44,14 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
     phase = 'finishing'
     duration = Math.min(performance.now() - started, limit) / 1000
     clearTimeout(deadline)
-    deadline = setTimeout(() => fail('The recording could not finish. Nothing was saved.'), 10000)
+    deadline = setTimeout(() => fail('The recording stopped before it could be saved.'), 10000)
     status('finishing')
     try { recorder.stop() } catch { interrupt() }
   }
   function save() {
     if (phase !== 'finishing' || !bytes || duration <= 0) return interrupt()
     const type = (recorder.mimeType || chunks[0].type).split(';')[0]
-    if (!['video/mp4', 'video/webm'].includes(type)) return fail('Unsupported camera format. Nothing was saved. Use Attach.')
+    if (!['video/mp4', 'video/webm'].includes(type)) return fail('Use Attach because this camera format is unsupported.')
     const blob = new Blob(chunks, { type })
     release()
     complete({ blob, duration, processed: true, source: 'recorded', audioIncluded: includeAudio, name: type === 'video/mp4' ? 'recording.mp4' : 'recording.webm' })
@@ -69,23 +69,23 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
       recorder.ondataavailable = ({ data }) => {
         if (!data.size || phase === 'closed') return
         bytes += data.size
-        if (bytes > MAX_PREPARED_EXERCISE_VIDEO_BYTES) return fail('Recording exceeded 5 MB. Nothing was saved. Record a shorter clip.')
+        if (bytes > MAX_PREPARED_EXERCISE_VIDEO_BYTES) return fail('The recording exceeded 5 MB — record a shorter clip.')
         chunks.push(data)
       }
-      recorder.onerror = () => fail('Recording failed. Nothing was saved. Try again or use Attach.')
+      recorder.onerror = () => fail('Recording failed — try again or use Attach.')
       recorder.onstop = save
       recorder.start(500)
       started = performance.now()
       phase = 'recording'
       deadline = setTimeout(finish, limit)
       status('recording', 0)
-    } catch { fail('Recording could not start. Check camera access or use Attach.') }
+    } catch { fail('Recording could not start — check camera access or use Attach.') }
   }
   function preview() {
     if (phase === 'closed') return
     canvas.width = canvas.height = 720
     const context = canvas.getContext('2d', { alpha: false })
-    if (!context) return fail('Camera preview is unavailable. Use Attach.')
+    if (!context) return fail('Camera preview is unavailable — use Attach.')
     drawCaptionPanel(context, captionLines, 360, 360, 720)
     function paint() {
       if (phase === 'closed' || phase === 'finishing') return
@@ -112,11 +112,11 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
   }
   async function connect() {
     if (!navigator.mediaDevices?.getUserMedia || !globalThis.MediaRecorder || !canvas.captureStream) {
-      return fail('This browser cannot record in OneFitfinity. Use Attach to choose a saved video.')
+      return fail('This browser cannot record in OneFitfinity — use Attach to choose a saved video.')
     }
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('pagehide', interrupt)
-    deadline = setTimeout(() => fail('Camera did not open. Check permissions and try again.'), 30000)
+    deadline = setTimeout(() => fail('The camera did not open — check permissions and try again.'), 30000)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 720 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
@@ -131,8 +131,8 @@ export function openCamera({ video, canvas, includeAudio, captionLines, status, 
       preview()
     } catch (error) {
       const device = includeAudio ? 'Camera or microphone' : 'Camera'
-      fail(error.name === 'NotAllowedError' ? device + ' access denied. Allow access in your browser or use Attach.'
-        : device + ' unavailable. Close other camera apps or use Attach.')
+      fail(error.name === 'NotAllowedError' ? device + ' access denied — allow access in your browser or use Attach.'
+        : device + ' unavailable — close other camera apps or use Attach.')
     }
   }
   void connect()

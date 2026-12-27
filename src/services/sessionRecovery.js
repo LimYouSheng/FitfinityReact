@@ -1,3 +1,9 @@
+import { ApiError } from './apiClient.js'
+
+export function requireSessionVersion(version, expectedVersion) {
+  if (version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'Review the latest session details before continuing.', 409)
+}
+
 // The original action may have disappeared after a successful write. When a
 // different booking is opened, check its predecessors by private receipt only.
 export async function pendingSession(command, session, id) {

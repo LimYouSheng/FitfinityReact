@@ -1,6 +1,6 @@
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
-import { pendingSession } from './sessionRecovery.js'
+import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 import { validPlanItem } from './apiSessionReads.js'
 import { CUSTOM_EXERCISE } from '../app/exerciseLibrary.js'
 import { normalizeExercisePlan, validateExercisePlan } from '../app/sessionRules.js'
@@ -33,7 +33,7 @@ export function sessionPlanCommands(http, actionSession) {
   })
   return {
     async review({ id, expectedVersion, includeCatalogue = false }, generation) {
-      if (!uuid(id) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Reload this session before editing its plan.')
+      if (!uuid(id) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Choose a valid session before editing its plan.')
       const session = await actionSession(generation)
       const { sessionGeneration } = session
       const pending = await pendingSession(command, session, id)
@@ -43,11 +43,11 @@ export function sessionPlanCommands(http, actionSession) {
       }
       const viewed = await http.get(`/api/sessions/${id}/plan-review${includeCatalogue ? '?include_catalogue=true' : ''}`, { expectedGeneration: sessionGeneration })
       if (!validReview(viewed) || viewed.sessionId !== id || (includeCatalogue && !viewed.exerciseChoices)) fail()
-      if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing its plan.', 409)
+      requireSessionVersion(viewed.version, expectedVersion)
       return { reviewed: viewed, draft: viewed.items.map(item => viewed.exerciseChoices ? { ...item, exerciseChoice: viewed.exerciseChoices[item.name] === 'active' ? item.name : CUSTOM_EXERCISE } : item), uncertain: false }
     },
     async previous({ sessionId }, generation) {
-      if (!uuid(sessionId)) throw new ApiError('INVALID_REQUEST', 'Reload this session before previewing a plan.')
+      if (!uuid(sessionId)) throw new ApiError('INVALID_REQUEST', 'Choose a valid session before previewing a plan.')
       const session = await actionSession(generation)
       const { sessionGeneration } = session
       const pending = await pendingSession(command, session, sessionId)

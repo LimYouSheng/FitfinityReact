@@ -63,7 +63,7 @@ export default function SessionAcknowledgement({ session, client, trainer, timeZ
               <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.1"/></svg>
               <span className="exercise-video-saved-badge" aria-hidden="true">✓</span>
             </button>
-          </> : (loading || (canSign && (!session.acknowledgement || correct))) &&
+          </> : canSign && (loading || !session.acknowledgement || correct) &&
             <button type="button" className="secondary-button" aria-label={correct ? 'Correct' : role + ' Sign'}
               title={locked ? 'Only the assigned trainer can sign' : signingError || undefined}
               disabled={Boolean(loading || busy || signingError || locked)} onClick={() => beginSigning(kind)}>{correct ? 'Correct' : 'Sign'}</button>}

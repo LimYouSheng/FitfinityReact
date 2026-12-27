@@ -1,4 +1,4 @@
-import { pendingSession } from './sessionRecovery.js'
+import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { bookingDraft, validBookingPosition, validBookingReview } from './apiSessionBooking.js'
@@ -43,7 +43,7 @@ export function sessionChangeCommands(http, actionSession) {
   })
   return {
     async review({ id, kind, expectedVersion }, generation) {
-      if (!uuid(id) || !['time', 'trainer'].includes(kind) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Reload this session before requesting a change.')
+      if (!uuid(id) || !['time', 'trainer'].includes(kind) || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw new ApiError('INVALID_REQUEST', 'Choose a valid session before requesting a change.')
       const session = await actionSession(generation)
       const { user, sessionGeneration } = session
       if (user.role !== 'trainer') throw new ApiError('forbidden', 'Only the assigned Trainer can request this change.', 403)
@@ -54,7 +54,7 @@ export function sessionChangeCommands(http, actionSession) {
       }
       const reviewed = await http.get(`/api/sessions/${id}/change-review?kind=${kind}`, { expectedGeneration: sessionGeneration })
       if (!validReview(reviewed) || reviewed.id !== id || reviewed.kind !== kind) fail()
-      if (reviewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before requesting a change.', 409)
+      requireSessionVersion(reviewed.version, expectedVersion)
       return { reviewed, draft: draftFor(reviewed), uncertain: false }
     },
     async save(input, generation) {

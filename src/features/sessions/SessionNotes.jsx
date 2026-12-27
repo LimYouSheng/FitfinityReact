@@ -3,12 +3,12 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import { useState } from 'react'
 import Panel from '../../components/Panel.jsx'
-import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
+import useSessionDecision from './useSessionDecision.js'
 
-export default function SessionNotes({ loading = false, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryRecovery, canEditOutcome = canEditNotes, outcomeRecovery, onSaveOutcome, onSaveClientSummary }) {
+export default function SessionNotes({ reviewChanged, loading = false, outcome, displayedSummary, activeEditor, setActiveEditor, saving, setSaving, setDetailsError, canEditNotes, canEditSummary = canEditNotes, summaryRecovery, canEditOutcome = canEditNotes, outcomeRecovery, onSaveOutcome, onBeginSummary, onSaveClientSummary }) {
   const outcomeUncertain = Boolean(outcomeRecovery)
   const summaryUncertain = Boolean(summaryRecovery)
-  const confirmAction = useActionConfirmation()
+  const confirmAction = useSessionDecision(reviewChanged, setDetailsError)
   // Read mode uses current props. Only an explicit Edit chooses the
   // interrupted or saved value for its draft, even during a refresh.
   const [outcomeDraft, setOutcomeDraft] = useState(outcome)
@@ -45,6 +45,7 @@ export default function SessionNotes({ loading = false, outcome, displayedSummar
 
   const beginSummary = () => {
     if (saving) return
+    onBeginSummary?.()
     setDetailsError(''); setActiveEditor('summary')
     setSummaryDraft(summaryRecovery ?? displayedSummary)
   }

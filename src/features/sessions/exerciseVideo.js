@@ -1,3 +1,5 @@
+import { quantity } from '../../utils/count.js'
+import { exerciseDetails } from './sessionSummary.js'
 import { exerciseTitle } from './recordingFormat.js'
 import { MAX_PREPARED_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, preparedVideoRates } from '../../app/video.js'
 export { MAX_EXERCISE_VIDEO_BYTES, MAX_EXERCISE_VIDEO_SECONDS, exerciseVideoFileValidation, exerciseVideoValidation } from '../../app/video.js'
@@ -6,20 +8,19 @@ const detailValue = detail => typeof detail === 'string' ? detail : detail?.valu
 
 function restCaption(rest) {
   if (!rest) return ''
-  const seconds = Number.parseInt(rest, 10)
-  if (!Number.isFinite(seconds)) return `${rest} rest interval`
-  if (seconds === 60) return '1 minute rest interval'
-  if (seconds > 60 && seconds % 60 === 0) return `${seconds / 60} minutes rest interval`
-  return `${seconds} seconds rest interval`
+  // Preserve free-text plans such as “2 min” or “30–45 sec”.
+  const match = /^(\d+)\s*(?:s|secs?|seconds?)?$/i.exec(String(rest).trim())
+  const seconds = match && Number(match[1])
+  if (!Number.isSafeInteger(seconds)) return `${rest} rest interval`
+  const duration = seconds >= 60 && seconds % 60 === 0
+    ? quantity(seconds / 60, 'minute') : quantity(seconds, 'second')
+  return `${duration} rest interval`
 }
 
 export function exerciseVideoCaptionLines(exercise) {
   return [
     exerciseTitle(exercise.name),
-    exercise.weight,
-    exercise.reps && `${exercise.reps} reps`,
-    exercise.rounds && `${exercise.rounds} rounds`,
-    restCaption(exercise.rest),
+    ...exerciseDetails(exercise, restCaption(exercise.rest)),
     ...(exercise.customDetails ?? []).map(detailValue),
   ].filter(Boolean)
 }

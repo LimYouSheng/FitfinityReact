@@ -10,6 +10,12 @@ import { ActionConfirmationProvider } from '../../components/ActionConfirmationP
 import AppShell from '../../components/AppShell.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
+import SessionDetailsRoute from './SessionDetailsRoute.jsx'
+import { PortalData } from '../../hooks/usePortalData.js'
+import { mockDb } from '../../services/mockDb.js'
+import { mockPortalAdapter } from '../../services/mockPortalAdapter.js'
+import { createPortalServices } from '../../services/portalService.js'
+import { MOCK_SESSION_KEY } from '../../services/authService.js'
 
 vi.mock('./portableVideo.js', () => ({ portableVideo: async blob => blob }))
 
@@ -522,6 +528,43 @@ it('acknowledgement finality retains original signature evidence from a historic
 
 const postponementPreview = () => ({ expected: 'reviewed-open', changes: [{ sessionId: 's1', before: session,
   next: { scheduleState: 'open', date: null, from: null, to: null } }] })
+it.each(['signing', 'summary'])('keeps a later demo summary safe when an earlier %s review is submitted', async kind => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-09-09T04:00:00Z'))
+  localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify({ userId: 'u-owner', expiresAt: Date.now() + 3600000 }))
+  mockDb.reset()
+  mockDb.mutate(data => { data.sessions.find(row => row.id === 's1').date = '2026-09-02' })
+  const services = createPortalServices(mockPortalAdapter)
+  const refresh = vi.fn().mockResolvedValue({})
+  const node = data => <PortalData.Provider value={{ snapshot: { user: data.users.find(row => row.id === 'u-owner'),
+    data, policy: mockPolicy }, services, refresh, today: '2026-09-09' }}>
+    <ActionConfirmationProvider><EditGuardProvider>
+      <SessionDetailsRoute selectedSession={data.sessions.find(row => row.id === 's1')} />
+    </EditGuardProvider></ActionConfirmationProvider>
+  </PortalData.Provider>
+  const view = render(node(mockDb.read()))
+  if (kind === 'signing') {
+    fireEvent.click(screen.getByRole('button', { name: 'Client Sign' }))
+    const pad = screen.getByRole('img', { name: 'Draw client signature' })
+    await waitFor(() => expect(pad).toHaveAttribute('aria-disabled', 'false'))
+    drawSignature(pad)
+  } else {
+    fireEvent.click(within(document.querySelector('.client-summary-panel')).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Client-facing summary'), { target: { value: 'My unsaved edit' } })
+  }
+  await services.sessionService.saveClientSummary({ sessionId: 's1', summary: 'Saved in another tab' })
+  view.rerender(node(mockDb.reload()))
+  if (kind === 'summary') fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.click(await screen.findByRole('button', { name: kind === 'summary' ? 'Confirm' : 'Save Signature' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The session changed')
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  if (kind === 'summary') expect(screen.getByLabelText('Client-facing summary')).toHaveValue('My unsaved edit')
+  const saved = mockDb.reload().sessions.find(row => row.id === 's1')
+  expect(saved.clientSummary).toBe('Saved in another tab')
+  expect(saved.signoffHistory ?? []).toEqual([])
+  localStorage.removeItem(MOCK_SESSION_KEY)
+})
+
 it('postponement confirms an undated session without replacement-slot controls', async () => {
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-02T04:00:00Z'))
   const props = renderDetails({ onPreviewPostponement: vi.fn().mockResolvedValue(postponementPreview()), onPostpone: vi.fn().mockResolvedValue({ outcome: 'applied' }) })

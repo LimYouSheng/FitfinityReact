@@ -1,4 +1,4 @@
-import { rejectedReview } from '../../app/rejectedReview.js'
+import { rejectedReview, unsavedEdits } from '../../app/rejectedReview.js'
 import { prepareCapture, shareableRecording } from './recordingFormat.js'
 import ControlIcon from '../../components/ControlIcon.jsx'
 import ExerciseCamera from './ExerciseCamera.jsx'
@@ -27,17 +27,17 @@ const browserCanProcessVideo = () => Boolean(
   globalThis.MediaRecorder && globalThis.HTMLCanvasElement?.prototype?.captureStream,
 )
 
-export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onLoad, onCancel, onSaved, onRemoved, onRejected }) {
+export default function ExerciseVideoDialog({ open, loading = false, sessionId, timeZone, exercise, editable = true, uncertain = false, onRecover, onLoad, onCancel, onSaved, onRemoved, onRejected, onRetire }) {
   const unpreparedFile = useRef(null)
   const processing = useRef(null)
   const savedPreviewLoad = useRef(null)
   const committing = useRef(false)
   const access = useRef({ editable, uncertain })
   useLayoutEffect(() => {
-    access.current = { editable, uncertain }
+    access.current = { editable, uncertain, retired: Boolean(onRetire) }
     if (!editable || uncertain) processing.current?.abort()
     else if (processing.current?.signal.aborted) processing.current = null
-  }, [editable, uncertain])
+  }, [editable, uncertain, onRetire])
   const [mode, setMode] = useState('choose')
   const [includeAudio, setIncludeAudio] = useState(false)
   const [candidate, setCandidate] = useState(null)
@@ -98,6 +98,14 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
+
+  // Keep playback available, including a preview already open at expiry.
+  // A prepared upload can return through the same safe path as a rejected save.
+  useLayoutEffect(() => {
+    if (!open || loading || !editable || uncertain || saving || !onRetire || (!candidate && mode !== 'remove')) return
+    onRetire()
+    onRejected(new Error(unsavedEdits('The session changed')), candidate)
+  }, [open, loading, editable, uncertain, saving, onRetire, onRejected, candidate, mode])
 
   if (!open || !exercise) return null
   const expiresAt = exercise.video?.expiresAt
@@ -246,7 +254,7 @@ export default function ExerciseVideoDialog({ open, loading = false, sessionId, 
   }
 
   const commitVideo = async prepared => {
-    if (!access.current.editable || access.current.uncertain || committing.current || processing.current?.signal.aborted) return
+    if (!access.current.editable || access.current.uncertain || access.current.retired || committing.current || processing.current?.signal.aborted) return
     committing.current = true
     setSaving(true)
     try {

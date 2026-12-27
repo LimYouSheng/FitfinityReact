@@ -1,4 +1,5 @@
-import { completionNotice, currentSessionSignoffs } from '../../app/sessionSignoffs.js'
+import { useRef } from 'react'
+import { completionNotice, currentSessionSignoffs, signingReview, summaryReview } from '../../app/sessionSignoffs.js'
 import usePortalData from '../../hooks/usePortalData.js'
 import usePortalActions from '../../hooks/usePortalActions.js'
 import SessionDetailsPage from './SessionDetailsPage.jsx'
@@ -14,6 +15,8 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
   const { clients, trainers, exerciseLibrary: libraryExercises } = db
   const messages = db.messages ?? []
   const { sessionService } = services
+  const signing = useRef(null)
+  const summarySource = useRef(null)
   const sessionClient = clients.find(item => item.id === selectedSession.clientId)
   const readOnly = user.role === 'trainer' && !canCoachBooking(user, sessionClient, selectedSession)
   const profile = managesOperations(user) || clientAssignedToTrainer(sessionClient, user.trainerId) ||
@@ -56,22 +59,26 @@ export default function SessionDetailsRoute({ selectedSession, navigate, openCli
         await runAction(() => sessionService.saveExercisePlan({ sessionId: selectedSession.id, items }), planNotification(selectedSession.exercisePlan ?? [], items))
         await reload()
       }}
-      onBeginAcknowledgement={async () => ({ signoffs: currentSessionSignoffs(selectedSession) })}
+      onBeginAcknowledgement={async () => {
+        signing.current = { expected: signingReview(selectedSession, sessionClient, sessionTrainer) }
+        return { signoffs: currentSessionSignoffs(selectedSession) }
+      }}
       onSaveSignoff={async signoff => {
-        const result = await runAction(() => sessionService.signoff({ sessionId: selectedSession.id, signoff }), { message: 'Client signature saved.' })
+        const result = await runAction(() => sessionService.signoff({ sessionId: selectedSession.id, signoff, reviewed: signing.current }), { message: 'Client signature saved.' })
         await reload()
         return result
       }}
       onAcknowledge={async acknowledgement => {
-        await runAction(() => sessionService.acknowledge({ sessionId: selectedSession.id, acknowledgement }), { message: completionNotice(acknowledgement.method, selectedSession.acknowledgement?.method) })
+        await runAction(() => sessionService.acknowledge({ sessionId: selectedSession.id, acknowledgement, reviewed: signing.current }), { message: completionNotice(acknowledgement.method, selectedSession.acknowledgement?.method) })
         await reload()
       }}
       onSaveOutcome={async outcome => {
         await runAction(() => sessionService.saveOutcome({ sessionId: selectedSession.id, outcome }), { message: 'Personal notes saved.' })
         await reload()
       }}
+      onBeginSummary={() => { summarySource.current = { expected: summaryReview(selectedSession) } }}
       onSaveClientSummary={async summary => {
-        await runAction(() => sessionService.saveClientSummary({ sessionId: selectedSession.id, summary }), { message: 'Client summary saved.' })
+        await runAction(() => sessionService.saveClientSummary({ sessionId: selectedSession.id, summary, reviewed: summarySource.current }), { message: 'Client summary saved.' })
         await reload()
       }}
       onSaveDetails={async patch => {

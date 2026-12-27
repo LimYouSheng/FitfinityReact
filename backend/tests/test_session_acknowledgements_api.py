@@ -403,7 +403,7 @@ def test_small_purchase_reminds_only_on_first_debit(api, domain_db, graph, remai
     assert len(messages) == 1
     assert messages[0]["trainerId"] == str(graph["trainer_id"])
     assert messages[0]["body"].splitlines() == [
-        f"1 / {remaining + 1} sessions used",
+        "1 / 2 sessions used" if remaining else "1 / 1 session used",
         "1 session remaining" if remaining else "0 sessions remaining",
         f"Expiry · {graph['end_date']:%d/%m/%Y}",
         "Trainer · Trainer One",

@@ -1,3 +1,4 @@
+import { ConfirmationCheckScope } from '../../components/ConfirmDialog.jsx'
 import { packageForRecord } from '../../app/purchaseLookup.js'
 import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
@@ -30,6 +31,10 @@ export default function ApiSessionEntry({ id, ...actions }) {
   const cached = services.peekRead?.({ key })
   const retained = coverRead(cached, trainerId) ? null : cached
   const [state, setState] = useState(() => retained ? { id, sessionGeneration, result: retained.value } : null)
+  // A portal return must pause Confirm on the first render. Record the
+  // checked revision only when the most recent detail read succeeds.
+  const check = useRef({ serverAt })
+  const [verified, setVerified] = useState(() => ({ serverAt }))
   const mounted = useRef(false)
   const request = useRef(0)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
@@ -44,14 +49,20 @@ export default function ApiSessionEntry({ id, ...actions }) {
         if (error.code !== 'READ_SUPERSEDED' || !mounted.current || ticket !== request.current) throw error
         return read(true)
       })
-      if (mounted.current && ticket === request.current) setState({ id, sessionGeneration, result })
+      if (mounted.current && ticket === request.current) {
+        setState({ id, sessionGeneration, result, ticket })
+        setVerified(check.current)
+      }
       return result.data
     } catch (error) {
       if (mounted.current && ticket === request.current) setState(previous => ({ id, sessionGeneration, error, result: error.resourceDenied || [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'SESSION_RECHECK', 'CSRF_REJECTED'].includes(error.code) ? null : previous?.id === id && previous.sessionGeneration === sessionGeneration ? previous.result : null }))
       throw error
     }
   }, [id, key, sessionGeneration, services, trainerId])
-  useEffect(() => { void readDetail().catch(() => {}) }, [readDetail, serverAt])
+  useEffect(() => {
+    check.current = { serverAt }
+    void readDetail().catch(() => {})
+  }, [readDetail, serverAt])
   // Assignment changes must reach this screen even while the surrounding
   // portal defers a passive refresh to preserve edits. The authority key
   // remounts only when access changed; an unrelated wake keeps the draft.
@@ -63,7 +74,10 @@ export default function ApiSessionEntry({ id, ...actions }) {
       if (event?.denied) {
         request.current++
         setState({ id, sessionGeneration, error: event.denied, result: null })
-      } else if (event?.assignment) void readDetail(true).catch(() => {})
+      } else if (event?.assignment) {
+        setVerified(null)
+        void readDetail(true).catch(() => {})
+      }
     } })).then(dispose => { if (active) unsubscribe = dispose; else dispose?.() }, () => {})
     return () => { active = false; unsubscribe?.() }
   }, [id, key, readDetail, services, sessionGeneration, snapshot.user.role])
@@ -83,8 +97,8 @@ export default function ApiSessionEntry({ id, ...actions }) {
   }, [watch, readDetail])
   const denied = useReturnAfterCoverLoss(id, snapshot.user.trainerId && current?.result?.data.session.trainerId === snapshot.user.trainerId, current?.error, actions.navigate)
   if (denied) return <UnavailablePage message="This session is unavailable for your account." />
-  return <>
+  return <ConfirmationCheckScope pending={!verified || verified.serverAt !== serverAt}>
     {current?.error && <FailureFeedback error={current.error} onRecover={() => readDetail(true)} reading retained />}
-    {current?.result ? <ApiSessionDetailsRoute key={`${id}/${current.result.scope.authority}`} selectedSession={current.result.data.session} verifiedDetail={current.result.data} viewScope={current.result.scope} readDetail={readDetail} {...actions} /> : <SessionDetailsLoading />}
-  </>
+    {current?.result ? <ApiSessionDetailsRoute key={`${id}/${current.result.scope.authority}`} selectedSession={current.result.data.session} verifiedDetail={current.result.data} verifiedRead={current.ticket} viewScope={current.result.scope} readDetail={readDetail} {...actions} /> : <SessionDetailsLoading user={snapshot.user} />}
+  </ConfirmationCheckScope>
 }

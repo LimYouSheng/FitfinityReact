@@ -1,3 +1,4 @@
+import { quantity } from '../../utils/count.js'
 import BusyLabel from '../../components/BusyLabel.jsx'
 import { canManageRemuneration } from '../../app/permissions.js'
 import RecordPanel from '../../components/RecordPanel.jsx'
@@ -58,8 +59,10 @@ function SessionGroups({ record, scope, money, onOpenSession }) {
 }
 
 function TrainerBreakdown({ recovery, record, owner, hidden, money, onApprove, onOpenSession, apiApprovalRecovery }) {
-  const confirm = useActionConfirmation(JSON.stringify([owner, hidden, record.cycle.key, record.trainerId,
-    record.revision, record.status, record.trainerName, record.sessions, record.amountCents]))
+  const revision = JSON.stringify([record.revision, record.status, record.trainerName, record.sessions, record.amountCents])
+  const confirm = useActionConfirmation(JSON.stringify([owner, hidden, record.cycle.key, record.trainerId, revision]), false, {
+    revision, message: owner && 'Review the updated pay details before approving.',
+  })
   const { notify } = useNotifications()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -90,7 +93,7 @@ function TrainerBreakdown({ recovery, record, owner, hidden, money, onApprove, o
       else {
         await confirm({ busyLabel: 'Approving',
           title: 'Approve trainer remuneration?',
-          message: `Approve ${record.sessions} completed sessions for ${record.trainerName}, totalling ${money(record.amountCents)}, save the breakdown and notify the trainer?`,
+          message: `Approve ${quantity(record.sessions, 'completed session')} for ${record.trainerName}, totalling ${money(record.amountCents)}, save the breakdown and notify the trainer?`,
           confirmLabel: 'Approve Remuneration',
         }, commit)
       }
@@ -108,7 +111,7 @@ function TrainerBreakdown({ recovery, record, owner, hidden, money, onApprove, o
     {approvalConfirmed !== null && !approved && <p role="status">Approval confirmed. Waiting for the approved breakdown; the displayed review has changed.</p>}
     {record.changed && <p className="validation-copy" role="alert">Session records changed after approval. The approved total stays fixed. Review the current records below.</p>}
     {record.approvedAt && <p className="muted">Approved {formatDate(businessClock(new Date(record.approvedAt)).date)}.</p>}
-    {!approved && record.closed && record.reviewCount > 0 && <p className="validation-copy" role="alert">{record.reviewCount} session(s) need attention before approval. Check session completion, dates and the trainer’s preset rates.</p>}
+    {!approved && record.closed && record.reviewCount > 0 && <p className="validation-copy" role="alert">{quantity(record.reviewCount, 'session')} {record.reviewCount === 1 ? 'needs' : 'need'} attention before approval. Check session completion, dates and the trainer’s preset rates.</p>}
     <SessionGroups record={record} money={money} onOpenSession={onOpenSession} />
     {record.changed && <section aria-label="Changes since approval">
       <h3>Current session records</h3>

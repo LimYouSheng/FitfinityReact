@@ -43,6 +43,33 @@ it('reopens an uncertain postponement with the same key and reconciles without a
   expect(writes).toBe(1)
 })
 
+it('checks a lost postponement receipt before previewing a later date on the same booking', async () => {
+  const next = { ...reviewed('applied'), version: 4, expected: 'd'.repeat(64),
+    session: { ...reviewed('applied').session, version: 4, date: '2026-10-26' } }
+  let checks = 0
+  const fetchImpl = vi.fn(async (url, options) => {
+    if (url.endsWith('/me')) return jsonResponse(sessionInfo())
+    if (options.method === 'POST') throw new Error('Lost reply')
+    if (url.endsWith('/api/session-postponements/' + id(6))) return ++checks <= 3 ? failure('not_found', 404) : jsonResponse(saved('applied'))
+    if (url.endsWith('/postponement-review')) return jsonResponse(next)
+    throw new Error('Unexpected request')
+  })
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl }).forSession(0)
+  vi.useFakeTimers()
+  try {
+    const lost = expect(services.sessionService.postpone(input('applied'))).rejects.toMatchObject({ commandPending: true })
+    await vi.advanceTimersByTimeAsync(10000)
+    await lost
+  } finally { vi.useRealTimers() }
+  const preview = await services.sessionService.previewPostponement({ sessionId: id(1), expectedVersion: 4 })
+  expect(preview).toMatchObject({ reviewed: next, uncertain: false })
+  expect(preview.changes[0].before.date).toBe('2026-10-26')
+  expect(preview.requestKey).toBeUndefined()
+  expect(checks).toBe(4)
+  expect(fetchImpl.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
+  expect(services.peekRecovery({ resource: 'update' })).toBe(false)
+})
+
 it('does not claim a supervised proposal changed the booking', async () => {
   const fetchImpl = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : { ...saved('applied'), outcome: 'requested', requestId: id(4) }))
   const services = createConfiguredPortalServices({ mode: 'api', fetchImpl }).forSession(0)

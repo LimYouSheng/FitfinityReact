@@ -45,7 +45,7 @@ export const PORTAL_CONTRACTS = Object.freeze({
     reactivate: contract({ 'id': 'string', 'reviewed?': 'object', 'retryOnly?': 'boolean' }, 'operations', 'TrainerReactivationState', true),
   }),
   sessionService: Object.freeze({
-    previewPostponement: contract({ 'sessionId': 'string' }, 'session', 'PostponementPreview', true),
+    previewPostponement: contract({ 'sessionId': 'string', 'expectedVersion?': 'number' }, 'session', 'PostponementPreview', true),
     postpone: contract({ 'sessionId': 'string', 'expected': 'string', 'requestKey': 'string', 'reviewed?': 'object' }, 'session', 'ScheduleResult<Session> | PostponementState', true),
     loadVideo: contract({ 'sessionId': 'string', 'exerciseId': 'string', 'forExport?': 'boolean', 'expectedVersion?': 'number' }, 'session', 'Blob | { blob, expiresAt } | null', true),
     saveVideo: contract({ 'sessionId': 'string', 'exerciseId': 'string', 'file': 'blob', 'metadata': 'object', 'reviewed?': 'object' }, 'session', 'MediaReference | SessionMediaSaved', true),
