@@ -41,12 +41,17 @@ it('rechecks both mounted Trainer profiles without withdrawing independent acces
   const services = createPortalServices(make(fetchImpl))
   await services.load({ resources: [] })
   const events = { clients: [], trainers: [] }
-  const keys = []
+  const keys = {}, invalidated = []
   for (const [resource, subject] of [['clients', client.id], ['trainers', trainer.id]]) {
     const key = directoryPageKey({ resource, subject })
-    keys.push(key)
+    keys[resource] = key
     await services.readDirectoryPage({ resource, subject })
-    await services.observeRead({ key, onChange: event => { if (event?.invalidated) events[resource].push(event) } })
+    expect(services.peekRead({ key }).value.scope.authority).toBe('a'.repeat(64))
+    await services.observeRead({ key, onChange: event => {
+      if (!event?.invalidated) return
+      events[resource].push(event)
+      invalidated.push(services.peekRead({ key }))
+    } })
   }
   await services.readMessageAlerts({ cursor: 'before', recheckAssignments: true })
   expect(events.clients).toEqual([{ invalidated: true, assignment: true, recheckAuthority: true }])
@@ -59,7 +64,18 @@ it('rechecks both mounted Trainer profiles without withdrawing independent acces
     expect(changes.at(-1)).toEqual({ invalidated: true, recheckAuthority: true })
     expect(changes.some(change => change.withhold)).toBe(false)
   }
-  for (const key of keys) expect(services.peekRead({ key })).toBeNull()
+  // A full foreground refresh also fetches the Trainer's own updated profile.
+  // The old entries must already be unavailable when each listener runs.
+  expect(services.peekRead({ key: keys.clients })).toBeNull()
+  const updated = services.peekRead({ key: keys.trainers })
+  expect(updated.value.scope.authority).toBe(identity.user.selfProfileAuthority)
+  expect(updated.value.items[0].approvalNeeded.managePackages).toBe(true)
+  // A passive wake rechecks grants without warming the profile in advance.
+  await services.load({ resources: [], passive: true, recheckGrants: 'signal', fresh: true })
+  expect(events.trainers.at(-1)).toEqual({ invalidated: true, recheckAuthority: true })
+  for (const key of Object.values(keys)) expect(services.peekRead({ key })).toBeNull()
+  expect(invalidated.length).toBeGreaterThanOrEqual(4)
+  for (const previous of invalidated) expect(previous).toBeNull()
 })
 
 it('continues independent roster warming after a session page service failure', async () => {
