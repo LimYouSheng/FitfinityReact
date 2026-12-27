@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 26 December 2026, 22:53 SGT*
+*Last updated · 28 December 2026, 04:15 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -480,7 +480,7 @@ Preserve authorized drafts after conflicts. Reconcile an interrupted save agains
 - Apply the same rule to [retained Admin proposals](../../src/features/messages/AdminApprovalInbox.jsx). An interrupted decision leaves another proposal available. An account check that fails before submission leaves every permitted decision available and requires a fresh confirmation.
 - Withdraw idle approval, cancellation, renewal and [Undo](../../src/features/messages/MessageUndo.jsx) confirmations when the reviewed record changes or the action expires. An unrelated change to read status preserves the confirmation. Keep one inline spinner on Confirm while a submitted action is pending.
 - The [foreground listener](../../src/hooks/useMessageAlerts.js) uses a single authenticated WebSocket per visible staff window. Incoming signals contain only `messages`. The API reads new authorized IDs using a session-bound snapshot cursor. The first snapshot suppresses old history. Reconnect catches up after interruptions. There is no 15-second inbox poll.
-- The blue “New message received.” banner offers **View message**. Signals invalidate retained reads for this login. Refresh the visible data without navigating or replacing active drafts. After editing, recheck access and refresh. An unrelated staff member receives no signal. Profile and coaching-note changes reach distinct active package Trainers with remaining credits. Temporary cover alone does not qualify.
+- The blue “New message received.” banner offers **View message**. Signals invalidate retained reads for this login. Recheck access immediately, including during an edit. Keep authorised drafts in place. The signal alone cannot withdraw rights. A confirmed loss of editing rights hides the affected controls, and the API decides any submitted action. An unrelated staff member receives no signal. Profile and coaching-note changes reach distinct active package Trainers with remaining credits. Temporary cover alone does not qualify.
 - A failed signal cannot undo a committed message. Manual inbox access and existing page freshness checks remain available. The delivery path is best effort and requires [separate activation](../deployment/workflows/index.md#live-inbox-and-device-alerts).
 
 ## Channels by recipient

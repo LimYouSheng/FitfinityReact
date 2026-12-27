@@ -27,7 +27,7 @@ function sockets() {
 const grant = { url: 'wss://example.test/live', ticket: 'opaque' }
 const livePage = (cursor, ...ids) => ({ ...page(cursor, ...ids), live: true })
 
-it('keeps the cursor across routes and drafts, then refreshes after editing', async () => {
+it('checks grants on every wake without losing the cursor or an unsaved field', async () => {
   vi.useFakeTimers()
   const opened = sockets()
   const readMessageAlerts = vi.fn().mockResolvedValueOnce(livePage('start')).mockResolvedValueOnce(livePage('first')).mockResolvedValueOnce(livePage('quiet')).mockResolvedValueOnce(livePage('second', 'edit')).mockResolvedValueOnce(livePage('third', 'more'))
@@ -44,18 +44,19 @@ it('keeps the cursor across routes and drafts, then refreshes after editing', as
   await act(async () => opened[0].onmessage({ data: 'messages' }))
   expect(readMessageAlerts).toHaveBeenLastCalledWith({ cursor: 'first', recheckAssignments: true })
   expect(screen.queryByRole('status')).toBeNull()
-  expect(props.refresh).not.toHaveBeenCalled()
+  expect(props.refresh).toHaveBeenCalledExactlyOnceWith({ passive: true, recheckGrants: 'signal' })
   await act(async () => opened[0].onmessage({ data: 'messages' }))
   expect(readMessageAlerts).toHaveBeenLastCalledWith({ cursor: 'quiet', recheckAssignments: true })
   expect(screen.getByLabelText('Draft')).toHaveValue('keep this')
-  expect(props.refresh).not.toHaveBeenCalled()
+  expect(props.refresh).toHaveBeenCalledTimes(2)
+  expect(props.refresh).toHaveBeenLastCalledWith({ passive: true, recheckGrants: 'signal' })
   expect(props.navigate).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'View message' }))
   expect(props.navigate).toHaveBeenCalledWith('messages', { messageId: 'edit' })
   view.rerender(show(props))
-  expect(props.refresh).toHaveBeenCalledTimes(1)
-  await act(async () => opened[0].onmessage({ data: 'messages' }))
   expect(props.refresh).toHaveBeenCalledTimes(2)
+  await act(async () => opened[0].onmessage({ data: 'messages' }))
+  expect(props.refresh).toHaveBeenCalledTimes(3)
   expect(screen.getByRole('status')).toHaveTextContent('New message received.')
   view.rerender(show({ ...props, enabled: false, identity: null }))
   expect(screen.queryByRole('status')).toBeNull()
@@ -142,7 +143,7 @@ it('keeps a quiet wake pending across a failed alert read until the next success
   expect(props.refresh).toHaveBeenCalledOnce()
 })
 
-it('keeps a deferred wake if refreshing after editing fails', async () => {
+it('keeps a failed grant check through an edit and reconnect', async () => {
   vi.useFakeTimers()
   const opened = sockets()
   const readMessageAlerts = vi.fn().mockResolvedValueOnce(livePage('initial')).mockResolvedValueOnce(livePage('usual'))
@@ -154,7 +155,7 @@ it('keeps a deferred wake if refreshing after editing fails', async () => {
   await act(() => vi.advanceTimersByTimeAsync(0))
   await act(async () => opened[0].onopen())
   await act(async () => opened[0].onmessage({ data: 'messages' }))
-  expect(refresh).not.toHaveBeenCalled()
+  expect(refresh).toHaveBeenCalledExactlyOnceWith({ passive: true, recheckGrants: 'signal' })
   view.rerender(show(props))
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(refresh).toHaveBeenCalledOnce()

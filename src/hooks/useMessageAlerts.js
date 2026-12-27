@@ -4,32 +4,22 @@ import { deviceState, disableDevice, enableDevice, notificationHelp, supported }
 import { messageSocket } from '../app/messageSocket.js'
 
 /** Live scoped IDs drive banners. Web Push is an optional wake-up, never the inbox source. */
-export function useMessageAlerts({ services, identity, enabled, navigate, refresh, editing, demo }) {
+export function useMessageAlerts({ services, identity, enabled, navigate, refresh, demo }) {
   const { notify, receive, resetMessages } = useNotifications()
   const isDemo = Boolean(demo)
   const live = useRef(null)
-  const deferredWake = useRef(null)
   const seen = useRef(null)
   const [device, setDevice] = useState(null)
   const changing = useRef(false)
   useLayoutEffect(() => {
-    live.current = { identity, navigate, refresh, editing, services }
+    live.current = { identity, navigate, refresh, services }
     return () => { live.current = null }
   })
   useLayoutEffect(() => {
     seen.current = null
-    deferredWake.current = null
     changing.current = false
     return resetMessages
   }, [identity, resetMessages])
-
-  useEffect(() => {
-    if (!editing && deferredWake.current) {
-      const retryOnReconnect = deferredWake.current
-      deferredWake.current = null
-      void refresh({ passive: true, recheckGrants: true }).catch(retryOnReconnect)
-    }
-  }, [editing, refresh])
 
   useEffect(() => {
     if (!enabled || !demo) return
@@ -65,8 +55,8 @@ export function useMessageAlerts({ services, identity, enabled, navigate, refres
         }
         refreshView ||= result.messages.length > 0
         if (refreshView) {
-          if (live.current.editing) deferredWake.current = () => { if (current()) dirty = true }
-          else await live.current.refresh({ passive: true, recheckGrants: true })
+          // A signal requests fresh grants even during an edit. It cannot revoke the draft itself.
+          await live.current.refresh({ passive: true, recheckGrants: 'signal' })
           refreshView = false
         }
         if (supported() && !changing.current) {

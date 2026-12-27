@@ -229,7 +229,7 @@ function StaffPortal({ navigation }) {
   const deviceAlerts = useMessageAlerts({
     services, identity: locked ? null : user.id + '/' + snapshot.sessionGeneration,
     enabled: !locked && (!apiMode || Boolean(snapshot.capabilities?.personalMessages)),
-    demo: apiMode ? null : messages.filter(message => messageVisibleTo(user, message)), navigate, refresh: refreshData, editing: Boolean(activeEdit),
+    demo: apiMode ? null : messages.filter(message => messageVisibleTo(user, message)), navigate, refresh: refreshData,
   })
   const runDecision = (action, feedback) =>
     runAction(() => submitReviewed(action, reload, 'message'), feedback)

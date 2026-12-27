@@ -685,7 +685,8 @@ export function createApiPortalAdapter(options = {}) {
     },
     async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false, prepareInitial = false, recheckGrants = false } = {}) {
       if (recheckGrants) {
-        reads.invalidate(http.generation(), name => name === 'context' || containsTrainerAccess(name), { withhold: true })
+        // Keep the current editor mounted for a wake. An actual denial still withholds its stale data.
+        reads.invalidate(http.generation(), name => name === 'context' || containsTrainerAccess(name), { withhold: recheckGrants !== 'signal' })
         cachedDirectory = undefined
       }
       const alive = () => !owner || activeReadOwners.has(owner)
