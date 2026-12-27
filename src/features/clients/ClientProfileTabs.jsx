@@ -1,4 +1,4 @@
-import { quantity } from '../../utils/count.js'
+import { countUnit } from '../../utils/count.js'
 import SessionCoverHelp from '../../components/SessionCoverHelp.jsx'
 import { renewalSource } from '../../app/packageRenewal.js'
 import { isCoveredSession } from '../../app/sessionCover.js'
@@ -101,7 +101,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
             <div className="purchase-details">
             <dl className="package-facts">
               <div className="package-fact-trainer"><dt>Trainer</dt><dd><strong>{pending ? <LoadingIndicator label="Loading package trainer…" /> : packageTrainerName(item, trainers, client.trainerId)}</strong>{!pending && assignment(item)}</dd></div>
-              <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {quantity(item.validityDays, 'day')}</>}</dd></div>
+              <div><dt>Validity</dt><dd>{pending ? <LoadingIndicator label="Loading validity…" /> : <>{packageDayProgress(item.startDate, item.validityDays, today)} / {item.validityDays}{` ${countUnit(item.validityDays, 'day')}`}</>}</dd></div>
               <div><dt>Frequency</dt><dd>{pending ? <LoadingIndicator label="Loading frequency…" /> : <>{weeklyFrequencyLabel(item.sessionsPerWeek, true)}</>}</dd></div>
               <div><dt>Start Date</dt><dd>{pending ? <LoadingIndicator label="Loading start date…" /> : <><time dateTime={item.startDate}>{formatDate(item.startDate)}</time></>}</dd></div>
               <div><dt>End Date</dt><dd>{pending ? <LoadingIndicator label="Loading end date…" /> : <><time dateTime={item.endDate}>{formatDate(item.endDate)}</time></>}</dd></div>
@@ -113,7 +113,7 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
             )}
             </div>
             <div className="client-package-progress" role="progressbar" aria-label="Sessions completed" aria-valuemin={0} aria-valuemax={item.total} aria-valuenow={pending ? undefined : item.used}>
-              <span style={{ width: `${usage}%` }} /><strong>{pending ? <LoadingIndicator label="Loading sessions completed…" /> : <>{item.used} / {quantity(item.total, 'session')} completed</>}</strong>
+              <span style={{ width: `${usage}%` }} /><strong>{pending ? <LoadingIndicator label="Loading sessions completed…" /> : <>{item.used} / {item.total}{` ${countUnit(item.total, 'session')} completed`}</>}</strong>
             </div>
             {item.status === 'inactive' && <div className="package-purchase-history">
               {item.deactivatedAt && <p>Deactivated <time dateTime={item.deactivatedAt}>{formatTimestamp(item.deactivatedAt, policy.timeZone)}</time> · {item.deactivatedBy?.name}</p>}

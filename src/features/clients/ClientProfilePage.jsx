@@ -49,6 +49,7 @@ export default function ClientProfilePage({
   progressState,
   progressReportsAvailable = true,
   client,
+  noteRecord = client,
   clients,
   trainer,
   trainers,
@@ -215,14 +216,14 @@ export default function ClientProfilePage({
       </div>
 
       <div className="stack-gap">
-        {(client.healthNotes || client.notesAvailable || notesPending) && <ClientEditableText
+        {(noteRecord.healthNotes || noteRecord.notesAvailable || notesPending) && <ClientEditableText
           title="Health / Limitation Notes" conflict={conflict} field="healthNotes"
           loading={notesPending}
           saveDisabled={loading || authorityPending}
           pendingNote={() => pendingNote('healthNotes')} recoveryKey={`client/${client.id}/health`}
-          value={client.healthNotes}
+          value={noteRecord.healthNotes}
           editable={notesEditable} onDirtyChange={setInlineDirty}
-          version={client.version}
+          version={noteRecord.version}
           onSaved={onNotesSaved}
           multiline
           editing={activeEditor === 'health'}
@@ -237,9 +238,9 @@ export default function ClientProfilePage({
           loading={notesPending}
           saveDisabled={loading || authorityPending}
           pendingNote={() => pendingNote('remarks')} recoveryKey={`client/${client.id}/remarks`}
-          value={client.remarks}
+          value={noteRecord.remarks}
           editable={notesEditable} onDirtyChange={setInlineDirty}
-          version={client.version}
+          version={noteRecord.version}
           onSaved={onNotesSaved}
           multiline
           editing={activeEditor === 'remarks'}

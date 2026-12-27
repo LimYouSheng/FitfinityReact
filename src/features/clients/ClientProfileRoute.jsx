@@ -177,7 +177,10 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
         return { ...renewed, presented: true }
       }}
       user={user}
-      client={notes.client ?? notes.directory}
+      // Retained coaching notes can belong to an earlier profile revision.
+      // Only the notes panels should wait for that separate read.
+      client={notes.directory}
+      noteRecord={notes.client ?? notes.directory}
       notesPending={loading || !notes.client}
       clients={db.clients}
       trainer={trainers.find(item => item.id === selectedClient.trainerId)}

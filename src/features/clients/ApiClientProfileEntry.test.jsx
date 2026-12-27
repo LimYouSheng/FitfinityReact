@@ -11,9 +11,14 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
-import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
+import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
 import ApiClientProfileEntry from './ApiClientProfileEntry.jsx'
 import { seed } from '../../data/seed.js'
+
+function EditState() {
+  const { isolateEditor, activeEdit } = useEditGuard()
+  return <output data-testid="edit-state">{isolateEditor ? 'isolated' : 'open'} {activeEdit ? 'changed' : 'clean'}</output>
+}
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 it.each([true, false])('renders actual Client fields before the selected record and respects progress authority %s', async coachingNotes => {
@@ -22,8 +27,11 @@ it.each([true, false])('renders actual Client fields before the selected record 
   const readDirectoryPage = vi.fn(() => new Promise(done => { resolve = done }))
   const readClientProgress = vi.fn().mockResolvedValue({ exercises: [], completedByPackage: { [client.package.id]: 3 } })
   const snapshot = { user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, policy: seed.settings,
-    data: { trainers: [], clients: [], sessions: [] }, capabilities: { readCaching: true, apiBackedWorkflows: true, clientPersonalWrites: true, sessionOutcomeWrites: true } }
-  render(<PortalData value={{ snapshot, services: { readDirectoryPage, readClientProgress, clientService: {} }, refresh: vi.fn() }}><ActionConfirmationProvider><EditGuardProvider><ApiClientProfileEntry subject={client.id} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>)
+    data: { trainers: [], clients: [], sessions: [] }, capabilities: { readCaching: true, apiBackedWorkflows: true, clientPersonalWrites: true, sessionOutcomeWrites: true, clientNoteWrites: true } }
+  const readClientNotes = vi.fn().mockResolvedValueOnce(client).mockImplementation(() => new Promise(() => {}))
+  const services = { readDirectoryPage, readClientProgress, readClientNotes, clientService: {} }
+  const profile = serverAt => <PortalData value={{ snapshot: { ...snapshot, serverAt }, services, refresh: vi.fn(), today: '2026-09-02' }}><ActionConfirmationProvider><EditGuardProvider><ApiClientProfileEntry subject={client.id} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} /></EditGuardProvider></ActionConfirmationProvider></PortalData>
+  const { rerender } = render(profile('2026-09-02T08:00:00Z'))
   expect(screen.getByRole('heading', { name: 'General Information' })).toBeVisible()
   expect(document.querySelectorAll('.profile-info-grid .info-row')).toHaveLength(9)
   expect([...document.querySelectorAll('.profile-fields > .info-row > span:first-child')].map(el => el.textContent))
@@ -44,6 +52,17 @@ it.each([true, false])('renders actual Client fields before the selected record 
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Progress', exact: true })))
   expect(readClientProgress).toHaveBeenCalledExactlyOnceWith({ id: client.id, includeCounts: true })
   expect(screen.getByText(`3 / ${client.package.total}`)).toBeVisible()
+
+  // A confirmed purchase is in the directory before the independent notes refresh.
+  fireEvent.click(screen.getByRole('button', { name: 'Package', exact: true }))
+  expect(readClientNotes).toHaveBeenCalledOnce()
+  const queued = { ...client.package, id: 'new-purchase', name: 'Next package', stage: 'queued', used: 0, startDate: '2026-11-15', endDate: '2027-02-12' }
+  const next = { ...client, version: 8, additionalPackages: [queued] }
+  readDirectoryPage.mockResolvedValue({ items: [next], scope: { authority: 'b'.repeat(64), personalWrite: true, coachingNotes }, directory: { data: { trainers: seed.trainers } } })
+  await act(async () => rerender(profile('2026-09-02T08:10:00Z')))
+  expect(readClientNotes).toHaveBeenLastCalledWith(next)
+  expect(document.querySelector('[data-package-id="new-purchase"]')).toBeVisible()
+  expect(document.querySelector(`[data-package-id="${client.package.id}"]`)).toBeVisible()
 })
 
 it.each(['intake', 'future purchase', 'notes pending', 'notes unavailable'])('retains a Trainer’s authorised worksheet while refreshing a profile with %s', async assignment => {
@@ -66,6 +85,7 @@ it.each(['intake', 'future purchase', 'notes pending', 'notes unavailable'])('re
       data: { trainers: seed.trainers, clients: [], sessions: [], packages: [] },
       capabilities: { readCaching: true, apiBackedWorkflows: true, clientNoteWrites: true, clientAssessmentWorkflows: true } }
     return <PortalData value={{ snapshot, services, refresh: vi.fn(), today: '2026-10-13' }}><ActionConfirmationProvider><EditGuardProvider>
+      <EditState />
       <ApiClientProfileEntry subject={client.id} parts={['clients', client.id]} navigate={vi.fn()} openSession={vi.fn()} />
     </EditGuardProvider></ActionConfirmationProvider></PortalData>
   }
@@ -73,7 +93,9 @@ it.each(['intake', 'future purchase', 'notes pending', 'notes unavailable'])('re
   fireEvent.click(await screen.findByText('Health & Assessments'))
   fireEvent.click(await screen.findByRole('button', { name: 'Static Balance — Not filled' }))
   const trial = () => screen.queryByRole('spinbutton', { name: 'Eyes open — trial 1 (seconds)' })
+  expect(screen.getByTestId('edit-state')).toHaveTextContent('isolated clean')
   fireEvent.change(trial(), { target: { value: '7' } })
+  expect(screen.getByTestId('edit-state')).toHaveTextContent('isolated changed')
   await act(async () => rerender(view('2026-10-13T10:10:00Z', true)))
   expect(services.readDirectoryPage).toHaveBeenCalledTimes(2)
   expect(trial()).toHaveValue(7)

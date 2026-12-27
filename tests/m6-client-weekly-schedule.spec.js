@@ -69,19 +69,29 @@ test('API retains confirmed weekly save when directory refresh fails', async ({ 
 test('API rejects stale weekly preview without overwriting approved times', async ({ page, staffApi }) => {
   await open(page, staffApi); await edit(page)
   const client = staffApi.state.directory.clients[0]
-  // An unrelated revision can refresh the review, but never bypass confirmation.
-  client.version++
+  // An unchanged review can open the confirmation without changing the record.
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Save fixed weekly schedule?' })
   await expect(dialog).toContainText('1 eligible upcoming session')
   expect(staffApi.state.weeklyAttempts ?? []).toHaveLength(0)
   expect(client.purchases[0].schedule[0].starts_at).toBe('10:00:00')
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-  // A competing time change must stop the same draft before it reaches Confirm.
+  // Even a version change with identical times invalidates the first Save.
+  client.version++
+  await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('alert').first()).toContainText('The weekly schedule changed')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByLabel('Monday from', { exact: true })).toHaveValue('12:00')
+  expect(staffApi.state.weeklyAttempts ?? []).toHaveLength(0)
+  expect(client.purchases[0].schedule[0].starts_at).toBe('10:00:00')
+
+  // Only a new decision can compare a later competing edit with the retained input.
   client.version++
   Object.assign(client.purchases[0].schedule[0], { starts_at: '14:00:00', ends_at: '15:00:00' })
   await panel(page).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('alert').first()).toContainText('The weekly schedule changed')
+  await expect(dialog).toContainText('14:00–15:00')
+  await expect(dialog).toContainText('12:00–13:00')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByLabel('Monday from', { exact: true })).toHaveValue('12:00')
   expect(staffApi.state.weeklyAttempts ?? []).toHaveLength(0)

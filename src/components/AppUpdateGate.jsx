@@ -35,15 +35,16 @@ const notices = {
 }
 
 export default function AppUpdateGate({ children, services, enabled = import.meta.env.PROD, reload = reloadApp }) {
-  const { activeEdit } = useEditGuard()
+  // A safe reload waits for the whole editor, including a pristine or reverted form.
+  const { isolateEditor } = useEditGuard()
   const { notify } = useNotifications()
   const check = useRef(null)
   const [starting, setStarting] = useState(enabled)
   const [status, setStatus] = useState('idle')
   const retry = useRef(null)
-  useEffect(() => { if (!activeEdit) retry.current?.() }, [activeEdit])
+  useEffect(() => { if (!isolateEditor) retry.current?.() }, [isolateEditor])
   const blocker = useEffectEvent(() => {
-    if (activeEdit) return 'edit'
+    if (isolateEditor) return 'edit'
     if (hasPendingPost() || !document.querySelector('.portal-shell[aria-busy="false"]')
       || document.querySelector('.saving-spinner,[aria-busy="true"]')) return 'busy'
     if (services?.peekRecovery?.({ resource: 'update' })) return 'recovery'

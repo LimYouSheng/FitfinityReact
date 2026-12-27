@@ -2,6 +2,7 @@ import { submitReviewed } from '../../app/rejectedReview.js'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
 import { useState } from 'react'
+import { useSectionIsolation } from '../../components/EditGuardProvider.jsx'
 import { AssessmentDialog } from './ClientAssessments.jsx'
 
 export default function AssessmentRecordDialog({ definition, person, record, businessDate, viewer, timeZone,
@@ -10,6 +11,7 @@ export default function AssessmentRecordDialog({ definition, person, record, bus
   const [mode, setMode] = useState(record && !pending ? 'view' : 'edit')
   const { runAction } = useNotifications()
   const editing = mode === 'edit'
+  useSectionIsolation(editing)
   const close = unconfirmed => { onClose(); if (unconfirmed) onUnconfirmedClose?.() }
 
   const current = review.record

@@ -71,15 +71,18 @@ export function EditGuardProvider({ children }) {
 
 // The active page owns one section at a time. Release the background
 // before paint on Cancel, save, navigation or loss of the section.
-export function useSectionEditGuard(open) {
-  const guard = useEditGuard()
-  const { setSectionOpen } = guard
+export function useSectionIsolation(open) {
+  const setSectionOpen = useContext(EditGuardContext)?.setSectionOpen
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open || !setSectionOpen) return
     setSectionOpen(true)
     return () => setSectionOpen(false)
   }, [open, setSectionOpen])
-  return guard
+}
+
+export function useSectionEditGuard(open) {
+  useSectionIsolation(open)
+  return useEditGuard()
 }
 
 export function useEditGuard() {

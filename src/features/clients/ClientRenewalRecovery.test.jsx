@@ -8,7 +8,7 @@ import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 const actions = vi.hoisted(() => ({ runAction: vi.fn(fn => fn()), reload: vi.fn(), refreshConfirmed: vi.fn(), props: null, renewPackage: vi.fn() }))
 vi.mock('../../hooks/usePortalActions.js', () => ({ default: () => actions }))
 vi.mock('../../hooks/usePortalData.js', async importOriginal => ({ ...await importOriginal(), default: () => ({ snapshot: { user: { role: 'owner' }, data: { trainers: [], clients: [], packages: [] }, policy: {}, capabilities: { apiBackedWorkflows: true, clientRenewalWrites: true } }, services: { clientService: { renewPackage: actions.renewPackage } } }) }))
-vi.mock('./useClientNotes.js', () => ({ default: client => ({ client }) }))
+vi.mock('./useClientNotes.js', () => ({ default: client => ({ client, directory: client }) }))
 vi.mock('./ClientProfilePage.jsx', () => ({ default: props => { actions.props = props; return null } }))
 afterEach(() => { cleanup(); vi.clearAllMocks(); actions.reload.mockReset(); actions.renewPackage.mockReset() })
 const pending = { id: 'client', draft: { requestId: 'original', clientName: 'Client One', packageName: 'PT package', startDate: '2027-06-07' } }
