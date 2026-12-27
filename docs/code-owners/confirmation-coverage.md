@@ -2,7 +2,7 @@
 
 *Review · 28 December 2026, 05:43 SGT*
 
-Start with the [UI and interaction guide](../ui-ux/index.md) for the wider app, including entry, navigation, filters, permissions, files and delivery. Use this map to compare a change with every other screen that makes the same decision. [Business rules](../business-rules.md#br-009) define the behaviour. The [technical guide](technical-behavior.md#interaction-feedback) explains recovery. The [Owner worksheet](../uat/owner.md) covers device checks.
+Start with the [UI and interaction guide](../ui-ux/index.md) for the wider app, including entry, navigation, filters, permissions, files and delivery. Use this map to compare a change with every other screen that makes the same decision. [Business rules](../business-rules.md#br-009) define the behaviour. The [technical guide](technical-behavior.md#interaction-feedback) explains recovery. The [developer worksheet](../uat/developer.md#shared-rule-checks) covers device checks.
 
 ## Counting screens
 

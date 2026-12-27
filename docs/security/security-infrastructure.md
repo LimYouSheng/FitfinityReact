@@ -1,6 +1,6 @@
 # Security infrastructure
 
-*Documentation review · 27 December 2026, 00:51 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 The owner-journey candidate retains the configured server session lifetime, revocation, role and CSRF checks. A cryptographically valid expired access token is distinguished from an invalid token so the browser can refresh a still-valid session. A busy refresh permits a later attempt; uncertain refresh failures retain the existing block. The single-job release uses the existing dedicated OIDC roles, not a merged broad role, and still requires protected-environment approval and exact-source CI/CodeQL. No new IAM, Cognito, clinical storage or email activation is included.
 
@@ -223,7 +223,7 @@ These are proposed or incomplete acceptance items, not newly enabled capabilitie
 | Media scope, immutable bytes and cleanup | [Storage tests](../../backend/tests/test_media_storage.py), [library tests](../../backend/tests/test_exercise_library_api.py), [recording tests](../../backend/tests/test_session_media_api.py) | Actual S3 IAM/CORS, bucket policy, scheduling and processing/retention acceptance. |
 | Restart, transactions and migrations | [Process-restart drill](../../backend/tests/test_process_restart.py), [migrations](../../backend/migrations), [infrastructure verifiers](../../backend/infrastructure) | Populated deployed recovery, grants, backups and measured RPO/RTO. |
 | Hosting and release guardrails | [Hosting verifier](../../backend/infrastructure/verify-hosting.py), [private-runtime verifier](../../backend/infrastructure/verify-private-runtime.py), [workflows](../../.github/workflows) | Actual account settings, deployed image/digest, TLS/WAF and operator access. |
-| Browser/device workflows | [Owner](../uat/owner.md), [Admin](../uat/admin.md), [Trainer](../uat/trainer.md) worksheets | Executed developer AWS/physical-device results; blank worksheets are not passed tests. |
+| Browser/device workflows | [Developer UAT](../uat/developer.md) and [role checklists](../uat/README.md) | Executed developer AWS/physical-device results; blank worksheets are not passed tests. |
 
 Update this overview when a trust boundary, identity scheme, permission model, secret/storage policy or release path changes. Change the owning BR/API/runbook rather than duplicating mutable requirements here. Keep observed findings and exact remediation status in Progress, dated decisions in Journey, and verify deployed controls independently from source CI.
 

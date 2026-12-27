@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 28 December 2026, 05:43 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -404,9 +404,9 @@ No screenshots or new live acceptance were captured for this documentation chang
 
 | Evidence ID | View and states to capture | Responsible owners | Existing test / worksheet |
 | --- | --- | --- | --- |
-| TB-UI-01 | Sign-in, expired session, email verification and rejected authority | Auth service, PortalDataProvider, API client | [Authentication](../../tests-api/authentication.spec.js), [Trainer worksheet](../uat/trainer.md) |
-| TB-UI-02 | Owner/Admin edit conflict; retained draft; explicit fresh review | Profile editors, review lifetime, original-command recovery | [Profile recovery](../../tests-api/profile-recovery.spec.js), [Owner worksheet](../uat/owner.md) |
-| TB-UI-03 | Open booking, immediate schedule change or permission denial | Booking/change/request owners | [Booking](../../tests-api/session-booking.spec.js), [Admin worksheet](../uat/admin.md) |
+| TB-UI-01 | Sign-in, expired session, email verification and rejected authority | Auth service, PortalDataProvider, API client | [Authentication](../../tests-api/authentication.spec.js), [sign-in checks](../uat/developer.md#sign-in-and-account-access) |
+| TB-UI-02 | Owner/Admin edit conflict; retained draft; explicit fresh review | Profile editors, review lifetime, original-command recovery | [Profile recovery](../../tests-api/profile-recovery.spec.js), [edit checks](../uat/developer.md#field-validation-and-interrupted-actions) |
+| TB-UI-03 | Open booking, immediate schedule change or permission denial | Booking/change/request owners | [Booking](../../tests-api/session-booking.spec.js), [booking checks](../uat/developer.md#sessions-and-schedules) |
 | TB-UI-04 | Previous-plan preview, confirmed replacement, changed source conflict | PreviousPlanDialog, session_plans | [Previous plan](../../tests-api/previous-plan.spec.js) |
 | TB-UI-05 | Signature/no-show, corrected acknowledgement, unchanged single debit | Session acknowledgement and persistence owners | [Acknowledgement](../../tests-api/session-acknowledgements.spec.js) |
 | TB-UI-06 | Unknown save, confirmed Save checks original receipt, recovered result after reload | API command, domain receipts, recovery UI | [Offline recovery](../../tests-api/offline-recovery.spec.js) |
