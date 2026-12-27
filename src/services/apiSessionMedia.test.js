@@ -290,6 +290,36 @@ it('bounds an unrelated recording receipt read and keeps the unresolved removal'
   } finally { vi.useRealTimers() }
 })
 
+it.each([true, false])('checks the target before retiring an absent removal receipt (exercise removed: %s)', async retired => {
+  const other = { ...reviewed(), exerciseId: id(9), version: 5 }
+  const original = { ...reviewed(), media: saved().media }
+  const absent = new ApiError('not_found', 'Unavailable', 404)
+  const http = {
+    ...createApiClient({ origin: 'https://example.test' }), confirmReceipt,
+    get: vi.fn(async url => {
+      if (url.endsWith('/' + other.exerciseId + '/video/review')) return other
+      if (!retired && url.endsWith('/' + original.exerciseId + '/video/review')) return { ...original, version: 5 }
+      throw absent
+    }),
+    post: vi.fn().mockRejectedValueOnce(Object.assign(new ApiError('NETWORK_ERROR', 'Lost response'), { requestMethod: 'POST' })),
+  }
+  const media = sessionMediaCommands(http, actor)
+  vi.useFakeTimers()
+  try {
+    const removing = media.save({ ...target(), reviewed: original }, 0, true)
+    const unconfirmed = expect(removing).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN', commandPending: true })
+    await vi.advanceTimersByTimeAsync(10000)
+    await unconfirmed
+    expect(http.hasUnconfirmedSave()).toBe(true)
+    const review = media.review({ ...other, expectedVersion: 5 }, 0)
+    if (retired) await expect(review).resolves.toMatchObject({ reviewed: other, uncertain: false })
+    else await expect(review).rejects.toMatchObject({ code: 'SAVE_UNCERTAIN' })
+    expect(http.hasUnconfirmedSave()).toBe(!retired)
+    if (!retired) await expect(media.review({ ...target(), expectedVersion: 5 }, 0)).resolves.toMatchObject({ reviewed: original, uncertain: true, remove: true })
+    expect(http.post).toHaveBeenCalledOnce()
+  } finally { vi.useRealTimers() }
+})
+
 it('checks a lost removal before reviewing another exercise when the original exercise left the booking', async () => {
   const other = { ...reviewed(), exerciseId: id(9), version: 5 }
   const http = {

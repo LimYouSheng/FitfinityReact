@@ -68,10 +68,10 @@ export const mockPortalOperations = {
     previousPlanFor: ({ sessionId }, { actor }) => sessionService.previousPlanFor(sessionId, actor),
     copyPreviousPlan: ({ sessionId, copySource }, { actor }) => sessionService.copyPreviousPlan(sessionId, actor, copySource),
     saveOutcome: ({ sessionId, outcome }, { actor }) => sessionService.saveOutcome(sessionId, outcome, actor),
-    saveClientSummary: ({ sessionId, summary }, { actor }) => sessionService.saveClientSummary(sessionId, summary, actor),
+    saveClientSummary: ({ sessionId, summary, reviewed }, { actor }) => sessionService.saveClientSummary(sessionId, summary, actor, reviewed),
     markWhatsAppOpened: ({ sessionId }, { actor }) => sessionService.markWhatsAppOpened(sessionId, actor),
-    signoff: ({ sessionId, signoff }, { actor }) => sessionService.signoff(sessionId, signoff, actor),
-    acknowledge: ({ sessionId, acknowledgement }, { actor }) => sessionService.acknowledge(sessionId, acknowledgement, actor),
+    signoff: ({ sessionId, signoff, reviewed }, { actor }) => sessionService.signoff(sessionId, signoff, actor, reviewed),
+    acknowledge: ({ sessionId, acknowledgement, reviewed }, { actor }) => sessionService.acknowledge(sessionId, acknowledgement, actor, reviewed),
   },
   packageService: {
     save: (input, { actor }) => packageService.save(input, actor),

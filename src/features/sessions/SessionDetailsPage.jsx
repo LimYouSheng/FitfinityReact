@@ -1,3 +1,4 @@
+import { sameSessionInputs, sessionReviewFields } from './reviewSession.js'
 import { rejectedReview } from '../../app/rejectedReview.js'
 import { validText } from '../../utils/validation.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -31,6 +32,9 @@ export default function SessionDetailsPage({
   acknowledgementEditable = false,
   acknowledgementUncertain = false,
   onBeginAcknowledgement,
+  onRetireSigning,
+  checkedSession,
+  onRetirePostponement,
   onSaveSignoff,
   planEditable = false,
   summaryEditable = false,
@@ -63,6 +67,7 @@ export default function SessionDetailsPage({
   onSavePlan,
   videoWorkflows = false,
   videoUncertain = false,
+  onRetireVideo,
   onBeginVideo,
   onRecoverVideo,
   onLoadVideo,
@@ -70,6 +75,7 @@ export default function SessionDetailsPage({
   onRemoveVideo,
   onAcknowledge,
   onSaveOutcome,
+  onBeginSummary,
   onSaveClientSummary,
   onSaveDetails,
   onInlineEditorClosed,
@@ -104,11 +110,21 @@ export default function SessionDetailsPage({
   const [note, setNote] = useState('')
   const [signature, setSignature] = useState([])
   const [saving, setSaving] = useState(false)
+  useLayoutEffect(() => {
+    if (!acknowledgementMethod || saving || !onRetireSigning) return
+    setSignature([]); setNote(''); setAcknowledgementMethod(null)
+    setDetailsError('Review the updated session before signing because the details changed.')
+    onRetireSigning()
+  }, [acknowledgementMethod, saving, onRetireSigning])
   const acknowledgementReversalId = session.acknowledgementReversals?.at(-1)?.operationId
   useEffect(() => { setSignature([]); setNote(''); setAcknowledgementMethod(null) }, [acknowledgementReversalId])
 
 
-  const schedule = useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving,
+  const changed = Boolean(checkedSession && checkedSession !== session && activeEditor &&
+    (checkedSession.version !== session.version || !sameSessionInputs(session, checkedSession, sessionReviewFields(session, activeEditor))))
+  const planChanged = activeEditor === 'exercise' && changed
+  const schedule = useSessionSchedule({ session, checkedSession, onRetirePostponement,
+    reviewChanged: activeEditor === 'details' && changed, policy, setActiveEditor, setDetailsError, setSaving,
     onBeginRequest, onLoadTrainers, bookingRecovery, requestRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone })
   const { requestKind, setRequestKind } = schedule
 
@@ -138,6 +154,8 @@ export default function SessionDetailsPage({
   const isOwner = managesOperations(user) && adminAllows(user, 'sessionContent')
   const scheduleAllowed = canSchedule(user) && (user.role !== 'trainer' || user.trainerId === session.trainerId)
   const assignedTrainer = user.role === 'trainer' && user.trainerId === session.trainerId
+  // Session details can reflect a profile correction before the account header does.
+  const trainerSignerName = assignedTrainer && trainer?.id === user.trainerId ? trainer.name : user.name
   const clientInactive = client.status === 'inactive'
   const purchased = packageForRecord(client, session)
   const packageInactive = purchased?.status === 'inactive'
@@ -174,7 +192,7 @@ export default function SessionDetailsPage({
     if (signing.pending) return
     setDetailsError(''); setSigningKind(kind); setCompletionReview(complete)
     setSignature([]); setNote(''); setCurrentSignoffs([])
-    setSignerName(kind === 'trainer' ? user.name : client.name)
+    setSignerName(kind === 'trainer' ? trainerSignerName : client.name)
     try {
       const draft = onBeginAcknowledgement
         ? await signing.read(async signal => (await onBeginAcknowledgement(!complete && !correcting, signal)) ?? {})
@@ -189,7 +207,7 @@ export default function SessionDetailsPage({
       setSigningKind(draftKind)
       setCompletionReview(!draft.kind && draftKind === 'trainer')
       setSignature(draft?.trainerSignature ?? draft?.signature ?? [])
-      setSignerName(draftKind === 'trainer' ? user.name : draft?.signerName ?? client.name)
+      setSignerName(draftKind === 'trainer' ? trainerSignerName : draft?.signerName ?? client.name)
       setNote(draft?.note ?? '')
       setAcknowledgementMethod(draft?.method ?? 'signature')
     } catch (error) { setDetailsError(error.message) }
@@ -257,9 +275,9 @@ export default function SessionDetailsPage({
       {detailsError && !requestKind && !acknowledgementMethod && <FailureFeedback error={detailsError} />}
 
       <Panel className={`top-gap session-section exercise-plan-panel ${activeEditor === 'exercise' ? 'editing-section' : ''}`}>
-        <ExercisePlanEditor
+        <ExercisePlanEditor reviewChanged={planChanged}
           previousPlan={onPreviewPreviousPlan && (
-            <PreviousPlanDialog available={canEditPlan && !planRecovery && activeEditor === 'exercise'}
+            <PreviousPlanDialog reviewChanged={planChanged} available={canEditPlan && !planRecovery && activeEditor === 'exercise'}
               onPreview={onPreviewPreviousPlan} onCopy={onCopyPreviousPlan}
               onCopied={() => setActiveEditor(null)} />
           )}
@@ -269,6 +287,7 @@ export default function SessionDetailsPage({
           canEdit={canEditPlan && (!activeEditor || activeEditor === 'exercise')}
           mediaEditable={(!readOnly || videoWorkflows) && !recordInactive && !['completed', 'cancelled'].includes(session.status) && (isOwner || assignedTrainer) && (!activeEditor || activeEditor === 'video')}
           videoUncertain={videoUncertain}
+          onRetireVideo={onRetireVideo}
           onBeginVideo={onBeginVideo} onOpenVideo={() => setActiveEditor('video')}
           onEndVideo={() => setActiveEditor(null)}
           onRecoverVideo={onRecoverVideo}
@@ -285,12 +304,12 @@ export default function SessionDetailsPage({
         />
       </Panel>
 
-      <SessionNotes outcome={outcome} displayedSummary={displayedSummary}
+      <SessionNotes reviewChanged={changed && ['summary', 'outcome'].includes(activeEditor)} outcome={outcome} displayedSummary={displayedSummary}
         activeEditor={activeEditor} setActiveEditor={setActiveEditor} saving={saving} setSaving={setSaving}
         setDetailsError={setDetailsError} canEditNotes={canEditNotes}
         canEditSummary={canEditNotes || (readOnly && summaryEditable && !recordInactive && (isOwner || assignedTrainer))} summaryRecovery={summaryRecovery}
         canEditOutcome={canEditNotes || (readOnly && outcomeEditable && !recordInactive && (isOwner || assignedTrainer))} outcomeRecovery={outcomeRecovery}
-        onSaveOutcome={onSaveOutcome} onSaveClientSummary={onSaveClientSummary} />
+        onSaveOutcome={onSaveOutcome} onBeginSummary={onBeginSummary} onSaveClientSummary={onSaveClientSummary} />
 
       <SessionAcknowledgement session={session} client={client} trainer={trainer} timeZone={policy?.timeZone}
         canSign={canSign} assignedTrainer={assignedTrainer} signingError={signingError}

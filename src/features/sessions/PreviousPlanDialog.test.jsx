@@ -12,6 +12,13 @@ function show(onCopy = vi.fn().mockResolvedValue({}), value = { source }) {
   render(<PreviousPlanDialog available onPreview={async () => value} onCopy={onCopy} onBegin={onBegin} onEnd={onEnd} />)
   return { onCopy, onEnd, onBegin }
 }
+it('shows the prescribed count and rest text for a single repetition', async () => {
+  const item = { id: 'one', name: 'Squat', reps: '1', rounds: '1', rest: '2 min' }
+  show(undefined, { source: { ...source, items: [item] } })
+  fireEvent.click(screen.getByRole('button', { name: 'Previous Plan' }))
+  expect(await screen.findByText('1 rep · 1 round · 2 min rest')).toBeVisible()
+})
+
 it('previews ordered prescriptions without writing until explicit replacement confirmation', async () => {
   const onCopy = vi.fn(), onEnd = vi.fn()
   let finish

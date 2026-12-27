@@ -1,14 +1,14 @@
 import { rejectedReview } from '../../app/rejectedReview.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { businessClock } from '../../app/clock.js'
 import { isOpenSession, sessionScheduleError } from '../../app/sessionRules.js'
 import { sessionTimeChangeError } from '../../app/scheduleChanges.js'
-import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
+import useSessionDecision from './useSessionDecision.js'
 import { createUuid } from '../../utils/uuid.js'
 
-export default function useSessionSchedule({ session, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onLoadTrainers, bookingRecovery, requestRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
-  const confirmAction = useActionConfirmation()
+export default function useSessionSchedule({ session, checkedSession, onRetirePostponement, reviewChanged, policy, setActiveEditor, setDetailsError, setSaving, onBeginRequest, onLoadTrainers, bookingRecovery, requestRecovery, onSaveDetails, onRequestTimeChange, onRequestTrainerChange, onPreviewPostponement, onPostpone }) {
+  const confirmAction = useSessionDecision(reviewChanged && !bookingRecovery && !requestRecovery, setDetailsError)
   const [editableDetails, setDetailsDraft] = useState({
     date: session.date ?? '',
     from: session.from ?? '',
@@ -33,6 +33,18 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
+  useLayoutEffect(() => {
+    const slot = postponement?.changes?.find(change => change.sessionId === session.id)?.before
+    if (!slot || !checkedSession || requestKind !== 'postpone' || postponeLock.current || postponement.uncertain) return
+    if (checkedSession.version <= postponement.reviewed?.version ||
+        ['date', 'from', 'to'].every(field => slot[field] === checkedSession[field])) return
+    setRequestKind(null)
+    setPostponement(null)
+    postponementKey.current = null
+    setDetailsError('The booking changed before you confirmed the postponement.')
+    onRetirePostponement?.()
+  }, [checkedSession, session.id, postponement, requestKind, onRetirePostponement, setDetailsError])
+
   const openPostponement = async () => {
     if (postponeLock.current || opening.pending) return
     setPostponement(null); setRequestKind('postpone'); setDetailsError('')
@@ -52,6 +64,7 @@ export default function useSessionSchedule({ session, policy, setActiveEditor, s
       await onPostpone(postponement.expected, postponementKey.current)
       if (mounted.current) { setRequestKind(null); setPostponement(null) }
     } catch (error) {
+      if (mounted.current && error.commandPending) setPostponement(previous => ({ ...previous, uncertain: true }))
       if (mounted.current && rejectedReview(error)) {
         setRequestKind(null)
         setPostponement(null)

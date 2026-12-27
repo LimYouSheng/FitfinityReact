@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { exerciseVideoCaption } from './exerciseVideo.js'
 import { CUSTOM_EXERCISE, exerciseChoiceFor } from '../../app/exerciseLibrary.js'
 import { validateExercisePlan } from '../../app/sessionRules.js'
-import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
+import useSessionDecision from './useSessionDecision.js'
 import ExerciseNamePicker from './ExerciseNamePicker.jsx'
 import ExerciseVideoDialog from './ExerciseVideoDialog.jsx'
 
@@ -60,6 +60,7 @@ function CameraIcon() {
 
 export default function ExercisePlanEditor({
   items,
+  reviewChanged,
   loading = false,
   previousPlan,
   catalog,
@@ -77,16 +78,17 @@ export default function ExercisePlanEditor({
   onOpenVideo,
   onEndVideo,
   videoUncertain = false,
+  onRetireVideo,
   onRecoverVideo,
   onLoadVideo,
   onSaveVideo,
   onRemoveVideo,
 }) {
   const uncertain = Boolean(recovery)
-  const confirmAction = useActionConfirmation()
   const [draft, setDraft] = useState(() => editableItems(items, catalog))
   const [pendingId, setPendingId] = useState(null)
   const [error, setError] = useState('')
+  const confirmAction = useSessionDecision(reviewChanged, setError)
   const [saving, setSaving] = useState(false)
   const [videoExercise, setVideoExercise] = useState(null)
   // A rejected upload loses its review, not its bytes. Restore the candidate
@@ -224,7 +226,7 @@ export default function ExercisePlanEditor({
     }
   }
 
-  const headerActions = loading ? <button data-action-size="edit" type="button" className="text-action" disabled>Edit</button> : editing ? (
+  const headerActions = loading ? canEdit && <button data-action-size="edit" type="button" className="text-action" disabled>Edit</button> : editing ? (
     <>
       <button data-action-size="plan" type="button" className="secondary-button" aria-label="Add Exercise" disabled={saving || uncertain || hasBlankName || draft.length >= 2000} onClick={addExercise} title="Add Exercise"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M4 12h16M12 4v16"/></svg></button>
       <button data-action-size="form" type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>
@@ -377,6 +379,7 @@ export default function ExercisePlanEditor({
           setError(failure.message)
         }}
         uncertain={videoUncertain}
+        onRetire={onRetireVideo}
         onRecover={() => onRecoverVideo(videoExercise.id)}
         editable={mediaEditable}
         onLoad={() => onLoadVideo(videoExercise.id)}

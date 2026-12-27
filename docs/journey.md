@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 27 December 2026, 18:43 SGT*
+*Last updated · 27 December 2026, 20:02 SGT*
+
+## Session changes and remuneration
+
+*27 December 2026*
+
+[#267](https://github.com/LimYouSheng/FitfinityReact/pull/267) merged. Track [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52105240938). This is change 5 of seven under the [approved rules](business-rules.md#cross-screen-behaviour-review).
+
+Bind signing, booking, exercise and pay decisions to the information displayed. Check the original receipt after an interruption. Keep a saved recording playable if its expiry arrives while it is open. Check again on reopening. Preserve counts and free text in plan copies, summaries and captions. Announce a plan save once and only mention a removed video when a recorded exercise was removed.
+
+**Local evidence.** The first isolated run exposed 11 cases that needed the shared exercise description and recording controls. Those files now travel with their session callers and tests. The updated group passed 321 focused unit tests in 13 files, including the app entry point. Discovery counted 3,006 unit cases in 224 files. All 59 focused PostgreSQL tests passed. GitHub runs the browser and visual suites. Device checks and deployment remain separate.
 
 ## Client reviews and package changes
 

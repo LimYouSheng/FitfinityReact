@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 26 December 2026, 10:12 SGT*
+*Documentation review · 27 December 2026, 20:02 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -179,6 +179,8 @@ Batch plan changes and versioned corrections. Preserve per-result history. A ret
 
 ## Evidence and credit integrity
 
+A [session review](../../src/features/sessions/reviewSession.js) belongs to the displayed booking and signers. Check the current names, authority, session number and signing evidence before accepting a signature. A correction to a displayed name can invalidate an open review even when the booking version has stayed the same. Keep already recorded signatures intact. Recheck a stale opener once, without creating another signature. The [acknowledgement review](../../backend/app/api/session_acknowledgements.py) includes the Trainer’s current name.
+
 ### Signing and completion
 
 Compare the reviewed session with the refreshed record before opening the signature dialog. A different booking, participant name, plan, result, attendance outcome, summary or signature history requires review of the refreshed record before signing. A local validation error leaves the entry editable. A lost response requires checking the original receipt.
@@ -250,6 +252,8 @@ Read the scoped plan item and asset without rebuilding the full display. Reserve
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Recording playback
+
+A saved preview that was already open can play through the seven-day expiry. Closing it ends that viewing. Check current eligibility before opening it again, including on a cached return. Loss of viewing permission still removes the private preview immediately. A removal targets the reviewed recording only. If it expires or is replaced before confirmation, the old confirmation cannot delete its replacement. See [BR-050](../business-rules.md#br-050) and the [recording checks](../../src/features/sessions/ApiSessionDetailsRoute.test.jsx).
 
 On a version conflict while opening a recording, force one current detail read, then repeat the review once for the same exercise using the refreshed version. Keep the dialog open while authority and exercise identity still match. Stop on dismissal, lost access, removed exercise or changed record scope. Do not retry uploads or deletes. A second conflict uses normal failure handling. Export keeps its frozen reviewed selection.
 

@@ -23,6 +23,11 @@ it('reports a confirmed attachment removal with the exercise save', () => {
 it('reports plan video changes without treating an unchanged video copy as a new upload', () => {
   const item = { id: 'e1', videoAttached: true, video: { attachedAt: '2026-09-06T12:00:00Z', size: 42 } }
   expect(planNotification([item], [structuredClone(item)]).message).toBe('Exercise plan saved.')
-  expect(planNotification([item], [{ ...item, videoAttached: false, video: null }]).tone).toBe('warning')
+  expect(planNotification([item], [{ ...item, videoAttached: false, video: null }])).toEqual({
+    tone: 'warning', message: 'Exercise plan saved and video removed.',
+  })
+  expect(planNotification([item], [{ id: item.id }]).message).toBe('Exercise plan saved.')
+  expect(planNotification([item], [], { copied: true }).message).toBe('Exercise plan saved and video removed.')
+  expect(planNotification([], [item], { copied: true }).message).toBe('Previous exercise plan copied.')
   expect(planNotification([], [item]).message).toBe('Video saved.')
 })

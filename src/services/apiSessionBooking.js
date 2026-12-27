@@ -1,4 +1,4 @@
-import { pendingSession } from './sessionRecovery.js'
+import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSessionDate } from '../app/sessionRules.js'
@@ -35,7 +35,7 @@ export function sessionBookingCommands(http, actionSession) {
   })
   return {
     async review({ id, expectedVersion }, generation) {
-      if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload this session before editing.')
+      if (!uuid(id) || !version(expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Choose a valid session before editing.')
       const session = await actionSession(generation)
       const { user, sessionGeneration } = session
       if (!['owner', 'admin'].includes(user.role)) throw new ApiError('forbidden', 'Session booking is unavailable for this account.', 403)
@@ -45,7 +45,7 @@ export function sessionBookingCommands(http, actionSession) {
       }
       const reviewed = await http.get(`/api/sessions/${id}/booking-review`, { expectedGeneration: sessionGeneration })
       if (!validBookingReview(reviewed) || reviewed.id !== id) fail()
-      if (reviewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing.', 409)
+      requireSessionVersion(reviewed.version, expectedVersion)
       return { reviewed, draft: bookingDraft(reviewed), uncertain: false }
     },
     async save(input, generation) {

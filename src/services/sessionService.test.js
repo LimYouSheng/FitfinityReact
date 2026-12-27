@@ -41,6 +41,22 @@ describe('session service', () => {
     await expect(sessionService.saveExercisePlan('s1', [], actor)).rejects.toThrow(/at least one/i)
   })
 
+  it('copies the latest visible plan even when the package trainer had cover that day', async () => {
+    const db = mockDb.mutate(data => {
+      const target = data.sessions.find(row => row.id === 's2')
+      const before = data.sessions.find(row => row.id === 's1')
+      before.trainerId = 't6'
+      before.exercisePlan = [{ id: 'covered', name: 'Covered squat', customDetails: [] }]
+      data.sessions = [before, target, { ...before, id: 'older', trainerId: target.trainerId, date: '2026-09-01',
+        exercisePlan: [{ id: 'prior', name: 'Older squat', customDetails: [] }] }]
+    })
+    const trainer = db.users.find(row => row.trainerId === 't1')
+    const items = sessionService.previousPlanFor('s2', trainer)
+    expect(items.map(item => item.name)).toEqual(['Covered squat'])
+    await sessionService.copyPreviousPlan('s2', trainer, { items })
+    expect(mockDb.reload().sessions.find(row => row.id === 's2').copiedFromSessionId).toBe('s1')
+  })
+
   it('copies the most recent previous plan into a new owned plan', async () => {
     await sessionService.copyPreviousPlan('s1', mockDb.read().users.find(user => user.role === 'owner'))
     const session = mockDb.read().sessions.find(item => item.id === 's1')

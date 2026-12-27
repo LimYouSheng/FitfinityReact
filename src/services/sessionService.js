@@ -7,7 +7,7 @@ import { managesOperations } from '../app/permissions.js'
 import { ensureClientPackageReferences, packageForRecord, requireActiveSessionClient } from '../app/clientPackages.js'
 import { recordingMetadataError, exerciseVideoExpired, exerciseVideoExpiresAt, exerciseVideoFileValidation, exerciseVideoValidation } from '../app/video.js'
 import { validSignature } from '../app/signature.js'
-import { currentSessionSignoffs, sessionSigningContent } from '../app/sessionSignoffs.js'
+import { currentSessionSignoffs, sessionSigningContent, signingReview, summaryReview } from '../app/sessionSignoffs.js'
 import { validateExerciseResults, updateClientProgress, exerciseResultsFor } from '../app/progress.js'
 import { hasSessionDebit, isOpenSession, normalizeExercisePlan, validateExercisePlan, sessionActionError, sessionSigningError, sessionDurationMinutes, sessionScheduleError } from '../app/sessionRules.js'
 import { businessClock } from '../app/clock.js'
@@ -75,17 +75,26 @@ function requireAcknowledgementRevision(session, acknowledgement) {
   if (reversal && acknowledgement.reversalId !== reversal.operationId) throw staleEdit('The session was reopened')
 }
 
+function requireSigningReview(db, session, reviewed) {
+  if (!reviewed) return
+  const client = db.clients.find(row => row.id === session.clientId)
+  const trainer = db.trainers.find(row => row.id === session.trainerId)
+  if (reviewed.expected !== signingReview(session, client, trainer)) {
+    throw staleEdit('The session changed')
+  }
+}
+
 function previousPlan(db, session, actor) {
   const staff = requireMutationActor(db, actor)
   return db.sessions
     .filter(candidate =>
-      (managesOperations(staff) || candidate.trainerId === staff.trainerId) &&
+      canSeeBooking(staff, candidate, db.clients) &&
       candidate.id !== session.id &&
       candidate.clientId === session.clientId &&
       !isOpenSession(candidate) && !isOpenSession(session) && candidate.date < session.date &&
       candidate.exercisePlan?.length
     )
-    .sort((a, b) => `${b.date}T${b.from}`.localeCompare(`${a.date}T${a.from}`))[0]
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.from ?? '').localeCompare(a.from ?? '') || b.id.localeCompare(a.id))[0]
 }
 
 function requireEditableSession(db, sessionId) {
@@ -467,14 +476,16 @@ export const sessionService = {
     return state.sessions.find(session => session.id === sessionId)
   },
 
-  async saveClientSummary(sessionId, summary, actor) {
+  async saveClientSummary(sessionId, summary, actor, reviewed) {
     await delay()
+    if (reviewed) mockDb.reload()
 
     const state = mutateSessionRecords(actor, 'session.saveClientSummary', db => {
       const session = requireSession(db, sessionId)
       requireSessionActor(db, session, actor)
       requireActiveSessionClient(db.clients.find(item => item.id === session.clientId), session)
       if (!validText(summary, 20000, { required: true, multiline: true })) throw new Error('Enter a client-facing summary of up to 20,000 characters.')
+      if (reviewed && reviewed.expected !== summaryReview(session)) throw staleEdit('The session changed')
       session.clientSummary = summary.trim()
     })
 
@@ -496,8 +507,9 @@ export const sessionService = {
     return state.sessions.find(session => session.id === sessionId)
   },
 
-  async signoff(sessionId, signoff, actor) {
+  async signoff(sessionId, signoff, actor, reviewed) {
     await delay()
+    if (reviewed) mockDb.reload()
     if (!['client', 'trainer'].includes(signoff?.kind) || !validText(signoff.signerName, 200, { required: true }) || !validSignature(signoff.signature)) throw new Error('Enter the signer name and draw the signature.')
     let result
     mutateSessionRecords(actor, 'session.signoff', db => {
@@ -510,6 +522,7 @@ export const sessionService = {
       const signerName = signoff.kind === 'trainer' ? staff.name : signoff.signerName.trim()
       const previous = currentSessionSignoffs(session).find(row => row.kind === signoff.kind)
       if (previous?.signerName === signerName && JSON.stringify(previous.signature) === JSON.stringify(signoff.signature)) { result = previous; return }
+      requireSigningReview(db, session, reviewed)
       if (previous && signoff.kind === 'client') throw staleEdit('The client has already signed')
       result = { id: messageId('signature'), kind: signoff.kind, signerName, signature: structuredClone(signoff.signature),
         content: sessionSigningContent(session), recordedAt: new Date().toISOString(), recordedBy: staff }
@@ -518,8 +531,9 @@ export const sessionService = {
     return result
   },
 
-  async acknowledge(sessionId, acknowledgement, actor) {
+  async acknowledge(sessionId, acknowledgement, actor, reviewed) {
     await delay()
+    if (reviewed) mockDb.reload()
 
     if (!['signature', 'late_no_show'].includes(acknowledgement.method)) {
       throw new Error('Choose a valid acknowledgement method.')
@@ -540,6 +554,7 @@ export const sessionService = {
     if (acknowledgementUnchanged(existing.acknowledgement, input)) {
       return { session: existing, transactions: (current.packageCreditTransactions ?? []).filter(item => item.sessionId === sessionId) }
     }
+    requireSigningReview(current, existing, reviewed)
     requireAcknowledgementTransition(existing.acknowledgement, input)
     requireAcknowledgementRevision(existing, acknowledgement)
 

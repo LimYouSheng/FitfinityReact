@@ -228,7 +228,7 @@ it('explains unsupported in-app recording and still accepts an attachment', asyn
   const saved = setup()
   vi.stubGlobal('MediaRecorder', undefined)
   fireEvent.click(screen.getByLabelText('Record new video for Squat'))
-  expect(screen.getByText(/cannot record in OneFitfinity/)).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('This browser cannot record in OneFitfinity — use Attach to choose a saved video.')
   expect(screen.queryByRole('button', { name: 'Save Video' })).not.toBeInTheDocument()
   expect(saved).not.toHaveBeenCalled()
   const file = new File(['camera-original'], 'camera.mp4', { type: 'video/mp4' })

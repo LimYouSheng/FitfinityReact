@@ -1,4 +1,4 @@
-import { pendingSession } from './sessionRecovery.js'
+import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
@@ -54,7 +54,7 @@ export function sessionAcknowledgementCommands(http, actionSession) {
       }
       const viewed = await http.get(`/api/sessions/${id}/acknowledgement-review${signing ? '?signing=true' : ''}`, { expectedGeneration: sessionGeneration })
       if (!validReview(viewed) || viewed.sessionId !== id) fail()
-      if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before completing it.', 409)
+      requireSessionVersion(viewed.version, expectedVersion)
       return { reviewed: viewed, uncertain: false }
     },
     async save(input, generation) {

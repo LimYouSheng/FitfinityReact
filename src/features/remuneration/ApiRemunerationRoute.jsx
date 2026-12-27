@@ -1,3 +1,4 @@
+import { ConfirmationCheckScope } from '../../components/ConfirmDialog.jsx'
 import { batchApprovalNotice } from '../../app/actionNotifications.js'
 import { canManageRemuneration } from '../../app/permissions.js'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
@@ -8,6 +9,7 @@ import RemunerationPage from './RemunerationPage.jsx'
 import usePageState from '../../hooks/usePageState.js'
 import { matchesCycle } from '../../app/remuneration.js'
 import useResourcePage from '../../hooks/useResourcePage.js'
+import { pageRecovery } from '../../hooks/pageRecovery.js'
 import { payPageQuery, payPageKey, payDetailQuery, payDetailKey } from '../../services/apiPortalPay.js'
 import { portalResourcePolicy } from '../../services/portalResourcePolicy.js'
 import { businessClock } from '../../app/clock.js'
@@ -46,6 +48,7 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const partial = cycleKey && initial.pageCount > 1
   const complete = useResourcePage({ cycle: cycleKey, complete: true }, cycleKey, partial ? services.readPayPage : null, snapshot.serverAt, payPageQuery, payPageKey, 0, true, null, 'payComplete')
   const page = partial ? complete : initial
+  const recovery = pageRecovery(initial, complete)
   // The current month is prepared. The user's historical months are still read on demand.
   const month = snapshot.currentPayCycle
   const prepared = !cycleKey && month && matchesCycle({ key: month, isCurrent: true }, filters) && page.pending && !page.error && page.requestedPage === 1
@@ -58,15 +61,15 @@ function CycleOverview({ cycleKey, onNavigate, onOpenSession }) {
   const retained = Boolean(cycleKey ? remote.cycle : remote.currentPage)
   const unavailable = remote.error?.resourceDenied || remote.error?.status === 403
   const loading = remote.pending || Boolean(remote.error && !retained && !unavailable)
-  return <>
-    {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
+  return <ConfirmationCheckScope pending={remote.authorityPending || initial.authorityPending}>
+    {recovery && <FailureFeedback error={recovery.error} onRecover={recovery.retry} reading retained />}
     <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: cycleKey })} user={snapshot.user} views={views} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={loading} remote={{ ...remote, historyFilters }}
       readDetail={services.remunerationService?.detail} onApproveAll={async intent => {
         try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
         finally { remote.retry() }
         await reload()
       }} />
-  </>
+  </ConfirmationCheckScope>
 }
 
 function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
@@ -77,21 +80,24 @@ function CachedPayRecord({ cycleKey, trainerId, onNavigate, onOpenSession }) {
   const record = remote.items[0]
   const denied = remote.error?.resourceDenied || remote.error?.status === 403
   const warmTotals = useWarmedPaySummary(cycleKey)
-  return <>
+  return <ConfirmationCheckScope pending={remote.authorityPending}>
     {remote.error && <FailureFeedback error={remote.error} onRecover={remote.retry} reading retained />}
     <RemunerationPage recovery={services.peekRecovery?.({ resource: 'remuneration', id: `${cycleKey}/${selected}` })} user={snapshot.user} policy={{ ...snapshot.policy, currency: 'SGD', locale: 'en-SG' }} views={record ? [{ key: record.cycle.key, cycle: record.cycle, isCurrent: !record.closed, trainers: [record] }] : []} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} loading={!record && !denied} loadingTotals={denied ? null : warmTotals} apiApprovalRecovery onApprove={async (cycle, trainer, revision, retryOnly) => {
       try { await runAction(() => services.remunerationService.approve({ cycle, trainerId: trainer, revision, ...(retryOnly && { retryOnly }) }), { message: 'Remuneration approved.' }) }
       catch (error) {
         if (error.code === 'state_conflict' && error.status === 409 && !error.commandPending) {
-          try { await remote.revalidatePage() }
-          catch (failure) { if (![401, 403, 404].includes(failure.status)) remote.retry() }
+          // The rejection has settled the request. Let the confirmation close
+          // while the rejected revision remains disabled during this read.
+          void remote.revalidatePage().catch(failure => {
+            if (![401, 403, 404].includes(failure.status)) remote.retry()
+          })
         }
         throw error
       }
       remote.retry()
       await reload()
     }} />
-  </>
+  </ConfirmationCheckScope>
 }
 
 /** Load financial records only on the pay route; scope and totals come from verified API responses. */
@@ -118,11 +124,11 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
       }
       return services.remunerationService.list({})
     }
-    load().then(views => { if (active) setState({ scope, views }) }).catch(error => { if (active) setState(previous => ({ scope, error, views: ![401, 403, 404].includes(error.status) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code) && previous?.scope === scope ? previous.views : undefined })) })
+    load().then(views => { if (active) setState({ scope, views, serverAt }) }).catch(error => { if (active) setState(previous => ({ scope, serverAt: previous?.serverAt, error, views: ![401, 403, 404].includes(error.status) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code) && previous?.scope === scope ? previous.views : undefined })) })
     return () => { active = false }
   }, [scope, cycleKey, selected, serverAt, services, attempt])
   const current = state?.scope === scope ? state : null
-  return <>
+  return <ConfirmationCheckScope pending={current?.serverAt !== serverAt}>
     {current?.error && <FailureFeedback error={current.error} onRecover={() => setAttempt(value => value + 1)} reading retained />}
     <RemunerationPage onStale={() => setAttempt(value => value + 1)} recovery={services.peekRecovery?.({ resource: 'remuneration', id: selected ? `${cycleKey}/${selected}` : cycleKey })} loading={!current?.views} user={user} views={current?.views ?? []} policy={{ ...policy, currency: 'SGD', locale: 'en-SG' }} cycleKey={cycleKey} trainerId={trainerId} onNavigate={onNavigate} onOpenSession={onOpenSession} apiApprovalRecovery readDetail={services.remunerationService.detail} onApproveAll={async intent => {
     try { await runAction(() => services.remunerationService.approveAll(intent), batchApprovalNotice(intent)) }
@@ -137,5 +143,5 @@ function PayRecords({ cycleKey, trainerId, onNavigate, onOpenSession }) {
     setAttempt(value => value + 1)
     await reload()
   }} />
-  </>
+  </ConfirmationCheckScope>
 }

@@ -1,4 +1,4 @@
-import { checkOtherSession } from './sessionRecovery.js'
+import { checkOtherSession, requireSessionVersion } from './sessionRecovery.js'
 import { MAX_EXERCISE_VIDEO_BYTES, recordingMetadataError, exerciseVideoFileValidation } from '../app/video.js'
 import { interruptedWrite } from './confirmReceipt.js'
 import { ApiError } from './apiClient.js'
@@ -41,7 +41,7 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
   const requireAccess = attempt => {
     if (attempt.revoked) throw new ApiError('not_found', 'This session is no longer available.', 404)
   }
-  const assertCurrent = generation => { if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.') }
+  const assertCurrent = generation => { if (http.generation() !== generation) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed.') }
   const current = async generation => {
     const session = await actionSession(generation)
     for (const pending of attempts.values()) if (pending.generation !== session.sessionGeneration) retire(pending)
@@ -62,25 +62,35 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
     retire(attempt)
     return value
   }
-  const inspect = async (attempt, signal) => {
+  const inspect = async (attempt, signal, other) => {
     try {
       const value = await http.get(`${base}/intents/${attempt.key}`, { expectedGeneration: attempt.generation, readPriority: 'recovery', ...(signal && { signal }) })
       if (signal?.aborted) return null
       assertCurrent(attempt.generation)
       requireAccess(attempt)
       if (!value || value.key !== attempt.key || !['pending', 'completed', 'expired'].includes(value.state) || !stamp(value.uploadUntil) || (value.state === 'completed') !== (value.result !== null)) fail()
-      if (value.state === 'expired') { retire(attempt); throw new ApiError('SAVE_EXPIRED', 'The original recording save expired. Review a new save.', 409) }
+      if (value.state === 'expired') { retire(attempt); throw new ApiError('SAVE_EXPIRED', 'Review the recording again because the original save expired.', 409) }
       return value.state === 'completed' ? accept(attempt, value.result, true) : null
     } catch (error) {
       if (error.code !== 'not_found' || attempt.revoked) throw error
       if (signal?.aborted) return null
       await http.verifySessionAccess?.(attempt.body.sessionId, attempt.generation)
       requireAccess(attempt)
+      // A missing receipt alone cannot settle an interrupted removal. Only
+      // retire it when a newer plan also no longer offers its original target.
+      if (attempt.body.remove && other?.sessionId === attempt.body.sessionId && other.expectedVersion > attempt.reviewed.version) {
+        try {
+          await http.get(path(attempt.body) + '/review', { expectedGeneration: attempt.generation, ...(signal && { signal }) })
+        } catch (failure) {
+          if (failure.code !== 'not_found') throw failure
+          if (!signal?.aborted) retire(attempt)
+        }
+      }
       return null
     }
   }
-  const confirm = (attempt, delays) => http.confirmReceipt(async signal => {
-    const result = await inspect(attempt, signal)
+  const confirm = (attempt, delays, other) => http.confirmReceipt(async signal => {
+    const result = await inspect(attempt, signal, other)
     return { found: Boolean(result), result }
   }, () => active(attempt) && !attempt.revoked && http.generation() === attempt.generation, delays)
   // Only a deliberate Save/Remove can continue a previous upload. An interrupted
@@ -114,14 +124,13 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
   }
   const commands = {
     async review(input, generation) {
-      if (!validTarget(input) || !positive(input.expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Reload this session before managing its recording.', 422)
+      if (!validTarget(input) || !positive(input.expectedVersion)) throw new ApiError('INVALID_REQUEST', 'Choose a valid session before managing its recording.', 422)
       await current(generation)
       for (const attempt of attempts.values()) {
         if (attempt.inFlight || (attempt.body.sessionId === input.sessionId && attempt.body.exerciseId === input.exerciseId)) continue
-        // A later plan edit can remove the original exercise. Check its private
-        // receipt before blocking a different exercise on the same booking.
+        // Reconcile an older exercise by receipt only, never by replaying its write.
         attempt.inFlight = true
-        try { await checkOtherSession(() => http.confirmReceipt ? confirm(attempt, [0]) : inspect(attempt)) }
+        try { await checkOtherSession(() => http.confirmReceipt ? confirm(attempt, [0], input) : inspect(attempt, undefined, input)) }
         finally { attempt.inFlight = false }
       }
       const pending = attempts.get(input.sessionId)
@@ -129,11 +138,11 @@ export function sessionMediaCommands(http, actionSession, fetchImpl = globalThis
         if (pending.body.exerciseId !== input.exerciseId) throw new ApiError('SAVE_UNCERTAIN', 'We couldn’t confirm the previous recording change for this session.')
         return { reviewed: pending.reviewed, uncertain: true, remove: pending.body.remove,
           candidate: pending.file && { blob: pending.file, name: pending.body.upload.name, duration: pending.body.duration,
-            source: pending.body.source, processed: pending.body.processingStatus === 'complete' } }
+            source: pending.body.source, audioIncluded: pending.body.audioIncluded, processed: pending.body.processingStatus === 'complete' } }
       }
       const viewed = await http.get(`${path(input)}/review`, { expectedGeneration: generation })
       if (!reviewValid(viewed) || viewed.sessionId !== input.sessionId || viewed.exerciseId !== input.exerciseId) fail()
-      if (viewed.version !== input.expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before managing its recording.', 409)
+      requireSessionVersion(viewed.version, input.expectedVersion)
       return { reviewed: viewed, uncertain: false, remove: false }
     },
     async save(input, generation, remove = false) {

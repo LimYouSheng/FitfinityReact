@@ -333,6 +333,20 @@ def test_incoming_trainer_gets_personal_assignment_on_the_same_receipt(
     assert assigned["title"] == owner["title"].replace("reassigned", "assigned", 1)
     slot = owner["body"].splitlines()[0]
     assert assigned["body"] == f"{slot}\n{owner['actorName']} assigned this session to you."
+    client = assigned["title"].split(" · ", 1)[1]
+    for term in (
+        "Session assigned",
+        assigned["title"],
+        f"{owner['actorName']} reassigned {client}’s session to you.",
+    ):
+        result = api.get("/api/portal/inbox", params={"query": term})
+        assert result.status_code == 200, result.text
+        assert result.json()["total"] == 1
+        assert result.json()["items"] == [assigned]
+    hidden = api.get("/api/portal/inbox", params={"query": "Session reassigned"})
+    assert hidden.status_code == 200, hidden.text
+    assert hidden.json()["total"] == 0
+    assert hidden.json()["items"] == []
 
 
 def test_transfer_keeps_package_trainer_informed_once_and_preserves_booking_receipt(

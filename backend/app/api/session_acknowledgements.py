@@ -21,6 +21,7 @@ from app.api.transaction_locks import transaction_lock
 from app.api.validation import valid_text
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
+from app.count import quantity
 from app.email_events import session_completed
 from app.models.api import SessionAcknowledgementReceipt
 from app.models.communications import Message, SessionEvent
@@ -91,15 +92,17 @@ def inspect(session, principal, identity, *, signing=False):
         .where(CreditDebit.purchase_id == booking.purchase_id)
         .scalar_subquery()
     )
-    now, previous_id, previous_method, used, total = session.execute(
+    now, previous_id, previous_method, used, total, trainer_name = session.execute(
         select(
             text("clock_timestamp() AT TIME ZONE 'Asia/Singapore'"),
             Acknowledgement.id,
             Acknowledgement.method,
             count,
             PackagePurchase.total_sessions,
+            Trainer.name,
         )
         .select_from(PackagePurchase)
+        .join(Trainer, Trainer.id == booking.trainer_id)
         .outerjoin(Acknowledgement, Acknowledgement.id == previous_row.correlate(None))
         .where(PackagePurchase.id == booking.purchase_id)
     ).one()
@@ -114,10 +117,12 @@ def inspect(session, principal, identity, *, signing=False):
         raise conflict()
     if previous_id is None and used >= total:
         raise conflict()
+    # A profile correction retires an open review without changing saved sign-off evidence.
     expected = hashlib.sha256(
         json.dumps(
             [
                 outcome.expected,
+                trainer_name,
                 str(today),
                 str(previous_id) if previous_id else None,
                 used,
@@ -234,8 +239,8 @@ def notify_attendance(session, principal, booking, method, correction, used, tot
         reminder = Message(
             kind="renewal",
             title=f"Renewal follow-up · {client}",
-            body=f"{used} / {total} sessions used\n"
-            f"{remaining} session{'s' if remaining != 1 else ''} remaining\n"
+            body=f"{used} / {quantity(total, 'session')} used\n"
+            f"{quantity(remaining, 'session')} remaining\n"
             f"Expiry · {end_date:%d/%m/%Y}\nTrainer · {package_trainer.name}",
             trainer_id=package_trainer.id,
             **common,

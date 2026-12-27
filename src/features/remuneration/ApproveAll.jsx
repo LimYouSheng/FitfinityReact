@@ -1,5 +1,5 @@
 import BusyLabel from '../../components/BusyLabel.jsx'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { payReady } from '../../app/remuneration.js'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
@@ -29,7 +29,6 @@ async function review(cycle, rows, readDetail, signal) {
 }
 
 export default function ApproveAll({ onStale, view, label, money, hidden, onApproveAll, readDetail, recovery }) {
-  const confirm = useActionConfirmation()
   const { notify } = useNotifications()
   const lock = useRef(false)
   const [busy, setBusy] = useState(false)
@@ -40,10 +39,16 @@ export default function ApproveAll({ onStale, view, label, money, hidden, onAppr
   const rows = view.trainers.filter(row => row.status !== 'Approved')
   const eligible = rows.length > 0 && view.trainers.every(payReady)
   const reviewing = useRef(null)
-  const identity = JSON.stringify([hidden, view.key, label, eligible, rows.map(row => [
+  const revision = JSON.stringify([eligible, rows.map(row => [
     row.trainerId, row.trainerName, row.status, row.sessions, row.totalSessions, row.minutes, row.amountCents, row.revision,
   ])])
-  useLayoutEffect(() => () => reviewing.current?.abort(), [identity])
+  const identity = JSON.stringify([hidden, view.key, label, revision])
+  const confirm = useActionConfirmation(identity, false, {
+    revision, message: 'Review the updated pay details before approving.',
+  })
+  // Let the confirmation retire a changed review before aborting any
+  // outstanding preparation. An approval already sent owns its receipt.
+  useEffect(() => () => reviewing.current?.abort(), [identity])
   const commit = async intent => {
     try {
       setBusy(true)

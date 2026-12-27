@@ -22,10 +22,14 @@ export function catalogueNotification(label, { id, draft, statusOnly, removeMedi
   return { tone: 'success', message: `${label} saved.` }
 }
 
-export function planNotification(previous, next) {
-  if (previous.some(item => item.videoAttached && !next.find(entry => entry.id === item.id)?.videoAttached)) {
-    return { tone: 'warning', message: 'Video removed. Exercise plan saved.' }
+export function planNotification(previous, next, { copied = false } = {}) {
+  // Recovered plan commands contain prescriptions, not recording metadata.
+  // Keeping an exercise ID keeps its video. Copying gives every item a new ID.
+  const retained = new Set(next.filter(item => item.videoAttached !== false).map(item => item.id))
+  if (previous.some(item => item.videoAttached && (copied || !retained.has(item.id)))) {
+    return { tone: 'warning', message: 'Exercise plan saved and video removed.' }
   }
+  if (copied) return { tone: 'success', message: 'Previous exercise plan copied.' }
   if (next.some(item => {
     const old = previous.find(entry => entry.id === item.id)
     return item.videoAttached && (!old?.videoAttached || item.video?.attachedAt !== old.video?.attachedAt)

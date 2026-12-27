@@ -1,17 +1,25 @@
+import { exerciseDetails } from './sessionSummary.js'
+import { changedSessionNotice } from './reviewSession.js'
 import { rejectedReview } from '../../app/rejectedReview.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 
 /** Reopening reads the original intent from the service if the copy is still pending. */
-export default function PreviousPlanDialog({ available, onPreview, onCopy, onBegin, onEnd, onCopied }) {
+export default function PreviousPlanDialog({ reviewChanged, available, onPreview, onCopy, onBegin, onEnd, onCopied }) {
   const opening = useOpeningReview()
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const locked = useRef(false)
+  useLayoutEffect(() => {
+    if (!reviewChanged || !preview?.source || busy || preview.uncertain) return
+    setPreview(null)
+    setError(changedSessionNotice)
+    onEnd?.()
+  }, [reviewChanged, preview, busy, onEnd])
   const open = async () => {
     if (locked.current) return
     locked.current = true; setBusy(true); setError(''); onBegin?.()
@@ -35,6 +43,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
         onEnd?.()
         return
       }
+      if (failure.commandPending) setPreview(current => ({ ...current, uncertain: true }))
       const rejected = !failure.commandPending && failure.status >= 400 && failure.status < 500
       if (rejected) setPreview(current => ({ ...current, rejected: true }))
     } finally { locked.current = false; setBusy(false) }
@@ -50,7 +59,7 @@ export default function PreviousPlanDialog({ available, onPreview, onCopy, onBeg
         {preview.source.date && <p>From {preview.source.date}</p>}
         <p>Confirm to replace this session’s exercise plan. Videos remain with their original session.</p>
         <ol>{preview.source.items.map(item => <li key={item.id}><strong>{item.name}</strong>
-          <p>{[item.weight, item.reps && `${item.reps} reps`, item.rounds && `${item.rounds} rounds`, item.rest && `${item.rest} rest`].filter(Boolean).join(' · ')}</p>
+          <p>{exerciseDetails(item).join(' · ')}</p>
           {(item.customDetails ?? []).map(detail => <p key={detail.id}>{detail.value}</p>)}
         </li>)}</ol>
       </> : <p>No previous exercise plan is available.</p>}

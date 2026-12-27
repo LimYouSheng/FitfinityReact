@@ -1,7 +1,7 @@
 import { validText } from '../utils/validation.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
-import { pendingSession } from './sessionRecovery.js'
+import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 import { validateExerciseResults } from '../app/progress.js'
 import { validSessionDate } from '../app/sessionRules.js'
 
@@ -15,7 +15,7 @@ const validRow = r => keys(r, ['id', 'resultId', 'planItemId', 'name', 'loadKg',
 const validBase = v => uuid(v?.sessionId) && integer(v.version, 1, Number.MAX_SAFE_INTEGER) && integer(v.durationMinutes, 0, 1440) && typeof v.trainerComments === 'string' && rows(v.rows) && v.rows.every(r => validRow(r) && (r.loadKg === null || uuid(r.resultId)))
 const validReview = v => keys(v, ['sessionId', 'version', 'expected', 'durationMinutes', 'trainerComments', 'rows', 'draftRows']) && validBase(v) && rows(v.draftRows) && v.draftRows.length === v.rows.length && v.draftRows.every((r, i) => validRow(r) && r.id === v.rows[i].id && r.name === v.rows[i].name && r.resultId === v.rows[i].resultId) && /^[0-9a-f]{64}$/.test(v.expected)
 const fail = () => { throw new ApiError('API_RESPONSE', 'The personal notes could not be verified.') }
-const invalid = () => { throw new ApiError('INVALID_REQUEST', 'The saved measurements could not be verified. Reopen the session before saving your notes.') }
+const invalid = () => { throw new ApiError('INVALID_REQUEST', 'The saved measurements could not be verified.') }
 const draft = v => ({ durationMinutes: v.durationMinutes, trainerComments: v.trainerComments, exerciseResults: v.draftRows.map(r => ({ id: r.id, name: r.name, loadKg: r.loadKg ?? '', reps: r.reps ?? '', sets: r.sets ?? '' })) })
 
 /** Freeze original measured values until a committed or interrupted outcome is reconciled. */
@@ -44,7 +44,7 @@ export function sessionOutcomeCommands(http, actionSession) {
       }
       const viewed = await http.get(`/api/sessions/${id}/outcome-review`, { expectedGeneration: sessionGeneration })
       if (!validReview(viewed) || viewed.sessionId !== id) fail()
-      if (viewed.version !== expectedVersion) throw new ApiError('VERSION_CONFLICT', 'This session changed. Reload before editing your notes.', 409)
+      requireSessionVersion(viewed.version, expectedVersion)
       return { reviewed: viewed, draft: draft(viewed), uncertain: false }
     },
     async save(input, generation) {

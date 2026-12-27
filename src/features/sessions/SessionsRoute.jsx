@@ -23,7 +23,7 @@ export default function SessionsRoute({ detailId, clients, trainers, navigate, o
   if (selectedSession) return apiMode
     ? <ApiSessionDetailsRoute key={selectedSession.id} selectedSession={selectedSession} navigate={navigate} openClient={openClient} onChangeSaved={onChangeSaved} />
     : <SessionDetailsRoute key={selectedSession.id} selectedSession={selectedSession} navigate={navigate} openClient={openClient} />
-  if (detailId && calendarPending) return <SessionDetailsLoading />
+  if (detailId && calendarPending) return <SessionDetailsLoading user={user} />
   if (detailId) return <UnavailablePage message="This session is unavailable for your account." />
   return <SessionsPage readPage={capabilities?.readCaching ? services.readSessionPage : undefined} revision={snapshot.serverAt} today={today} user={user} sessions={sessions ?? []} clients={clients} trainers={trainers} onOpen={id => navigate(`sessions/${id}`)} />
 }

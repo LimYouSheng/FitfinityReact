@@ -3,6 +3,17 @@ import { automaticClientSummary } from './sessionSummary.js'
 import { sessionSummaryPages } from './sessionExport.jsx'
 
 describe('session summary export', () => {
+  it('keeps counts and free text in the automatic summary', () => {
+    const exercisePlan = [
+      { name: 'Squat', reps: '1', rounds: '1', rest: '2 min' },
+      { name: 'Row', reps: '8–10', rounds: '2' },
+    ]
+    expect(automaticClientSummary({ exercisePlan }, { durationMinutes: 1 })).toBe([
+      'Session duration: 1 minute', 'Planned exercises (2).',
+      '- Squat — 1 rep · 1 round · 2 min rest', '- Row — 8–10 reps · 2 rounds',
+    ].join('\n'))
+  })
+
   it('includes selected captions and authoritative package dates, paginates long Unicode text and excludes unselected content', () => {
     const client = { name: '陈 & Amanda', package: { id: 'purchase', name: '12 Sessions', total: 12, startDate: '2026-08-01', endDate: '2026-10-29' } }
     const session = { date: '2026-09-02', from: '18:00', to: '19:00', sessionNumber: 6, packageId: 'purchase', packageTotal: 999 }

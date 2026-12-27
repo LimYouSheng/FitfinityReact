@@ -172,7 +172,7 @@ function StaffPortal({ navigation }) {
   }, [clear, locked, path])
   const sessionSaved = (message, messageId) => {
     if (sessionNotices.current !== path) return
-    notify(withMessage({ message }, messageId, snapshot.capabilities?.personalMessages && navigate))
+    notify(withMessage(typeof message === 'string' ? { message } : message, messageId, snapshot.capabilities?.personalMessages && navigate))
   }
   const previousPath = useRef(readPath ?? path)
   useEffect(() => {
