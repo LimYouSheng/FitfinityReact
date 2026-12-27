@@ -90,7 +90,10 @@ it.each([[0, 1, 'session'], [1, 1, 'session'], [1, 3, 'sessions']])('agrees on t
   await act(async () => click('Package'))
   expect(screen.getByText(expected)).toBeVisible()
   await act(async () => click('Progress'))
-  expect(screen.getByText(`${used} / ${total}`).parentElement).toHaveTextContent(expected)
+  const count = screen.getByText(`${used} / ${total}`)
+  expect(count.parentElement).toHaveTextContent(expected)
+  // Keep the approved spacing of the caption after the bold count.
+  expect(count.nextSibling.textContent).toBe(` ${unit} completed`)
 })
 
 it('preserves page two and the selected exercise on Back while progress loads again', async () => {

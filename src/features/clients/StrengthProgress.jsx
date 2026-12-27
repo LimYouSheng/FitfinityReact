@@ -163,7 +163,7 @@ function ProgressTools({ client, reportsAvailable, loading, authorityPending, co
       {report.error && <FailureFeedback error={report.error} />}
       {reportsAvailable && shareFallback && <div className="report-file-actions"><button data-action-size="report" type="button" className="secondary-button" disabled={checking || busy || Boolean(unsavedAction)} onClick={openReport}>Open PDF</button></div>}
       <div className="progress-tools">
-        <div><strong>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completed} / ${total}`}</strong> {countUnit(total, 'session')} completed</div>
+        <div><strong>{loading ? <LoadingIndicator label="Loading completed sessions…" /> : `${completed} / ${total}`}</strong>{` ${countUnit(total, 'session')} completed`}</div>
         {reportsAvailable && (exercises.length > 0 || unsavedAction) && <div className="strength-progress-actions">
           <PdfAction label="Share Progress Report PDF" busy={sharingBusy} disabled={checking || (!unsavedAction && !file && !report.error)} onClick={shareReport} />
         </div>}
