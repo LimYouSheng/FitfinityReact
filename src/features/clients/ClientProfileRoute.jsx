@@ -68,7 +68,7 @@ export default function ClientProfileRoute({ revalidate, selectedClient, parts, 
   return (<ClientReview value={apiMode ? selectedClient : null}><ClientFileActivity value={setFileTasks}>
     {notes.error && <FailureFeedback error={notes.error} onRecover={notes.retry} reading retained />}
     <ClientProfilePage
-      key={JSON.stringify([selectedClient.id, covering])}
+      key={revalidate ? selectedClient.id : JSON.stringify([selectedClient.id, covering])}
       loading={loading}
       authorityPending={authorityPending}
       readOnly={apiMode || onlyCover}

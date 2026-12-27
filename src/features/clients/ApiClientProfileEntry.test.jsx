@@ -22,7 +22,7 @@ function EditState() {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 it.each([true, false])('renders actual Client fields before the selected record and respects progress authority %s', async coachingNotes => {
-  const client = { ...seed.clients[0], version: 7 }
+  const client = { ...seed.clients[0], version: 7, people: [{ ...seed.clients[0], id: 'client-person', version: 1 }] }
   let resolve
   const readDirectoryPage = vi.fn(() => new Promise(done => { resolve = done }))
   const readClientProgress = vi.fn().mockResolvedValue({ exercises: [], completedByPackage: { [client.package.id]: 3 } })
@@ -39,7 +39,13 @@ it.each([true, false])('renders actual Client fields before the selected record 
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(9)
   expect(document.querySelectorAll('.profile-card-statuses .green,.profile-card-statuses .amber')).toHaveLength(0)
   for (const button of screen.getAllByRole('button', { name: 'Edit', exact: true })) expect(button).toBeDisabled()
+  const menu = document.querySelector('details.profile-menu')
+  fireEvent.click(menu.querySelector('summary'))
+  expect(menu.open).toBe(true)
   await act(async () => resolve({ items: [client], scope: { authority: 'a'.repeat(64), personalWrite: true, coachingNotes }, directory: { data: { trainers: seed.trainers } } }))
+  expect(document.querySelector('details.profile-menu')).toBe(menu)
+  expect(menu.open).toBe(true)
+  fireEvent.click(menu.querySelector('summary'))
   expect(screen.getByRole('heading', { name: client.name })).toBeVisible()
   expect(document.querySelectorAll('.profile-info-grid .info-row')).toHaveLength(9)
   expect(document.querySelectorAll('.profile-info-grid .resource-loading-bar')).toHaveLength(0)
@@ -63,6 +69,15 @@ it.each([true, false])('renders actual Client fields before the selected record 
   expect(readClientNotes).toHaveBeenLastCalledWith(next)
   expect(document.querySelector('[data-package-id="new-purchase"]')).toBeVisible()
   expect(document.querySelector(`[data-package-id="${client.package.id}"]`)).toBeVisible()
+  expect(document.querySelector('details.profile-menu')).toBe(menu)
+
+  // A new person on the same account must not inherit the open menu or a draft.
+  fireEvent.click(menu.querySelector('summary'))
+  const replacement = { ...next, people: [{ ...next.people[0], id: 'another-person' }] }
+  readDirectoryPage.mockResolvedValue({ items: [replacement], scope: { authority: 'c'.repeat(64), personalWrite: true, coachingNotes } })
+  await act(async () => rerender(profile('2026-09-02T08:20:00Z')))
+  expect(menu).not.toBeInTheDocument()
+  expect(document.querySelector('details.profile-menu').open).toBe(false)
 })
 
 it.each(['intake', 'future purchase', 'notes pending', 'notes unavailable'])('retains a Trainer’s authorised worksheet while refreshing a profile with %s', async assignment => {

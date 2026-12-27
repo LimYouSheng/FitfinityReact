@@ -1,3 +1,4 @@
+import useProfileReaderKey from '../../hooks/useProfileReaderKey.js'
 import useReturnAfterCoverLoss from '../../hooks/useReturnAfterCoverLoss.js'
 import { useMemo } from 'react'
 import usePortalData, { PortalData } from '../../hooks/usePortalData.js'
@@ -29,8 +30,9 @@ export default function ApiClientProfileEntry({ subject, parts, navigate, openSe
   } }), [portal, snapshot, selected, subject, scope, remote.directory])
   // A purchase revision changes the API scope hash even when the same people
   // and sections remain readable. Keep editors keyed to their actual readers.
-  const reader = JSON.stringify([snapshot.sessionGeneration, snapshot.user.id, snapshot.user.role,
-    subject, selected?.people?.map(person => person.id)])
+  const reader = useProfileReaderKey(snapshot, subject, selected && [
+    selected.temporaryCover === true, selected.people?.map(person => person.id),
+  ])
   const denied = useReturnAfterCoverLoss(subject, scope?.temporaryCover, remote.error, navigate, selected && 'clients')
   if (denied) return <p>This client is unavailable for your account.</p>
   return <PortalData value={context}>

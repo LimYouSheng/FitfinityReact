@@ -79,7 +79,10 @@ function PackageTab({ recordLoading = false, saveDisabled = false, assignmentWor
   const arrival = useCreatedList('purchase')
   useAnnounceRow(arrival, current.some(row => row.id === arrival?.id), recordLoading || renewOpen)
   const pagination = usePagination(past, client.id, 'client.packageHistoryPage')
-  const [expandedPackage, setExpandedPackage] = useState(client.package?.id ?? null)
+  // The user can open this tab before its first purchase arrives. An explicit
+  // collapse (null) stays collapsed on subsequent reads.
+  const [selection, setExpandedPackage] = useState()
+  const expandedPackage = selection === undefined ? client.package?.id : selection
 
   const assignment = purchased => client.status !== 'inactive' && managesOperations(user) && purchased?.status !== 'inactive' && (
     assignmentWorkflow ? <ApiClientAssignmentButton allowed={adminAllows(user, 'trainerAssignment')} saveDisabled={saveDisabled} key={purchased.id} client={client} workflow={assignmentWorkflow(purchased.id)} timeZone={policy.timeZone} disabled={recordLoading || Boolean(activeEdit)} onEditing={editing => setActiveEdit(editing ? 'Package Trainer reassignment' : null)} />
