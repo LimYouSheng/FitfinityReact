@@ -93,7 +93,8 @@ it('keeps the same authorised Trainer draft when their own purchase starts durin
     items: [{ ...client, temporaryCover }],
     scope: { temporaryCover, authority: (temporaryCover ? 'a' : 'b').repeat(64), personalWrite: true, coachingNotes: true },
   })
-  const services = { readDirectoryPage: vi.fn().mockResolvedValueOnce(page(true)).mockResolvedValue(page(false)),
+  const initial = Promise.withResolvers()
+  const services = { readDirectoryPage: vi.fn().mockReturnValueOnce(initial.promise).mockResolvedValue(page(false)),
     clientService: { update: vi.fn() } }
   const view = (serverAt, today) => {
     const snapshot = { user, serverAt, sessionGeneration: 0, policy: seed.settings,
@@ -104,10 +105,13 @@ it('keeps the same authorised Trainer draft when their own purchase starts durin
     </EditGuardProvider></ActionConfirmationProvider></PortalData>
   }
   const { rerender } = render(view('2026-10-13T15:59:00Z', '2026-10-13'))
-  await screen.findByRole('heading', { name: 'Jamie' })
+  await act(async () => initial.resolve(page(true)))
+  expect(screen.getByRole('heading', { name: 'Jamie' })).toBeVisible()
   const panel = within(screen.getByRole('heading', { name: 'General Information' }).closest('section'))
-  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
-  const name = panel.getByLabelText('Client name')
+  const edit = panel.getByRole('button', { name: 'Edit' })
+  expect(edit).toBeEnabled()
+  fireEvent.click(edit)
+  const name = screen.getByLabelText('Client name')
   fireEvent.change(name, { target: { value: 'Unsaved name' } })
   await act(async () => rerender(view('2026-10-13T16:01:00Z', '2026-10-14')))
   expect(services.readDirectoryPage).toHaveBeenCalledTimes(2)

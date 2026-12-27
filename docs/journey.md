@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 04:15 SGT*
+*Last updated · 28 December 2026, 04:24 SGT*
 
 ## Editing during access changes
 
@@ -9,7 +9,7 @@
 After [#270](https://github.com/LimYouSheng/FitfinityReact/pull/270), the [main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52156119192) passed. All 279 [observations](business-rule-inventory.md#observation-index) were reviewed against the [agreed access rules](business-rules.md#access-and-identity) and the other categories. The comparison found matching code and tests for 255 entries and code alone for 13. Four remained unverified, two lacked a usable scenario and two referred to other entries. Three warranted follow-up. These counts describe the review at `c675e978`. They do not represent separate test executions.
 
 - **Staff01.** While an Admin edits a Trainer, a message could leave Save available until editing ended. The listener now asks for current grants immediately. Keep the draft through the check. An actual refusal still follows the existing access rules. Check [message handling](../src/hooks/useMessageAlerts.test.jsx) and [Trainer edits](../src/features/trainers/ApiTrainerProfileEntry.test.jsx).
-- **R01b.** A Trainer covering another booking can also have a separate purchase for the same client. When that purchase started, the cover indicator could change and discard an otherwise authorised edit. The [profile reader](../src/features/clients/ApiClientProfileEntry.jsx) now distinguishes cover-only access from an independent purchase. The [profile tests](../src/features/clients/ApiClientProfileEntry.test.jsx) check unsaved input across the start date and retirement on a different person.
+- **R01b.** A Trainer covering another booking can also have a separate purchase for the same client. When that purchase started, the cover indicator could change and discard an otherwise authorised edit. The [profile reader](../src/features/clients/ApiClientProfileEntry.jsx) now distinguishes cover-only access from an independent purchase. The [profile tests](../src/features/clients/ApiClientProfileEntry.test.jsx) check unsaved input across the start date and retirement on a different person. The [adapter test](../src/services/apiPortalAdapter.test.js) also covers a quiet assignment signal and a change to an independent permission. Both require a direct profile check. Clearing cached data must preserve a mounted edit for the same reader until a refusal or a change of reader.
 - **Staff03.** Check the reopened Content editor after the same login recovers a successful receipt. Keep it separate from permission changes.
 
 The review also identified a failed app-return check and a client package loading placeholder outside those three entries. The [catalogue work](#catalogue-and-cross-screen-coverage) already covers the separate package template. The original visual references remain in place for this access change.
