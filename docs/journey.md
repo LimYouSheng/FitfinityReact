@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 11:20 SGT*
+*Last updated · 28 December 2026, 11:47 SGT*
 
 ## Rechecking the open screen
 
@@ -14,7 +14,7 @@ The separate review of [279 historical entries](business-rule-inventory.md#obser
 
 The local follow-up reproduced a page remaining out of date after reconnect. Further checks covered a read started before hiding the app, stale session and pay confirmations, the Home week and unread count, losing package access at final review and returning to a staff profile or email change. The [return implementation](code-owners/technical-behavior.md#confirmations-during-app-return) follows the existing rules. Reproductions used local simulated responses. They did not exercise a real mailbox, physical device or deployed account.
 
-The [return rule](business-rules.md#return-and-reconnect) distinguishes quick viewing from an open editor or confirmation. During local checks, a blank form could skip a grant check, a fast live update could miss the selected Admin and a reconnect could briefly replace Trainer lists with loading placeholders. The tests now follow the displayed values through a delayed response, temporary failure, recovery and removal. The GitHub browser scenarios also cover a pending email correction before Send code, an open pay confirmation and the Trainer client list during reconnect. Their local source changes still need a GitHub run.
+The [return rule](business-rules.md#return-and-reconnect) distinguishes quick viewing from an open editor or confirmation. During local checks, a blank form could skip a grant check, a fast live update could miss the selected Admin and a reconnect could briefly replace Trainer lists with loading placeholders. The tests now follow the displayed values through a delayed response, temporary failure, recovery and removal. The GitHub browser scenarios also cover a pending email correction before Send code, an open pay confirmation and the Trainer client list during reconnect. The [first GitHub run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52216580311) exercised them on desktop, phone and tablet.
 
 The [Admin profile](../src/features/staff/AdminManagementPage.jsx) refreshes its own expired details even when the shared context remains recent. Two returns could otherwise leave an older name, session summary or pay amount on screen after five minutes. A shared check now uses the age of each visible list and detail. The same check applies to the longer library and content windows. A second check supersedes an earlier unfinished detail request. The Reactivate Admin prompt now uses the previously approved [BR-003 wording](business-rules.md#br-003) about retained permissions. The action and layout are unchanged.
 
@@ -33,6 +33,10 @@ The last three local cross-reviews used the same 408 application source files. E
 | 13 | 244 | 121 | 133 | 498/498 | 0 |
 
 Checks included cancelling an unsent review, an email change completed on another device, returning before and after a detail expires, and a temporary service failure followed by a live change. A 20-second viewing return after successful validation reused the managed profile and email status. Reconnecting with the editor open checked both while keeping the current details visible.
+
+The [first API browser partition](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52216580311/job/161473175726) on [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273) exposed a sequence missing from those local checks. All three profiles reconnected as Owner, then a second tab signed in as Admin. The original tab reused its recent Owner check on the next navigation, leaving the Owner’s unsaved Remarks visible. The test failed before checking the Admin’s client record.
+
+The [provider](../src/components/PortalDataProvider.jsx) now keeps one identity check for the first navigation after a connection failure, even when the open screen reconnected automatically. The [new local case](../src/App.directory.test.jsx) reproduced two identity reads where three were required. It then verified the initial login, reconnect and navigation reads, retirement of the Owner draft, no write and no extra identity read on the next ordinary navigation. The [existing browser test](../tests-api/offline-recovery.spec.js) retains its original assertions and deadlines. All 3,156 unit cases passed locally in 228 files after the fix, including the new case. The three earlier local rounds predate this change.
 
 ## Installed app checklists
 

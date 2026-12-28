@@ -228,6 +228,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       // Connectivity loss is newer evidence than any read already in flight.
       invalidateRequests()
       connectionLost.current = true
+      readRecoveryNeeded.current = true
       void services.setReadActivity?.({ connected: false })
       setState(current => ({ ...current, error: 'We couldn’t reach the staff service.', errorCode: 'NETWORK_ERROR', loading: false }))
     }
@@ -266,6 +267,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
     // A connection event still belongs to the open review in that case.
     const reconnected = event => { if (needsCurrentRecord()) synchronize(event) }
     beginRefresh()
+    // Reconnection can finish before a different tab changes the login.
+    // Only the first navigation consumes the outstanding identity check.
     const navigated = event => {
       if (event.detail.reselect && !connectionLost.current && !readRecoveryNeeded.current) return
       const coalesce = !connectionLost.current && !readRecoveryNeeded.current
@@ -281,6 +284,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       // A read begun before this failure cannot announce a newer connection recovery.
       invalidateRequests()
       connectionLost.current = true
+      readRecoveryNeeded.current = true
       void services.setReadActivity?.({ connected: false })
       setState(current => ({ ...current, error: event.detail.message, errorCode: event.detail.code, loading: false }))
     }

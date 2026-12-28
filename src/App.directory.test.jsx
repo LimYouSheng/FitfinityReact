@@ -9,7 +9,7 @@ import { ActionConfirmationProvider } from './components/ActionConfirmationProvi
 import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
 import { createConfiguredPortalServices } from './services/defaultPortalServices.js'
-import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
+import { authPolicy, failure, jsonResponse, ownerProfile, sessionInfo } from './test/api.js'
 import { portalContextData, directoryData, directoryId } from './test/directory.js'
 import { trainerDeactivationReview } from './test/trainerDeactivation.js'
 
@@ -581,6 +581,55 @@ it.each(['success', 'expired', 'required'])('awaits only required page reads and
     else await waitFor(() => expect(current.snapshot.resources.inbox.loading).toBe(false))
     await waitFor(() => expect(completed).toBe(true))
   } finally { await act(async () => { release() }) }
+})
+
+it('checks identity on the first navigation after reconnect before reusing an outage draft', async () => {
+  let current
+  let identity = { ...sessionInfo(), readCaching: true }
+  const requests = []
+  const fetchImpl = async (url, options) => {
+    const { pathname: path, searchParams } = new URL(url)
+    requests.push([options.method, path])
+    if (path === '/auth/policy') return jsonResponse(authPolicy)
+    if (path === '/me') return jsonResponse(identity)
+    if (path === '/api/portal/context') return jsonResponse(portalContextData(identity))
+    if (path === '/api/owner-profile') return jsonResponse(ownerProfile)
+    if (path === '/auth/email-change') return jsonResponse({ change: null })
+    if (path === '/api/portal/sessions') return new Promise(() => {}) // Unrelated speculative reads remain pending.
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path === '/api/portal/view') return jsonResponse({ identity, view: 'calendar', subject: null, start: searchParams.get('start'), end: searchParams.get('end'),
+      scope: null, unchanged: false, revision: 'a'.repeat(64), value: { viewerId: identity.user.id, sessions: [], clients: [], trainers: [], purchases: [] } })
+    throw new Error('Unexpected request ' + path)
+  }
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
+  const checks = () => requests.filter(([, path]) => path === '/me').length
+  const navigate = () => act(async () => {
+    window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } }))
+  })
+  function Probe() { current = usePortalData(); return null }
+  window.history.replaceState({}, '', '/#/clients')
+  render(<PortalDataProvider services={services}><Probe /></PortalDataProvider>)
+  await waitFor(() => expect(current.snapshot?.user?.role).toBe('owner'))
+  const ownerDraft = current.draftRecovery
+  ownerDraft.set('remarks', 'Private draft')
+  fireEvent(window, new Event('offline'))
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(current.noConnection).toBe(false)
+  expect(current.draftRecovery.get('remarks')).toBe('Private draft')
+  expect(checks()).toBe(2)
+
+  // The shared login changes in a second tab after the original tab has
+  // already reconnected. Its recent Owner check no longer describes the login.
+  identity = { ...identity, csrfToken: 'b'.repeat(64), user: { ...identity.user,
+    role: 'admin', id: directoryId(99), email: 'admin@example.test', name: 'Admin' } }
+  await navigate()
+  expect(checks()).toBe(3)
+  expect(current.snapshot.user.role).toBe('admin')
+  expect(current.draftRecovery.get('remarks')).toBeUndefined()
+  expect(ownerDraft.get('remarks')).toBeUndefined()
+  await navigate()
+  expect(checks()).toBe(3)
+  expect(requests.every(([method]) => method === 'GET')).toBe(true)
 })
 
 it('does not reload a healthy page when its current navigation item is selected again', async () => {
