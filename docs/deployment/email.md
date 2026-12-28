@@ -1,6 +1,6 @@
 # Transactional email setup
 
-*Documentation review · 22 December 2026, 09:53 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
@@ -29,7 +29,7 @@ Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. Cognito h
 
 Cognito sends one shared [invitation template](../../backend/infrastructure/cognito.json). The [four steps](../code-owners/notifications.md#staff-email) cover sign-in, adding an account, verifying the code and enabling notifications. Its main link opens the staff portal. Once authenticated in a browser, the app suggests OneFitfinity Owner, OneFitfinity Admin or OneFitfinity Trainer using the verified role. For installation before sign-in, the invitation includes all three named links. Each appends one public hint to the configured portal URL (`?install=owner`, `?install=admin` or `?install=trainer`). Signed-out visits without a valid hint retain OneFitfinity Staff. The hint never selects a login or grants permissions.
 
-The [build](../../vite.config.js) generates three manifests from the shared settings with distinct IDs and launch URLs. They share a service worker scope. The [portal](../../src/app/installPrompt.js) updates the manifest, document title and Apple Home Screen title. An installed copy retains its launch label. The operating system controls the final name and storage isolation. Verify [separate iPad installations](../uat/owner.md#two-home-screen-apps-on-one-physical-ipad) before relying on simultaneous logins. Existing icons may retain their original name.
+The [build](../../vite.config.js) generates three manifests from the shared settings with distinct IDs and launch URLs. They share a service worker scope. The [portal](../../src/app/installPrompt.js) updates the manifest, document title and Apple Home Screen title. An installed copy retains its launch label. The operating system controls the final name and storage isolation. Verify [separate iPad installations](../uat/developer.md#two-home-screen-apps-on-one-physical-ipad) before relying on simultaneous logins. Existing icons may retain their original name.
 
 Deploy the portal first, then compare the installed pool with the [two-template candidate](workflows/manual.md#delivery-setup-and-verification). Keep the sender, staff URL, pool and client unchanged. Preserve JSON Unicode escapes when uploading. Inspect the stored change-set template after decoding and compare it with the intended HTML, including punctuation and placeholders. Reject any substitution or unrelated property change. If both live templates match, proceed directly to authorized delivery checks.
 

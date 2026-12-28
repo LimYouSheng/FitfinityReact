@@ -86,7 +86,9 @@ it('keeps a pending creation through a receipt outage only after authenticating 
   expect((await recover()).pending).toMatchObject({ draft: contentDraft })
   await expect(services.contentService.save({ draft: contentDraft, retryOnly: true })).rejects.toMatchObject({ commandPending: true })
   denied = true
-  expect((await recover()).pending).toBeNull()
+  const retired = await recover()
+  expect(retired.pending).toBeNull()
+  expect(retired).not.toHaveProperty('receipt')
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)
 })
 
@@ -130,7 +132,11 @@ it.each([[1, false], [3, false], [1, true], [3, true]])('revalidates cached v%s 
   expect((await services.readContentPage({ subject: current.id })).items[0].version).toBe(cachedVersion)
   current = cachedVersion === 1 ? receipt : current
   if (explicit) await services.contentService.save({ id: current.id, expectedVersion: 1, draft: contentDraft })
-  else expect((await services.readContent({ recoveryOnly: true })).pending).toBeNull()
+  else {
+    const recovered = await services.readContent({ recoveryOnly: true, id: current.id })
+    expect(recovered.pending).toBeNull()
+    expect(recovered.receipt).toMatchObject({ input: { id: current.id, expectedVersion: 1, draft: contentDraft }, result: { id: current.id, version: 2 } })
+  }
   expect((await services.readContentPage({ subject: current.id })).items[0].version).toBe(Math.max(2, cachedVersion))
   expect(directReads).toBe(2)
   expect(fetch.mock.calls.filter(([, options]) => options.method === 'POST')).toHaveLength(1)

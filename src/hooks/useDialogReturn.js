@@ -6,6 +6,38 @@ export const TrackConfirmationCheck = createContext(null)
 export const ConfirmationChecking = createContext(false)
 export const TrackSubmission = createContext(null)
 
+// A completed request and a successful return check are different things.
+// Keep a failed check only for a decision that is still on screen.
+export function createConfirmationChecks(publish) {
+  const reviews = new Set()
+  let current = null, attempt = 0
+  const finish = success => {
+    if (!current || (!success && reviews.size)) return
+    current = null
+    publish(false)
+  }
+  const begin = read => {
+    if (read === current) return
+    current = read
+    // A distinct attempt also rechecks a selected Admin after a failed read.
+    publish(++attempt)
+  }
+  return {
+    register(id) {
+      reviews.add(id)
+      return () => {
+        reviews.delete(id)
+        if (!reviews.size) finish(true)
+      }
+    },
+    begin,
+    offline() { if (reviews.size && !current) begin({}) },
+    hasReview: () => reviews.size > 0,
+    waiting: () => Boolean(current && reviews.size),
+    finish,
+  }
+}
+
 // A committed write can still be waiting for its authoritative view to render.
 export const ConfirmationRefreshing = createContext(false)
 export const DialogOrigin = createContext(null)

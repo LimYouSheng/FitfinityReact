@@ -15,7 +15,8 @@ import FailureFeedback from '../../components/FailureFeedback.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
-import { useLayoutEffect, useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useNotifications } from '../../components/NotificationProvider.jsx'
 import Panel from '../../components/Panel.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
@@ -40,7 +41,7 @@ function ContentSummary({ entry }) {
   </>
 }
 
-function ContentEditor({ readOnly, creating, readCurrent, retained, loading = false, entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
+function ContentEditor({ readOnly, creating, readCurrent, retained, receipt, loading = false, entry: loadedEntry, onSave, onNavigate, onBack, guardUncertain }) {
   const creationReturn = useCreationReturn()
   const [entry, setEntry] = useState(() => loadedEntry)
   const conflict = useConflictReview('content', entry?.id, readCurrent, setEntry)
@@ -49,10 +50,14 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const { notify } = useNotifications()
+  const [submitting, setSubmitting] = useState(false)
   const [saved, setSaved] = useState(null)
   const [approvalSubmitted, setApprovalSubmitted] = useState(false)
   const [uncertain, setUncertain] = useState(retained ?? null)
+  const confirmed = !submitting && !readOnly && receipt && uncertain &&
+    JSON.stringify(receipt.input) === JSON.stringify(uncertain) ? receipt.result : null
+  const busy = submitting || Boolean(confirmed)
   const pending = useRef(false)
   const { setActiveEdit, activeEdit } = useEditGuard()
   const confirm = useActionConfirmation(JSON.stringify([loadedEntry?.id, loadedEntry?.version, loading]), false, {
@@ -67,7 +72,29 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
     }
   }, [loadedEntry, entry, dirty, busy, uncertain, saved, approvalSubmitted])
   useLayoutEffect(() => { setActiveEdit(dirty ? 'Website content' : null); return () => setActiveEdit(null) }, [dirty, setActiveEdit])
-  useLayoutEffect(() => { if (saved && !activeEdit) {
+  const accept = result => {
+    conflict.reset()
+    setUncertain(null)
+    setSaved(result)
+    setActiveEdit(null)
+  }
+  // A reopened editor can mount the retained draft before the receipt arrives.
+  // Reuse the same success path without issuing another save.
+  const settle = useEffectEvent(async (record, currentView) => {
+    if (creating) await creationReturn.prepare('content', record)
+    if (!currentView()) return
+    if (!creating) notify({ message: 'Content saved.' })
+    accept(record)
+  })
+  useLayoutEffect(() => {
+    if (!confirmed) return
+    let active = true
+    queueMicrotask(() => { if (active) void settle(confirmed, () => active) })
+    return () => { active = false }
+  }, [confirmed])
+  const delivered = useRef(null)
+  useLayoutEffect(() => { if (saved && !activeEdit && delivered.current !== saved) {
+    delivered.current = saved
     if (entry) onNavigate(`content/${saved.id}`, { replace: true })
     else creationReturn.reveal('content', saved)
   } }, [saved, activeEdit, onNavigate, entry, creationReturn])
@@ -79,7 +106,7 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
   }
   const submit = async event => {
     event.preventDefault()
-    if (readOnly || unchanged || loading || pending.current || conflict.needsRead()) return
+    if (readOnly || unchanged || loading || busy || pending.current || conflict.needsRead()) return
     const validation = contentErrors(draft); setErrors(validation)
     if (Object.keys(validation).length) {
       const invalid = event.currentTarget.elements.namedItem(Object.keys(validation)[0])
@@ -91,9 +118,9 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
     const input = uncertain ?? { id: entry?.id, expectedVersion: current?.version ?? entry?.version, draft: structuredClone(draft) }
     try {
       const commit = async () => {
-        setBusy(true)
+        setSubmitting(true)
         const result = await onSave(uncertain ? { ...input, retryOnly: true } : input)
-        conflict.reset(); setUncertain(null); setSaved(result); setActiveEdit(null)
+        accept(result)
       }
       if (uncertain) await commit()
       else await confirm({
@@ -105,7 +132,7 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
         ]} />,
         title: entry ? 'Save content?' : 'Create Content?', message: `${entry ? 'Save' : 'Create'} “${draft.title.trim()}” as ${statuses[draft.status]}?`, confirmLabel: entry ? 'Save Content' : 'Create Content', busyLabel: entry ? 'Saving' : 'Creating' }, commit)
     } catch (failure) {
-      setBusy(false)
+      setSubmitting(false)
       if (failure.code === 'APPROVAL_PENDING') {
         setApprovalSubmitted(true); setUncertain(null); setActiveEdit(null)
         return
@@ -115,7 +142,7 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
       } else setUncertain(null)
       if (!await conflict.rejected(failure, input.expectedVersion)) setError(failure.message || 'The content could not be saved.')
     }
-    finally { pending.current = false; setBusy(false) }
+    finally { pending.current = false; setSubmitting(false) }
   }
   if (readOnly && !dirty && !busy && !uncertain && !saved && !approvalSubmitted) {
     return <Panel>{loading || loadedEntry ? <ContentSummary entry={loading ? undefined : loadedEntry} /> : <p>Content unavailable.</p>}</Panel>
@@ -144,7 +171,7 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, loading = fa
   </Panel>
 }
 
-export default function ContentManagementPage({ readCurrent, retained, readOnly = false, loading = false, entries, detailId, readPage, revision, onSave, onNavigate, onBack, guardUncertain = false }) {
+export default function ContentManagementPage({ readCurrent, retained, receipt, readOnly = false, loading = false, entries, detailId, readPage, revision, onSave, onNavigate, onBack, guardUncertain = false }) {
   const [query, setQuery] = usePageState('ContentManagementPage.query', '')
   const [status, setStatus] = usePageState('ContentManagementPage.status', '')
   const arrival = useCreatedList('content')
@@ -161,7 +188,7 @@ export default function ContentManagementPage({ readCurrent, retained, readOnly 
       <div className="page-head"><h1>Content Management</h1></div>
       {loading ? <ContentEditor key="loading" loading readOnly={readOnly} creating={creating} onBack={onBack} onNavigate={onNavigate} />
           : creating || entry ? <ContentEditor key={detailId} readOnly={readOnly} creating={creating} entry={entry} readCurrent={readCurrent}
-            retained={!readOnly && (retained?.id ?? 'new') === detailId ? retained : null} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} />
+            receipt={receipt} retained={!readOnly && (retained?.id ?? 'new') === detailId ? retained : null} onSave={onSave} onNavigate={onNavigate} onBack={onBack} guardUncertain={guardUncertain} />
             : <Panel><p>This content entry is unavailable.</p><button data-action-size="form" type="button" onClick={onBack} className="secondary-button" aria-label="Back to Content">Back</button></Panel>}
     </>
   }

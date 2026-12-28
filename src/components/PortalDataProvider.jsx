@@ -61,7 +61,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     trainerRecovery.current?.retire()
     trainerRecovery.current = null
   }, [])
-  const retireWorkflows = useCallback(() => { verifiedScope.current = null; drafts.current.clear(); retireAdminCreation(); retireClientCreation(); retireTrainerCreation() }, [retireAdminCreation, retireClientCreation, retireTrainerCreation])
+  const retireWorkflows = useCallback(() => { trackCheck?.finish(true); verifiedScope.current = null; drafts.current.clear(); retireAdminCreation(); retireClientCreation(); retireTrainerCreation() }, [retireAdminCreation, retireClientCreation, retireTrainerCreation, trackCheck])
   const resumeSessionChecks = useCallback(() => { publicAuthentication.current = false }, [])
   const invalidateRequests = useCallback(() => { ++generation.current }, [])
   const applyAuthenticationFailure = useCallback((error, scope) => {
@@ -71,6 +71,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     void services.setReadActivity?.({ ready: false })
     verifiedScope.current = null
     if (dailyLocked(error)) {
+      trackCheck?.finish(true)
       setState(current => ({ ...current, snapshot: current.snapshot ? { ...current.snapshot, dailyMfa: { state: 'locked', nextCheckAt: null } } : null, error: '', errorCode: error.code, loading: false }))
       return 'locked'
     }
@@ -85,8 +86,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
     window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
     setState(current => ({ ...current, adminCreation: null, clientCreation: null, trainerCreation: null, snapshot: expiredSession(current.snapshot, error.code === 'SESSION_RECHECK' ? error.message : undefined), error: '', errorCode: '', loading: false }))
     return 'ended'
-  }, [invalidateRequests, retireWorkflows, services])
-  const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckGrants = false, recheckBinding = true } = {}) {
+  }, [invalidateRequests, retireWorkflows, services, trackCheck])
+  const refresh = useCallback(function refresh({ path = location.hash, calendar = history.state?.fitfinityPageState?.calendar, calendarOwner = history.state?.fitfinityUserId, waitForBackground = false, coalesce = false, passive = false, recheckGrants = false, recheckBinding = true, returning = false } = {}) {
     const startedAt = performance.now()
     recordReturnEvent(passive ? 'background-read-start' : 'portal-read-start')
     const required = pageResources(path)
@@ -98,6 +99,10 @@ export function PortalDataProvider({ services = portalServices, children }) {
       const request = ++generation.current
       owner = { generation: request }
       requiredRead.current = owner
+      if (returning && verifiedScope.current) trackCheck?.begin(owner)
+      // A bounded route may read its details independently. Only gate this
+      // cycle's selected page resources, never a cached error from another route.
+      let selected
       const accept = snapshot => {
         if (mounted.current && request === generation.current) {
           connectionLost.current = false
@@ -113,6 +118,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
           sessionScope.current = nextScope
           verifiedScope.current = nextScope
           if (snapshot.dailyMfa && snapshot.dailyMfa.state !== 'ready') {
+            trackCheck?.finish(true)
             verifiedScope.current = null
             setState(current => ({ ...current, snapshot: sameScope && current.snapshot?.data ? { ...current.snapshot, dailyMfa: snapshot.dailyMfa, sessionExpiresAt: snapshot.sessionExpiresAt } : snapshot, error: '', errorCode: '', loading: false }))
             pageReady(snapshot)
@@ -138,7 +144,12 @@ export function PortalDataProvider({ services = portalServices, children }) {
           if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
           setState(current => ({ inboxCount: sameScope ? current.inboxCount : undefined, snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false }))
           // Wait for this cycle's page reads, not cached readiness or unrelated notifications.
-          if (snapshot.pendingResources && !required.some(name => snapshot.pendingResources.includes(name))) pageReady(snapshot)
+          if (snapshot.pendingResources) selected ??= required.filter(name => snapshot.pendingResources.includes(name))
+          if (!required.some(name => snapshot.pendingResources?.includes(name))) {
+            const failed = (selected ?? required).some(name => snapshot.resources?.[name]?.error || snapshot.resources?.[name]?.ready === false)
+            trackCheck?.finish(Boolean(snapshot.user && snapshot.data && !failed))
+            if (snapshot.pendingResources) pageReady(snapshot)
+          }
         }
       }
       try {
@@ -182,11 +193,17 @@ export function PortalDataProvider({ services = portalServices, children }) {
         }
         throw error
       }
-    })().finally(() => { recordReturnEvent('portal-read-settled', performance.now() - startedAt); if (requiredRead.current === owner) requiredRead.current = null })
+    })().finally(() => {
+      recordReturnEvent('portal-read-settled', performance.now() - startedAt)
+      if (requiredRead.current === owner) {
+        requiredRead.current = null
+        trackCheck?.finish(false)
+      }
+    })
     // The complete operation retains its error/session handling after the caller can continue.
     owner.result = waitForBackground ? operation : Promise.race([ready, operation])
     return owner.result
-  }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows, applyAuthenticationFailure])
+  }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows, applyAuthenticationFailure, trackCheck])
   useEffect(() => {
     mounted.current = true
     const owner = {}
@@ -194,7 +211,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     void services.setReadActivity?.({ owner, active: true })
     let lastResumeAt = -Infinity
     let lastResumeType
-    const beginRefresh = (coalesce = true) => refresh({ waitForBackground: false, coalesce }).catch(() => {})
+    const beginRefresh = (coalesce = true) => refresh({ waitForBackground: false, coalesce, returning: !coalesce }).catch(() => {})
     const disconnected = () => {
       if (publicAuthentication.current || !sessionScope.current) return
       // Connectivity loss is newer evidence than any read already in flight.
@@ -207,21 +224,27 @@ export function PortalDataProvider({ services = portalServices, children }) {
       void services.setReadActivity?.({ visible: !document.hidden })
       if (document.hidden) lastResumeAt = -Infinity
       if (document.hidden || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
-      if (navigator.onLine === false) { disconnected(); return }
-      if (connectionLost.current) return
+      if (navigator.onLine === false) {
+        if (verifiedScope.current) trackCheck?.offline()
+        disconnected()
+        return
+      }
+      // The device can go offline and reconnect entirely while hidden.
+      if (connectionLost.current && !trackCheck?.hasReview()) return
       // A visibility change and its focus event share the existing read.
       // Track readiness without launching another request or submitting a form.
       if (requiredRead.current?.generation === generation.current) {
-        if (sessionScope.current && requiredRead.current.result) trackCheck?.(requiredRead.current.result)
+        if (verifiedScope.current) trackCheck?.begin(requiredRead.current)
         return
       }
       if (event?.type === 'focus' && lastResumeType === 'visibilitychange' && performance.now() - lastResumeAt < 250) return
       lastResumeAt = performance.now()
       lastResumeType = event?.type
       setClock(new Date())
-      const read = beginRefresh(false)
-      if (sessionScope.current) trackCheck?.(read)
+      if (connectionLost.current) void services.setReadActivity?.({ connected: true })
+      beginRefresh(false)
     }
+    const reconnected = event => { if (trackCheck?.waiting()) synchronize(event) }
     beginRefresh()
     const navigated = event => {
       if (event.detail.reselect && !connectionLost.current && !readRecoveryNeeded.current) return
@@ -269,6 +292,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     window.addEventListener('storage', storageChanged)
     window.addEventListener('focus', synchronize)
     window.addEventListener('offline', disconnected)
+    window.addEventListener('online', reconnected)
     window.addEventListener('pageshow', restoredPage)
     return () => {
       window.removeEventListener(PORTAL_NAVIGATION, navigated)
@@ -284,6 +308,8 @@ export function PortalDataProvider({ services = portalServices, children }) {
       window.removeEventListener('storage', storageChanged)
       window.removeEventListener('focus', synchronize)
       window.removeEventListener('offline', disconnected)
+      window.removeEventListener('online', reconnected)
+      trackCheck?.finish(true)
       window.removeEventListener('pageshow', restoredPage)
     }
   }, [refresh, invalidateRequests, services, applyAuthenticationFailure, trackCheck])
@@ -293,6 +319,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     if (!dailyDeadline) return
     const lock = () => {
       if (Date.now() < dailyDeadline) return
+      trackCheck?.finish(true)
       invalidateRequests()
       verifiedScope.current = null
       void services.setReadActivity?.({ ready: false })
@@ -302,7 +329,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
     document.addEventListener('visibilitychange', lock)
     window.addEventListener('focus', lock)
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', lock); window.removeEventListener('focus', lock) }
-  }, [dailyDeadline, invalidateRequests, services])
+  }, [dailyDeadline, invalidateRequests, services, trackCheck])
   const sessionExpiresAt = state.snapshot?.sessionExpiresAt
   useEffect(() => {
     if (!sessionExpiresAt) return

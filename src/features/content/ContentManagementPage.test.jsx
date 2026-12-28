@@ -274,6 +274,23 @@ it.each([true, false])('retains the correct interrupted content draft when switc
   expect(writes).toHaveLength(2)
 })
 
+it('settles the matching Content edit once and shows the newer record without a second write', async () => {
+  const retained = { id: saved.id, expectedVersion: 1, draft: { ...contentDraft, title: 'My change' } }
+  const receipt = { input: structuredClone(retained), result: { ...saved, title: 'My change', version: 2 } }
+  const entries = [{ ...saved, title: 'Later change', version: 3 }]
+  const { rerender, options, view } = show({ retained, entries })
+  expect(screen.getByLabelText('Content title')).toBeDisabled()
+  rerender(view({ ...options, receipt: { ...receipt, input: { ...retained, expectedVersion: 2 } } }))
+  expect(screen.getByLabelText('Content title')).toHaveValue('My change')
+  expect(options.onNavigate).not.toHaveBeenCalled()
+  await act(async () => rerender(view({ ...options, receipt })))
+  expect(await screen.findByText('Content saved.')).toBeVisible()
+  expect(screen.getByText('Later change')).toBeVisible()
+  expect(screen.queryByLabelText('Content title')).toBeNull()
+  expect(options.onNavigate).toHaveBeenCalledExactlyOnceWith('content/' + saved.id, { replace: true })
+  expect(options.onSave).not.toHaveBeenCalled()
+})
+
 it('updates a pristine editor to a newer confirmed projection', async () => {
   const { options, rerender, view } = show()
   rerender(view({ ...options, entries: [{ ...saved, version: 2, body: 'New confirmed body' }] }))

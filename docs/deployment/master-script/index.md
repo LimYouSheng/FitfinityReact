@@ -1,6 +1,6 @@
 # CloudShell master setup
 
-*Documentation review · 18 December 2026, 16:12 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 [Deployment index](../index.md) · [Saved entry point](prepare-review.sh) · [Reconciliation and remaining work](#reconciliation-and-remaining-work)
 
@@ -168,7 +168,7 @@ Use this sequence only for an approved fresh installation with no Owner. Keep an
 2. **Hold the invitation.** Confirm the target account, region, pool and Owner’s email through the client’s authorized process. Verify control of the address before marking it verified. In that pool create the new Owner identity once with `AdminCreateUser`, the email as username, email delivery and `MessageAction=SUPPRESS`. Let Cognito generate the temporary password. Record the returned subject privately. If the account already exists, reconcile its status and link before proceeding.
 3. **Link the Owner.** In the private operator runtime, run `python -m app.auth.admin check-config` with the target’s authentication and database configuration. Then run `python -m app.auth.admin bootstrap-owner --subject "$OWNER_SUBJECT" --owner-name "$OWNER_NAME"`. [Authentication administration](../../../backend/app/auth/admin.py) links the verified identity to the first Owner. It sends no email.
 4. **Send once.** Verify the committed, active Owner link matches the pool, subject and verified email. Check that the login is enabled and still in `FORCE_CHANGE_PASSWORD`. With the approved operator identity call Cognito `AdminCreateUser` for that same sign-in email with `MessageAction=RESEND` and `DesiredDeliveryMediums=["EMAIL"]`. This releases the first email after suppression and starts a new temporary password window. Never repeat this step on a confirmed account. If the result is uncertain, reconcile delivery before another attempt because a resend replaces the temporary password.
-5. **Verify receipt with the Owner.** Expect one full [staff invitation](../../code-owners/notifications.md#staff-email). Check the Owner can change the password, set up a single authenticator entry, sign in and open the Owner dashboard. Record the result in the [Owner worksheet](../../uat/owner.md) without capturing credentials or setup keys.
+5. **Verify receipt with the Owner.** Expect one full [staff invitation](../../code-owners/notifications.md#staff-email). Check the Owner can change the password, set up a single authenticator entry, sign in and open the Owner dashboard. Record the result in the [developer worksheet](../../uat/developer.md#account-changes) without capturing credentials or setup keys.
 
 ## Adopting an existing installation
 

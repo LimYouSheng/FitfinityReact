@@ -1,6 +1,6 @@
 # Fitfinity operations runbook
 
-*Documentation review · 25 December 2026, 16:13 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 For authorised operators of the developer AWS environment and future production releases. This Runbook owns routine operations, monitoring, incidents and dependency maintenance; [Deployment](deployment/index.md) owns setup, release, recovery, configuration and infrastructure inventory. Treat draft operational proposals as unapproved. [Security infrastructure](security/security-infrastructure.md) maps controls and remaining layers. This document does not claim that current source is deployed or planned monitoring is active. Confirm the target account, environment and deployed revision before acting. [Progress](../PROGRESS.md) owns current evidence and pending work, [Business rules](business-rules.md) owns rules, and [Development](development.md) owns local setup and verification commands.
 
@@ -41,7 +41,7 @@ Suggested cadence; assign coverage before operational handover.
 | Monthly / before handover | Access, MFA, billing, certificates, backup retention, restore readiness, resource/cost trends and alert receivers | Actual observed settings; record missing coverage instead of assuming defaults |
 | After an incident | Recover unresolved outcomes, verify permissions/data and review cause | Retain first failure, repair evidence and outstanding actions |
 
-Use [Owner](uat/owner.md), [Admin](uat/admin.md) and [Trainer](uat/trainer.md) worksheets for arranged developer AWS acceptance. They are blank masters, not passed tests. Real invitations, email changes, media writes and disruptive recovery need designated test identities and applicable operator authority.
+Use [Developer UAT](uat/developer.md) for arranged device, permission, recovery and delivery checks. Give each staff tester the [everyday checklist](uat/README.md) for their role and device. Keep test evidence separate from the blank originals. Real invitations, email changes, media writes and disruptive recovery need designated test identities and applicable operator authority.
 
 ## 3. Dependency maintenance and Dependabot
 

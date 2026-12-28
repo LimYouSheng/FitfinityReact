@@ -1,16 +1,20 @@
 # Fitfinity current progress and handover
 
-*Last updated · 28 December 2026, 04:15 SGT*
+*Last updated · 28 December 2026, 07:34 SGT*
 
 ## Current work
 
-All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityReact/pull/270). [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52156119192) passed at `c675e978`, including phone, tablet and desktop. The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
+All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityReact/pull/270). [#271](https://github.com/LimYouSheng/FitfinityReact/pull/271) merged at `5d3a397b` with the Staff01 and R01b access fixes. All 31 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52175189203/attempts/3) passed across four workflows. The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline.
 
-**Next action.** Verify [editing during access changes](docs/journey.md#editing-during-access-changes) for Staff01 and R01b. Also check a failed return read before Confirm, the recovered Content form (Staff03) and the loading state on a client’s Package tab. Repeat the audit after confirmed gaps are resolved. Three consecutive reviews without a new confirmed issue are separate from CI. No deployment is included.
+**Acceptance handover.** [#272](https://github.com/LimYouSheng/FitfinityReact/pull/272) includes [six staff checklists](docs/uat/README.md) for phone and iPad plus separate [Developer UAT](docs/uat/developer.md). The editable copies passed [file checks](docs/journey.md#installed-app-checklists). No acceptance results have been entered.
+
+**Current checks.** The [confirmation and Content recovery changes](docs/journey.md#checking-before-and-after-confirm) passed 96 focused cases, the full local suite of 3,116 unit tests and the 241 checks of the CI scripts. Keep the two approved visual differences for Trainer self-editing and package template loading. Client → Package retains its approved disabled bin while loading. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
+
+**Next action.** Check the full suite on GitHub, then cross-check the fixes against the approved rules on merged main. Record three consecutive reviews without a new confirmed issue separately from CI. No deployment is included.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 
-Run the [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) return, form and cover checks. Verify the Owner and Admin email-code paths against the developer provider after checking the two Cognito templates. Follow the [attendance switch procedure](docs/deployment/workflows/index.md#attendance-alerts) after target approval. Confirm all 35 events and the 60 intended role switches, then test a two-step handoff on separate devices. Exercise concurrent changes on two devices, including a changed Trainer, time, exercise attachment and staff email. Confirm each Save writes once.
+Run [Developer UAT](docs/uat/developer.md) for return, forms and cover across the three roles. Verify the Owner and Admin email-code paths against the developer provider after checking the two Cognito templates. Follow the [attendance switch procedure](docs/deployment/workflows/index.md#attendance-alerts) after target approval. Confirm all 35 events and the 60 intended role switches, then test a two-step handoff on separate devices. Exercise concurrent changes on two devices, including a changed Trainer, time, exercise attachment and staff email. Confirm each Save writes once.
 
 Retain the [previous device checks](docs/journey.md#profile-and-recording-branch-verification). On an installed Samsung A07, verify Share and Import from both health-form toolbars, including return from the picker. Time session summary preparation with two new MP4 recordings and compare older WebMs using the [diagnostic events](docs/runbook.md#installed-app-return-diagnostics).
 
@@ -47,9 +51,9 @@ For the incoming branch, first verify the developer release and [coordinator res
 
 The developer cleanup was confirmed in CloudShell. The Owner, 49 exercises, four package revisions, one Owner device and the 35-event policy were retained. The two test clients, twelve sessions, messages, Trainer login and three recordings were removed. Use fresh test data for this walkthrough. Any future cleanup needs a fresh scope and backup check.
 
-- [ ] **4. Test popups and the keyboard on a physical iPad.** Follow the [popup walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both orientations. Switch fields with the keyboard open, use dates and dropdowns, scroll and tap the shade. Confirm drafts survive and only the intended close action prompts Leave or Stay.
-- [ ] **5. Test recording and PDF sharing on physical devices.** Follow [recording checks](docs/runbook.md#recording-save-and-playback-checks) and [UAT-051](docs/uat/owner.md#exercise-plans-outcomes-and-completion). Record a 55-second iPhone clip as Trainer. Confirm the green tick, immediate playback and Owner playback on iPad. Check authorized Admin access. Receive the PDF and three clips together, open the PDF and play every clip.
-- [ ] **6. Complete Developer UAT before Client UAT.** Record the build, device and results in the [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) worksheets. Include permissions after migration, both themes, [LIVE-01 through LIVE-04](docs/uat/owner.md#account-delivery-and-assisted-recovery), the updated SES reminder layout, account recovery, cross-device refresh, [two iPad installations](docs/uat/owner.md#two-home-screen-apps-on-one-physical-ipad), rotation, first-session validity from **Available from**, signing, grouped Undo and pay reconciliation.
+- [ ] **4. Test popups and the keyboard on a physical iPad.** Follow the [popup walkthrough](docs/uat/developer.md#calendar-and-in-app-banners) in both orientations. Switch fields with the keyboard open, use dates and dropdowns, scroll and tap the shade. Confirm drafts survive and only the intended close action prompts Leave or Stay.
+- [ ] **5. Test recording and PDF sharing on physical devices.** Follow [recording checks](docs/runbook.md#recording-save-and-playback-checks) and [UAT-051](docs/uat/developer.md#exercise-plans-and-signing). Record a 55-second iPhone clip as Trainer. Confirm the green tick, immediate playback and Owner playback on iPad. Check authorized Admin access. Receive the PDF and three clips together, open the PDF and play every clip.
+- [ ] **6. Complete Developer UAT before Client UAT.** Record the build, device and results in the [developer checklist](docs/uat/developer.md). Include permissions after migration, both themes, [LIVE-01 through LIVE-04](docs/uat/developer.md#account-changes), the updated SES reminder layout, account recovery, cross-device refresh, [two iPad installations](docs/uat/developer.md#two-home-screen-apps-on-one-physical-ipad), rotation, first-session validity from **Available from**, signing, grouped Undo and pay reconciliation.
 
 ## Remaining work
 
@@ -59,7 +63,7 @@ Reconcile the [first-install scripts and GitHub credentials](docs/deployment/mas
 
 ### Interaction and permission work
 
-1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. Phones should remain interactive if the portrait request fails. On iPad verify portrait launch, editing across both orientations and private draft protection during daily unlock. Keep [UAT-089](docs/uat/owner.md) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/owner.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Check allowed and blocked Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
+1. Reproduce the reported rotation on the Android phone and iPad home-screen installations. Record the installed build and behaviour before and after rotating. Phones should remain interactive if the portrait request fails. On iPad verify portrait launch, editing across both orientations and private draft protection during daily unlock. Keep [UAT-089](docs/uat/developer.md#moving-around-the-app) open until both physical checks pass. Check the [Owner walkthrough](docs/uat/developer.md#owner-and-trainer-walkthrough) in both themes with designated accounts. Check allowed and blocked Trainer availability, incomplete intake, acknowledgement correction and pay reconciliation.
 2. Track device delivery and sharing in the [six release checks](#outstanding-after-the-next-developer-deployment). Verify the five-minute provider window without replaying inbox history.
 3. Keep the [remaining recovery audit](docs/code-owners/technical-behavior.md#recovery-checks-by-feature) separate. Check stale versions, removed records, uncertain writes and offline recovery without weakening MFA, approval or receipt checks.
 
@@ -99,7 +103,7 @@ Follow the [full roadmap in Journey](docs/journey.md#full-milestone-roadmap). Th
 5. Map business privacy/retention clauses using [Data lifecycle](docs/data-lifecycle.md); approve category-specific periods and exclusions before any general disposal implementation. Verify existing auth/media worker scheduling and backup/object-copy settings through separately authorized environment work.
 6. Deliver the separate public website and its content management after staff-portal acceptance. Preserve the canonical document ownership, the user-requested docs/versions.md inventory, docs/code-owners/index.md navigation map and docs/uat/ role worksheets and any saved work present in the active environment.
 
-7. **Permission regression.** Check the [role walkthroughs](docs/uat/owner.md) after migration, including first purchases, reactivation, single-session cover and permanent reassignment. Verify historical receipts remain private.
+7. **Permission regression.** Check the [developer checks](docs/uat/developer.md) after migration, including first purchases, reactivation, single-session cover and permanent reassignment. Verify historical receipts remain private.
 8. **Physical typography review.** Verify readability and zoom on phones and tablets, including Admin group hierarchy, calendars and saved video previews.
 
 ### Dependency/security maintenance and deferred refactors
@@ -108,7 +112,7 @@ Check the current status of alert 27 and repository settings with authorized acc
 
 ### Developer AWS UAT preparation
 
-Use the blank [Owner](docs/uat/owner.md), [Admin](docs/uat/admin.md) and [Trainer](docs/uat/trainer.md) worksheets with designated developer-AWS identities and actual device/revision evidence. Arrange assisted fault/recovery cases before execution. No worksheet is a completed live test.
+Use the blank [Developer UAT](docs/uat/developer.md) worksheet with designated developer-AWS identities and actual device/revision evidence. Arrange assisted fault/recovery cases before execution. No worksheet is a completed live test.
 
 ### M6 exit evidence — source accepted, external acceptance open
 

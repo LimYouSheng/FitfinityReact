@@ -1,6 +1,6 @@
 # Technical behavior and recovery map
 
-*Documentation review · 28 December 2026, 04:15 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 `release_inline.drive` owns the single protected job sequence; `release_inline_stages.Stages` delegates to existing image, probe, maintenance, upgrade, rollout and resumption owners. `release_credentials.Credentials` scopes existing dedicated roles and restores nested journal credentials. Stage intents precede writes, operational receipts are validated before advancement, and failed/uncertain runs stop without replay. Original run artifacts and S3 journals remain recovery evidence; manual workflow readers still expect their original producer workflows. The explicit coordinator `recovery_run` route authenticates image-scan holds and interrupted inline uploads itself; never pass its run ID into a child-workflow receipt reader. `DateField` translates DD/MM/YYYY display to ISO values. `SelectField` avoids native focus on touch activation. `ExerciseVideoDialog` validates source before conversion and final bytes afterward, with explicit unsaved errors for oversized originals that cannot be converted. `PortalUnavailable` uses an unavailable-content placeholder; confirmed maintenance retains its separate service-return policy. `FailureFeedback` routes operational action errors to the notification banner and read failures to local shimmer, preserving loaded content. Accepted navigation recovers failed reads without a visible refresh; existing in-flight reads are shared unless a newer outage invalidated them.
 
@@ -40,7 +40,7 @@ Start with the visible feature, follow its named source owner, then inspect the 
 
 ### Confirmations during app return
 
-[PortalDataProvider](../../src/components/PortalDataProvider.jsx) shares the pending return read with [the confirmation owner](../../src/components/ActionConfirmationProvider.jsx). A focus event that follows visibility can join that read. A caller can also pause its own decision during a record check. Until both finish, Confirm is disabled and Cancel still works. A late check cannot reopen a cancelled prompt or submit a change.
+[PortalDataProvider](../../src/components/PortalDataProvider.jsx) shares the pending return read with [the confirmation owner](../../src/components/ActionConfirmationProvider.jsx). A focus event that follows visibility can join that read. A caller can also pause its own decision during a record check. Keep Confirm paused and Cancel available until both checks succeed. A failed return read, including a page error alongside a cached result, keeps the open decision paused. Recheck on reconnect or on return if the connection came back while the app was hidden. The [review tracker](../../src/hooks/useDialogReturn.js) releases the hold on dismissal. An idle page has no outstanding decision to retry. A late check cannot reopen a cancelled prompt or submit a change.
 
 After submission, [ConfirmDialog](../../src/components/ConfirmDialog.jsx) marks the busy dialog so browser Back cannot leave the page during the write. [NotificationProvider](../../src/components/NotificationProvider.jsx) waits for all submitting dialogs to release the view before starting the banner timer. A repeated inline report of the same error cannot replace or dismiss that result. The [review helper](../../src/app/rejectedReview.js) distinguishes refusal of a write from denial of a receipt read. A failed read leaves the original outcome uncertain.
 
@@ -122,6 +122,8 @@ Evidence: [apiCommand.test.js](../../src/services/apiCommand.test.js), [offline-
 ### Matching a late result to an editor
 
 [Scoped commands](../../src/services/scopedCommands.js) isolate outstanding writes by login and the relevant client, purchase, person, booking or message. A failure to confirm one target keeps its original request pending while independent reads can complete. The [one-use result](../../src/services/confirmedCommands.js) bridges a receipt arriving after Edit and before Confirm. It must match the login, target and exact draft after a fresh authority check. It expires after one minute, is limited to eight results per command and clears on sign-out. For restored booking details, plans, copies, outcomes and summaries, the editor marks the operation as a retry. If the receipt has already settled, only the matching verified result can finish the save. Expiry cannot turn that retry into another write. A new submission bypasses that result. Recovery can read an in-memory draft with portal caching off, subject to the same login, expiry and MFA checks.
+
+When [Content](../../src/features/content/ApiContentWorkspace.jsx) reopens, the [service](../../src/services/apiContent.js) returns a verified receipt only for that specific creation or edit. The [editor](../../src/features/content/ContentManagementPage.jsx) compares the original input, including the target and version. If it matches, a creation follows the usual list and highlight behaviour. An edit shows the latest available version. A missing pending request alone cannot establish success. A later response cannot reopen a dismissed editor.
 
 The [conflict review](../../src/hooks/useConflictReview.js) keeps proposed changes through an interrupted refresh. Where the saved values differ, the existing confirmation compares saved and proposed fields. A definitive access loss retires the action. The [profile regression](../../src/components/ProfileSaveRecovery.test.jsx) checks a receipt arriving both before and during confirmation.
 
@@ -402,9 +404,9 @@ No screenshots or new live acceptance were captured for this documentation chang
 
 | Evidence ID | View and states to capture | Responsible owners | Existing test / worksheet |
 | --- | --- | --- | --- |
-| TB-UI-01 | Sign-in, expired session, email verification and rejected authority | Auth service, PortalDataProvider, API client | [Authentication](../../tests-api/authentication.spec.js), [Trainer worksheet](../uat/trainer.md) |
-| TB-UI-02 | Owner/Admin edit conflict; retained draft; explicit fresh review | Profile editors, review lifetime, original-command recovery | [Profile recovery](../../tests-api/profile-recovery.spec.js), [Owner worksheet](../uat/owner.md) |
-| TB-UI-03 | Open booking, immediate schedule change or permission denial | Booking/change/request owners | [Booking](../../tests-api/session-booking.spec.js), [Admin worksheet](../uat/admin.md) |
+| TB-UI-01 | Sign-in, expired session, email verification and rejected authority | Auth service, PortalDataProvider, API client | [Authentication](../../tests-api/authentication.spec.js), [sign-in checks](../uat/developer.md#sign-in-and-account-access) |
+| TB-UI-02 | Owner/Admin edit conflict; retained draft; explicit fresh review | Profile editors, review lifetime, original-command recovery | [Profile recovery](../../tests-api/profile-recovery.spec.js), [edit checks](../uat/developer.md#field-validation-and-interrupted-actions) |
+| TB-UI-03 | Open booking, immediate schedule change or permission denial | Booking/change/request owners | [Booking](../../tests-api/session-booking.spec.js), [booking checks](../uat/developer.md#sessions-and-schedules) |
 | TB-UI-04 | Previous-plan preview, confirmed replacement, changed source conflict | PreviousPlanDialog, session_plans | [Previous plan](../../tests-api/previous-plan.spec.js) |
 | TB-UI-05 | Signature/no-show, corrected acknowledgement, unchanged single debit | Session acknowledgement and persistence owners | [Acknowledgement](../../tests-api/session-acknowledgements.spec.js) |
 | TB-UI-06 | Unknown save, confirmed Save checks original receipt, recovered result after reload | API command, domain receipts, recovery UI | [Offline recovery](../../tests-api/offline-recovery.spec.js) |

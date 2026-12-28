@@ -28,7 +28,8 @@ export default function ApiContentWorkspace({ readOnly, services, readPage, revi
   }, [services, readPage, generation, detailId, attempt, prepared])
   const retry = () => { setResult(null); setAttempt(value => value + 1) }
   if (!ready || ready.error) return <>{ready?.error && <FailureFeedback error={ready.error} onRecover={retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading entries={[]} detailId={detailId} onNavigate={onNavigate} onBack={onBack} /></>
-  return <ConfirmationCheckScope pending={direct?.authorityPending}>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain retained={ready.value.pending}
+  return <ConfirmationCheckScope pending={direct?.authorityPending}>{direct?.error && <FailureFeedback error={direct.error} onRecover={direct.retry} reading retained />}<ContentManagementPage readOnly={readOnly} loading={Boolean(direct?.pending || (direct?.error && !direct.items.length))} readPage={readPage} revision={revision} entries={direct ? direct.items : (ready.value.entries ?? [])} detailId={detailId} onNavigate={onNavigate} onBack={onBack} guardUncertain
+    receipt={ready.value.receipt} retained={ready.value.pending ?? ready.value.receipt?.input}
     readCurrent={direct?.revalidateProfile ?? (async () => {
       const value = await services.readContent({ id: detailId })
       setResult({ generation, detailId, value })

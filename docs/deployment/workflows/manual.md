@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 21 December 2026, 20:39 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -267,5 +267,5 @@ python3 backend/infrastructure/delivery_activation.py policy-sql "$APPROVED_EVEN
 For the developer target, open the [six outstanding post-deployment checks](../../../PROGRESS.md#outstanding-after-the-next-developer-deployment) after step 1. Track each result separately. A successful coordinator run leaves these checks open.
 
 1. Open **Summary → Artifacts → fitfinity-release-coordination-<run>-<attempt>**. Compare the retained stages with the private release journal. Check initial catalog, backup, required migration and grants, rollout, alias, resumed capacity, public frontend, live and ready probes, and both worker cleanup checks where applicable. Investigate every unexplained skip or outstanding resource before declaring success.
-2. Follow the separate [Cognito and authenticator checks](index.md#staff-authenticator-recovery), [email checks](../email.md#developer-walkthrough-mail-preflight) and [live inbox and push checks](index.md#live-inbox-and-device-alerts) for the features in scope. Respect their setup order and separate approvals. Use the [first Owner instructions](../master-script/index.md#first-owner-invitation) only for authorized first setup. Verify installed devices with the [Owner walkthrough](../../uat/owner.md).
+2. Follow the separate [Cognito and authenticator checks](index.md#staff-authenticator-recovery), [email checks](../email.md#developer-walkthrough-mail-preflight) and [live inbox and push checks](index.md#live-inbox-and-device-alerts) for the features in scope. Respect their setup order and separate approvals. Use the [first Owner instructions](../master-script/index.md#first-owner-invitation) only for authorized first setup. Verify installed devices with the [developer walkthrough](../../uat/developer.md#owner-and-trainer-walkthrough).
 3. Retain the target, source, CI run and attempt, producer URLs, digest, acceptance decision, approval expiry, operation IDs, observed result and remaining checks privately. Put sanitized dated receipts in [Journey](../../journey.md). Preserve the original evidence on interruption and resume only the supported unfinished step.

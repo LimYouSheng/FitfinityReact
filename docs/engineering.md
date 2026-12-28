@@ -1,12 +1,12 @@
 # Engineering reference
 
-*Documentation review · 28 December 2026, 00:30 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 [AGENTS](../AGENTS.md) owns the short operating instructions. Use this directory to locate detailed guidance. Keep the conventional root filenames and lowercase documentation paths. Superseded root guides and the removed README stay retired.
 
 | File | Unique purpose |
 | --- | --- |
-| [Owner](uat/owner.md), [Admin](uat/admin.md), [Trainer](uat/trainer.md) worksheets | Role-specific developer AWS acceptance worksheets with blank results/remarks; not executed test receipts |
+| [Role checklists](uat/README.md) and [Developer UAT](uat/developer.md) | Everyday staff tasks by role and device. Separate developer checks cover exceptional cases. Keep originals blank. |
 | [Code owners](code-owners/index.md) | Hierarchical feature/module navigation, responsibility diagrams and the linked function-level technical-behavior/recovery map |
 | [Notifications](code-owners/notifications.md) | Banners, Messages, email recipients, operation coverage and proposed push controls |
 | [Development](development.md) | Local VS Code, Cloud Containers and ZIP workflows; setup, verification commands and PR/CI guidance |
@@ -51,7 +51,7 @@ Start every task with this file, [North Star](../NORTH_STAR.md) and the current 
 | AWS image publication / deployment / rollback | [Deployment readiness skill](../.agents/skills/fitfinity-deployment/SKILL.md) → [Deployment releases](deployment/workflows/index.md#6-deployments-and-rollback) → [Deployment configuration](deployment/workflows/index.md#10-configuration) → [Contracts deployment rules](business-rules.md#deployment-migration-and-acceptance) → relevant infrastructure owner | Bind actual account/resources/source/artifacts, compatibility and concrete action plan. Source-merge authority does not authorise AWS/provider mutations. |
 | Database migration, backup or restore | [Database schema](architecture/database-schema.md) → [Data lifecycle](data-lifecycle.md) → [Contracts schema/recovery rules](business-rules.md#deployment-migration-and-acceptance) → [Deployment restore](deployment/workflows/index.md#7-data-protection-and-restore) → migration/infrastructure source | Preserve applied migrations, populated evidence and external-effect consistency. Separate local preparation from authorised environment execution. |
 | Login, email or lost-authenticator incident | [Contracts identity rules](business-rules.md#authority-and-privacy) → [Runbook account recovery](runbook.md#52-operator-assisted-lost-authenticator-recovery) → auth/email owner | Protect exact identity and original uncertain outcome; real recovery needs separate operator authority, never new app-admin powers. |
-| User acceptance / physical device checks | Relevant [Owner](uat/owner.md), [Admin](uat/admin.md) or [Trainer](uat/trainer.md) worksheet → relevant BR for ambiguity | Use designated developer AWS records for live UAT; keep blank masters and completed evidence separate. Record failures, blocked cases and lag; no acceptance from drafting. |
+| User acceptance / physical device checks | [Developer UAT](uat/developer.md) or the relevant [role checklist](uat/README.md) → relevant BR for ambiguity | Use designated developer AWS records for live UAT; keep blank masters and completed evidence separate. Record failures, blocked cases and lag; no acceptance from drafting. |
 | Architecture or documentation changes | [Architecture decisions](architecture/adr.md) → [diagrams](architecture/diagram.md) → ownership table above | Edit the unique owner, maintain lowercase links, stable BR IDs and full history; validate diagrams and references. Do not duplicate procedures or acceptance ledgers. |
 
 Record **current task / exact stopping point / handover / next action** in Progress, **dated evidence / decisions** in Journey, **business requirements** in Business Rules, **code navigation** in Code Owners, **routine operating steps** in Runbook and **deployment/setup steps** in docs/deployment/, **versions** in the inventory and **tester-facing actions** in the role worksheets. Development owns setup, development workflows and command reference; Deployment owns AWS configuration; Runbook owns routine operations. Link to the owning document instead of copying its instructions.

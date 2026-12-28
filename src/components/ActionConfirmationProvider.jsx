@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ConfirmationChecking, ConfirmationRefreshing, DialogOrigin, TrackConfirmationCheck, useDialogOrigin } from '../hooks/useDialogReturn.js'
+import { ConfirmationChecking, ConfirmationRefreshing, DialogOrigin, TrackConfirmationCheck, createConfirmationChecks, useDialogOrigin } from '../hooks/useDialogReturn.js'
 import { ConfirmingWrite } from './BusyLabel.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { useAccessNotice } from './NotificationProvider.jsx'
@@ -14,12 +14,8 @@ export function ActionConfirmationProvider({ children }) {
   const [preparing, setPreparing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
-  const [returnCheck, setReturnCheck] = useState(null)
-  const trackCheck = useCallback(read => {
-    setReturnCheck(read)
-    const settled = () => setReturnCheck(active => active === read ? null : active)
-    read.then(settled, settled)
-  }, [])
+  const [returnCheck, setReturnCheck] = useState(false)
+  const trackCheck = useMemo(() => createConfirmationChecks(setReturnCheck), [])
 
   // A retired caller, replaced request or old abort signal cannot decide a newer action.
   const finish = useCallback((confirmed, expected = pending.current) => {
@@ -92,7 +88,7 @@ export function ActionConfirmationProvider({ children }) {
   const options = request?.options
 
   return (
-    <TrackConfirmationCheck value={trackCheck}><ConfirmationChecking value={Boolean(returnCheck)}>
+    <TrackConfirmationCheck value={trackCheck}><ConfirmationChecking value={returnCheck}>
       <DialogOrigin value={origin}><ActionConfirmationContext.Provider value={actions}>
         {/* A pre-submit decision can also cover a running preview, such as Leave or Stay. */}
         <ConfirmingWrite value={Boolean(request)}>{children}</ConfirmingWrite>
@@ -141,7 +137,7 @@ export function useActionConfirmation(reviewKey, paused = false, change) {
   // A temporary access check keeps this exact prompt cancellable. It must
   // also cover an opening review which finishes while the check is pending.
   useLayoutEffect(() => {
-    owner.current.paused = checking || Boolean(paused)
+    owner.current.paused = Boolean(checking || paused)
     syncPause(owner.current)
   }, [checking, paused, syncPause])
   // Callers can bind a decision to the exact record and authority shown.

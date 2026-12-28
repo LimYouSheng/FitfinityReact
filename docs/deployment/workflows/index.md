@@ -1,6 +1,6 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 24 December 2026, 12:39 SGT*
+*Documentation review · 28 December 2026, 07:34 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
@@ -14,7 +14,7 @@ Release the UI and API together with [migration 0063](../../../backend/migration
 
 Before 0071, count pending rows in admin_operation_requests and change_requests. Resolve any through the previous release first. The migration aborts if either count is nonzero. Verify mixed groups are off and Manage Health Forms starts on. Confirm one restricted Admin and Trainer can open saved forms without edit or file actions. Restore from the pre-release backup if historical permission values must be recovered. Downgrading the column alone cannot restore them.
 
-Session sharing uses the existing protected recording storage and browser picker. It needs no additional AWS resources or messaging credentials. Verify the [device handoff](../../uat/owner.md) after deployment. An image exception for an earlier runtime does not cover this candidate.
+Session sharing uses the existing protected recording storage and browser picker. It needs no additional AWS resources or messaging credentials. Verify the [device handoff](../../uat/developer.md#forms-and-file-sharing) after deployment. An image exception for an earlier runtime does not cover this candidate.
 
 ### Shared Pages staging before merge
 
