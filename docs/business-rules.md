@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 28 December 2026, 00:30 SGT*
+*Documentation review · 28 December 2026, 11:18 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -557,6 +557,10 @@ The 18 task screens with form input are A1–A8, C1–C3, S1 and L1–L6. Four p
 ### Return and reconnect
 
 All 22 tasks and both sign-in screens. See [BR-007](#br-007), [BR-009](#br-009), [BR-011](#br-011), [BR-020](#br-020), [BR-031](#br-031), [BR-066](#br-066).
+
+On a quick return to a screen used only for viewing, verify the login and reuse recent data within [the existing time limits](#br-066). Opening an editor counts as editing even before the first keystroke. Recheck the open record and permissions on return to an editor or confirmation, on reconnect and when a live update arrives.
+
+Keep authorized content, scroll position and entries in place throughout these checks. Do not flash a blank screen, placeholder, spinner or loading overlay. A temporary service failure keeps the last authorized view. A confirmed loss of access removes affected data immediately. When the requested data is unavailable on a first visit or an uncached page, keep the usual shimmer for missing text and the existing indicators for other elements. A confirmed save still shows its inline spinner.
 
 When returning to the same open review, keep the entries and pause Confirm during the check. Cancel stays available. A failed read is neither a refusal nor a sign-out. A successful login alone does not refresh the reviewed data. Never submit on return. The daily lock hides private work. The installed app still returns Home after more than 30 minutes away. A requested update waits for the same account and a safe moment.
 

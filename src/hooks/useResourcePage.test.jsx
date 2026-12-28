@@ -248,3 +248,62 @@ it('reports a refreshed profile after rejection without passing new-scope data t
   await act(async () => { expect(await result.current.revalidateProfile()).toBeNull() })
   expect(result.current.items).toEqual(profile(3).items)
 })
+
+it.each([503, 403])('keeps a mounted Trainer list steady during a quiet check and handles HTTP %s', async status => {
+  const key = keyFor({ page: 1, query: '' })
+  const reads = createPortalReadState(() => 0)
+  const services = {
+    peekRead: ({ key }) => reads.retained(key, 0),
+    retainReads: async ({ owner, keys }) => reads.retain(owner, keys, 0, { mounted: true }),
+  }
+  const gate = Promise.withResolvers()
+  const fetchPage = vi.fn().mockResolvedValueOnce({ items: [{ id: 'one', name: 'Current booking' }] })
+    .mockReturnValueOnce(gate.promise).mockResolvedValue({ items: [] })
+  const read = query => reads.read(keyFor(query), 0, 0, fetchPage)
+  const commits = []
+  const page = revision => <PortalData value={{ snapshot: { user: { id: 'self', role: 'trainer' } }, services }}>
+    <Page read={read} revision={revision} onCommit={state => commits.push(state)} />
+  </PortalData>
+  const view = render(page(1))
+  await screen.findByText('Current booking')
+  commits.length = 0
+  reads.invalidate(0, () => false, { includeMounted: true })
+  expect(reads.states(0)[key].stale).toBe(true)
+  await act(async () => view.rerender(page(2)))
+  expect(fetchPage).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Current booking')).toBeVisible()
+  expect(commits.some(state => state.pending)).toBe(false)
+  await act(async () => gate.reject({ status, code: status === 403 ? 'forbidden' : 'service_unavailable' }))
+  if (status === 403) {
+    expect(reads.retained(key, 0)).toBeNull()
+    expect(screen.queryByText('Current booking')).toBeNull()
+  } else {
+    expect(commits.some(state => state.pending)).toBe(false)
+    expect(screen.getByText('Current booking')).toBeVisible()
+  }
+  await act(async () => view.rerender(page(3)))
+  expect(fetchPage).toHaveBeenCalledTimes(3)
+  expect(screen.queryByText('Current booking')).toBeNull()
+})
+
+it('rechecks an expired visible list even with a recently checked account, without clearing existing rows', async () => {
+  const retained = { value: { items: [{ id: 'one', name: 'Current booking' }] }, validatedAt: Date.now() }
+  const services = { peekRead: () => retained }
+  const changed = Promise.withResolvers()
+  const read = vi.fn().mockResolvedValueOnce(retained.value).mockReturnValueOnce(changed.promise)
+  const commits = []
+  const page = viewCheckId => <PortalData value={{ snapshot: { user: { id: 'self', role: 'trainer' } }, services, viewCheckId }}>
+    <Page read={read} revision="same context" onCommit={state => commits.push(state)} />
+  </PortalData>
+  const view = render(page(1))
+  await act(async () => {})
+  await act(async () => view.rerender(page(2)))
+  expect(read).toHaveBeenCalledOnce()
+  retained.validatedAt -= 121000
+  await act(async () => view.rerender(page(3)))
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Current booking')).toBeVisible()
+  await act(async () => changed.resolve({ items: [] }))
+  expect(screen.queryByText('Current booking')).toBeNull()
+  expect(commits.some(state => state.pending)).toBe(false)
+})

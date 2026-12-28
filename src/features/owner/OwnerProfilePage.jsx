@@ -3,7 +3,7 @@ import { unsavedEdits } from '../../app/rejectedReview.js'
 import useConflictReview from '../../hooks/useConflictReview.js'
 import { ContactReview } from '../../components/ConflictReview.jsx'
 import { useNotifications } from '../../components/NotificationProvider.jsx'
-import useReadRetention from '../../hooks/useReadRetention.js'
+import { useAccountCheck } from '../../hooks/useReadRetention.js'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { useLayoutEffect, useState } from 'react'
@@ -19,7 +19,7 @@ import ProfileInformation from '../../components/ProfileInformation.jsx'
 import PersonalEmailEditor from '../account/PersonalEmailEditor.jsx'
 
 export default function OwnerProfilePage({ user, services, today, emailAuth, canCorrectEmail, onSaved, cachedProfile, cachedEmailChange }) {
-  useReadRetention(['ownProfile', 'ownEmail'])
+  const { check, pending: checkingProfile, setChecked } = useAccountCheck('ownProfile', cachedProfile !== undefined)
   const { notify } = useNotifications()
   const [record, setRecord] = useState(cachedProfile ?? null)
   const [editingEmail, setEditingEmail] = useState(false)
@@ -31,7 +31,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(null)
   const conflict = useConflictReview('Owner profile', user.id, () => services.ownerService.getProfile({ fresh: true }), setRecord)
-  const confirm = useActionConfirmation(JSON.stringify([user.id, record?.version, user.status]), false, {
+  const confirm = useActionConfirmation(JSON.stringify([user.id, record?.version, user.status]), checkingProfile, {
     onRetired: conflict.onRetired,
     revision: record?.version, message: user.status !== 'inactive' && record && unsavedEdits('The Owner profile changed'),
   })
@@ -51,9 +51,11 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
     const apply = value => setRecord(previous => previous?.id === value?.id && previous?.version > value?.version ? previous : value)
     if (cachedProfile !== undefined) { apply(cachedProfile); return }
     let current = true
-    services.ownerService.getProfile({ fresh: Boolean(revision) }).then(value => { if (current) apply(value) }).catch(reason => { if (current) setError(reason.message) })
+    services.ownerService.getProfile({ fresh: Boolean(revision || check) }).then(value => {
+      if (current) { apply(value); setChecked(check) }
+    }).catch(reason => { if (current) setError(reason.message) })
     return () => { current = false }
-  }, [services, user.id, revision, cachedProfile])
+  }, [services, user.id, revision, cachedProfile, check, setChecked])
   const refreshEmailProfile = async () => {
     const latest = await services.ownerService.getProfile({ fresh: true })
     setRecord(previous => previous?.version > latest.version ? previous : latest)
@@ -105,7 +107,7 @@ export default function OwnerProfilePage({ user, services, today, emailAuth, can
       {error && <FailureFeedback error={error} onRecover={() => { setError(''); setRevision(value => value + 1) }} reading={!record} retained />}
       {draft ? <form id="owner-general-information" autoComplete="off" onSubmit={save} noValidate><fieldset disabled={busy || Boolean(attempt)} className="onboarding-step-body"><div className="onboarding-grid"><StaffPersonalFields label="Owner" draft={draft} errors={errors} emailReadOnly onChange={patch => { setErrors({}); setError(''); setDraft(value => ({ ...value, ...patch })) }} /></div></fieldset>
         </form> : <ProfileInformation role="Owner" record={record} loading={!record}
-          emailEditor={emailAuth && record && <PersonalEmailEditor role="Owner" onEditingChange={setEditingEmail} onStaleProfile={refreshEmailProfile} canCorrect={canCorrectEmail}
+          emailEditor={emailAuth && record && <PersonalEmailEditor role="Owner" saveDisabled={checkingProfile} onEditingChange={setEditingEmail} onStaleProfile={refreshEmailProfile} canCorrect={canCorrectEmail}
             cachedChange={cachedEmailChange} auth={emailAuth} version={record.version} currentEmail={record.email} onCompleted={onSaved} />}
         />}
     </Panel>

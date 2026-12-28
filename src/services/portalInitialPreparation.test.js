@@ -1,5 +1,6 @@
 import { calendarData, sessionDetailData } from '../test/sessionReads.js'
 import { directoryId } from '../test/directory.js'
+import { payDetailKey } from './apiPortalPay.js'
 import { portalViewKey } from './apiPortalViews.js'
 import { expect, it, vi } from 'vitest'
 import { createApiPortalAdapter } from './apiPortalAdapter.js'
@@ -33,6 +34,68 @@ function fixture(intercept = () => null) {
   return { fetch, adapter: createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl: fetch }), content: () => jsonResponse({ identity, page: 1, pageCount: 1, total: 0, query: '', items: [], subject: null, status: '' }) }
 }
 const initial = { prepareInitial: true, path: 'dashboard', calendar: { mode: 'week', date: '2026-10-20' }, resources: ['calendar'] }
+
+it('reuses Home on a short viewing return and refreshes the week and unread count once on reconnect', async () => {
+  let changed = false
+  const { adapter, fetch } = fixture((path, { start, end }, identity) => {
+    if (path === '/api/portal/summary') return jsonResponse({ identity, unread: changed ? 1 : 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (path !== '/api/portal/view' || start > initial.calendar.date || end < initial.calendar.date) return
+    const value = calendarData()
+    value.sessions[0].date = initial.calendar.date
+    if (changed) Object.assign(value.sessions[0], { version: 2, startsAt: '13:00', endsAt: '14:00' })
+    return jsonResponse({ identity, view: 'calendar', subject: null, start, end, scope: null, unchanged: false, revision: (changed ? 'b' : 'a').repeat(64), value })
+  })
+  const owner = {}
+  adapter.setReadActivity({ owner, active: true })
+  const first = await adapter.load({ ...initial, owner })
+  expect(first.data.sessions[0].from).toBe('10:00')
+  expect(first.homeSummary.unread).toBe(0)
+  adapter.setReadActivity({ visible: false })
+  changed = true
+  fetch.mockClear()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000)
+  try {
+    adapter.setReadActivity({ visible: true })
+    const viewing = await adapter.load({ ...initial, owner, fresh: true })
+    expect(viewing.data.sessions[0].from).toBe('10:00')
+    expect(fetch.mock.calls.map(([raw]) => new URL(raw).pathname)).toEqual(['/me'])
+    const next = await adapter.load({ ...initial, owner, fresh: true, recheckGrants: 'return' })
+    expect(next.data.sessions[0].from).toBe('13:00')
+    expect(next.homeSummary.unread).toBe(1)
+    const paths = fetch.mock.calls.map(([raw]) => new URL(raw).pathname)
+    expect(paths.filter(path => path === '/api/portal/view')).toHaveLength(1)
+    expect(paths.filter(path => path === '/api/portal/summary')).toHaveLength(1)
+  } finally { clock.mockRestore() }
+})
+
+it.each(['session', 'pay'])('rechecks a mounted %s detail for an open decision while its cached value is still fresh', async kind => {
+  const session = { view: 'session', subject: directoryId(30) }
+  const pay = { cycle: '2026-09', trainerId: directoryId(1) }
+  let trainerName = 'Original Trainer'
+  const { adapter } = fixture((path, params, identity) => {
+    const revision = (trainerName === 'Original Trainer' ? 'a' : 'b').repeat(64)
+    if (path === '/api/portal/view' && params.view === 'session') {
+      const value = sessionDetailData()
+      value.trainer.name = trainerName
+      const scope = { authority: 'c'.repeat(64), clientProfile: true, trainerProfile: true, limitedClient: false, outcomeCorrection: false }
+      return jsonResponse({ identity, ...session, start: null, end: null, scope, revision, unchanged: false, value })
+    }
+    if (path === `/api/remuneration/${pay.cycle}/${pay.trainerId}`) return jsonResponse({
+      cycle: { key: pay.cycle, start: '2026-08-16', end: '2026-09-15', payout: '2026-09-16' }, trainerId: pay.trainerId, trainerName,
+      revision, rows: [], sessions: 0, totalSessions: 0, minutes: 0, amountCents: 0, reviewCount: 0, closed: true,
+      status: 'No sessions', approvedAt: null, approvedBy: null, changed: false, current: null,
+    })
+  })
+  await adapter.load(initial)
+  const booking = kind === 'session'
+  const readName = async () => booking ? (await adapter.readPortalView(session)).data.trainer.name : (await adapter.readPayDetail(pay)).items[0].trainerName
+  adapter.retainReads({ owner: {}, keys: [booking ? portalViewKey(session) : payDetailKey(pay)] })
+  expect(await readName()).toBe('Original Trainer')
+  trainerName = 'Updated Trainer'
+  const path = booking ? `sessions/${session.subject}` : `remuneration/${pay.cycle}/${pay.trainerId}`
+  await adapter.load({ path, resources: [], fresh: true, recheckGrants: 'return' })
+  expect(await readName()).toBe('Updated Trainer')
+})
 
 it('withholds Dashboard until the final prepared group succeeds and reuses prepared pages on navigation', async () => {
   let release

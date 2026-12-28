@@ -59,7 +59,7 @@ function ContentEditor({ readOnly, creating, readCurrent, retained, receipt, loa
     JSON.stringify(receipt.input) === JSON.stringify(uncertain) ? receipt.result : null
   const busy = submitting || Boolean(confirmed)
   const pending = useRef(false)
-  const { setActiveEdit, activeEdit } = useEditGuard()
+  const { setActiveEdit, activeEdit } = useEditGuard(!readOnly && !loading)
   const confirm = useActionConfirmation(JSON.stringify([loadedEntry?.id, loadedEntry?.version, loading]), false, {
     onRetired: conflict.onRetired,
     revision: loadedEntry?.version, message: !loading && loadedEntry && unsavedEdits('The content changed'),

@@ -440,3 +440,42 @@ it('advances a published reservation from requested through sending to code entr
   expect(auth.sendEmailCode).not.toHaveBeenCalled()
   expect(auth.pendingEmailChange).not.toHaveBeenCalled()
 })
+
+it.each(['replaced', 'verifying', 'sending'])('retires a correction when the pending request is %s elsewhere', async state => {
+  const auth = { cancelEmailChange: vi.fn() }
+  const request = vi.fn()
+  const view = change => <Wrapper trainer={trainer} auth={auth} request={request} cachedChange={change} />
+  const { rerender } = render(view(pending))
+  await openEmail()
+  fireEvent.click(screen.getByRole('button', { name: 'Correct Pending Email' }))
+  fireEvent.change(screen.getByLabelText('New trainer login email'), { target: { value: 'draft@example.test' } })
+  const latest = state === 'replaced' ? { ...pending, id: 'another-id', email: 'other@example.test' } : { ...pending, state }
+  rerender(view(latest))
+  expect(screen.queryByLabelText('New trainer login email')).toBeNull()
+  expect(screen.getByText(latest.email)).toBeVisible()
+  if (state === 'verifying') expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  expect(request).not.toHaveBeenCalled()
+  expect(auth.cancelEmailChange).not.toHaveBeenCalled()
+})
+
+it('lets the Admin close an email draft after a permission change supersedes an unfinished read', async () => {
+  const held = Promise.withResolvers()
+  const auth = { pendingTrainerEmailChange: vi.fn().mockResolvedValueOnce(null).mockReturnValue(held.promise) }
+  const view = (recheckId, editable) => <PortalData value={{ recheckId }}>
+    <Wrapper trainer={trainer} auth={auth} editable={editable} />
+  </PortalData>
+  const { rerender } = render(view(0, true))
+  await openEmail()
+  const input = await screen.findByLabelText('New trainer login email')
+  fireEvent.change(input, { target: { value: 'proposal@example.test' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+  rerender(view(1, true))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  rerender(view(2, false))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+  await act(async () => held.resolve(pending))
+  expect(screen.getByLabelText('New trainer login email')).toHaveValue('proposal@example.test')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByLabelText('New trainer login email')).toBeNull()
+  expect(screen.queryByText(pending.email)).toBeNull()
+})

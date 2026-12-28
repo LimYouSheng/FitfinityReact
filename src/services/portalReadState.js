@@ -10,6 +10,10 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
   let listeners = new Map()
   let leases = new Map()
   let consumers = new Map()
+  // Prepared pages share the eviction protection of open views. Only the
+  // open views need a fresh read when the user comes back to the app.
+  const retainedByView = (name, mountedOnly = false) =>
+    [...leases.values()].some(({ keys, mounted }) => (!mountedOnly || mounted) && keys.has(name))
   const scope = expected => {
     if (expected !== currentGeneration()) throw new ApiError('SESSION_CHANGED', 'Your sign-in changed. Reload before continuing.')
     if (generation !== expected) { generation = expected; entries = new Map(); listeners = new Map(); leases = new Map(); consumers = new Map() }
@@ -19,7 +23,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
   const prune = (reserve = 0) => {
     const rows = [...entries].sort((a, b) => (a[1].usedAt ?? 0) - (b[1].usedAt ?? 0))
     const counts = new Map()
-    const pinned = (name, entry) => entry.pending || consumers.has(entry) || [...leases.values()].some(keys => keys.has(name))
+    const pinned = (name, entry) => entry.pending || consumers.has(entry) || retainedByView(name)
     let bytes = 0
     for (const [name, entry] of rows) {
       const collection = readCollection(name)
@@ -36,14 +40,15 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
   }
   return {
     clear() { entries = new Map(); consumers = new Map(); leases = new Map(); for (const name of listeners.keys()) notify(name) },
-    retain(owner, names, expected) {
+    retain(owner, names, expected, { mounted = false } = {}) {
       // Cleanup from a retired login must never adopt it or trigger a recheck.
       if (expected !== currentGeneration()) return
       scope(expected)
-      if (names.length) leases.set(owner, new Set(names))
+      if (names.length) leases.set(owner, { keys: new Set(names), mounted })
       else leases.delete(owner)
       prune()
     },
+    isMounted(name, expected) { scope(expected); return retainedByView(name, true) },
     value(name, expected) { scope(expected); const entry = entries.get(name); if (entry) entry.usedAt = now(); return entry?.value },
     retained(name, expected) {
       scope(expected)
@@ -64,7 +69,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
       scope(expected)
       for (const name of names) {
         const entry = entries.get(name)
-        if (entry?.pending && entry.speculative && ![...leases.values()].some(keys => keys.has(name))) { entries.delete(name); notify(name) }
+        if (entry?.pending && entry.speculative && !retainedByView(name)) { entries.delete(name); notify(name) }
       }
     },
     commit(name, expected, revision, value, previousVersion) {
@@ -96,17 +101,23 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
     },
     remove(name, expected) { scope(expected); changes++; entries.delete(name); notify(name) },
     // Replace the entry identity so even a previously dispatched reply loses ownership.
-    invalidate(expected, matches = () => true, { withhold = false, assignment = false, recheck } = {}) {
+    invalidate(expected, matches = () => true, { withhold = false, assignment = false, recheck, includeMounted = false } = {}) {
       scope(expected)
       changes++
       for (const [name, entry] of entries) {
         // A handoff can change existing message links without creating a new inbox row.
         const linked = assignment && name.startsWith('details/message/') &&
           entry.value?.items?.some(item => item.relatedLinks?.some(link => ['session', 'client'].includes(link.type)))
-        if (!linked && !matches(name, entry.value)) continue
+        if (!linked && !matches(name, entry.value) && !(includeMounted && retainedByView(name, true))) continue
         const retire = withhold || linked || (assignment && entry.value?.scope?.temporaryCover)
         if (retire) entries.delete(name)
-        else entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt })
+        else {
+          // A quiet recheck can keep a mounted list visible for the same reader.
+          // It remains stale for reads. Explicit withholding and denial still win.
+          const keepList = (includeMounted || assignment) && readMembership(name) && retainedByView(name, true)
+          entries.set(name, { value: entry.value, stale: true, validatedAt: entry.validatedAt, bytes: entry.bytes, usedAt: entry.usedAt,
+            ...(keepList && { validatedAuthority: entry.validatedAuthority }) })
+        }
         // Evict stale cache entries independently of a mounted editor. A new
         // grant check can require a direct read without proving loss of access.
         const authority = recheck?.(name, entry.value) ? { recheckAuthority: true } : retire && { withhold: true }
@@ -141,7 +152,7 @@ export function createPortalReadState(currentGeneration, { revision: currentRevi
         return accepted(previous)
       }
       if (speculative) prune(1)
-      if (speculative && ![...leases.values()].some(keys => keys.has(name)) && [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) >= maxBytes) throw new ApiError('READ_DEFERRED', 'The protected cache working set is full.')
+      if (speculative && !retainedByView(name) && [...entries.values()].reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) >= maxBytes) throw new ApiError('READ_DEFERRED', 'The protected cache working set is full.')
       countReturnCache(false)
       const entry = { value: previous?.value, validatedAuthority: previous?.validatedAuthority, validatedAt: previous?.validatedAt, revision, authority, bytes: previous?.bytes, usedAt: now(), speculative, stale: true, error: previous?.error ?? '', errorCode: previous?.errorCode ?? '' }
       consume(entry)

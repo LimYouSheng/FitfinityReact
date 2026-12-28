@@ -1,4 +1,4 @@
-import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, fetchRoute, test, expect, signIn, read, post, account, freshContext, checkQuietReturn } from './fixtures.js'
 
 async function openTrainer(page, info, scope, role = 'owner') {
   await signIn(page, role, account(scope, role), '/#/trainers')
@@ -103,6 +103,29 @@ test('stale email correction and foreign receipts cannot replace the current req
     await page.reload()
     await resumeEmail(page)
     await expect(winner).toBeVisible()
+
+    // A second correction can also arrive before Send code, without any
+    // profile version change. The old form must never cancel the replacement.
+    await page.getByRole('button', { name: 'Correct Pending Email', exact: true }).click()
+    const draft = page.getByLabel('New trainer login email', { exact: true })
+    await draft.fill(`${info.project.name}-emailstale-typing@example.test`)
+    const path = `/api/trainers/${trainer.id}/email-change`
+    const latest = `${info.project.name}-emailstale-newest@example.test`
+    const replacement = await post(other, path, { expectedVersion: trainer.version, supersedes: (await competing.json()).id, email: latest })
+    expect(replacement.status()).toBe(200)
+    const writes = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().includes('email-change')) writes.push(request.url())
+    })
+    await checkQuietReturn(page, path, async () => {
+      await expect(draft).toHaveValue(`${info.project.name}-emailstale-typing@example.test`)
+      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toBeDisabled()
+    })
+    await expect(draft).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Email verification' }).getByText(latest, { exact: true })).toBeVisible()
+    expect(await page.evaluate(() => window.flash)).toEqual([])
+    expect(writes).toEqual([])
+    expect((await read(page, path)).change.email).toBe(latest)
     expect((await read(page, '/api/directory')).trainers.find(item => item.id === trainer.id).email).toBe(trainer.email)
   } finally { await context.close() }
 })

@@ -67,4 +67,23 @@ it('reuses an on-demand Admin detail and identity until a write invalidates it',
   expect(fetch).toHaveBeenCalledTimes(afterPreview)
   await adapter.invoke({ service: 'staffService', operation: 'update', input: { id: record.id, body: { operation: 'details', expectedVersion: 1, details: { ...record.details, name: 'New Admin' } } } })
   expect(await adapter.invoke(query)).toEqual({ ...record, version: 2 })
+
+  // Returning again while a read is in flight must wait for the newer version.
+  const fresh = { ...query, input: { id: record.id, fresh: true } }
+  const older = Promise.withResolvers()
+  const entered = Promise.withResolvers()
+  fetch.mockImplementationOnce(async () => { entered.resolve(); return older.promise })
+  const previous = adapter.invoke(fresh)
+  await entered.promise
+  version = 3
+  const reads = fetch.mock.calls.length
+  const latest = adapter.invoke(fresh)
+  try {
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(reads + 1))
+    await expect(latest).resolves.toEqual({ ...record, version: 3 })
+  } finally {
+    older.resolve(jsonResponse({ ...record, version: 2 }))
+  }
+  await expect(previous).rejects.toMatchObject({ code: 'READ_SUPERSEDED' })
+  expect(await adapter.invoke(query)).toEqual({ ...record, version: 3 })
 })

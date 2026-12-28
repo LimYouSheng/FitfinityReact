@@ -31,7 +31,7 @@ for (const action of ['Deactivate', 'Reactivate']) it.each(screens)(
     const submit = vi.fn().mockRejectedValue(Object.assign(new Error('Lost reply'), { commandPending: true }))
     const recoverProfileSaves = vi.fn().mockResolvedValueOnce({ recovered: false }).mockResolvedValue({ recovered: true })
     const services = { recoverProfileSaves, staffService: { getById: async () => record, update: submit } }
-    const view = (serverAt, checking = false) => <PortalData value={{ services, snapshot: { serverAt } }}>
+    const view = (serverAt, checking = false) => <PortalData value={{ services, snapshot: { serverAt }, recheckId: serverAt }}>
       <ActionConfirmationProvider><ConfirmationChecking value={checking}><EditGuardProvider>
         {kind === 'admins' ? <AdminManagementPage selectedId={record.id} viewerRole="owner" services={services} />
           : kind === 'packages' ? <PackagesPage selectedId={record.id} packages={[record]} policy={mockPolicy} onSave={submit} retained={submit.mock.calls[0]?.[0]} />

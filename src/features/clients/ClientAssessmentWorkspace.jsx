@@ -12,7 +12,7 @@ import { coverOnly } from '../../app/permissions.js'
 import AssessmentPdfExchange from './AssessmentPdfExchange.jsx'
 
 export default function ClientAssessmentWorkspace({ client, activePerson = 0, setActivePerson, viewer, services, generation, revalidate, timeZone, today, disabled, saveDisabled = false, onEditChange, loading = false }) {
-  useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
+  const expiredOn = useReadRetention(loading ? [] : [clientReadKey('assessments', client)])
   const { reload } = usePortalActions()
   const returnTo = useRef(null)
   const archive = useRef(null)
@@ -68,7 +68,7 @@ export default function ClientAssessmentWorkspace({ client, activePerson = 0, se
   useEffect(() => {
     if (!loading) void readForms()
     return () => { latestRead.current = null }
-  }, [readForms, loading])
+  }, [readForms, loading, expiredOn])
   // A receipt can arrive after a different form was opened. Refresh the
   // cards after that editor closes, without dismissing or rebasing its draft.
   useEffect(() => {

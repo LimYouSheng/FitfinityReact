@@ -47,8 +47,8 @@ function ExerciseDetail({ retained, onStale, readOnly, exercise, exercises, cate
     onRetired: conflict.onRetired,
     revision: exercise?.version, message: exercise && unsavedEdits('The exercise changed'),
   })
-  const { activeEdit, setActiveEdit } = useEditGuard()
   const [editing, setEditing] = useState(creating || Boolean(retained && !retained.statusOnly))
+  const { activeEdit, setActiveEdit } = useEditGuard(editing && !readOnly)
   const [draft, setDraft] = useState(() => retained?.draft ?? draftFor(exercise, categories))
   const [file, setFile] = useState(retained?.mediaFile ?? null)
   const [mediaError, setMediaError] = useState('')

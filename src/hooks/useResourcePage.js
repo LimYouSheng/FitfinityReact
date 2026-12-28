@@ -31,7 +31,7 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
   const page = location?.page ?? (saved.resetKey === resetKey ? saved.page : 1)
   const setPage = useCallback(next => { setArrival(null); setSaved({ resetKey, page: typeof next === 'function' ? next(page) : next }) }, [page, resetKey, setSaved])
   const key = JSON.stringify(queryFor({ ...filters, page: location ? 1 : page, ...(location && { locate: location.id }) }))
-  useReadRetention(readPage ? [keyFor(JSON.parse(key))] : [])
+  const expiredOn = useReadRetention(readPage ? [keyFor(JSON.parse(key))] : [])
   const retained = ready && readPage ? portal?.services?.peekRead?.({ key: keyFor(JSON.parse(key)) }) : null
   const cached = retained && !retained.value?.scope?.temporaryCover ? { key, scope, revision, value: { ...retained.value, validatedAt: retained.validatedAt }, attemptedAt: retained.validatedAt } : null
   const [state, setState] = useState(() => cached ?? (ready && initialValue ? { key, scope, revision, value: initialValue, attemptedAt: Date.now() } : null))
@@ -71,7 +71,7 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     manualAttempt.current = false
     if (!readPage) { settledAttempt.current = null; return }
     if (!ready || (knownOffline && !explicit)) return
-    const attempt = JSON.stringify([key, scope, revision, retry])
+    const attempt = JSON.stringify([key, scope, revision, retry, expiredOn])
     if (settledAttempt.current?.key === attempt && settledAttempt.current.readPage === readPage) return
     let current = true
     let unsent = true
@@ -95,17 +95,26 @@ export default function useResourcePage(filters, resetKey, readPage, revision, q
     const resumeVisible = () => { if (unsent && !knownOffline && !document.hidden) run() }
     document.addEventListener('visibilitychange', resumeVisible)
     return () => { current = false; document.removeEventListener('visibilitychange', resumeVisible); if (inFlight.current === owner) inFlight.current = null; if (timer) clearTimeout(timer); clearTimeout(retryTimer) }
-  }, [key, scope, readPage, revision, retry, authoritySensitive, ready, knownOffline, retainMounted])
-  const current = state?.key === key && state.scope === scope && (retainMounted || !authoritySensitive || state.revision === revision) ? state : cached
+  }, [key, scope, readPage, revision, retry, authoritySensitive, ready, knownOffline, retainMounted, expiredOn])
+  const selected = state?.key === key && state.scope === scope && (retainMounted || !authoritySensitive || state.revision === revision) ? state : null
+  // A failed background check may still have a displayable page for this
+  // verified reader. Never fall back after a denial or an authority change.
+  const current = authoritySensitive && selected?.error && !selected.value && cached && !selected.error.resourceDenied
+    ? { ...cached, error: selected.error, attemptedAt: selected.attemptedAt }
+    : selected ?? cached
   const connected = !portal?.noConnection && current?.error?.code !== 'NETWORK_ERROR'
+  const hasValue = Boolean(current?.value)
+  const validatedAt = current?.value?.validatedAt
+  const attemptedAt = current?.attemptedAt
+  const retryAfter = current?.error ? liveInterval : 30000
   useEffect(() => {
-    if (!readPage || !liveInterval || !current?.value || !ready || !connected) return
+    if (!readPage || !liveInterval || !hasValue || !ready || !connected) return
     const timer = setInterval(() => {
-      if (document.hidden || navigator.onLine === false || inFlight.current || Date.now() - current.value.validatedAt < liveInterval || Date.now() - current.attemptedAt < (current.error ? liveInterval : 30000)) return
+      if (document.hidden || navigator.onLine === false || inFlight.current || Date.now() - validatedAt < liveInterval || Date.now() - attemptedAt < retryAfter) return
       setRetry(value => value + 1)
     }, Math.min(30000, liveInterval))
     return () => clearInterval(timer)
-  }, [readPage, liveInterval, current, ready, connected])
+  }, [readPage, liveInterval, hasValue, ready, connected, validatedAt, attemptedAt, retryAfter])
   if (!readPage) return null
   const revalidatePage = async ({ sameView } = {}) => {
     const query = JSON.parse(key)

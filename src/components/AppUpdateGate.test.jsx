@@ -89,8 +89,11 @@ it('switches the sole window before any old account read, then prepares once aft
   root.unmount()
   history.replaceState({ fitfinityUpdate: true }, '', location.href)
   const next = setup({ waiting: true })
-  await screen.findByText('Dashboard')
-  expect(next.prepare).toHaveBeenCalledOnce()
+  // The heading commits before the session's preparation effect can run.
+  await waitFor(() => {
+    expect(screen.getByText('Dashboard')).toBeVisible()
+    expect(next.prepare).toHaveBeenCalledOnce()
+  })
   expect(next.worker.postMessage).not.toHaveBeenCalled()
   next.root.unmount()
   history.replaceState(null, '', location.href)

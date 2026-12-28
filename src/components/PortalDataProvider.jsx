@@ -99,7 +99,7 @@ export function PortalDataProvider({ services = portalServices, children }) {
       const request = ++generation.current
       owner = { generation: request }
       requiredRead.current = owner
-      if (returning && verifiedScope.current) trackCheck?.begin(owner)
+      if (verifiedScope.current && (recheckGrants === 'return' || recheckGrants === 'signal')) trackCheck?.begin(owner)
       // A bounded route may read its details independently. Only gate this
       // cycle's selected page resources, never a cached error from another route.
       let selected
@@ -142,7 +142,11 @@ export function PortalDataProvider({ services = portalServices, children }) {
             if (form !== current) trainerRecovery.current.update({ form })
           }
           if (!snapshot.user) window.dispatchEvent(new Event(PORTAL_SESSION_ENDED))
-          setState(current => ({ inboxCount: sameScope ? current.inboxCount : undefined, snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false }))
+          // Detail editors outside the page loaders need one check per accepted
+          // return or live update, regardless of how many snapshots it publishes.
+          setState(current => ({ recheckId: sameScope ? (recheckGrants ? request : current.recheckId) : undefined,
+            viewCheckId: sameScope ? (returning && !recheckGrants ? request : current.viewCheckId) : undefined,
+            inboxCount: sameScope ? current.inboxCount : undefined, snapshot, readPath: path.replace(/^#?\/?/, '') || 'dashboard', adminCreation: adminRecovery.current, clientCreation: clientRecovery.current, trainerCreation: trainerRecovery.current, error: '', errorCode: '', loading: false }))
           // Wait for this cycle's page reads, not cached readiness or unrelated notifications.
           if (snapshot.pendingResources) selected ??= required.filter(name => snapshot.pendingResources.includes(name))
           if (!required.some(name => snapshot.pendingResources?.includes(name))) {
@@ -204,14 +208,21 @@ export function PortalDataProvider({ services = portalServices, children }) {
     owner.result = waitForBackground ? operation : Promise.race([ready, operation])
     return owner.result
   }, [services, retireAdminCreation, retireClientCreation, retireTrainerCreation, retireWorkflows, applyAuthenticationFailure, trackCheck])
+  // A viewing-only return can reuse fresh data. A user decision or a
+  // reconnect requires a current record, even if the cache is recent.
   useEffect(() => {
+    const needsCurrentRecord = () => trackCheck?.needsRecheck() || connectionLost.current
     mounted.current = true
     const owner = {}
     readOwner.current = owner
     void services.setReadActivity?.({ owner, active: true })
     let lastResumeAt = -Infinity
     let lastResumeType
-    const beginRefresh = (coalesce = true) => refresh({ waitForBackground: false, coalesce, returning: !coalesce }).catch(() => {})
+    let wasHidden = document.hidden
+    const beginRefresh = (coalesce = true) => refresh({
+      waitForBackground: false, coalesce, returning: !coalesce,
+      recheckGrants: !coalesce && verifiedScope.current && needsCurrentRecord() ? 'return' : false,
+    }).catch(() => {})
     const disconnected = () => {
       if (publicAuthentication.current || !sessionScope.current) return
       // Connectivity loss is newer evidence than any read already in flight.
@@ -222,19 +233,26 @@ export function PortalDataProvider({ services = portalServices, children }) {
     }
     const synchronize = event => {
       void services.setReadActivity?.({ visible: !document.hidden })
-      if (document.hidden) lastResumeAt = -Infinity
-      if (document.hidden || publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
+      if (document.hidden) {
+        wasHidden = true
+        lastResumeAt = -Infinity
+        return
+      }
+      if (publicAuthentication.current || (!sessionScope.current && readPendingMfa())) return
       if (navigator.onLine === false) {
         if (verifiedScope.current) trackCheck?.offline()
         disconnected()
         return
       }
-      // The device can go offline and reconnect entirely while hidden.
-      if (connectionLost.current && !trackCheck?.hasReview()) return
-      // A visibility change and its focus event share the existing read.
-      // Track readiness without launching another request or submitting a form.
-      if (requiredRead.current?.generation === generation.current) {
-        if (verifiedScope.current) trackCheck?.begin(requiredRead.current)
+      // Initial connection recovery belongs to useStartupReconnect. An open
+      // workspace needs its own current read, even without a confirmation.
+      if (connectionLost.current && !verifiedScope.current) return
+      // A read from before the app was hidden cannot verify changes while away.
+      // The focus event immediately after a return can join the new check.
+      const needsFreshRead = wasHidden && verifiedScope.current
+      wasHidden = false
+      if (!needsFreshRead && requiredRead.current?.generation === generation.current) {
+        if (verifiedScope.current && needsCurrentRecord()) trackCheck?.begin(requiredRead.current)
         return
       }
       if (event?.type === 'focus' && lastResumeType === 'visibilitychange' && performance.now() - lastResumeAt < 250) return
@@ -244,7 +262,9 @@ export function PortalDataProvider({ services = portalServices, children }) {
       if (connectionLost.current) void services.setReadActivity?.({ connected: true })
       beginRefresh(false)
     }
-    const reconnected = event => { if (trackCheck?.waiting()) synchronize(event) }
+    // A detail read can fail after the general return check finished.
+    // A connection event still belongs to the open review in that case.
+    const reconnected = event => { if (needsCurrentRecord()) synchronize(event) }
     beginRefresh()
     const navigated = event => {
       if (event.detail.reselect && !connectionLost.current && !readRecoveryNeeded.current) return

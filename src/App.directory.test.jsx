@@ -2,7 +2,7 @@ import { PORTAL_NAVIGATION } from './hooks/usePortalData.js'
 import { PortalDataProvider } from './components/PortalDataProvider.jsx'
 import usePortalData from './hooks/usePortalData.js'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 import AppUpdateGate from './components/AppUpdateGate.jsx'
 import { ActionConfirmationProvider } from './components/ActionConfirmationProvider.jsx'
@@ -13,6 +13,7 @@ import { authPolicy, failure, jsonResponse, sessionInfo } from './test/api.js'
 import { portalContextData, directoryData, directoryId } from './test/directory.js'
 import { trainerDeactivationReview } from './test/trainerDeactivation.js'
 
+beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}) })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function show(route = 'dashboard', data = directoryData(), authentication = {}) {
   window.history.replaceState({}, '', `/#${route}`)
@@ -157,6 +158,135 @@ it('does not replace an already-open page with the connection entry loader', asy
   expect(document.querySelector('.account-loading,.loading-indicator')).toBeNull()
 })
 
+it.each(['online', 'return'])('rechecks the open client after %s without navigation or a write', async event => {
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const state = show(`clients/${directoryId(7)}`)
+  await screen.findByRole('heading', { name: 'API Client' })
+  if (event === 'return') {
+    hidden.mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+  }
+  network.mockReturnValue(false)
+  fireEvent(window, new Event('offline'))
+  expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+  state.data.clients[0].name = 'Updated Client'
+  const reads = () => state.fetch.mock.calls.filter(([url]) => url.endsWith('/api/directory')).length
+  const before = reads()
+  network.mockReturnValue(true)
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  if (event === 'return') {
+    expect(reads()).toBe(before)
+    hidden.mockReturnValue(false)
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+  }
+  expect(reads()).toBe(before + 1)
+  expect(screen.getByRole('heading', { name: 'Updated Client' })).toBeVisible()
+  expect(screen.queryByRole('status', { name: 'No connection' })).toBeNull()
+  expect(state.fetch.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false)
+})
+
+it.each([false, true])('rechecks a cached Trainer edit after a short absence (earlier check outstanding: %s)', async interrupted => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const identity = { ...sessionInfo(), readCaching: true, user: { ...sessionInfo().user, role: 'admin' } }
+  const value = { ...directoryData(), clients: [], packages: [], trainerPersonalWrites: true, personalMessages: true,
+    trainerProfilePolicy: { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] } }
+  const [trainer] = value.trainers
+  delete trainer.peak_rate_cents
+  delete trainer.off_peak_rate_cents
+  trainer.trainer_type = 'Personal Trainer'
+  let blocked = false, hold = false, release
+  const context = vi.fn(() => {
+    const response = jsonResponse({ ...portalContextData(identity, value), blockedActions: blocked ? ['trainerCreation', 'trainerDetails'] : [] })
+    return hold ? new Promise(resolve => { release = () => resolve(response) }) : response
+  })
+  const calls = []
+  const fetchImpl = async (url, request) => {
+    const { pathname, searchParams } = new URL(url)
+    calls.push([pathname, request.method])
+    if (pathname === '/auth/policy') return jsonResponse(authPolicy)
+    if (pathname === '/me') return jsonResponse(identity)
+    // Unrelated speculative page preparation must not gate the open profile.
+    if (pathname === '/api/portal/sessions') return new Promise(() => {})
+    if (pathname === '/api/portal/alerts') return jsonResponse({ live: false, cursor: 'after', messages: [], publicKey: null, bindings: [] })
+    if (pathname === '/api/portal/context') return context()
+    if (pathname === '/api/portal/summary') return jsonResponse({ identity, unread: 0, renewalCount: 0, approvalCount: 0, renewals: [] })
+    if (pathname === '/api/portal/view') return jsonResponse({ identity, view: 'calendar', subject: null, start: searchParams.get('start'), end: searchParams.get('end'),
+      scope: null, unchanged: false, revision: 'a'.repeat(64), value: { viewerId: identity.user.id, sessions: [], clients: [], trainers: [], purchases: [] } })
+    if (pathname === '/api/portal/directory') {
+      const authority = (blocked ? 'b' : 'a').repeat(64)
+      return jsonResponse({ identity, resource: 'trainers', subject: trainer.id, page: 1, pageCount: 1, total: 1, query: '', status: 'all', kind: '', gender: '', trainer: null,
+        trainerChoices: [], typeChoices: [], revision: authority, unchanged: false, value,
+        scope: { authority, coachingNotes: false, personalWrite: !blocked, personalNameWrite: !blocked, ownAvailability: false, rates: false } })
+    }
+    throw new Error('Unexpected request ' + pathname)
+  }
+  const services = createConfiguredPortalServices({ mode: 'api', baseUrl: 'https://api.example', fetchImpl })
+  window.history.replaceState({}, '', '/#trainers/' + trainer.id)
+  render(<NotificationProvider><ActionConfirmationProvider><EditGuardProvider><App services={services} /></EditGuardProvider></ActionConfirmationProvider></NotificationProvider>)
+  const panel = within((await screen.findByRole('heading', { name: 'General Information' })).closest('section'))
+  await waitFor(() => expect(panel.getByRole('button', { name: 'Edit' })).toBeEnabled())
+  // A quick return while simply viewing should only check identity.
+  const flashes = []
+  const observer = new MutationObserver(changes => {
+    const labels = '.account-loading,.resource-loading-bar,.resource-spinner,.loading-indicator,.saving-spinner,.resource-loading,.page-loading-overlay'
+    for (const change of changes) for (const node of change.addedNodes) {
+      if (node.matches?.(labels) || node.querySelector?.(labels)) flashes.push(node.nodeName)
+    }
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  const initialReads = calls.length
+  hidden.mockReturnValue(true)
+  fireEvent(document, new Event('visibilitychange'))
+  hidden.mockReturnValue(false)
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+  })
+  expect(calls.slice(initialReads).filter(([path]) => path !== '/api/portal/alerts')).toEqual([['/me', 'GET']])
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const field = screen.getByLabelText('Qualification 1')
+  const pristine = context.mock.calls.length
+  hidden.mockReturnValue(true)
+  fireEvent(document, new Event('visibilitychange'))
+  hidden.mockReturnValue(false)
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+  expect(context).toHaveBeenCalledTimes(pristine + 1)
+  expect(screen.getByLabelText('Qualification 1')).toBe(field)
+  fireEvent.change(field, { target: { value: 'Unsaved' } })
+  expect(panel.getByRole('button', { name: 'Save' })).toBeEnabled()
+  if (interrupted) {
+    hold = true
+    hidden.mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+    hidden.mockReturnValue(false)
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+    expect(release).toBeTypeOf('function')
+    hold = false
+  }
+  hidden.mockReturnValue(true)
+  fireEvent(document, new Event('visibilitychange'))
+  blocked = true
+  const before = context.mock.calls.length
+  hidden.mockReturnValue(false)
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+  })
+  if (interrupted) await act(async () => release())
+  expect(context).toHaveBeenCalledTimes(before + 1)
+  expect(screen.getByLabelText('Qualification 1')).toBe(field)
+  expect(field).toHaveValue('Unsaved')
+  expect(field).toBeDisabled()
+  expect(panel.queryByRole('button', { name: 'Save' })).toBeNull()
+  observer.disconnect()
+  expect(flashes).toEqual([])
+  expect(calls.filter(([, method]) => method !== 'GET')).toEqual([])
+})
+
 it('warns about unsaved replacement choices before signing out from daily MFA', async () => {
   const record = trainerDeactivationReview()
   const state = show(`trainers/${record.id}`, { ...directoryData(), personalMessages: true, trainerDeactivationWrites: true })
@@ -219,6 +349,40 @@ it('locks the mounted page on daily MFA and resumes the same search without repl
   expect(search).toHaveValue('Amanda')
   const writes = state.fetch.mock.calls.filter(([, options]) => options.method === 'POST')
   expect(writes.map(([url]) => new URL(url).pathname)).toEqual(['/auth/daily-mfa/verify'])
+})
+
+it('renews an expired access token on return, then discards Add Trainer without signing out', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const data = directoryData()
+  data.trainerCreation = true
+  data.personalMessages = true
+  data.trainerProfilePolicy = { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] }
+  data.trainerOnboardingPolicy = {
+    availability: { from: '18:00', to: '19:00' }, trainerRates: { peak: 80, offPeak: 55 },
+    approvalDefaults: { availability: true, sessionTime: true, trainerReassignment: true, fixedWeeklySchedule: true },
+  }
+  const state = show('trainers', data)
+  const add = () => screen.getByRole('button', { name: 'Add Trainer' })
+  await screen.findByRole('button', { name: 'Add Trainer' })
+  hidden.mockReturnValue(true)
+  fireEvent(document, new Event('visibilitychange'))
+  state.accessExpired = true
+  hidden.mockReturnValue(false)
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+  })
+  fireEvent.click(add())
+  const dialog = within(await screen.findByRole('dialog', { name: 'Add Trainer' }))
+  fireEvent.change(dialog.getByLabelText('Trainer name'), { target: { value: 'Test Coach' } })
+  fireEvent.click(dialog.getByRole('button', { name: 'Close dialog' }))
+  const prompt = within(await screen.findByRole('dialog', { name: 'Leave without saving?' }))
+  fireEvent.click(prompt.getByRole('button', { name: 'Leave' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(add()).toBeEnabled()
+  const routes = state.fetch.mock.calls.map(([url]) => new URL(url).pathname)
+  expect(routes.filter(route => route === '/auth/refresh')).toHaveLength(1)
+  expect(routes).not.toContain('/auth/sign-out')
 })
 
 it.each(['ready', 'locked'])('preserves a persistent %s session when returning from the authenticator with an expired access token', async mode => {
@@ -508,8 +672,13 @@ it('quietly polls only visible Home data and stops ordinary polling when hidden 
   hidden = false
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
   expect(services.load).toHaveBeenCalledTimes(3)
-  await act(async () => { window.dispatchEvent(new Event('offline')); await vi.advanceTimersByTimeAsync(240000); window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')) })
+  const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  await act(async () => { window.dispatchEvent(new Event('offline')); await vi.advanceTimersByTimeAsync(240000); window.dispatchEvent(new Event('focus')) })
   expect(services.load).toHaveBeenCalledTimes(3)
+  network.mockReturnValue(true)
+  await act(async () => { window.dispatchEvent(new Event('online')) })
+  expect(services.load).toHaveBeenCalledTimes(4)
+  expect(services.load.mock.calls[3][0]).toMatchObject({ passive: false, fresh: true })
   expect(screen.getByText('Mounted structure')).toBeVisible()
 })
 

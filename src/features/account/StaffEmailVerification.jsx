@@ -22,9 +22,10 @@ export default function StaffEmailVerification({ auth, currentEmail, initialChan
   const [published, setPublished] = useState(initialChange.state)
   if (!active && published !== initialChange.state) {
     setPublished(initialChange.state)
-    const sending = published === 'requested' && initialChange.state === 'sending'
-    const ready = ['requested', 'sending'].includes(published) && initialChange.state === 'pending'
-    if (initialChange.id === change.id && change.state === published && (sending || ready)) {
+    const inProgress = ['sending', 'verifying'].includes(initialChange.state)
+    // Another device may have started or settled the operation. Never
+    // substitute a different reservation or roll back a newer local result.
+    if (initialChange.id === change.id && (inProgress || change.state === published)) {
       setChange(initialChange)
       setInterrupted(initialChange.state)
       setError(null)
