@@ -139,3 +139,55 @@ export async function fetchRoute(route, options = {}) {
   expect(response.headers().connection).toBe('close')
   return response
 }
+
+export async function watchPlaceholders(page) {
+  // Catch even short-lived placeholders that disappear before the heading assertion.
+  await page.evaluate(() => {
+    window.flash = []
+    if (window.watchingPlaceholders) return
+    window.watchingPlaceholders = true
+    new MutationObserver(() => {
+      const labels = [...document.querySelectorAll('.resource-loading-bar,.account-loading,.resource-spinner,.loading-indicator,.saving-spinner,.resource-loading,.page-loading-overlay')]
+        .filter(node => node.getClientRects().length)
+      if (labels.length) window.flash.push([location.hash, labels.length])
+    }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  })
+}
+
+// Hold just the relevant GET while the app comes back. Exercise the
+// real response and fail on a loader even if it vanishes before the assertion.
+export async function checkQuietReturn(page, path, whileHeld, { reconnect = false } = {}) {
+  const target = url => url.pathname === path
+  const gate = Promise.withResolvers()
+  const request = page.waitForRequest(req => req.method() === 'GET' && target(new URL(req.url())))
+  const routeRead = async route => {
+    if (route.request().method() === 'GET') await gate.promise
+    await route.continue()
+  }
+  await page.route(target, routeRead)
+  try {
+    await watchPlaceholders(page)
+    if (reconnect) {
+      await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+      await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    } else await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    const pending = await request
+    await whileHeld()
+    expect(await page.evaluate(() => window.flash)).toEqual([])
+    gate.resolve()
+    const response = await pending.response()
+    expect(response?.status()).toBe(200)
+    await response.finished()
+    expect(await page.evaluate(() => window.flash)).toEqual([])
+  } finally {
+    gate.resolve()
+    await page.unroute(target, routeRead)
+  }
+}

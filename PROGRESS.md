@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 28 December 2026, 07:34 SGT*
+*Last updated · 28 December 2026, 11:47 SGT*
 
 ## Current work
 
@@ -8,9 +8,11 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Acceptance handover.** [#272](https://github.com/LimYouSheng/FitfinityReact/pull/272) includes [six staff checklists](docs/uat/README.md) for phone and iPad plus separate [Developer UAT](docs/uat/developer.md). The editable copies passed [file checks](docs/journey.md#installed-app-checklists). No acceptance results have been entered.
 
-**Current checks.** The [confirmation and Content recovery changes](docs/journey.md#checking-before-and-after-confirm) passed 96 focused cases, the full local suite of 3,116 unit tests and the 241 checks of the CI scripts. Keep the two approved visual differences for Trainer self-editing and package template loading. Client → Package retains its approved disabled bin while loading. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
+**Current checks.** [#272](https://github.com/LimYouSheng/FitfinityReact/pull/272) merged at `665f84a2`. All 31 main checks passed across four workflows, including the [verification rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52196703481/attempts/2). The [local review](docs/journey.md#rechecking-the-open-screen) is separate. It covers return and reconnect, confirmations, email verification and changes to package access. Keep the approved differences for Trainer self-editing and package template loading. Client → Package retains its disabled bin while loading. C12 and C17 still lack reproduction steps. The 19 proposed couple screens remain outside the approved Oracle.
 
-**Next action.** Check the full suite on GitHub, then cross-check the fixes against the approved rules on merged main. Record three consecutive reviews without a new confirmed issue separately from CI. No deployment is included.
+**Local follow-up.** All 3,156 unit cases passed after the account-change fix. The [three earlier reviews](docs/journey.md#rechecking-the-open-screen) preceded that fix. The [return rule](docs/business-rules.md#return-and-reconnect) keeps the existing text shimmer for missing values on an uncached page. Already visible data stays in place while the app checks for changes. Explicit checks for both loading states passed.
+
+**Next action.** Check full GitHub CI on [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273) after the fix for an account change between reconnect and navigation. The first run showed this gap on all three browser profiles. Verify [main](https://github.com/LimYouSheng/FitfinityReact/actions) separately after merge. Physical scroll and loading checks still require deployment.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Deployment and physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remain outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 

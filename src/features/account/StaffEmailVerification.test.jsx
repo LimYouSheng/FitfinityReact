@@ -109,3 +109,26 @@ it('keeps code actions out of the approval waiting state', () => {
   expect(screen.queryAllByRole('button')).toHaveLength(0)
   expect(screen.queryByRole('textbox')).toBeNull()
 })
+
+it.each(['verifying', 'sending'])('applies a remote %s transition to the open request without starting another operation', async state => {
+  const auth = { reconcileEmailChange: vi.fn().mockResolvedValue(pending), verifyEmailChange: vi.fn(), sendEmailCode: vi.fn() }
+  const cancel = vi.fn()
+  const view = change => <StaffEmailVerification initialChange={change} auth={auth} onCancel={cancel} onCorrect={vi.fn()} />
+  const { rerender } = render(view(pending))
+  enter()
+  rerender(view({ ...pending, state }))
+  expect(screen.queryByRole('button', { name: 'Correct Pending Email' })).toBeNull()
+  if (state === 'verifying') {
+    expect(button('Cancel')).toBeDisabled()
+    expect(button('Resend Code')).toBeDisabled()
+    fireEvent.click(button('Cancel'))
+  }
+  expect(auth.reconcileEmailChange).not.toHaveBeenCalled()
+  fireEvent.click(button(state === 'verifying' ? 'Verify Email' : 'Resend Code'))
+  await waitFor(() => expect(button('Verify Email')).toBeEnabled())
+  expect(auth.reconcileEmailChange).toHaveBeenCalledExactlyOnceWith({ id: pending.id })
+  expect(auth.verifyEmailChange).not.toHaveBeenCalled()
+  expect(auth.sendEmailCode).not.toHaveBeenCalled()
+  expect(cancel).not.toHaveBeenCalled()
+  expect(button('Cancel')).toBeEnabled()
+})

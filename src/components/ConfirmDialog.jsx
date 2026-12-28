@@ -1,5 +1,5 @@
 import { useContext, useId, useLayoutEffect, useState } from 'react'
-import { ConfirmationChecking, ConfirmationRefreshing, TrackConfirmationCheck, TrackSubmission } from '../hooks/useDialogReturn.js'
+import { ConfirmationChecking, ConfirmationRefreshing, useConfirmationCheck, useEditorCheck, TrackSubmission } from '../hooks/useDialogReturn.js'
 import BusyLabel, { ConfirmingWrite } from './BusyLabel.jsx'
 import ControlIcon from './ControlIcon.jsx'
 import ModalPortal, { useBackdropDismiss } from './ModalPortal.jsx'
@@ -66,11 +66,8 @@ function DialogContents({
   useLayoutEffect(() => {
     if (submitting) return track?.()
   }, [submitting, track])
-  const checks = useContext(TrackConfirmationCheck)
-  useLayoutEffect(() => {
-    if (open && !hideConfirm && !submitting) return checks?.register(descriptionId)
-  }, [checks, descriptionId, open, hideConfirm, submitting])
-  const checking = Boolean(useContext(ConfirmationChecking))
+  useEditorCheck(open && creation && !submitting)
+  const checking = useConfirmationCheck(open && !hideConfirm && !submitting)
   const background = useContext(ConfirmingWrite)
   const progress = !background && (busyLabel || preparingLabel)
   const label = deactivation ? 'Deactivate' : compactLabels[confirmLabel] ?? confirmLabel

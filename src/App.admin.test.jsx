@@ -287,11 +287,18 @@ it.each(['focus', 'visibilitychange'])('recovers an unsaved Admin draft after a 
   state.directoryRead = null
   await act(async () => { release(jsonResponse(directoryData())) })
   expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
+  // The browser's online event is a hint. Wait for a fresh server reply.
+  let recoverRead
+  state.directoryRead = vi.fn(() => new Promise(resolve => { recoverRead = resolve }))
   online.mockReturnValue(true)
-  await act(async () => { window.dispatchEvent(new Event('online')) })
+  await act(async () => { window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('online')) })
   expect(screen.getByRole('status', { name: 'No connection' })).toBeVisible()
-  await act(async () => { window.dispatchEvent(new CustomEvent(PORTAL_NAVIGATION, { detail: { path: location.hash } })) })
-  await waitFor(() => expect(screen.queryByRole('status', { name: 'No connection' })).not.toBeInTheDocument())
+  expect(state.directoryRead).toHaveBeenCalledTimes(1)
+  expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
+  state.directoryRead = null
+  await act(async () => { recoverRead(jsonResponse(directoryData())) })
+  expect(screen.queryByRole('status', { name: 'No connection' })).toBeNull()
+  expect(screen.getByRole('status', { name: 'Connection restored' })).toBeVisible()
   expect(screen.getByLabelText('Staff name')).toHaveValue('Unsaved Admin')
   online.mockRestore()
   await outage(state, event)

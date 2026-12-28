@@ -1,6 +1,28 @@
 import { expect, it } from 'vitest'
 import { createPortalReadState } from './portalReadState.js'
 
+it('checks mounted decisions without reloading pages held only for later navigation', async () => {
+  const reads = createPortalReadState(() => 0)
+  const session = 'view/session/one'
+  const amount = 'details/remuneration/cycle=2026-11&trainerId=one'
+  const prepared = 'view/session/two'
+  const keys = [session, amount, prepared]
+  reads.retain('warm pages', keys, 0)
+  reads.retain('dialog', [session], 0, { mounted: true })
+  reads.retain('profile', [session, amount], 0, { mounted: true })
+  for (const key of keys) await reads.read(key, 0, 0, async () => 'previous')
+  const returnToApp = () => reads.invalidate(0, name => name === 'context', { includeMounted: true })
+  const check = key => reads.read(key, 0, 0, async () => 'current', undefined, { maxAge: 300000 })
+  reads.retain('dialog', [], 0)
+  returnToApp()
+  expect(reads.value(session, 0)).toBe('previous')
+  expect(await Promise.all(keys.map(check))).toEqual(['current', 'current', 'previous'])
+  reads.retain('profile', [], 0)
+  returnToApp()
+  expect(reads.states(0)[amount].stale).toBe(false)
+  expect(reads.states(0)[session].stale).toBe(false)
+})
+
 it('retires every page of an unavailable pay cycle while preserving other cycles', async () => {
   const reads = createPortalReadState(() => 0)
   const first = 'remuneration/cycle=2026-11&page=1'

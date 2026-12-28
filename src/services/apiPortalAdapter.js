@@ -346,7 +346,7 @@ export function createApiPortalAdapter(options = {}) {
   const cachedDetail = (key, expected, fetch, fresh = false) => cachingEnabled(expected) ? reads.read(key, expected, 0, async () => {
     try { return await fetch() }
     catch (error) { if ([403, 404].includes(error.status) && error.code !== 'CSRF_REJECTED') error.resourceDenied = true; throw error }
-  }, undefined, { maxAge: fresh ? 0 : portalResourcePolicy.details.freshFor }) : fetch()
+  }, undefined, { maxAge: fresh ? 0 : portalResourcePolicy.details.freshFor, supersedePending: fresh }) : fetch()
   const clearSession = result => { http.clear(); return result }
   const methods = {
     ...emailMethods,
@@ -516,7 +516,7 @@ export function createApiPortalAdapter(options = {}) {
       // Freshness schedules IO; verified retained values remain displayable during refresh.
       return retained && age >= 0 ? retained : null
     },
-    retainReads({ owner, keys }, { expectedGeneration = http.generation() } = {}) { reads.retain(owner, keys, expectedGeneration) },
+    retainReads({ owner, keys }, { expectedGeneration = http.generation() } = {}) { reads.retain(owner, keys, expectedGeneration, { mounted: true }) },
     async readCataloguePage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readCatalogue(query, expectedGeneration, { force: revalidate === true }) },
     async readPayPage({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readPay(query, expectedGeneration, { force: revalidate === true }) },
     async readPayDetail({ revalidate, ...query }, { expectedGeneration = http.generation() } = {}) { return readPayDetail(query, expectedGeneration, { force: revalidate === true }) },
@@ -692,9 +692,12 @@ export function createApiPortalAdapter(options = {}) {
     },
     async load({ owner, resources = ['directory', 'calendar', 'library', 'inbox'], onSnapshot, fresh = false, path, calendar, calendarOwner, passive = false, prepareInitial = false, recheckGrants = false } = {}) {
       if (recheckGrants) {
-        // Keep the current editor mounted for a wake. An actual denial still withholds its stale data.
-        reads.invalidate(http.generation(), name => name === 'context' || containsTrainerAccess(name),
-          { withhold: recheckGrants !== 'signal', recheck: recheckGrants === 'signal' ? recheckProfile : undefined })
+        // Return checks belong to the visible workspace. A change notification
+        // can also affect the next page, so keep its broader invalidation.
+        const returning = recheckGrants === 'return'
+        const quiet = returning || recheckGrants === 'signal'
+        reads.invalidate(http.generation(), name => name === 'context' || (!returning && containsTrainerAccess(name)),
+          { withhold: !quiet, recheck: quiet ? recheckProfile : undefined, includeMounted: quiet })
         cachedDirectory = undefined
       }
       const alive = () => !owner || activeReadOwners.has(owner)
@@ -947,8 +950,11 @@ export function createApiPortalAdapter(options = {}) {
           const boundedRoute = /^#?\/?(?:sessions|clients|trainers|my-profile|remuneration)(?:\/|$)/.test(path ?? '')
           const selectedResources = directory.readCaching && boundedRoute ? resources.filter(name => name !== 'calendar') : resources
           const routeResources = directory.readCaching ? selectedResources.filter(name => name !== 'inbox' || /^#?\/?messages(?:\/|$)/.test(path ?? '')) : selectedResources
-          const selected = [...new Set([...routeResources, ...(directory.readCaching ? ['summary'] : []), ...Object.keys(loaders).filter(name => !passive && name.startsWith('own'))])].filter(name => loaders[name])
-          if (alive() && loading === load && owner) reads.retain(owner, [...routeResources.filter(name => loaders[name]).map(name => name === 'calendar' ? calendarKey : name), ...(home ? ['summary'] : [])], sessionGeneration)
+          // A wake also checks the account fields on screen, without warming other pages.
+          const accountResources = Object.keys(loaders).filter(name => name.startsWith('own') &&
+            (!passive || (recheckGrants && reads.isMounted(name, sessionGeneration))))
+          const selected = [...new Set([...routeResources, ...(directory.readCaching ? ['summary'] : []), ...accountResources])].filter(name => loaders[name])
+          if (alive() && loading === load && owner) reads.retain(owner, [...routeResources.filter(name => loaders[name]).map(name => name === 'calendar' ? calendarKey : name), ...(home ? ['summary'] : [])], sessionGeneration, { mounted: true })
           for (const name of selected) pendingResources.add(name)
           publish()
           const failures = await guarded(() => Promise.all(selected.map(name => (accountWarm.has(name) ? accountWarm.get(name).then(result => { if (result.error) throw result.error; return result.value }) : name === 'calendar' && calendarQuery ? readView(calendarQuery, sessionGeneration, { force: verifyCalendar }) : reads.read(name === 'calendar' ? calendarKey : name, sessionGeneration, 0, loaders[name], publish, { maxAge: name.startsWith('own') || name === 'summary' ? portalResourcePolicy[name].freshFor : 0, speculative: name.startsWith('own') })).then(() => { if (name === 'calendar') calendarAuthorized = true; return null }, error => {

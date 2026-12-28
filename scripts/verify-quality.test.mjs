@@ -316,7 +316,7 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 226 passed (226)\nTests 3116 passed (3116)', true)
+  receipt('unit', 'Test Files 228 passed (228)\nTests 3156 passed (3156)', true)
   receipt('unit', 'Test Files 203 passed (203)\nTests 2098 passed (2098)', false)
   receipt('unit', 'Test Files 201 passed (201)\nTests 2063 passed (2063)', false)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
@@ -385,6 +385,11 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 226 passed (226)\nTests 3103 passed (3103)',
     'Test Files 226 passed (226)\nTests 3115 passed (3115)',
     'Test Files 225 passed (225)\nTests 3116 passed (3116)',
+    'Test Files 226 passed (226)\nTests 3116 passed (3116)',
+    'Test Files 228 passed (228)\nTests 3154 passed (3154)',
+    'Test Files 227 passed (227)\nTests 3155 passed (3155)',
+    'Test Files 228 passed (228)\nTests 3155 passed (3155)',
+    'Test Files 227 passed (227)\nTests 3156 passed (3156)',
     'Test Files 216 passed (216)\nTests 2704 passed (2704)',
     'Test Files 216 passed (216)\nTests 2703 passed (2703)',
     'Test Files 215 passed (215)\nTests 2709 passed (2709)',
@@ -393,7 +398,7 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 205 passed (205)\nTests 2173 passed (2173)',
     'Test Files 205 passed (205)\nTests 2185 passed (2185)',
     'Test Files 205 passed (205)\nTests 2192 passed (2192)',
-    'Test Files 226 passed (226)\nTests 3116 passed (3116)\n1 skipped',
+    'Test Files 228 passed (228)\nTests 3156 passed (3156)\n1 skipped',
     'Test Files 204 passed (204)\nTests 2147 passed (2147)\n1 skipped',
     'Test Files 202 passed (202)\nTests 2123 passed (2123)',
     'Test Files 203 passed (203)\nTests 2123 passed (2123)\n1 skipped',

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEditorCheck } from '../hooks/useDialogReturn.js'
 import { recordReturnEvent } from '../app/returnDiagnostics.js'
 import { PORTAL_DRAFT_DISCARDED } from '../hooks/usePortalData.js'
 import { useActionConfirmation } from './ActionConfirmationProvider.jsx'
@@ -10,6 +11,7 @@ export function EditGuardProvider({ children }) {
   const [activeEdit, setActiveEdit] = useState(null)
   const [sectionOpen, setSectionOpen] = useState(false)
   const navigationPending = useRef(null)
+  useEditorCheck(sectionOpen || Boolean(activeEdit))
 
   useEffect(() => {
     if (navigationPending.current && navigationPending.current.edit !== activeEdit) navigationPending.current.controller.abort()
@@ -85,7 +87,8 @@ export function useSectionEditGuard(open) {
   return useEditGuard()
 }
 
-export function useEditGuard() {
+export function useEditGuard(editing = false) {
+  useEditorCheck(editing)
   const context = useContext(EditGuardContext)
   if (!context) throw new Error('useEditGuard must be used inside EditGuardProvider.')
   return context

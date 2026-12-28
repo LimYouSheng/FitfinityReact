@@ -1,4 +1,4 @@
-import { apiRequest, test, expect, signIn, read, post, account, freshContext, confirm } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext, confirm, checkQuietReturn } from './fixtures.js'
 
 /** Bounded private reads require the same current-session binding as the application. */
 async function readBound(page, path) {
@@ -132,6 +132,18 @@ test('changed rates reject stale UI approval and Trainer cannot read foreign pay
   const { trainer, cycle, review } = await open(page, info, 'paystale')
   // Freeze the reviewed amount in the open confirmation before a competing write.
   await page.getByRole('button', { name: 'Approve Remuneration', exact: true }).click()
+  // An open financial decision is different from viewing the cached cycle.
+  const dialog = page.getByRole('dialog')
+  const confirmReview = dialog.getByRole('button', { name: 'Confirm', exact: true })
+  await expect(confirmReview).toBeEnabled()
+  const reviewed = await dialog.innerText()
+  await checkQuietReturn(page, `/api/remuneration/${cycle}/${trainer.id}`, async () => {
+    await expect(confirmReview).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
+    expect(await dialog.innerText()).toBe(reviewed)
+  })
+  await expect(confirmReview).toBeEnabled()
+  expect(await page.evaluate(() => window.flash)).toEqual([])
   const changed = await post(page, `/api/trainers/${trainer.id}/rates`, { expectedVersion: trainer.version, rates: { peak: 12345, offPeak: 6789 } })
   expect(changed.status()).toBe(200)
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()

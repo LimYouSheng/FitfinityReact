@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
 import { ADMIN_APPROVAL_FIELDS } from '../../app/adminApprovals.js'
+import { PortalData } from '../../hooks/usePortalData.js'
 import { ConfirmationChecking } from '../../hooks/useDialogReturn.js'
 import AdminManagementPage from './AdminManagementPage.jsx'
 
@@ -352,20 +353,21 @@ it.each(['Deactivate', 'Reactivate'])('uses the latest checked Admin version for
   const update = vi.fn().mockRejectedValueOnce({ status: 409, code: 'state_conflict' })
     .mockResolvedValue({ ...latest, version: latest.version + 1, status: active ? 'inactive' : 'active' })
   const services = { staffService: { getById, update } }
-  const view = checking => <ActionConfirmationProvider><ConfirmationChecking value={checking}>
+  const view = (checking, recheckId) => <ActionConfirmationProvider><ConfirmationChecking value={checking}><PortalData value={{ snapshot: {}, recheckId }}>
     <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id} services={services} /></EditGuardProvider>
-  </ConfirmationChecking></ActionConfirmationProvider>
+  </PortalData></ConfirmationChecking></ActionConfirmationProvider>
   const { rerender } = render(view(false))
   const open = async () => fireEvent.click(await screen.findByRole('button', { name: action + ' Admin' }))
   const confirm = () => act(async () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: active ? 'Deactivate Admin' : 'Confirm' })))
   await open()
   await confirm()
   expect(screen.getByRole('alert')).toHaveTextContent('The Admin account changed')
-  await act(async () => rerender(view(true)))
-  rerender(view(false))
+  rerender(view(true))
+  await act(async () => rerender(view(false, 1)))
   expect(getById).toHaveBeenCalledTimes(3)
   await open()
   expect(screen.getByRole('dialog')).toHaveTextContent(action + ' ' + latest.details.name + '?')
+  if (!active) expect(screen.getByRole('dialog')).toHaveTextContent('This Admin must sign in again. Existing permissions will be retained.')
   expect(update).toHaveBeenCalledOnce()
   await confirm()
   expect(update.mock.calls.map(([input]) => input.body.expectedVersion)).toEqual([record.version, latest.version])
@@ -376,17 +378,17 @@ it('releases the email editor when the checked Admin becomes inactive', async ()
   const getById = vi.fn().mockResolvedValueOnce(record).mockResolvedValue({ ...record, version: 2, status: 'inactive' })
   const request = vi.fn()
   const emailAuth = { pendingManagedAdminEmailChange: async () => null, requestManagedAdminEmailChange: request }
-  const view = checking => <ActionConfirmationProvider><ConfirmationChecking value={checking}>
+  const view = (checking, recheckId) => <ActionConfirmationProvider><ConfirmationChecking value={checking}><PortalData value={{ snapshot: {}, recheckId }}>
     <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id} emailAuth={emailAuth}
       services={{ staffService: { getById } }} /></EditGuardProvider>
-  </ConfirmationChecking></ActionConfirmationProvider>
+  </PortalData></ConfirmationChecking></ActionConfirmationProvider>
   const { rerender } = render(view(false))
   fireEvent.click(await screen.findByRole('button', { name: 'Change Login Email' }))
   fireEvent.change(await screen.findByLabelText('New Admin login email'), { target: { value: 'proposed@example.test' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
   expect(screen.getByRole('dialog')).toBeVisible()
-  await act(async () => rerender(view(true)))
-  rerender(view(false))
+  rerender(view(true))
+  await act(async () => rerender(view(false, 1)))
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.queryByLabelText('New Admin login email')).toBeNull()
   expect(screen.getByRole('button', { name: 'Reactivate Admin' })).toBeEnabled()
@@ -405,10 +407,10 @@ it.each(['same', 'changed', 'unavailable', 'denied', 'inactive'])('checks only t
   const getById = vi.fn().mockResolvedValueOnce(record).mockReturnValueOnce(check.promise).mockResolvedValue(record)
   const getAll = vi.fn(), readPage = vi.fn()
   const services = { staffService: { getById, update, getAll } }
-  const view = (checking, revision) => <ActionConfirmationProvider><ConfirmationChecking value={checking}>
+  const view = (checking, revision, recheckId) => <ActionConfirmationProvider><ConfirmationChecking value={checking}><PortalData value={{ snapshot: {}, recheckId }}>
     <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId="admin" today="2026-10-31"
       services={services} readPage={readPage} readRevision={revision} /></EditGuardProvider>
-  </ConfirmationChecking></ActionConfirmationProvider>
+  </PortalData></ConfirmationChecking></ActionConfirmationProvider>
   const { rerender } = render(view(false, 'initial'))
   const click = name => fireEvent.click(screen.getByRole('button', { name }))
   await screen.findByRole('heading', { name: record.details.name })
@@ -421,7 +423,7 @@ it.each(['same', 'changed', 'unavailable', 'denied', 'inactive'])('checks only t
   expect(getById).toHaveBeenCalledOnce()
   rerender(view(true, 'background'))
   expect(confirm).toBeDisabled()
-  rerender(view(false, 'returned'))
+  rerender(view(false, 'returned', 1))
   expect(getById).toHaveBeenCalledTimes(2)
   expect(getById).toHaveBeenLastCalledWith({ id: record.id, fresh: true })
   expect(readPage).not.toHaveBeenCalled()
@@ -441,8 +443,8 @@ it.each(['same', 'changed', 'unavailable', 'denied', 'inactive'])('checks only t
   if (outcome === 'unavailable') {
     expect(confirm).toBeDisabled()
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
-    rerender(view(true, 'returned'))
-    await act(async () => rerender(view(false, 'restored')))
+    rerender(view(true, 'returned', 1))
+    await act(async () => rerender(view(false, 'restored', 2)))
     expect(getById).toHaveBeenCalledTimes(3)
   }
   if (outcome === 'changed' || outcome === 'inactive') {
@@ -523,4 +525,31 @@ it.each(['details', 'approvals'])('only guards a changed Admin %s editor and rel
   click(operation === 'approvals' ? 'Overview' : 'Permissions')
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(update).not.toHaveBeenCalled()
+})
+
+it('refreshes a visible Admin once even if the live check settles in one render', async () => {
+  const record = adminRecord('admin', 'Test Admin')
+  const changed = { ...record, version: record.version + 1, details: { ...record.details, name: 'Updated Admin' } }
+  const gate = Promise.withResolvers()
+  const getById = vi.fn().mockResolvedValueOnce(record).mockReturnValueOnce(gate.promise)
+  const retained = { value: record, validatedAt: Date.now() }
+  const services = { staffService: { getById }, peekRead: () => retained }
+  const view = (recheckId, viewCheckId = 1) => <ActionConfirmationProvider><PortalData value={{ snapshot: {}, recheckId, viewCheckId }}>
+    <EditGuardProvider><AdminManagementPage viewerRole="owner" selectedId={record.id} readRevision="same context" services={services} /></EditGuardProvider>
+  </PortalData></ActionConfirmationProvider>
+  const { rerender } = render(view(1))
+  const heading = await screen.findByRole('heading', { name: record.details.name })
+  rerender(view(1))
+  expect(getById).toHaveBeenCalledOnce()
+  rerender(view(2))
+  expect(heading).toBeVisible()
+  expect(getById).toHaveBeenLastCalledWith({ id: record.id, fresh: true })
+  await act(async () => gate.resolve(changed))
+  expect(screen.getByRole('heading', { name: changed.details.name })).toBeVisible()
+  rerender(view(2, 2))
+  expect(getById).toHaveBeenCalledTimes(2)
+  retained.validatedAt -= 301000
+  getById.mockResolvedValue(changed)
+  await act(async () => rerender(view(2, 3)))
+  expect(getById).toHaveBeenCalledTimes(3)
 })

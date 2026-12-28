@@ -18,6 +18,12 @@ export const portalResourcePolicy = Object.freeze({
   inbox: { freshFor: 120000, retained: 3 },
 })
 export const readFamily = name => name.startsWith('view/calendar/') ? 'calendar' : name.startsWith('view/session/') ? 'details' : name.split('/')[0]
+// Check each visible read against its own clock, independent of the shared
+// context. The adapter still verifies identity and any longer self-profile window.
+export function readExpired(family, retained) {
+  return Boolean(retained && Date.now() - retained.validatedAt >= portalResourcePolicy[family]?.freshFor)
+}
+
 export const READ_CACHE_BYTES = 8 * 1024 * 1024
 
 /** Page windows belong to one subject/filter/sort collection, not a whole feature. */

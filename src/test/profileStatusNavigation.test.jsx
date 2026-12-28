@@ -91,7 +91,7 @@ it.each(['Admin', 'Client', 'Trainer'])('waits for the first %s status before sh
     capabilities: { readCaching: true, apiBackedWorkflows: true, clientDeactivationWrites: true, clientReactivationWrites: true,
       trainerDeactivationWrites: true, trainerReactivationWrites: true },
   }
-  const page = serverAt => <PortalData value={{ snapshot: { ...snapshot, serverAt }, services, today: '2026-10-13' }}>
+  const page = serverAt => <PortalData value={{ snapshot: { ...snapshot, serverAt }, recheckId: serverAt, services, today: '2026-10-13' }}>
     <ActionConfirmationProvider><EditGuardProvider><ConfirmationChecking value={serverAt === 'second'}>
       {kind === 'Admin' && <AdminManagementPage services={services} viewerRole="owner" selectedId={record.id} readRevision={serverAt} />}
       {kind === 'Client' && <ApiClientProfileEntry subject={record.id} parts={['clients', record.id]} />}

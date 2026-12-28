@@ -1,5 +1,5 @@
 import { hasChanges } from '../../app/edits.js'
-import { ConfirmationChecking } from '../../hooks/useDialogReturn.js'
+import { useRecheckId, useViewExpiry } from '../../hooks/useReadRetention.js'
 import { ConfirmationCheckScope } from '../../components/ConfirmDialog.jsx'
 import { unsavedEdits } from '../../app/rejectedReview.js'
 import useStatusReceipt from '../../hooks/useStatusReceipt.js'
@@ -37,18 +37,19 @@ export default function AdminManagementPage({ viewerRole, emailAuth, canCorrectE
   const arrival = useCreatedList('admins')
   const [loaded, setLoaded] = useState(null)
   const selection = `${selectedId ?? 'list'}/${creating}`
-  const retained = selectedId ? services.peekRead?.({ key: `details/admins/${JSON.stringify(selectedId)}` }) : null
+  const detailKey = selectedId && `details/admins/${JSON.stringify(selectedId)}`
+  const retained = detailKey ? services.peekRead?.({ key: detailKey }) : null
   const selected = loaded?.selection === selection ? loaded : null
   const records = arrival?.admins ?? (selected ? selected.value : retained?.value ?? null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
-  const checking = useContext(ConfirmationChecking)
-  // Only a return to an open Admin profile needs a new detail check. Ordinary
-  // clock and list updates must not clear a draft or start another read.
+  const recheckId = useRecheckId()
+  const expiredOn = useViewExpiry(detailKey ? [detailKey] : [], services)
+  // A newer check supersedes even an unfinished first load.
   const checkSelected = useEffectEvent(() => {
-    if (selectedId && !demo && (records || selected?.denied)) setRevision(value => value + 1)
+    if (selectedId && !demo) setRevision(value => value + 1)
   })
-  useLayoutEffect(() => { if (checking) checkSelected() }, [checking])
+  useLayoutEffect(() => { if (recheckId || expiredOn) checkSelected() }, [recheckId, expiredOn])
   const profileReadFailed = useCallback(failure => {
     if (deniedProfile(failure)) setLoaded({ selection, revision, value: null, denied: true })
     setError(failure.message)
@@ -192,7 +193,7 @@ function AdminProfile({ readCurrent, onProfileDenied, demo, emailAuth, canCorrec
       if (original) await commit()
       else if (operation === 'approvals' && grantsChanged) await confirm({ detail, title: 'Update permissions?', message: `This will sign ${record.details.name} out on all devices.`, confirmLabel: 'Save' }, commit)
       else await confirm({ detail, title: operation === 'deactivate' ? `Deactivate ${record.details.name}?` : operation === 'reactivate' ? `Reactivate ${record.details.name}?` : 'Save changes?',
-        message: operation === 'deactivate' ? 'This Admin will be signed out on all devices and their account history will be kept.' : operation === 'reactivate' ? 'This Admin must sign in afresh. Existing approval requirements are retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', deactivation: operation === 'deactivate' }, commit)
+        message: operation === 'deactivate' ? 'This Admin will be signed out on all devices and their account history will be kept.' : operation === 'reactivate' ? 'This Admin must sign in again. Existing permissions will be retained.' : 'Save the reviewed Admin information?', confirmLabel: operation === 'deactivate' ? 'Deactivate Admin' : operation === 'reactivate' ? 'Reactivate Admin' : 'Confirm', deactivation: operation === 'deactivate' }, commit)
     } catch (failure) {
       setBusy(false)
       if (!(failure.commandPending ?? (!failure.status || failure.status >= 500))) setAttempt(null)

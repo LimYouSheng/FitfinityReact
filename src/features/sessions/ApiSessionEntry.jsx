@@ -22,7 +22,7 @@ function coverRead(retained, trainerId) {
 
 /** A direct authorized detail never depends on inclusion in a cached calendar window. */
 export default function ApiSessionEntry({ id, ...actions }) {
-  useReadRetention([portalViewKey({ view: 'session', subject: id })])
+  const expiredOn = useReadRetention([portalViewKey({ view: 'session', subject: id })])
   const { snapshot, services, noConnection } = usePortalData()
   const { activeEdit } = useEditGuard()
   const { sessionGeneration, serverAt } = snapshot
@@ -62,7 +62,7 @@ export default function ApiSessionEntry({ id, ...actions }) {
   useEffect(() => {
     check.current = { serverAt }
     void readDetail().catch(() => {})
-  }, [readDetail, serverAt])
+  }, [readDetail, serverAt, expiredOn])
   // Assignment changes must reach this screen even while the surrounding
   // portal defers a passive refresh to preserve edits. The authority key
   // remounts only when access changed; an unrelated wake keeps the draft.

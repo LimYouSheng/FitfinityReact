@@ -16,7 +16,7 @@ export default function useClientNotes(selected, enabled, clientService, generat
   const client = editing && review?.scope === scope ? review.client : selected
   const refreshProfile = useEffectEvent(() => revalidate?.())
   const recovering = useRef(null)
-  useReadRetention(enabled ? [clientReadKey('notes', client)] : [])
+  const expiredOn = useReadRetention(enabled ? [clientReadKey('notes', client)] : [])
   const [result, setResult] = useState(null)
   const [retry, setRetry] = useState(0)
   const services = useContext(PortalData)?.services
@@ -59,7 +59,7 @@ export default function useClientNotes(selected, enabled, clientService, generat
       if (current) setResult(previous => ({ source, scope, generation, error, value: ![401, 403, 404].includes(error.status) && !['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found', 'CLIENT_NOTES_CHANGED'].includes(error.code) && previous?.scope === scope ? previous.value : null }))
     })
     return () => { current = false }
-  }, [source, clientId, clientService, enabled, generation, retry, readClientNotes, editing, scope, holding])
+  }, [source, clientId, clientService, enabled, generation, retry, readClientNotes, editing, scope, holding, expiredOn])
   const matched = result?.scope === scope
   const retained = enabled && !matched ? services?.peekRead?.({ key: readKey }) : null
   const profile = matched ? result.value : retained ? withClientNotes(client, retained.value) : null

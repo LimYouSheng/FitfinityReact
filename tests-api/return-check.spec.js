@@ -1,4 +1,4 @@
-import { account, test, expect, signIn } from './fixtures.js'
+import { account, test, expect, signIn, watchPlaceholders, checkQuietReturn } from './fixtures.js'
 
 // The restart matrix signs in seven times per role. Keep those real sign-ins
 // separate from other scenarios that use the default staff accounts.
@@ -30,18 +30,6 @@ async function visitPreparedView(page, path, title) {
   await page.goto('/#/' + path)
   await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible()
   await page.clock.runFor(64) // Four animation frames, independent of host speed.
-}
-
-async function watchPlaceholders(page) {
-  // Catch even short-lived placeholders that disappear before the heading assertion.
-  await page.evaluate(() => {
-    window.flash = []
-    new MutationObserver(() => {
-      const labels = [...document.querySelectorAll('.resource-loading-bar,.account-loading')]
-        .filter(node => node.getClientRects().length)
-      if (labels.length) window.flash.push([location.hash, labels.length])
-    }).observe(document.body, { subtree: true, childList: true, attributes: true })
-  })
 }
 
 async function returnAfter(page, elapsed) {
@@ -110,6 +98,20 @@ for (const role of ['trainer', 'owner']) test(role + ' cached views survive fore
     expect.soft(await page.evaluate(() => window.flash.splice(0))).toEqual([])
   }
   await checkPayReturn(page, prepared.pay.cycle.key, role)
+  if (role === 'trainer') {
+    await visitPreparedView(page, 'clients', 'Clients')
+    const client = page.locator('.client-compact-grid .compact-primary').first()
+    const name = prepared.clients.value.clients[0].name
+    await expect(client).toHaveText(name)
+    await checkQuietReturn(page, '/api/portal/directory', async () => {
+      await expect(client).toBeVisible()
+      await expect(client).toHaveText(name)
+    }, { reconnect: true })
+    await expect(page.getByRole('status', { name: 'No connection', exact: true })).toHaveCount(0)
+    await page.clock.runFor(64)
+    await expect(client).toHaveText(name)
+    expect(await page.evaluate(() => window.flash)).toEqual([])
+  }
 })
 
 // A discarded app can restart at any of its prepared routes. Exercise each

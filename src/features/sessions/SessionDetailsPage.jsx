@@ -85,7 +85,6 @@ export default function SessionDetailsPage({
   onPostpone,
 }) {
   const completing = useRef(false)
-  const { setActiveEdit } = useEditGuard()
   const outcome = useMemo(() => ({
     trainerComments: '', ...session.outcome,
     durationMinutes: sessionDurationMinutes(session), exerciseResults: session.exerciseResults ?? [],
@@ -93,6 +92,7 @@ export default function SessionDetailsPage({
   const displayedSummary = session.clientSummary || automaticClientSummary(session, outcome)
 
   const [activeEditor, setActiveEditor] = useState(null)
+  const { setActiveEdit } = useEditGuard(Boolean(activeEditor && activeEditor !== 'video'))
   const previousInlineEditor = useRef(null)
   useEffect(() => {
     // Dialog transitions also clear the navigation guard; only an inline editor

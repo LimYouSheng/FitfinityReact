@@ -10,6 +10,7 @@ export const TrackSubmission = createContext(null)
 // Keep a failed check only for a decision that is still on screen.
 export function createConfirmationChecks(publish) {
   const reviews = new Set()
+  const editors = new Set()
   let current = null, attempt = 0
   const finish = success => {
     if (!current || (!success && reviews.size)) return
@@ -23,7 +24,13 @@ export function createConfirmationChecks(publish) {
     publish(++attempt)
   }
   return {
-    register(id) {
+    register(id, kind) {
+      // Editing requires fresh data on return. Only an actual decision can
+      // hold Confirm after a failed read. Leave must still work offline.
+      if (kind === 'editor') {
+        editors.add(id)
+        return () => { editors.delete(id) }
+      }
       reviews.add(id)
       return () => {
         reviews.delete(id)
@@ -32,10 +39,27 @@ export function createConfirmationChecks(publish) {
     },
     begin,
     offline() { if (reviews.size && !current) begin({}) },
-    hasReview: () => reviews.size > 0,
-    waiting: () => Boolean(current && reviews.size),
+    needsRecheck: () => reviews.size > 0 || editors.size > 0,
     finish,
   }
+}
+
+// A pristine editor needs the same return check as a dirty draft, without
+// changing when navigation prompts for unsaved input.
+function useRegisterReview(active, kind) {
+  const checks = useContext(TrackConfirmationCheck)
+  useLayoutEffect(() => {
+    if (active) return checks?.register(Symbol(), kind)
+  }, [checks, active, kind])
+}
+
+export function useEditorCheck(active) {
+  useRegisterReview(active, 'editor')
+}
+
+export function useConfirmationCheck(active) {
+  useRegisterReview(active, 'decision')
+  return Boolean(useContext(ConfirmationChecking))
 }
 
 // A committed write can still be waiting for its authoritative view to render.

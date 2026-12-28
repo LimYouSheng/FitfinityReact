@@ -13,7 +13,7 @@ import { contentErrors } from '../../app/content.js'
 export default function AdminApprovalInbox({ services, user, subject }) {
   const { notify } = useNotifications()
   const key = approvalKey({ subject })
-  useReadRetention([key])
+  const expiredOn = useReadRetention([key])
   const [selected, setSelected] = useState(() => services.peekRead?.({ key })?.value.items.find(item => item.id === subject))
   const [readFailed, setReadFailed] = useState(false)
   const [error, setError] = useState('')
@@ -45,7 +45,7 @@ export default function AdminApprovalInbox({ services, user, subject }) {
     load().then(value => { if (current) display(value) })
       .catch(failure => { if (current) unavailable(failure) })
     return () => { current = false }
-  }, [revision, display])
+  }, [revision, display, expiredOn])
   const accept = result => {
     if (result.id !== subject) throw new Error('This decision refers to a different request.')
     setSelected(result); setAttempt(null); setError('')

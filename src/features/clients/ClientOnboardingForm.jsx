@@ -1,12 +1,12 @@
 import { quantity } from '../../utils/count.js'
 import { useAccessNotice } from '../../components/NotificationProvider.jsx'
-import { unavailableReview, unsavedEdits } from '../../app/rejectedReview.js'
+import { refusedEdit, unavailableReview, unsavedEdits } from '../../app/rejectedReview.js'
 import { useClientDecision } from './useClientDecision.js'
 import { hasPackagePermission } from '../../app/permissions.js'
 import CreateLabel from '../../components/CreateLabel.jsx'
 import usePackageChoices from './usePackageChoices.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
-import BusyLabel from '../../components/BusyLabel.jsx'
+import BusyLabel, { ConfirmingWrite } from '../../components/BusyLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import { businessClock } from '../../app/clock.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
@@ -16,7 +16,7 @@ import SelectField from '../../components/SelectField.jsx'
 import ClientPackageFields from './ClientPackageFields.jsx'
 import { sessionDurationMinutes } from '../../app/sessionRules.js'
 import { freeGymEligible } from '../../app/packages.js'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import Panel from '../../components/Panel.jsx'
 import ClientPackageReview from './ClientPackageReview.jsx'
 import { ONBOARDING_REVIEW_STEP, clientReviewSections, firstIncompleteSection } from '../../app/onboardingReview.js'
@@ -52,6 +52,7 @@ const emptyPerson = policy => ({
 // retains its separately confirmed input across daily verification.
 function releaseSubmission(error, addingPackage) {
   if (!addingPackage && error.code === 'DAILY_MFA_REQUIRED') return {}
+  if (!addingPackage && refusedEdit(error)) return { submitted: null, stepIndex: 0 }
   if (error.commandPending !== undefined) return error.commandPending ? {} : { submitted: null }
   return error.status >= 400 && error.status < 500 ? { submitted: null } : {}
 }
@@ -66,7 +67,7 @@ const emptyDraft = policy => ({
   trainerId: '',
 })
 
-export default function ClientOnboardingForm({ editable = true, onName, packageAllowed, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, onStalePackage, packageDraft, submittedPackage = null, previewMatches, matchBody, recovery }) {
+export default function ClientOnboardingForm({ editable: canEdit = true, onName, packageAllowed, loading = false, saveDisabled = false, user, packages: fallbackPackages, policy, today, trainers, sessions = [], clients = [], onCreate, onCreated, onStalePackage, packageDraft, submittedPackage = null, previewMatches, matchBody, recovery }) {
   const addingPackage = Boolean(packageDraft)
   const trainerCreation = user?.role === 'trainer'
   const steps = CLIENT_ONBOARDING_STEPS.filter(step => !addingPackage || step.key !== 'general')
@@ -83,8 +84,17 @@ export default function ClientOnboardingForm({ editable = true, onName, packageA
   const { initialDraft, draft, stepIndex, returningToReview, activePerson, selectedDays,
     from, to, errors, saving, created, submitted } = creation
   useClientDecision(onStalePackage && packageDraft, saving || submitted || created, onStalePackage)
+  const step = formSteps[stepIndex]
+  const reviewing = step.key === 'review'
   const mayIncludePackage = packageAllowed ?? hasPackagePermission(user, trainers)
-  const removedPackage = !addingPackage && !mayIncludePackage && draft.includePackage && !submitted && !saving && !created
+  // Only an editable draft falls back to contact-only creation. Keep a final
+  // review intact, including any open confirmation, until the API decides.
+  const packageWithdrawn = !addingPackage && !mayIncludePackage && draft.includePackage && !submitted && !saving && !created
+  const removedPackage = packageWithdrawn && !reviewing
+  const editable = canEdit && !(packageWithdrawn && reviewing)
+  // Keep the disabled footer in place behind the decision until it closes.
+  const confirming = useContext(ConfirmingWrite)
+  const showSubmit = editable || (canEdit && confirming)
   const pendingOnly = !addingPackage && !draft.includePackage
   useLayoutEffect(() => {
     if (!removedPackage || loading || saveDisabled) return
@@ -115,15 +125,16 @@ export default function ClientOnboardingForm({ editable = true, onName, packageA
   const minimumStartDate = draft.minimumStartDate && draft.minimumStartDate > currentMinimum ? draft.minimumStartDate : currentMinimum
   const validateStep = (value, key) => ({ ...clientStepErrors({ ...value, minimumStartDate, packageDefinition: packages.find(item => item.id === value.packageId) }, key, { today }),
     ...(key === 'package' && !packages.some(item => item.id === value.packageId && item.status === 'active') ? { packageId: 'Choose an active PT package.' } : {}) })
-  const step = formSteps[stepIndex]
-  const reviewing = step.key === 'review'
   // A review can outlive its date or active template. A submitted request
   // must still be checked with the originally reviewed values.
   const pastPackageStep = !submitted && !saving && !created && ['availability', 'matching', 'review'].includes(step.key)
   const packageErrors = pastPackageStep ? validateStep(draft, 'package') : {}
   const checkingPackage = pastPackageStep && choices.pending && !choices.remote?.error
   const correction = packageErrors.startDate ? 'Edit date' : !checkingPackage && packageErrors.packageId ? 'Edit package' : ''
-  const previousStep = formSteps[stepIndex - 1]
+  // Back leaves the review voluntarily. The editable flow can then keep
+  // the contact details without offering the withdrawn purchase.
+  const backIndex = packageWithdrawn && reviewing ? 0 : stepIndex - 1
+  const previousStep = formSteps[backIndex]
   const nextStep = formSteps[stepIndex + 1]
   const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft) || selectedDays.length > 0 || from !== policy.availability.from || to !== policy.availability.to
 
@@ -462,8 +473,8 @@ export default function ClientOnboardingForm({ editable = true, onName, packageA
             {!addingPackage && mayIncludePackage && step.key === 'general' && !returningToReview && <label className="include-package">
               <input type="checkbox" checked={Boolean(draft.includePackage)} disabled={saveDisabled || saving || !!submitted} onChange={event => update({ includePackage: event.target.checked })} /> Add package now
             </label>}
-            {editable && (!submitted || saving) && (!returningToReview || step.key === 'matching') && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={loading || saveDisabled || saving} onClick={() => goToStep(stepIndex - 1)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
-            {editable && <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={Boolean(stepBlocked)} aria-busy={saving}
+            {canEdit && (!submitted || saving) && (!returningToReview || step.key === 'matching') && previousStep && <button data-action-size="creation" type="button" className="onboarding-button" disabled={confirming || loading || saveDisabled || saving} onClick={() => goToStep(backIndex)} aria-label={`Back to ${previousStep.title}`}>Back</button>}
+            {showSubmit && <button data-action-size="creation" type="submit" className="onboarding-button primary" disabled={Boolean(stepBlocked)} aria-busy={saving}
               aria-label={correction || (saving ? (addingPackage ? 'Saving' : 'Create Client') : pendingOnly ? 'Create Client' : reviewing ? (addingPackage ? 'Add Package' : 'Create Client') : returningToReview ? 'Return to Review & Confirm' : `Continue to ${nextStep.title}`)}>
               {correction || (saving && addingPackage ? <BusyLabel>Add Package</BusyLabel> : pendingOnly || reviewing || saving ? (addingPackage ? <span className="create-label">Add Package</span> : <CreateLabel busy={saving} />) : returningToReview ? "Review & Confirm" : 'Continue')}
             </button>}
