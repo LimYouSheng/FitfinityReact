@@ -1,6 +1,6 @@
 # OneFitfinity UI and interaction guide
 
-*Review · 29 December 2026, 21:56 SGT*
+*Review · 29 December 2026, 22:52 SGT*
 
 Look up the task in the [screen directory](#screen-directory), then check every row that names it. If a change affects a shared control, follow the other screen IDs in that row. For example, changing a date filter in Sessions also calls for a check in client history and Messages. The calendar period selector has a different job.
 
@@ -111,6 +111,8 @@ For A1 through L6, the [decision directory](../code-owners/confirmation-coverage
 | Search in collapsed filters | 8 | D1 D2 D3 D4 D6 D7 A4 M2 | Count Search only for nonblank trimmed input. Where the empty message changes with filters, use the same criteria. Preserve the typed value. The exercise picker in S1 has no collapsed filter summary. |
 
 ## Decisions and results
+
+Popup headers share one [close control](../../src/styles.css) across confirmations, editors, calendar details and Messages. At widths up to 600 CSS pixels the tap area is 48 × 48 and reaches the top right corner. The × stays centred 22 pixels from each edge. Wider screens keep a 40 × 40 button inset by 2 pixels. Check that tapping near the bottom left of the phone target works, the title and neighbouring actions remain clear and a disabled × stays disabled.
 
 | Behaviour | Screens | IDs | Compare |
 | --- | ---: | --- | --- |

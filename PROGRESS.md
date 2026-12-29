@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 29 December 2026, 22:08 SGT*
+*Last updated · 29 December 2026, 22:52 SGT*
 
 ## Current work
 
@@ -18,7 +18,9 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The Owner has yet to confirm the times. Keep both files unset until then. The scheduling checks and public display are dormant.
 
-**Next action.** After release, test a first availability save and a second edit on iPhone without restarting. Check both time pickers, scrolling and loading. Apply the approved Cognito invitation template separately before checking delivery.
+**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. No new release or provider change has been made.
+
+**Next action.** After review and release, test a first availability save and a second edit on iPhone without restarting. Check both time pickers, scrolling and the larger close target. Apply the approved Cognito templates separately before checking delivery.
 
 [Developer release 51590947449](https://github.com/LimYouSheng/FitfinityReact/actions/runs/51590947449) used [#256](https://github.com/LimYouSheng/FitfinityReact/pull/256). Physical verification of the [update, permission and date-picker changes](docs/journey.md#returning-to-the-installed-app), [interrupted saves, signing and Assigned Clients](docs/journey.md#recovering-interrupted-work-and-filtering-assigned-clients) and [single-action save rule](docs/journey.md#one-action-for-interrupted-saves) remains outstanding. Use the [finding and verification table](docs/journey.md#cross-checking-app-updates-access-and-daily-workflows) for the remaining scenarios.
 
@@ -51,7 +53,7 @@ Keep the existing Owner and login. The developer reset and Owner relink are comp
 
 ### Outstanding after the developer deployment
 
-For the incoming branch, first verify the developer release and [coordinator resume and cleanup](docs/deployment/workflows/manual.md#verify-the-result-and-hand-over). Work through these six items in order. Record evidence for the deployed revision before marking a box. Keep provider changes separate from the rollout. Use designated accounts and check [mail readiness](docs/deployment/email.md#developer-walkthrough-mail-preflight) before sending.
+For the incoming branch, first verify the developer release and [coordinator resume and cleanup](docs/deployment/workflows/manual.md#verify-the-result-and-hand-over). Work through these six items in order. The [read-only check](docs/journey.md#email-branding-and-phone-controls) found both Cognito templates still differ, Singapore SES remains in the sandbox, and the last private push count was 57 of 60 intended role switches. Recheck the current policy before changing any switches. Record evidence for the deployed revision before marking a box. Keep provider changes separate from the rollout. Use designated accounts and check [mail readiness](docs/deployment/email.md#developer-walkthrough-mail-preflight) before sending.
 
 - [ ] **1. Compare the two Cognito templates, apply approved changes and verify delivery.** Check the next authorized invitation for the [four steps](docs/deployment/workflows/manual.md#delivery-setup-and-verification), correct links, a single authenticator entry and the notification prompt. Verify code delivery and recovery with a designated test account. Do not send duplicate invitations or reapply matching templates.
 - [ ] **2. Apply approved device switches after release.** Follow the [scoped policy procedure](docs/deployment/workflows/index.md#client-package-and-trainer-alerts). Verify both management roles on Trainer-created clients, purchases and authorised staff updates. Preserve prior opt-outs.

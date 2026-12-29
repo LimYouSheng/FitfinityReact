@@ -14,9 +14,7 @@ from app.email_provider import DeliveryFailure, SesEmail
 class TrainerEmailProvider:
     def __init__(self, settings, directory):
         self.directory = directory
-        self.mail = SesEmail(
-            settings.aws_region, settings.email_sender, settings.email_configuration_set
-        )
+        self.mail = SesEmail.from_settings(settings)
         key = base64.urlsafe_b64decode(settings.auth_encryption_keys[0].get_secret_value())
         self._key = hmac.digest(key, b"fitfinity.trainer-email.v1", "sha256")
 

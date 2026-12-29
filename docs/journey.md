@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 29 December 2026, 22:08 SGT*
+*Last updated · 29 December 2026, 22:52 SGT*
+
+## Email branding and phone controls
+
+*29 December 2026*
+
+The local invitation and verification templates share the OneFitfinity logo and address with the transactional email layout. The [delivery guide](deployment/workflows/manual.md#delivery-setup-and-verification) covers literal and parameterised portal templates. Rendered samples used fictional sign-in details. The phone close target grew from 40 to 48 pixels without moving the ×. The separate public website draft restores the gym’s published tap-to-call number.
+
+Read-only developer checks after [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273) confirmed both logo files match the staff portal. Both installed Cognito templates differ from the reviewed source. The invitation still says “your role link”. Cognito uses its default sender. The SES identity is verified, the dispatch schedule is enabled and Singapore SES remains in the sandbox. Use verified recipients until production access is approved.
+
+The WebSocket stage exists, the DynamoDB table and stream are active, expiry is enabled and the Lambda trigger last reported OK. These checks do not establish Web Push delivery. The last private result was 35 events and 57 enabled roles. The [current registry](code-owners/notifications.md#device-alerts) allows 60 across 35 events (Owner 18, Admin 19, Trainer 23). Check the [three Trainer attendance switches](deployment/workflows/index.md#attendance-alerts), original 20 events, other recipient pairs and device consent before an authorised delivery test. No provider setting changed and no email or push was sent.
 
 ## Preparing gym hours
 

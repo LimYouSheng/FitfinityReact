@@ -10,7 +10,11 @@ from app.email_delivery import dispatch_one
 class BrowserEmail:
     """Accept a single outbound synthetic envelope per dispatcher invocation."""
 
-    def __init__(self, *_):
+    @classmethod
+    def from_settings(cls, _settings):
+        return cls()
+
+    def __init__(self):
         self.envelope = None
 
     def send(self, recipient, content, identity):

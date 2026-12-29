@@ -199,8 +199,9 @@ def test_dispatch_requires_purpose_bound_signature_and_never_accepts_mail_conten
     calls = []
 
     class Provider:
-        def __init__(self, *args):
-            pass
+        @classmethod
+        def from_settings(cls, _settings):
+            return cls()
 
         def send(self, recipient, content, delivery_id):
             calls.append((recipient, delivery_id))

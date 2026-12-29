@@ -75,9 +75,7 @@ async def dispatch(request: Request):
     # Fetching/signing uses a dedicated secret shared only with the scheduler role.
     if not verify_request(body, signatures[0], await run_in_threadpool(signing_key, settings)):
         raise HTTPException(403)
-    provider = SesEmail(
-        settings.aws_region, settings.email_sender, settings.email_configuration_set
-    )
+    provider = SesEmail.from_settings(settings)
     try:
         result = await run_in_threadpool(dispatch_one, request.app.state.database, provider)
         return {"delivery": result}

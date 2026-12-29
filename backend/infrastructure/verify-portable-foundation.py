@@ -118,12 +118,25 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertEqual(fallback, {"Ref": "AWS::NoValue"})
         self.assertEqual(invitation["EmailSubject"], "Your OneFitfinity staff account")
         self.assertEqual(changed["Policies"]["PasswordPolicy"]["TemporaryPasswordValidityDays"], 7)
-        message = invitation["EmailMessage"]["Fn::Sub"]
+        message, assets = invitation["EmailMessage"]["Fn::Sub"]
+        self.assertEqual(
+            assets["PortalHost"]["Fn::Select"], [2, {"Fn::Split": ["/", {"Ref": "StaffPortalUrl"}]}]
+        )
         code = changed["VerificationMessageTemplate"]
         self.assertEqual(code["DefaultEmailOption"], "CONFIRM_WITH_CODE")
-        self.assertEqual(code["EmailMessage"].count("{####}"), 1)
-        self.assertNotIn("{username}", code["EmailMessage"])
-        for body in (message, code["EmailMessage"]):
+        gate, branded, fallback = code["EmailMessage"]["Fn::If"]
+        self.assertEqual(gate, "HasStaffPortalUrl")
+        verification, verification_assets = branded["Fn::Sub"]
+        self.assertEqual(assets, verification_assets)
+        self.assertNotIn("<img", fallback)
+        for body in (verification, fallback):
+            self.assertEqual(body.count("{####}"), 1)
+            self.assertNotIn("{username}", body)
+        for body in (message, verification):
+            self.assertEqual(body.count("<img"), 2)
+            for asset in ("assets/images/fitfinity-logo.jpg", "icons/icon-192.png"):
+                self.assertIn('src="https://${PortalHost}/' + asset + '"', body)
+            self.assertIn("105 Clementi Street 12, #01-26<br>Singapore 120105", body)
             self.assertIn('role="presentation"', body)
             self.assertIn("#502698", body)
             self.assertLess(len(body), 20000)

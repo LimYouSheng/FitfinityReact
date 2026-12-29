@@ -1,8 +1,10 @@
 """Exercise the real socket template with the release planner and effective IAM reader."""
 
+import json
 import unittest
 from copy import deepcopy
 from importlib import import_module
+from pathlib import Path
 from unittest.mock import patch
 
 from deployment_profile import DEVELOPER
@@ -227,15 +229,23 @@ class DeliveryTests(unittest.TestCase):
             invitation(original, "https://another.example")
         current["EmailMessage"] = actual
         self.assertEqual(original, candidate)
-        branded = branded_email_templates(candidate)
-        self.assertEqual(branded_email_templates(branded), branded)
+        branded = branded_email_templates(candidate, origin)
+        self.assertEqual(branded_email_templates(branded, origin), branded)
         settings = branded["Resources"]["StaffPool"]["Properties"]
         code = settings.pop("VerificationMessageTemplate")
         self.assertEqual(code["EmailMessage"].count("{####}"), 1)
+        for body in (actual, code["EmailMessage"]):
+            self.assertNotIn("${", body)
+            self.assertEqual(body.count('src="https://portal.example/'), 2)
+            self.assertIn("105 Clementi Street 12, #01-26<br>Singapore 120105", body)
         self.assertEqual(original, branded)
         settings["VerificationMessageTemplate"] = {"DefaultEmailOption": "CONFIRM_WITH_LINK"}
         with self.assertRaisesRegex(RuntimeError, "link"):
-            branded_email_templates(branded)
+            branded_email_templates(branded, origin)
+
+        # Fresh installations resolve the configured hostname in CloudFormation.
+        portable = json.loads(Path(__file__).with_name("cognito.json").read_text())
+        self.assertEqual(branded_email_templates(invitation(portable, origin), origin), portable)
 
     def test_bind_live_outputs_and_region(self):
         from delivery_setup import socket_binding
@@ -299,7 +309,6 @@ class DeliveryTests(unittest.TestCase):
             auth_update(new, env, "0000000000", contact)
 
     def test_uncertain_promotion_stops_without_restaging(self):
-        import json
         from unittest.mock import Mock
 
         from delivery_activation import activate
