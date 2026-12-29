@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 30 December 2026, 00:11 SGT*
+*Last updated · 30 December 2026, 00:16 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -351,7 +351,7 @@ The numbered flows below are joined by the Owner or authorized Admin authenticat
 
 **1. Your OneFitfinity staff account** · First Owner, new Admin or new Trainer
 
-Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Show the credentials on separate lines and make the portal and role names links.
+Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Link the Trainer and Admin app names and the Staff Portal. In Step 1, keep 6 pixels between the email and temporary password blocks, with each value on its own line.
 
 > Welcome to OneFitfinity!
 >
@@ -360,8 +360,6 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 > Trainers, tap **OneFitfinity Trainer**.
 >
 > Admins, tap **OneFitfinity Admin**.
->
-> Owners, tap **OneFitfinity Owner**.
 >
 > **iPhone or iPad** — Open in Safari → Share → Add to Home Screen.
 >
@@ -524,7 +522,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 **Installation from an invitation.** The portal link opens Sign in. Choose **Install OneFitfinity** below **Forgot password?** to open a browser offer where supported. Chrome and Edge decide when the offer is available. Safari on macOS Sonoma or later uses File → Add to Dock. On iPhone and iPad use Safari → Share → Add to Home Screen. The action stays hidden in the installed window. Password forms request autocomplete off. The browser and password manager control save prompts.
 
-The first Owner, Admins and Trainers use the same Cognito invitation, including the portal link, temporary credentials, Microsoft Authenticator instructions and optional role-specific installation links. Each account sets up one entry.
+The first Owner, Admins and Trainers use the same Cognito invitation, including the portal link, temporary credentials, Microsoft Authenticator instructions and installation links for Trainer and Admin. An Owner can sign in through the Staff Portal. Each account sets up one entry.
 
 The transactional paths depend on configuration, eligible addresses and a running dispatcher. A queued record or provider acceptance cannot establish inbox receipt. Follow [mail preflight](../deployment/email.md#developer-walkthrough-mail-preflight) to check the current sandbox, schedule and backlog before promising delivery. The existing email queue can contain older items. Never use it as a device push queue or enable it as a way to test push.
 

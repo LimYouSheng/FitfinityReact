@@ -219,7 +219,8 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(invitation(candidate, origin), candidate)
         template_body = candidate["Resources"]["StaffPool"]["Properties"]
         actual = template_body["AdminCreateUserConfig"]["InviteMessageTemplate"]["EmailMessage"]
-        for role in ("owner", "admin", "trainer"):
+        self.assertNotIn("?install=owner", actual)
+        for role in ("admin", "trainer"):
             self.assertIn(origin + "/?install=" + role, actual)
         self.assertEqual(actual.count("{####}"), 1)
         self.assertEqual(actual.count("{username}"), 1)

@@ -174,8 +174,11 @@ class PortableFoundationTests(unittest.TestCase):
             self.assertNotIn(removed, message)
         self.assertEqual(message.count('href="${StaffPortalUrl}"'), 1)
         self.assertIn('<a href="${StaffPortalUrl}">Staff Portal</a> within 7 days.', sign_in)
-        self.assertIn("<b>Email</b><br>{username}", sign_in)
-        self.assertIn("<b>Temporary password</b><br>{####}", sign_in)
+        self.assertIn(
+            '<p style="margin:6px 0 0"><b>Email</b><br>{username}</p>'
+            '<p style="margin:6px 0"><b>Temporary password</b><br>{####}</p>',
+            sign_in,
+        )
         self.assertLess(sign_in.index("{username}"), sign_in.index("{####}"))
         self.assertLess(sign_in.index("{####}"), sign_in.index("Copy the temporary password"))
         notifications = steps.split("Step 4 — Enable notifications</h3>")[1].split("</table>")[0]
@@ -184,7 +187,9 @@ class PortableFoundationTests(unittest.TestCase):
             "Tap your profile icon at the top right → Enable notifications → Allow.",
         )
         self.assertNotIn("href=", notifications)
-        for role in ("Owner", "Admin", "Trainer"):
+        self.assertEqual(message.count("?install="), 2)
+        self.assertNotIn("Owners, tap", message)
+        for role in ("Admin", "Trainer"):
             link = f'href="${{StaffPortalUrl}}?install={role.lower()}">OneFitfinity {role}</a>'
             self.assertEqual(message.count(link), 1)
             self.assertIn(f"{role}s, tap <a {link}", install)
