@@ -143,12 +143,8 @@ class PortableFoundationTests(unittest.TestCase):
         for placeholder in ("{username}", "{####}"):
             self.assertEqual(message.count(placeholder), 1)
         for text in (
-            "<b>Email</b><br>{username}",
-            "<b>Temporary password</b><br>{####}",
-            'href="${StaffPortalUrl}">Open Staff Portal</a>',
             "15–128 characters and no spaces",
             "Keep one entry per email address",
-            "within 7 days",
             "Enter code manually",
             "Microsoft Authenticator",
             "Other account",
@@ -156,7 +152,6 @@ class PortableFoundationTests(unittest.TestCase):
             "6-digit code",
             "Choose any name you’ll recognise",
             "Paste the setup key from the portal",
-            "Open OneFitfinity from your Home Screen.",
             "Enable notifications</b> → <b>Allow</b>",
             "Use this same entry for sign-in and daily verification.",
             "Safari",
@@ -174,9 +169,15 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertIn("Add to Home Screen", install)
         self.assertIn("Install app", install)
         self.assertIn("Go to <b>Step 1 — Sign in</b>", authenticator)
-        sign_in = steps.split("Step 2 — Add your account</h3>")[0]
-        self.assertIn("Open OneFitfinity from your Home Screen.", sign_in)
-        self.assertIn("Open Staff Portal", sign_in)
+        sign_in = steps.split("</table>", 1)[0]
+        for removed in ("Sign-in details", "Phone or tablet", "Computer", "Open Staff Portal"):
+            self.assertNotIn(removed, message)
+        self.assertEqual(message.count('href="${StaffPortalUrl}"'), 1)
+        self.assertIn('<a href="${StaffPortalUrl}">Staff Portal</a> within 7 days.', sign_in)
+        self.assertIn("<b>Email</b><br>{username}", sign_in)
+        self.assertIn("<b>Temporary password</b><br>{####}", sign_in)
+        self.assertLess(sign_in.index("{username}"), sign_in.index("{####}"))
+        self.assertLess(sign_in.index("{####}"), sign_in.index("Copy the temporary password"))
         notifications = steps.split("Step 4 — Enable notifications</h3>")[1].split("</table>")[0]
         self.assertEqual(
             re.sub(r"<[^>]+>", "", notifications),
@@ -202,7 +203,7 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertLess(
             message.index("Add to Home Screen"), message.index("Enable notifications</b>")
         )
-        self.assertLess(message.index("privacy notice"), message.index("Open Staff Portal"))
+        self.assertLess(message.index("privacy notice"), message.index('href="${StaffPortalUrl}"'))
         self.assertLess(message.index("Account name"), message.index("Secret key"))
         self.assertNotIn("Google Authenticator", message)
         self.assertNotIn("second entry", message)

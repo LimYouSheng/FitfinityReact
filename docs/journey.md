@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 29 December 2026, 23:09 SGT*
+*Last updated · 30 December 2026, 00:11 SGT*
+
+## Grouping sign-in details in Step 1
+
+*30 December 2026*
+
+The [staff invitation](code-owners/notifications.md#staff-email) now shows the email, temporary password and seven-day deadline in Step 1. One inline Staff Portal link replaces the two device rows and button. The separate sign-in card is gone. Installation and Authenticator setup still come first. The two local invitation previews use sample credentials. The live pool is unchanged.
 
 ## Installing before first sign-in
 

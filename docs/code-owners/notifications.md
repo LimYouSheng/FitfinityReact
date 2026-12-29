@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 29 December 2026, 23:09 SGT*
+*Last updated · 30 December 2026, 00:11 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -353,13 +353,7 @@ The numbered flows below are joined by the Owner or authorized Admin authenticat
 
 Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Show the credentials on separate lines and make the portal and role names links.
 
-> Welcome to OneFitfinity! Sign in within 7 days.
->
-> **Email**<br>
-> {email}
->
-> **Temporary password**<br>
-> {temporary password}
+> Welcome to OneFitfinity!
 >
 > **Install the mobile app**
 >
@@ -381,9 +375,13 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 >
 > **Step 1 — Sign in**
 >
-> **Phone or tablet** — Open OneFitfinity from your Home Screen.
+> Sign in to the app or **Staff Portal** within 7 days.
 >
-> **Computer** — **Open Staff Portal**
+> **Email**<br>
+> {email}
+>
+> **Temporary password**<br>
+> {temporary password}
 >
 > Enter the email above. Copy the temporary password into **Password** and tap **Sign In**. Choose a new password with 15–128 characters and no spaces.
 >
