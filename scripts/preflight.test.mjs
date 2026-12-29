@@ -12,7 +12,7 @@ import { summarizeRun } from './run-report.mjs'
 export function prepareApiFixture(root) {
   for (const dir of ['src', 'public', 'scripts', 'dist-api-test']) mkdirSync(join(root, dir))
   for (const file of ['index.html', 'vite.config.js', 'package.json', 'package-lock.json',
-    'scripts/build-api-test.mjs', 'scripts/api-build-receipt.mjs', 'scripts/verify-api-browser.mjs', 'scripts/verify-api-shards.mjs']) {
+    'backend/app/opening-hours.json', 'scripts/build-api-test.mjs', 'scripts/api-build-receipt.mjs', 'scripts/verify-api-browser.mjs', 'scripts/verify-api-shards.mjs']) {
     cpSync(file, join(root, file))
   }
   writeFileSync(join(root, 'dist-api-test/index.html'), '<main>fixture</main>')
@@ -25,6 +25,11 @@ test('browser wrapper rejects missing, changed and mixed builds before invoking 
   prepareApiFixture(root)
   checkApiBuild(root)
   const source = apiInputs(root)
+  const hours = 'backend/app/opening-hours.json'
+  writeFileSync(join(root, hours), '{"weekly": {}}')
+  assert.throws(() => checkApiBuild(root), /Stale API build/)
+  cpSync(hours, join(root, hours))
+  checkApiBuild(root)
   writeFileSync(join(root, 'src/new.js'), 'updated')
   assert.throws(() => recordApiBuild(root, source), /changed during compilation/)
   const stale = spawnSync(process.execPath, [join(root, 'scripts/verify-api-browser.mjs')], {
@@ -50,7 +55,7 @@ test('live workflow and release inventories agree and stale or duplicate partiti
 })
 
 test('unit discovery rejects missing test and file drift before publication', () => {
-  const rows = Array.from({ length: 3156 }, (_, i) => ({ name: 'case ' + i, file: 'unit' + i % 228 }))
+  const rows = Array.from({ length: 3163 }, (_, i) => ({ name: 'case ' + i, file: 'unit' + i % 229 }))
   checkUnitInventory(rows)
   assert.throws(() => checkUnitInventory(rows.slice(1)), /Unit totals/)
   rows[0].file = 'extra'

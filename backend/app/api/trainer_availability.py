@@ -20,6 +20,7 @@ from app.models.communications import (
     Message,
 )
 from app.models.people import StaffUser, Trainer, TrainerAvailability
+from app.opening_hours import require_open
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
@@ -190,6 +191,12 @@ def notify(session, principal, trainer, before, after, initial):
 
 def apply_availability(session, principal, trainer, after, before=()):
     """Replace the slots and advance the reviewed Trainer version exactly once."""
+    for slot in after:
+        require_open(
+            slot["weekday"],
+            time.fromisoformat(slot["startsAt"]),
+            time.fromisoformat(slot["endsAt"]),
+        )
     initial = trainer.awaiting_availability
     # DELETE autoflushes. Clear the first-availability flag only afterwards so
     # it shares the single versioned Trainer update with the schedule change.

@@ -45,6 +45,7 @@
     "tests/test_concurrent_persistence.py",
     "tests/test_concurrent_purchase_scope.py",
     "tests/test_open_sessions.py",
+    "tests/test_opening_hours.py",
     "tests/test_package_actions.py",
     "tests/test_package_api.py",
     "tests/test_package_media.py",

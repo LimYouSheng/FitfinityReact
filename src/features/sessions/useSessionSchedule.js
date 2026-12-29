@@ -1,3 +1,4 @@
+import { bookingHoursError } from '../../app/openingHours.js'
 import { rejectedReview } from '../../app/rejectedReview.js'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -89,7 +90,8 @@ export default function useSessionSchedule({ session, checkedSession, onRetirePo
 
   const clock = businessClock(new Date(), policy?.timeZone)
   const timeChangeError = sessionTimeChangeError(session, null, clock)
-  const timeRequestError = sessionTimeChangeError(session, timeRequestDraft, clock)
+  const hoursError = timeChanged && !sessionScheduleError(detailsDraft) ? bookingHoursError(detailsDraft) : ''
+  const timeRequestError = sessionTimeChangeError(session, timeRequestDraft, clock) || hoursError || null
   const checkTimeRequest = next => {
     const error = sessionTimeChangeError(session, next, businessClock(new Date(), policy?.timeZone))
     if (error) setDetailsError(error)
@@ -130,6 +132,7 @@ export default function useSessionSchedule({ session, checkedSession, onRetirePo
       return
     }
 
+    if (!bookingRecovery && hoursError) return setDetailsError(hoursError)
     if (!bookingRecovery && isOpenSession(session) && !checkTimeRequest(timeRequestDraft)) return
 
     await confirmAction({
@@ -222,6 +225,6 @@ export default function useSessionSchedule({ session, checkedSession, onRetirePo
   }
 
   return { loadTrainers, eligible, loadingTrainers: choices.pending, cancelChoices: choices.cancel, beginRequest, requestUncertain, beginDetails, detailsDraft, setDetailsDraft, requestKind, setRequestKind,
-    clock, timeChangeError, timeRequestError, timeChanged, trainerChanged, requestValid, saveDetails, submitRequest,
+    clock, timeChangeError, timeRequestError, hoursError, timeChanged, trainerChanged, requestValid, saveDetails, submitRequest,
     postponement, openPostponement, cancelPostponement: opening.cancel, submitPostponement }
 }

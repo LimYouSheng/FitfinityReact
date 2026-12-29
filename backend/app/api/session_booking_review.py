@@ -17,6 +17,7 @@ from app.authorization import conflict, session_aggregate, unavailable
 from app.models.communications import ChangeRequest
 from app.models.people import Client, Trainer
 from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
+from app.opening_hours import require_open
 from app.persistence import occupied_booking_clause
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
@@ -168,6 +169,8 @@ def validate_change(session, view, booking, trainers, pending, body):
         raise AuthError("pending_request", "Resolve the pending session request first.", 409)
     if not any(t.id == body.trainerId and t.status == "active" for t in trainers):
         raise AuthError("inactive_trainer", "Choose an active Trainer.", 409)
+    if (next_date, start, end) != (booking.training_date, booking.starts_at, booking.ends_at):
+        require_open(next_date.weekday(), start, end)
     if booking.schedule_state == "open":
         now = session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore"))
         if (next_date, start) <= (now.date(), now.time().replace(tzinfo=None)):

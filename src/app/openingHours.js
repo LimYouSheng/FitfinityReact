@@ -1,0 +1,24 @@
+import configuration from '../../backend/app/opening-hours.json' with { type: 'json' }
+import { weekday } from '../utils/date.js'
+
+// The selected date already represents a Singapore calendar day, even abroad.
+export function openingHoursError(day, from, to) {
+  if (configuration.weekly === null) return ''
+  const hours = configuration.weekly[day]
+  if (!hours) return `OneFitfinity is closed on ${day}.`
+  if (from < hours[0] || to > hours[1]) return `Choose a time within ${day} opening hours (${hours[0]}–${hours[1]} SGT).`
+  return ''
+}
+
+export function bookingHoursError({ date, from, to }) {
+  return configuration.weekly === null ? '' : openingHoursError(weekday(date), from, to)
+}
+
+export function matchingHours(day, start, end) {
+  if (configuration.weekly === null) return [start, end]
+  const hours = configuration.weekly[day]
+  if (!hours) return null
+  const from = start > hours[0] ? start : hours[0]
+  const to = end < hours[1] ? end : hours[1]
+  return from < to ? [from, to] : null
+}

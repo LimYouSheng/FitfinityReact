@@ -29,6 +29,7 @@ from app.auth.errors import AuthError
 from app.authorization import conflict, require_package_management, unavailable
 from app.models.people import LifecycleEvent, Trainer
 from app.models.training import Acknowledgement, CreditDebit, TrainingSession
+from app.opening_hours import outside_hours
 
 
 class ReactivationDates(Contract):
@@ -252,6 +253,8 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
             error = "Acknowledged sessions cannot be rescheduled."
         elif booking.id in conflicts:
             error = "Conflicts with another booking for this trainer or client. Choose a free date."
+        elif day is not None and day != booking.training_date:
+            error = outside_hours(day.weekday(), booking.starts_at, booking.ends_at)
         rows.append(
             RetainedSession(
                 id=booking.id,

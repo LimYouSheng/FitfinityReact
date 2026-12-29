@@ -1,4 +1,5 @@
 import { useClientConfirmation } from './useClientDecision.js'
+import { openingHoursError } from '../../app/openingHours.js'
 import { availabilityBlockError } from '../../app/availability.js'
 import SelectField from '../../components/SelectField.jsx'
 import { DAYS } from '../../app/constants.js'
@@ -64,6 +65,13 @@ export default function FixedWeeklySchedule({
     if (!changed || saving || recordLoading || saveDisabled || !editable) return
     if (new Set(draft.map(slot => slot.day)).size !== draft.length) return setError('Choose a different day for each session.')
     if (!draft.length || draft.some(slot => availabilityBlockError({ days: [slot.day], from: slot.from, to: slot.to }))) return setError('Choose an end time after the start time.')
+    if (!uncertain) {
+      for (const [index, slot] of draft.entries()) {
+        if (!hasChanges(initial[index], slot)) continue
+        const error = openingHoursError(slot.day, slot.from, slot.to)
+        if (error) return setError(error)
+      }
+    }
     let isCurrent = beginReview()
     setError('')
     setSaving(Boolean(!uncertain && onReviewSave))

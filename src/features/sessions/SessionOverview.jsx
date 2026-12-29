@@ -47,7 +47,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
   const options = schedule.eligible ?? trainers
   const uncertain = isOwner ? bookingUncertain : schedule.requestUncertain
   const needsFutureSlot = !isOwner || isOpenSession(session)
-  const ownerScheduleError = isOwner && schedule.timeChanged && (needsFutureSlot ? schedule.timeRequestError : sessionScheduleError(detailsDraft))
+  const ownerScheduleError = isOwner && schedule.timeChanged && (needsFutureSlot ? schedule.timeRequestError : sessionScheduleError(detailsDraft) || schedule.hoursError)
   const timeDisabled = saving || uncertain || (!isOwner && (schedule.trainerChanged || Boolean(timeChangeError)))
   const updateField = field => event => {
     const value = event.target.value
@@ -87,7 +87,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
                 setActiveEditor(null)
               }}>Cancel</button>
               <button data-action-size="form" type="button" className="text-action"
-                disabled={saving || (!uncertain && (isOwner ? needsFutureSlot && Boolean(schedule.timeRequestError) : !schedule.requestValid))}
+                disabled={saving || (!uncertain && (isOwner ? Boolean(schedule.hoursError || (needsFutureSlot && schedule.timeRequestError)) : !schedule.requestValid))}
                 onClick={isOwner ? saveDetails : schedule.submitRequest}
                 aria-label={saving ? 'Saving' : 'Save'}>
                 {saving ? <SavingLabel /> : 'Save'}

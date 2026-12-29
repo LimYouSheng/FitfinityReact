@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 29 December 2026, 21:56 SGT*
+*Last updated · 29 December 2026, 22:08 SGT*
+
+## Preparing gym hours
+
+*29 December 2026*
+
+The Owner chose fixed [Singapore hours](development.md#fixed-gym-hours) for staff and the website. The times are pending. Tests used synthetic hours to check Trainer availability, matching, new packages, bookings, weekly changes and reactivation dates. Separate public builds checked the unset state and a sample week with a closed day.
 
 ## First availability save and Trainer shortcuts
 

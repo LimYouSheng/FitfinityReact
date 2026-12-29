@@ -27,6 +27,7 @@ from app.models.training import (
     PackageTemplateRevision,
     TrainingSession,
 )
+from app.opening_hours import DAYS, intersect
 from app.persistence import occupied_booking_clause
 from app.purchase_schedule import (
     DEFAULT_SESSION_MINUTES,
@@ -42,7 +43,6 @@ from app.purchase_schedule import (
 )
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
-DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 Day = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
@@ -194,7 +194,9 @@ def preview(
         select(TrainerAvailability).where(TrainerAvailability.trainer_id.in_(ids)),
         MAX_RECORDS * 100,
     ):
-        availability[slot.trainer_id].append(WeeklySlot(slot.weekday, slot.starts_at, slot.ends_at))
+        window = intersect(slot.weekday, slot.starts_at, slot.ends_at)
+        if window:
+            availability[slot.trainer_id].append(WeeklySlot(slot.weekday, *window))
     for booking in bounded(
         session,
         select(TrainingSession)

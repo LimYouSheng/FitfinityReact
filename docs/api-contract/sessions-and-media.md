@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 27 December 2026, 20:02 SGT*
+*Documentation review · 29 December 2026, 22:08 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -48,6 +48,8 @@ Direct and preloaded session details include `trainer.onboardingPending` only wh
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Booking constraints
+
+New dates and times must fit within the [configured hours](../development.md#fixed-gym-hours). Single bookings and weekly changes outside the schedule return `422 outside_opening_hours`. A replacement date during reactivation reports the problem on the affected row. Existing times and historical records remain readable.
 
 [Booking validation](../../backend/app/api/session_booking_review.py) rechecks the reviewed version, pending requests, active Trainer and occupancy for both the Trainer and client. A manager may correct one unfinished booking outside the Trainer’s declared hours or purchase validity without rewriting package terms. Completed sessions still occupy their time. Scheduling an Open session requires a future start in Singapore. A Trainer time request requires both the original and proposed starts to be in the future.
 

@@ -17,6 +17,7 @@ from app.models.training import (
     PurchaseScheduleSlot,
     TrainingSession,
 )
+from app.opening_hours import require_open
 from app.persistence import add_purchase
 from app.purchase_schedule import DatedSlot, WeeklySlot, covered, generated_dates
 
@@ -50,6 +51,8 @@ def prepare_purchase(session, body):
         WeeklySlot(DAYS.index(s.day), time.fromisoformat(s.from_), time.fromisoformat(s.to))
         for s in body.fixedWeeklySchedule
     ]
+    for slot in slots:
+        require_open(slot.weekday, slot.starts_at, slot.ends_at)
     if any(not covered(slot, preferences) or not covered(slot, hours) for slot in slots):
         raise conflict()
     try:

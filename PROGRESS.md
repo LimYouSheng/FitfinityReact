@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 29 December 2026, 21:56 SGT*
+*Last updated · 29 December 2026, 22:08 SGT*
 
 ## Current work
 
@@ -15,6 +15,8 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 **Developer baseline.** [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273) merged at `3c5ebaae`. [Release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) resumed the developer API and passed health and coordinator cleanup checks.
 
 **Local follow-up.** The [first availability save](docs/journey.md#first-availability-save-and-trainer-shortcuts), phone time fields, Trainer dashboard shortcut, Pending alignment and invitation wording are under review. The creator’s Message stays read. Focused checks passed. GitHub CI and deployment are pending.
+
+**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The Owner has yet to confirm the times. Keep both files unset until then. The scheduling checks and public display are dormant.
 
 **Next action.** After release, test a first availability save and a second edit on iPhone without restarting. Check both time pickers, scrolling and loading. Apply the approved Cognito invitation template separately before checking delivery.
 

@@ -8,7 +8,7 @@ export const BROWSER_CASES = 1206
 const fail = message => { throw new Error(message) }
 
 export function verifyUnitTotals(files, tests) {
-  if (files !== 228 || tests !== 3156) fail('Unit totals must be exactly 3156 passed / 3156 in 228 passed / 228 files.')
+  if (files !== 229 || tests !== 3163) fail('Unit totals must be exactly 3163 passed / 3163 in 229 passed / 229 files.')
 }
 
 export function verifyTestResults(kind, logPath) {
@@ -25,7 +25,7 @@ export function verifyTestResults(kind, logPath) {
     const passed = [...text.matchAll(/(?:^|\n)\s*(\d+) passed(?:\s|$)/g)].at(-1)
     if (!passed || passed[1] !== expected || /\bError:|\b(?:Timed out waiting|No tests found)\b/.test(text)) fail(`${kind} gate must finish with exactly ${expected} passed and no errors.`)
   }
-  console.log(`\u001b[32m${kind === 'unit' ? '3156/3156 unit tests in 228 files' : kind === 'api-browser' ? `${API_BROWSER_CASES}/${API_BROWSER_CASES} real API browser cases` : `${BROWSER_CASES}/${BROWSER_CASES} browser cases`} confirmed.\u001b[0m`)
+  console.log(`\u001b[32m${kind === 'unit' ? '3163/3163 unit tests in 229 files' : kind === 'api-browser' ? `${API_BROWSER_CASES}/${API_BROWSER_CASES} real API browser cases` : `${BROWSER_CASES}/${BROWSER_CASES} browser cases`} confirmed.\u001b[0m`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

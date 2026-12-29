@@ -24,6 +24,7 @@ from app.models.training import (
     PurchaseScheduleSlot,
     TrainingSession,
 )
+from app.opening_hours import require_open
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
@@ -232,6 +233,11 @@ def changes(session, viewed, slots, bookings, now, body):
         for s in slots
     ):
         raise AuthError("SCHEDULE_UNCHANGED", "Change a weekly day or time before saving.", 422)
+    for old in slots:
+        new = after[old.id]
+        start, end = time.fromisoformat(new.startsAt), time.fromisoformat(new.endsAt)
+        if (new.weekday, start, end) != (old.weekday, old.starts_at, old.ends_at):
+            require_open(new.weekday, start, end)
     eligible = {row.id for row in viewed.sessions}
     upcoming = sorted(
         (b for b in bookings if b.id in eligible),
@@ -284,6 +290,7 @@ def changes(session, viewed, slots, bookings, now, body):
         if datetime.combine(day, start) <= now:
             raise conflict()
         if (day, start, end) != (booking.training_date, booking.starts_at, booking.ends_at):
+            require_open(day.weekday(), start, end)
             changed.append((booking, day, start, end))
     proposed = sorted((day, start, end, b.id, b.trainer_id) for b, day, start, end in changed)
     conflicts, occupied = calendar_conflicts(viewed.id, proposed, moving=True)

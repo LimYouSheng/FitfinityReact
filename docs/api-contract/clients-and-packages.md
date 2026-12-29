@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 27 December 2026, 22:10 SGT*
+*Documentation review · 29 December 2026, 22:08 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -87,7 +87,7 @@ Client creation accepts an omitted or empty `NewPerson.email` (default empty str
 
 For a new package at signup or renewal, the request field `startDate` carries **Available from**. The earliest permitted value is tomorrow in Singapore (`minimumStartDate`). Keep that input when editing or retrying. Matching checks every proposed booking, including the last one if the first visit falls later in the week. The save rechecks conflicts and uses the earliest generated session as the purchase’s `startDate`. The inclusive end date is that day plus `validityDays - 1`. Review, saved packages and email use these effective dates. Rescheduling does not recalculate them. Existing purchases keep their dates.
 
-Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 whole minutes, default 60). A proposal must fit inside both availability windows on every purchased date. Set `includeWindows` to true to receive `windows` alongside the suggested schedule for a new match. Each inner array represents one valid combination of weekdays. Choose one range per weekday within that combination and a whole-minute start that fits the full session. Omitting the flag preserves the original response. Renewal matching keeps the exact reviewed times when a saved schedule is supplied for that Trainer. The purchase command accepts the reviewed start/end times and rechecks coverage and conflicts during the write.
+Onboarding and renewal matching accept an optional `sessionMinutes` (1–1439 whole minutes, default 60). A proposal must fit inside both availability windows and the [gym opening hours](../development.md#fixed-gym-hours) on every purchased date. Matching clips existing Trainer windows to gym hours. Creation and renewal recheck every fixed slot before reserving any session. Set `includeWindows` to true to receive `windows` alongside the suggested schedule for a new match. Each inner array represents one valid combination of weekdays. Choose one range per weekday within that combination and a whole-minute start that fits the full session. Omitting the flag preserves the original response. Renewal matching keeps the exact reviewed times when a saved schedule is supplied for that Trainer. The purchase command accepts the reviewed start/end times and rechecks coverage and conflicts during the write.
 
 Use the reviewed package’s `templateId` for renewal even if the catalogue page does not include it. An unavailable template requires a new selection. A failed list or detail read can be retried outside the disabled field. Adding a first package from an existing profile starts with an empty selection. A pending match, an error and a successful search with no available Trainer are separate results. If the Singapore business date advances during review, check the start date again before accepting a new request.
 

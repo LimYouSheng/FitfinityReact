@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 29 December 2026, 21:56 SGT*
+*Documentation review · 29 December 2026, 22:08 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -232,6 +232,8 @@ Only an exercise name is required for each item. Weight, reps, rounds, rest inte
 **Trainer self-edit.** Under My Profile an active Trainer can edit their own mobile number, birthday, gender, Trainer type and qualifications independently of Manage Schedules. Name, rates and permissions stay manager-controlled. The Trainer never sees the Public profile field, including in read-only views. The Owner and authorised Admins see it in managed Trainer profiles. Editing it requires the Owner or an Admin with Add and Edit Trainers. Login email follows [BR-006](#br-006).
 
 **Field validation.** Reject empty required names, including invisible-only entries. Count Unicode characters against the field limit and keep optional blanks where the operation allows them. Names allow 200 characters per person and 400 for the combined client name including the separator. Contact email allows 320 characters. A local phone number allows 32 characters including formatting, at least six digits and at most 15 digits with the country code. A supplied birthday must exist and cannot be later than the Singapore business date. Apply the new password rules when choosing a password. A returning user can still sign in with a valid older password.
+
+**Gym opening hours.** Use the confirmed [weekly hours](development.md#fixed-gym-hours) in Singapore time. Until the Owner confirms them, keep current booking behaviour and omit hours from the public website. Once configured, a Trainer’s proposed availability and each new or rescheduled session must fit entirely within an open day. Starting at opening or ending at closing is valid. Clients may give wider preferences. Offer only the overlap with the Trainer’s available time and recheck before saving. Keep existing bookings and history unchanged. Changing only the Trainer does not move a booking.
 
 **Schedules and results.** A preference has distinct weekdays and a start earlier than its end. Use 24-hour times with two digits each for hours and minutes. Trainer windows may touch but cannot overlap. A client can give overlapping preferences. Keep free text in the exercise plan. When recording measured results, accept loads with at most four decimal places and whole counts for reps and rounds. Strength Progress uses measured results from signed, completed sessions belonging to the purchase.
 

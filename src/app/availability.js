@@ -1,3 +1,4 @@
+import { matchingHours, openingHoursError } from './openingHours.js'
 import { DAYS } from './constants.js'
 
 export { DAYS } from './constants.js'
@@ -21,6 +22,17 @@ export function availabilityBlockError(block, existing = [], rejectOverlaps = fa
   if (rejectOverlaps && existing.some(item => item.days.some(day => days.includes(day)) &&
     item.from < block.to && block.from < item.to)) {
     return 'This time overlaps another block on a selected day.'
+  }
+  return ''
+}
+
+/** Client preferences may be wider. Only Trainer shifts must fit in full. */
+export function trainerBlockError(block, existing) {
+  const error = availabilityBlockError(block, existing, true)
+  if (error) return error
+  for (const day of block.days) {
+    const problem = openingHoursError(day, block.from, block.to)
+    if (problem) return problem
   }
   return ''
 }
@@ -49,8 +61,10 @@ const clockTime = value => [Math.floor(value / 60), value % 60].map(part => Stri
 /** Intersect a client's preference with each declared trainer interval on that day. */
 export function sharedWindows(trainer, block, day, duration) {
   if (!block.days?.includes(day)) return []
+  const window = matchingHours(day, block.from, block.to)
+  if (!window) return []
   return (trainer.availability?.[day] ?? []).map(([start, end]) => ({
-    day, from: start > block.from ? start : block.from, to: end < block.to ? end : block.to,
+    day, from: start > window[0] ? start : window[0], to: end < window[1] ? end : window[1],
   })).filter(window => minutes(window.to) - minutes(window.from) >= duration)
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
 }

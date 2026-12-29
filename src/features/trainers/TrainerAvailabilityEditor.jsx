@@ -5,7 +5,7 @@ import { hasChanges } from '../../app/edits.js'
 import { useEffect, useRef, useState } from 'react'
 import AvailabilityEditor from '../../components/AvailabilityEditor.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
-import { availabilityBlockError, DAYS } from '../../app/availability.js'
+import { trainerBlockError, DAYS } from '../../app/availability.js'
 import { availabilityBlocks, validateAvailability } from '../../app/scheduleChanges.js'
 import useReviewLifetime from '../../hooks/useReviewLifetime.js'
 import useConflictReview from '../../hooks/useConflictReview.js'
@@ -78,7 +78,7 @@ export default function TrainerAvailabilityEditor({ editable = true, onDirtyChan
         onRemove={id => setBlocks(current => current.filter(item => item.id !== id))}
         onAdd={() => {
           const block = { id: `availability-${Date.now()}-${Math.random().toString(36).slice(2)}`, days, from, to }
-          const problem = availabilityBlockError(block, blocks, true)
+          const problem = trainerBlockError(block, blocks)
           setError(problem)
           if (!problem) { setBlocks(current => [...current, block]); setDays([]) }
         }} />
