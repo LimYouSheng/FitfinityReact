@@ -284,12 +284,14 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(bookings).toHaveLength(2)
   const booking = bookings.find(row => row.sessionNumber === 1)
   expect(booking).toMatchObject({ date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
-  // Purchase requires a future date. Use the Owner's reviewed booking command to
-  // make this same session eligible for today's Trainer signature and completion.
+  // The previous Singapore day is already past opening even when CI runs before 05:00.
+  // Use the Owner's reviewed command to move the booked session, keeping sign-off real.
+  const yesterday = new Date(directory.businessDate + 'T00:00:00Z')
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1)
   const sessionPath = `/api/sessions/${booking.id}`
   const review = await read(page, `${sessionPath}/booking-review`)
   expect(review.session).toMatchObject({ id: booking.id, date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
-  const change = { date: directory.businessDate, trainerId, startsAt: '00:00', endsAt: '01:00' }
+  const change = { date: yesterday.toISOString().slice(0, 10), trainerId, startsAt: '05:00', endsAt: '06:00' }
   const rescheduled = walkthrough ? await walkthrough.editBooking(page, sessionPath, change) : await post(page, `${sessionPath}/booking`, { expected: review.expected, ...change })
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })

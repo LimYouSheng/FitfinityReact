@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 29 December 2026, 22:08 SGT*
+*Documentation review · 30 December 2026, 00:27 SGT*
 
 Verified same-repository PR builds replace the shared Pages demo before merge; main republishes after merge. Fork PRs retain downloadable artifacts only. Publication is serialized and checks the current PR/head or current main before publishing. The `github-pages` environment must permit both `main` and `refs/pull/*/merge`. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
 
@@ -12,8 +12,8 @@ Commands assume the repository root. GitHub is canonical; a checkout or attached
 
 ## Fixed gym hours
 
-- [Opening hours](../backend/app/opening-hours.json) are shared by the staff app and API. `weekly` stays `null` until the Owner confirms all seven days in Singapore time. No additional AWS settings or database migration are needed.
-- To activate, replace `weekly` with an object keyed by the full English names Monday through Sunday. Each day takes one pair of zero-padded 24-hour strings in opening and closing order, or `null` for closed. Use `24:00` only as the closing boundary. Overnight shifts, split hours and holiday overrides are outside this schedule.
+- [Opening hours](../backend/app/opening-hours.json) are shared by the staff app and API. The current schedule is 05:00–23:59 every day in Singapore time. No additional AWS settings or database migration are needed.
+- Keep `weekly` keyed by the full English names Monday through Sunday. Each day takes one pair of zero-padded 24-hour strings in opening and closing order, or `null` for closed. Use `24:00` only as the closing boundary. Overnight shifts, split hours and holiday overrides are outside this schedule.
 - Copy that file unchanged to `src/opening-hours.json` in OneFitfinityWeb. Compare the two files before releasing. Both use fixed build inputs. Rebuild and release both projects when hours change.
 - Check [hours tests](../backend/tests/test_opening_hours.py), client matching, first availability, the closing boundary and a closed day. Check that the website’s Home, About, footer and search data agree. Use test fixtures for examples and keep unconfirmed times out of published files.
 

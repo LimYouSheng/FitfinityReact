@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 30 December 2026, 00:21 SGT*
+*Last updated · 30 December 2026, 00:27 SGT*
 
 ## Current work
 
@@ -16,7 +16,7 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Local follow-up.** The [first availability save](docs/journey.md#first-availability-save-and-trainer-shortcuts), phone time fields, Trainer dashboard shortcut, [Pending alignment](docs/journey.md#pending-beside-wrapped-names) and invitation wording are under review. The creator’s Message stays read. Focused checks passed. GitHub CI and deployment are pending.
 
-**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The Owner has yet to confirm the times. Keep both files unset until then. The scheduling checks and public display are dormant.
+**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The local schedule is 05:00–23:59 daily in Singapore time. Release both projects to apply these hours to new and changed bookings and the public listing. Existing bookings stay unchanged.
 
 **Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) offers Trainer and Admin installation links, keeps the email and temporary password together in Step 1 with the deadline and portal link, and reserves Step 4 for notifications. No new release or provider change has been made.
 

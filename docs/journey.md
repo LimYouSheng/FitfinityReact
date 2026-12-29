@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 00:21 SGT*
+*Last updated · 30 December 2026, 00:27 SGT*
+
+## Daily gym hours
+
+*30 December 2026*
+
+Set the [fixed schedule](development.md#fixed-gym-hours) to 05:00–23:59 every day in Singapore time for the staff app, API and public website. A booking can start at 05:00 or end at 23:59. Existing bookings keep their times. The public build uses the same hours for visitors and search engines.
 
 ## Pending beside wrapped names
 

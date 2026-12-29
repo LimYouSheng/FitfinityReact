@@ -275,7 +275,8 @@ def test_new_time_cannot_move_today_session_into_elapsed_time(api, domain_db, gr
         today = session.scalar(
             text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
         )
-    for clock in (time(0, 1), time(12), time(23, 59, 35)):
+    # Keep the proposed interval inside gym hours so the elapsed-time guard runs.
+    for clock in (time(5, 1), time(12), time(23, 59, 35)):
         instant = datetime.combine(today, clock, ZoneInfo("Asia/Singapore"))
         with domain_db.transaction() as session:
             booking = session.get(TrainingSession, graph["second_session_id"])
@@ -293,7 +294,7 @@ def test_new_time_cannot_move_today_session_into_elapsed_time(api, domain_db, gr
         body = {
             "expected": viewed["expected"],
             "slots": [
-                {**s, "weekday": today.weekday(), "startsAt": "00:00", "endsAt": "00:01"}
+                {**s, "weekday": today.weekday(), "startsAt": "05:00", "endsAt": "05:01"}
                 for s in viewed["slots"]
             ],
         }
