@@ -1,6 +1,6 @@
 # OneFitfinity UI and interaction guide
 
-*Review · 29 December 2026, 22:52 SGT*
+*Review · 30 December 2026, 00:21 SGT*
 
 Look up the task in the [screen directory](#screen-directory), then check every row that names it. If a change affects a shared control, follow the other screen IDs in that row. For example, changing a date filter in Sessions also calls for a check in client history and Messages. The calendar period selector has a different job.
 
@@ -83,7 +83,7 @@ For A1 through L6, the [decision directory](../code-owners/confirmation-coverage
 | Add Client shortcut | 2 | M1 D3 | With **Add and Edit Clients**, a Trainer can open the same Add Client form from Dashboard or Clients. Only show **Add package now** with **Manage Client Packages**. |
 | Calendar | 1 | M1 | Weekly starts today and spans seven days. Operations see counts and Trainers see appointments. Month uses Monday alignment. Open a booked day in context. Align status and chevron. Empty days have no action. |
 | Profile links and cover | 4 | M1 D4 S1 C2 | Align the purple person-and-arrow icon to the bottom of the name for both Trainers. In client session rows, place it by the covering Trainer. Open only authorized records. On S1 the entire Client or Trainer field is the target outside Edit. The help icon never follows the link. |
-| Pending status | 8 | D2 D3 D4 M1 A4 A5 C2 S1 | Centre Pending vertically beside the Trainer’s name even when it wraps. Keep the profile guidance. D3 retains its filter without a row badge. Calendar and D4 omit onboarding pills. S1 uses one combined pill when both are pending, in the wide header or above names on compact layouts. |
+| Pending status | 8 | D2 D3 D4 M1 A4 A5 C2 S1 | In Trainers and Assigned Clients, centre Pending vertically beside the full name. Keep 6 px between the longest visible line and the pill when the name wraps. Keep the profile guidance. D3 retains its filter without a row badge. Calendar and D4 omit onboarding pills. S1 uses one combined pill when both are pending, in the wide header or above names on compact layouts. |
 | Inactive badges | 15 | D1 D2 D4 D5 D6 A2 A4 A5 A6 A7 C2 L2 L4 M1 S1 | Match the [neutral badge](../../src/components/StatusBadge.jsx) in Oracle state 108 wherever an account, client, exercise or package shows Inactive. Pending keeps its amber treatment. The main Clients list has no badge. Content uses its own publication statuses. |
 | Pending requirements | 3 | A4 A5 C2 | [Link a requirement](../../src/components/PendingGuidance.jsx) to an available tab or person. The current destination and requirements with no available destination are plain text. A permitted read-only tab can still be a link. First Sign-in describes the Trainer’s own outstanding step. Pending intake alone never blocks eligible signing. |
 | List after creation | 7 | D1 D2 D3 D5 D6 D7 C2 | Clear the destination’s search and filters even when they match the new row. Reveal and outline that row on its sorted page. Wait for the destination before closing and showing the banner. No extra receipt, blank frame or jump to row one. A purchased package appears in the client’s Package tab. |

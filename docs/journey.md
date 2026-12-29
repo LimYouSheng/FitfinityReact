@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 00:16 SGT*
+*Last updated · 30 December 2026, 00:21 SGT*
+
+## Pending beside wrapped names
+
+*30 December 2026*
+
+The [directory](ui-ux/index.md) measured the space after the name’s box. In a 390 px phone preview the wrapped name left an extra 25 px of blank space. Pending now follows the longest visible line and stays centred vertically. The [Trainer creation check](../tests-api/staff.spec.js) measures the visible text. Local previews kept a 6 px gap at 320, 360, 390, 430, 820 and 1180 px, including a return to phone width.
 
 ## Grouping sign-in details in Step 1
 

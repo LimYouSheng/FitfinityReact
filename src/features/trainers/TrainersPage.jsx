@@ -5,7 +5,7 @@ import RecordLink from '../../components/RecordLink.jsx'
 import useDirectoryPage from '../../hooks/useDirectoryPage.js'
 import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
-import { DirectoryStatusBadge } from '../../components/StatusBadge.jsx'
+import { DirectoryName } from '../../components/StatusBadge.jsx'
 import RecordRow from '../../components/RecordRow.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import usePageState from '../../hooks/usePageState.js'
@@ -127,10 +127,7 @@ export default function TrainersPage({ trainers, onOpen, onAdd, readPage, revisi
               key={trainer.id}
               onOpen={() => onOpen(trainer.id)}
             >
-              <div className="compact-name-wrap">
-                <strong className="compact-primary">{trainer.name}</strong>
-                <DirectoryStatusBadge pending={trainerPending(trainer)} inactive={!isActive(trainer)} />
-              </div>
+              <DirectoryName name={trainer.name} pending={trainerPending(trainer)} inactive={!isActive(trainer)} />
 
               <span className="compact-secondary">{trainer.trainerType}</span>
 
