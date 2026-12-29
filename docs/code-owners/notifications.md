@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 29 December 2026, 22:52 SGT*
+*Last updated · 29 December 2026, 23:09 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -361,13 +361,31 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 > **Temporary password**<br>
 > {temporary password}
 >
-> Already use Microsoft Authenticator? Go to **Step 1 — Sign in**.
+> **Install the mobile app**
+>
+> Trainers, tap **OneFitfinity Trainer**.
+>
+> Admins, tap **OneFitfinity Admin**.
+>
+> Owners, tap **OneFitfinity Owner**.
+>
+> **iPhone or iPad** — Open in Safari → Share → Add to Home Screen.
+>
+> **Android** — Open in Chrome → Install app.
+>
+> **Get Microsoft Authenticator**
+>
+> Already have it? Go to **Step 1 — Sign in**.
 >
 > Otherwise, install Microsoft Authenticator, review the privacy notice and tap **Skip** if asked to sign in to Microsoft.
 >
 > **Step 1 — Sign in**
 >
-> **Open Staff Portal** and enter the email above. Copy the temporary password into **Password** and tap **Sign In**. Choose a new password with 15–128 characters and no spaces.
+> **Phone or tablet** — Open OneFitfinity from your Home Screen.
+>
+> **Computer** — **Open Staff Portal**
+>
+> Enter the email above. Copy the temporary password into **Password** and tap **Sign In**. Choose a new password with 15–128 characters and no spaces.
 >
 > **Step 2 — Add your account**
 >
@@ -385,18 +403,6 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 > Keep this email private.
 >
 > **Step 4 — Enable notifications**
->
-> Trainers, tap **OneFitfinity Trainer**.
->
-> Admins, tap **OneFitfinity Admin**.
->
-> Owners, tap **OneFitfinity Owner**.
->
-> **iPhone or iPad** — Open in Safari → Share → Add to Home Screen.
->
-> **Android** — Open in Chrome → Install app.
->
-> Open the app from your Home Screen and sign in.
 >
 > Tap your profile icon at the top right → **Enable notifications** → **Allow**.
 

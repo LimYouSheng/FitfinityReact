@@ -156,7 +156,7 @@ class PortableFoundationTests(unittest.TestCase):
             "6-digit code",
             "Choose any name you’ll recognise",
             "Paste the setup key from the portal",
-            "Open the app from your Home Screen and sign in.",
+            "Open OneFitfinity from your Home Screen.",
             "Enable notifications</b> → <b>Allow</b>",
             "Use this same entry for sign-in and daily verification.",
             "Safari",
@@ -167,14 +167,28 @@ class PortableFoundationTests(unittest.TestCase):
             "Install app",
         ):
             self.assertIn(text, message)
-        install = message.split("Step 4 — Enable notifications</h3>", 1)[1]
-        self.assertNotIn("role link", install.lower())
+        setup, steps = message.split("Step 1 — Sign in</h3>")
+        install, authenticator = setup.split("Get Microsoft Authenticator</td>")
+        self.assertNotIn("role link", message.lower())
+        self.assertIn("Install the mobile app", install)
+        self.assertIn("Add to Home Screen", install)
+        self.assertIn("Install app", install)
+        self.assertIn("Go to <b>Step 1 — Sign in</b>", authenticator)
+        sign_in = steps.split("Step 2 — Add your account</h3>")[0]
+        self.assertIn("Open OneFitfinity from your Home Screen.", sign_in)
+        self.assertIn("Open Staff Portal", sign_in)
+        notifications = steps.split("Step 4 — Enable notifications</h3>")[1].split("</table>")[0]
+        self.assertEqual(
+            re.sub(r"<[^>]+>", "", notifications),
+            "Tap your profile icon at the top right → Enable notifications → Allow.",
+        )
+        self.assertNotIn("href=", notifications)
         for role in ("Owner", "Admin", "Trainer"):
             link = f'href="${{StaffPortalUrl}}?install={role.lower()}">OneFitfinity {role}</a>'
             self.assertEqual(message.count(link), 1)
             self.assertIn(f"{role}s, tap <a {link}", install)
             self.assertLess(install.index(link), install.index("Add to Home Screen"))
-        self.assertIn("Go to <b>Step 1 — Sign in</b>", message)
+        self.assertNotIn("?install=", steps)
         self.assertEqual(
             re.findall(r"<h3(?: [^>]*)?>(.*?)</h3>", message),
             [

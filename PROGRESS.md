@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 29 December 2026, 22:52 SGT*
+*Last updated · 29 December 2026, 23:09 SGT*
 
 ## Current work
 
@@ -18,7 +18,7 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The Owner has yet to confirm the times. Keep both files unset until then. The scheduling checks and public display are dormant.
 
-**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. No new release or provider change has been made.
+**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) places mobile installation before Step 1 and keeps Step 4 for notifications only. No new release or provider change has been made.
 
 **Next action.** After review and release, test a first availability save and a second edit on iPhone without restarting. Check both time pickers, scrolling and the larger close target. Apply the approved Cognito templates separately before checking delivery.
 

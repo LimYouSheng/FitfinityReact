@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 29 December 2026, 22:52 SGT*
+*Last updated · 29 December 2026, 23:09 SGT*
+
+## Installing before first sign-in
+
+*29 December 2026*
+
+The shared [staff invitation](code-owners/notifications.md#staff-email) now shows all three mobile app links and installation instructions before the Authenticator shortcut. Step 1 separates the Home Screen app from the computer portal. Step 4 contains only the notification prompt. The change is local and requires a separate Cognito template update after review.
 
 ## Email branding and phone controls
 
