@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 28 December 2026, 11:18 SGT*
+*Documentation review · 29 December 2026, 21:56 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -330,7 +330,7 @@ Keep the selection editable during preparation. Verify each recording and its ex
 
 Keep editable health forms, PDF import reviews, Client and Trainer signing, editable exercise video dialogs, permanent Trainer reassignment, Trainer deactivation with replacement choices and client or package reactivation open during field changes, outside taps, Escape and in-app history gestures. Use the visible close, cancel or action controls. Existing save locks and confirmation rules still apply. A picker may close independently. Read-only previews, message and calendar details and ordinary confirmations still allow deliberate outside clicks. A gesture starting inside a popup cannot dismiss it by ending outside.
 
-Each dashboard greets the signed-in person by name. Trainer Profile shows the role. The sidebar omits the persistent role label. List headings show the filtered total across pages when available. Messages shows unread counts and Renewals shows follow-ups. Creation actions sit above the list, separate from filters. Panel and popup corners are square. Pencil and bin controls use the same 32px square and grayscale treatment. Page and row checkboxes in selectable lists sit inside the row highlight. Trainer rates align with the first two columns of General Information. The Add qualification control stays above the fields, which fill two columns from left to right. Exercise Details and its add control share the same height.
+Each dashboard greets the signed-in person by name. Trainers see **Add Client** on Dashboard and Clients only with **Add and Edit Clients**. **Manage Client Packages** separately controls **Add package now**. Trainers cannot add other Trainers. Trainer Profile shows the role. The sidebar omits the persistent role label. List headings show the filtered total across pages when available. Messages shows unread counts and Renewals shows follow-ups. Creation actions sit above the list, separate from filters. Panel and popup corners are square. Pencil and bin controls use the same 32px square and grayscale treatment. Page and row checkboxes in selectable lists sit inside the row highlight. Trainer rates align with the first two columns of General Information. The Add qualification control stays above the fields, which fill two columns from left to right. Exercise Details and its add control share the same height.
 
 Exercise details and creation use the navigation bar’s Back action. Admin details use the same secondary Edit control as Trainer details. Pay-cycle rows show the date range, Current or Closed and a right arrow. The header shows the matching cycle count and shared filters. Year and month refer to the cycle end date. Completed counts, amounts and the eye appear inside the cycle. A confirmation covers the whole visible viewport even when the page underneath can scroll.
 

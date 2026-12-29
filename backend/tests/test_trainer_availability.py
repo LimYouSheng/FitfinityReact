@@ -118,16 +118,35 @@ def test_first_slot_activates_only_on_application(trainer_api, domain_db, graph,
             session.delete(slot)
         session.flush()
         version = trainer.version
-    response = save(trainer_api, graph, version)
+    key = uuid4()
+    response = save(trainer_api, graph, version, key=key)
     assert response.status_code == (403 if supervised else 200), response.text
     if not supervised:
-        assert response.json()["outcome"] == "applied"
+        assert response.json() == {
+            "outcome": "applied",
+            "trainer": {"id": str(graph["trainer_id"]), "version": version + 1},
+            "requestId": None,
+        }
+        assert trainer_api.get(f"/api/trainer-availability-saves/{key}").json() == response.json()
+        assert save(trainer_api, graph, version, key=key).json() == response.json()
     rows = trainer_api.get("/api/directory").json()["trainers"]
     row = next(t for t in rows if t["id"] == str(graph["trainer_id"]))
     assert row["availability_pending_approval"] is False
     with domain_db.transaction() as session:
-        assert session.get(Trainer, graph["trainer_id"]).awaiting_availability is supervised
+        trainer = session.get(Trainer, graph["trainer_id"])
+        assert trainer.awaiting_availability is supervised
+        assert trainer.version == (version if supervised else version + 1)
+        assert session.scalar(select(func.count()).select_from(Message)) == (0 if supervised else 1)
         assert windows(session, graph) == ([] if supervised else SLOTS)
+    if not supervised:
+        # The very next edit must work from the version shown by the first save.
+        next_slots = [*SLOTS, {"weekday": 2, "startsAt": "18:00", "endsAt": "19:00"}]
+        updated = save(trainer_api, graph, response.json()["trainer"]["version"], next_slots)
+        assert updated.status_code == 200, updated.text
+        assert updated.json()["trainer"]["version"] == version + 2
+        with domain_db.transaction() as session:
+            assert windows(session, graph) == next_slots
+            assert session.scalar(select(func.count()).select_from(Message)) == 2
 
 
 def test_receipt_replay_survives_later_changes_without_reapplying(trainer_api, domain_db, graph):

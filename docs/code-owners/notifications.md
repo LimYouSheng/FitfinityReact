@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 28 December 2026, 04:15 SGT*
+*Last updated · 29 December 2026, 21:56 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -386,11 +386,17 @@ Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). 
 >
 > **Step 4 — Enable notifications**
 >
-> On iPhone or iPad, open your role link in Safari → Share → Add to Home Screen. Open the app from your Home Screen and sign in.
+> Trainers, tap **OneFitfinity Trainer**.
 >
-> OneFitfinity Owner · OneFitfinity Admin · OneFitfinity Trainer
+> Admins, tap **OneFitfinity Admin**.
 >
-> On Android, you can also install the app from Chrome → Install app.
+> Owners, tap **OneFitfinity Owner**.
+>
+> **iPhone or iPad** — Open in Safari → Share → Add to Home Screen.
+>
+> **Android** — Open in Chrome → Install app.
+>
+> Open the app from your Home Screen and sign in.
 >
 > Tap your profile icon at the top right → **Enable notifications** → **Allow**.
 

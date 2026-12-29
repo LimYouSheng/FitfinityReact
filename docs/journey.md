@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 11:47 SGT*
+*Last updated · 29 December 2026, 21:56 SGT*
+
+## First availability save and Trainer shortcuts
+
+*29 December 2026*
+
+[Developer release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) shipped [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273). The following work is local.
+
+On the first availability save, deleting old slots flushed the change to the Trainer’s pending flag. The explicit version increment then recorded a second change. PostgreSQL reproduced a successful save returning version 4 when the editor expected 3. Both the reply and receipt failed validation and the editor stayed locked. The [save](../backend/app/api/trainer_availability.py) now clears the flag after the deletion so the flag and schedule advance the version together. The [regression test](../backend/tests/test_trainer_availability.py) checks the first result, receipt, duplicate submission, Message count and next edit.
+
+The shared time fields have separate columns. Check the native pickers on an iPhone after deployment. The Trainer dashboard now follows the Clients permission, the directory centres Pending beside the name and the creator’s Message stays read. The [invitation](code-owners/notifications.md#approved-email-templates) names each app link. Apply the shared Cognito template separately before checking a real invitation.
 
 ## Rechecking the open screen
 

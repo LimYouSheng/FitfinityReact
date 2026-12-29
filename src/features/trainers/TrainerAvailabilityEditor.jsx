@@ -72,7 +72,7 @@ export default function TrainerAvailabilityEditor({ editable = true, onDirtyChan
       </div>
     </div>
     <fieldset className="availability-editor-fields" disabled={!editable || busy || pending}>
-      <AvailabilityEditor blocks={blocks} selectedDays={days} from={from} to={to} error={error} listLabel="Proposed availability"
+      <AvailabilityEditor blocks={blocks} selectedDays={days} from={from} to={to} error={pending ? undefined : error} listLabel="Proposed availability"
         onToggleDay={day => setDays(current => current.includes(day) ? current.filter(item => item !== day) : [...current, day])}
         onFrom={setFrom} onTo={setTo} onReset={reset}
         onRemove={id => setBlocks(current => current.filter(item => item.id !== id))}

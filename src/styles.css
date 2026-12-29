@@ -2177,7 +2177,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .compact-name-wrap{
   min-width:0;
   display:flex;
-  align-items:flex-start;
+  align-items:center;
   gap:6px;
 }
 
@@ -3940,7 +3940,7 @@ body .onboarding-availability .onboarding-time-row:has(.slot-plus){
   align-items:end;gap:8px;width:100%;min-width:0
 }
 body .onboarding-availability .onboarding-time-row:has(.slot-plus)>.onboarding-field{
-  min-width:0;width:100%;margin:0;padding:0;grid-row:1;align-self:end
+  min-width:0;width:100%;margin:0;padding:0;grid-row:1;align-self:end;grid-template-columns:minmax(0,1fr)
 }
 body .onboarding-availability .onboarding-time-row:has(.slot-plus) input[type=time],
 body .onboarding-availability .onboarding-time-row button.slot-plus[data-action-size]{
@@ -3948,7 +3948,12 @@ body .onboarding-availability .onboarding-time-row button.slot-plus[data-action-
   margin:0;align-self:end;min-width:0;width:100%;border-radius:7px
 }
 body .onboarding-availability .onboarding-time-row:has(.slot-plus) input[type=time]{
-  font-size:14px;padding:0 9px;font-variant-numeric:tabular-nums;max-width:none;cursor:pointer
+  font-size:14px;padding:0 9px;font-variant-numeric:tabular-nums;max-width:100%;cursor:pointer
+}
+/* iOS gives native time controls a preferred width larger than a phone column. */
+@supports (-webkit-touch-callout:none){
+  .onboarding-time-row input[type=time]{-webkit-appearance:none;appearance:none;line-height:normal}
+  .onboarding-time-row input[type=time]::-webkit-date-and-time-value{margin:0;text-align:center}
 }
 body .onboarding-availability .onboarding-time-row button.slot-plus[data-action-size]{
   height:36px;min-height:36px;max-height:36px;width:36px;justify-self:start;margin:0 0 4px;

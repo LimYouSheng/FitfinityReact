@@ -1,6 +1,6 @@
 # Identity and staff
 
-*Documentation review · 27 December 2026, 00:51 SGT*
+*Documentation review · 29 December 2026, 21:56 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -267,6 +267,8 @@ The four schedule fields in approvalNeeded are inverse restrictions. A mixed gro
 For invited Trainers, `awaiting_first_sign_in` stays true until successful authentication creates the first session. The active account can still sign in and can be scheduled with saved hours. Owner and Admin directory filters and profile badges show Pending while either `awaiting_first_sign_in` or `awaiting_availability` is true. Inactive takes precedence. The invitation receipt retains its own delivery status.
 
 For trainers awaiting their first slot, `availability_pending_approval` is true when a pending availability request for the current trainer version contains a proposed slot. Only saved or approved availability clears `awaiting_availability`.
+
+An applied availability save advances the Trainer version exactly once, including when the first slot clears `awaiting_availability`. The response and the original receipt both return that version. Reading the receipt or replaying the identical key and input must leave hours, version and Message count unchanged.
 
 Personal details, rates and availability each have their own save receipt. For a login address change, use [email verification](#email-verification).
 

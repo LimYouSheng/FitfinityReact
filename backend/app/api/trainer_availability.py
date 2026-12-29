@@ -189,11 +189,13 @@ def notify(session, principal, trainer, before, after, initial):
 
 
 def apply_availability(session, principal, trainer, after, before=()):
+    """Replace the slots and advance the reviewed Trainer version exactly once."""
     initial = trainer.awaiting_availability
-    """Apply an already validated change inside the caller-owned transaction."""
+    # DELETE autoflushes. Clear the first-availability flag only afterwards so
+    # it shares the single versioned Trainer update with the schedule change.
+    session.execute(delete(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id))
     if after:
         trainer.awaiting_availability = False
-    session.execute(delete(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id))
     for slot in after:
         session.add(
             TrainerAvailability(

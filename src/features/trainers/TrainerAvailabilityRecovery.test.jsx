@@ -50,6 +50,7 @@ it.each([409, 503])('refreshes only a definitive rejection while preserving the 
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   expect(screen.queryByRole('button', { name: /original request|Check|Retry|Resume/ })).toBeNull()
   expect(document.querySelector('.availability-editor-fields').disabled).toBe(status === 503)
+  expect(document.querySelector('.availability-editor-fields .onboarding-field-error')).toBeNull()
   expect(actions.saveAvailability).toHaveBeenCalledExactlyOnceWith(pending)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   const dialog = screen.getByRole('dialog')

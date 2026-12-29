@@ -150,13 +150,17 @@ class PortableFoundationTests(unittest.TestCase):
             "Share",
             "Add to Home Screen",
             "iPhone or iPad",
-            'href="${StaffPortalUrl}?install=owner">OneFitfinity Owner</a>',
-            'href="${StaffPortalUrl}?install=admin">OneFitfinity Admin</a>',
-            'href="${StaffPortalUrl}?install=trainer">OneFitfinity Trainer</a>',
             "Chrome",
             "Install app",
         ):
             self.assertIn(text, message)
+        install = message.split("Step 4 — Enable notifications</h3>", 1)[1]
+        self.assertNotIn("role link", install.lower())
+        for role in ("Owner", "Admin", "Trainer"):
+            link = f'href="${{StaffPortalUrl}}?install={role.lower()}">OneFitfinity {role}</a>'
+            self.assertEqual(message.count(link), 1)
+            self.assertIn(f"{role}s, tap <a {link}", install)
+            self.assertLess(install.index(link), install.index("Add to Home Screen"))
         self.assertIn("Go to <b>Step 1 — Sign in</b>", message)
         self.assertEqual(
             re.findall(r"<h3(?: [^>]*)?>(.*?)</h3>", message),
