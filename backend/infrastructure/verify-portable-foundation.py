@@ -169,18 +169,28 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertIn("Add to Home Screen", install)
         self.assertIn("Install app", install)
         self.assertIn("Go to <b>Step 1 — Sign in</b>", authenticator)
-        sign_in = steps.split("</table>", 1)[0]
+        sign_in = steps.split("Step 2 — Add your account</h3>", 1)[0]
         for removed in ("Sign-in details", "Phone or tablet", "Computer", "Open Staff Portal"):
             self.assertNotIn(removed, message)
         self.assertEqual(message.count('href="${StaffPortalUrl}"'), 1)
         self.assertIn('<a href="${StaffPortalUrl}">Staff Portal</a> within 7 days.', sign_in)
-        self.assertIn(
-            '<p style="margin:6px 0 0"><b>Email</b><br>{username}</p>'
-            '<p style="margin:6px 0"><b>Temporary password</b><br>{####}</p>',
-            sign_in,
+        # Credentials stay together inside Step 1, after the deadline and before the directions.
+        panels = re.findall(r'<table role="presentation"[^>]*>.*?</table>', sign_in, re.S)
+        self.assertEqual(len(panels), 1)
+        credentials = panels[0]
+        intro, directions = sign_in.split(credentials)
+        self.assertIn("within 7 days.", intro)
+        self.assertIn("Copy the temporary password", directions)
+        self.assertIn("table-layout:fixed", credentials)
+        self.assertIn("background-color:#f5f3fc", credentials)
+        self.assertIn("border-left:4px solid #642aae", credentials)
+        self.assertIn("padding-top:6px", credentials)
+        self.assertEqual(
+            re.sub(r"<[^>]+>", "", credentials),
+            "Email{username}Temporary password{####}",
         )
-        self.assertLess(sign_in.index("{username}"), sign_in.index("{####}"))
-        self.assertLess(sign_in.index("{####}"), sign_in.index("Copy the temporary password"))
+        self.assertEqual(credentials.count("overflow-wrap:anywhere"), 2)
+        self.assertRegex(credentials, r"monospace[^>]*>\{####\}</span>")
         notifications = steps.split("Step 4 — Enable notifications</h3>")[1].split("</table>")[0]
         self.assertEqual(
             re.sub(r"<[^>]+>", "", notifications),

@@ -1,6 +1,12 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 08:50 SGT*
+*Last updated · 30 December 2026, 08:57 SGT*
+
+## Invitation credentials inside Step 1
+
+*30 December 2026*
+
+The [shared staff invitation](code-owners/notifications.md#staff-email) now puts the email and temporary password in one highlighted box inside Step 1. Both placeholders still appear exactly once. The deadline, instructions, install links, later steps and verification email are unchanged. The invitation check caught the missing box before the change. All 27 local foundation and delivery checks passed afterwards. Sample values and long unbroken values fit at 320, 360, 390, 430 and 608 pixels. The local preview uses synthetic details. The live Cognito template still needs a separate update.
 
 ## PDF-only progress reports
 

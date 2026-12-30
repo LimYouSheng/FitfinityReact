@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 30 December 2026, 08:50 SGT*
+*Last updated · 30 December 2026, 08:57 SGT*
 
 ## Current work
 
@@ -20,7 +20,7 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The local schedule is 05:00–23:59 daily in Singapore time. Release both projects to apply these hours to new and changed bookings and the public listing. Existing bookings stay unchanged.
 
-**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) offers Trainer and Admin installation links, keeps the email and temporary password together in Step 1 with the deadline and portal link, and reserves Step 4 for notifications. No new release or provider change has been made.
+**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) offers Trainer and Admin installation links. [Step 1](docs/journey.md#invitation-credentials-inside-step-1) now highlights the email and temporary password together below the Staff Portal link and deadline. Step 4 remains dedicated to notifications. No new release or provider change has been made.
 
 **Next action.** After review and release, test a first availability save and a second edit on iPhone without restarting. Check both time pickers, scrolling and the larger close target. Apply the approved Cognito templates separately before checking delivery.
 

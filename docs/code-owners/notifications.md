@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 30 December 2026, 08:50 SGT*
+*Last updated · 30 December 2026, 08:57 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -351,7 +351,7 @@ An authenticator reset by the Owner or an authorised Admin also triggers an acco
 
 **1. Your OneFitfinity staff account** · First Owner, new Admin or new Trainer
 
-Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Link the Trainer and Admin app names and the Staff Portal. In Step 1, keep 6 pixels between the email and temporary password blocks, with each value on its own line.
+Use the shared [Cognito invitation](../../backend/infrastructure/cognito.json). Link the Trainer and Admin app names and the Staff Portal. Inside Step 1, place both credentials in one lavender box with a purple left edge, after the seven-day deadline and before the sign-in instructions. Show each bold value below its label with a 6-pixel gap between the two entries. Use monospace for the temporary password. Long values must wrap without changing the text a user copies.
 
 > Welcome to OneFitfinity!
 >
