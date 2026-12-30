@@ -260,7 +260,6 @@ it('requires an explicit tap after approval and never offers the unapproved PDF 
     prepareReportSharing: vi.fn()
       .mockRejectedValueOnce(Object.assign(new Error(), { code: 'APPROVAL_PENDING' }))
       .mockResolvedValue({ inputs: { client, timeZone: 'Asia/Singapore' } }),
-    sendReportEmail: vi.fn(),
   }
   render(<PortalData.Provider value={{ services }}>
     <StrengthProgress client={client} onRecordAction={save} timeZone="Asia/Singapore" />
@@ -278,7 +277,6 @@ it('requires an explicit tap after approval and never offers the unapproved PDF 
   expect(share).toHaveBeenCalledWith({ files: [expect.objectContaining({ type: 'application/pdf' })] })
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
   expect(screen.queryByText(/Tap Share again/)).toBeNull()
-  expect(services.sendReportEmail).not.toHaveBeenCalled()
 })
 
 it('resumes a pending history entry after remount with one busy action and no second native share', async () => {

@@ -1,11 +1,11 @@
 # Fitfinity API contracts
 
-*Documentation review · 26 December 2026, 22:53 SGT*
+*Documentation review · 30 December 2026, 08:50 SGT*
 
 Choose a workflow to see its rules, permissions, tests and HTTP routes. Each request and response links to its schema.
 
 <!-- inventory -->
-62 named operations · 214 HTTP operations across 198 paths · 314 schemas
+62 named operations · 211 HTTP operations across 195 paths · 310 schemas
 <!-- /inventory -->
 
 ## HTTP endpoint index
@@ -53,7 +53,6 @@ Choose a workflow to see its rules, permissions, tests and HTTP routes. Each req
 ### [Reporting and operations](reporting-and-operations.md)
 
 - [Session export](reporting-and-operations.md#session-export)
-- [Explicit report email (BR-065)](reporting-and-operations.md#explicit-report-email-br-065)
 - [Pay review](reporting-and-operations.md#pay-review)
 - [Messages and reminders](reporting-and-operations.md#messages-and-reminders)
 - [Content management](reporting-and-operations.md#content-management)

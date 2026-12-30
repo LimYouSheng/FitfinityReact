@@ -218,9 +218,6 @@ def render(kind, values):
         body = package_summary(values)
     elif kind in {"session_complete", "session_no_show", "session_correction"}:
         subject, body = attendance(kind, values)
-    elif kind == "progress_report":
-        subject = "Your OneFitfinity progress report"
-        body = values["report"].strip()
     else:
         raise ValueError("Unsupported email event")
     return EmailContent(subject, f"Hi {name},\n\n{body}\n\nOneFitfinity\n")

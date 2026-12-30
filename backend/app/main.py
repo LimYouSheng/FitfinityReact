@@ -31,7 +31,6 @@ from app.api.portal_pay import router as portal_pay_router
 from app.api.portal_pay_cycles import router as portal_pay_cycles_router
 from app.api.portal_reads import router as portal_reads_router
 from app.api.portal_session_page import router as portal_session_page_router
-from app.api.report_email import router as report_email_router
 from app.api.report_sharing import router as report_sharing_router
 from app.api.routes import router as staff_router
 from app.api.schemas import ERROR_RESPONSES, Live, Ready
@@ -116,7 +115,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(portal_session_page_router)
         app.include_router(admin_requests_router)
         app.include_router(report_sharing_router)
-        app.include_router(report_email_router)
         app.include_router(email_router)
         app.include_router(library_router)
         app.include_router(package_action_router)

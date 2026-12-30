@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 30 December 2026, 00:27 SGT*
+*Last updated · 30 December 2026, 08:50 SGT*
 
 ## Current work
+
+**Progress reports are PDF-only.** The [local change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. Local checks passed. Run the updated browser case on GitHub and verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 
 All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityReact/pull/270). [#271](https://github.com/LimYouSheng/FitfinityReact/pull/271) merged at `5d3a397b` with the Staff01 and R01b access fixes. All 31 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52175189203/attempts/3) passed across four workflows. The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline.
 

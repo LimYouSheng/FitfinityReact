@@ -1,6 +1,6 @@
 # Data lifecycle — source-based draft
 
-*Documentation review · 26 December 2026, 18:14 SGT*
+*Documentation review · 30 December 2026, 08:50 SGT*
 
 The installed PWA can restore a view for 30 minutes. The server independently enforces login expiry and revocation. Expired access tokens can refresh while the server session remains valid. [Local video conversion](../src/app/video.js) accepts source files up to 256 MiB, targets 5 MiB and limits uploads to 10 MiB. Closing the dialog releases an unsaved file. An interrupted save can retain its upload in memory for recovery. A blank client email produces no welcome event or historical backfill. The [configured portal](../src/services/defaultPortalServices.js) forwards [assessment PDF operations](api-contract/clients-and-packages.md#assessment-pdfs).
 
@@ -183,7 +183,7 @@ Owner contact fields live in `owner_profiles`; the stable account/name/email rem
 
 ### Transactional email candidate
 
-`email_deliveries` freezes recipient addresses, plain message content and immutable event identity; attempt/lease/provider acceptance state is mutable. `email_report_receipts` retains actor-scoped request/content-digest/result evidence. Neither table has automatic deletion; runtime grants exclude DELETE and populated downgrade is refused. Unknown attempts remain held for operator investigation. SES suppression/provider feedback and eventual retention require separate configured acceptance. See [email setup](deployment/email.md).
+`email_deliveries` freezes recipient addresses, plain message content and immutable event identity; attempt/lease/provider acceptance state is mutable. `email_report_receipts` retains historical actor, request, content digest and result evidence. The app no longer reads or writes these receipts. The dispatcher closes pending legacy report emails without sending. Device PDF sharing continues to record its own audit. Neither table has automatic deletion; runtime grants exclude DELETE and populated downgrade is refused. Unknown attempts remain held for operator investigation. SES suppression/provider feedback and eventual retention require separate configured acceptance. See [email setup](deployment/email.md).
 
 ### Session signatures and returned assessment PDFs
 

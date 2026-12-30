@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 30 December 2026, 00:27 SGT*
+*Documentation review · 30 December 2026, 08:50 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -300,7 +300,7 @@ The main Clients list keeps its status filter and omits row badges. Assigned Cli
 
 <a id="br-046"></a>
 
-**BR-046** — **Reports and sharing.** Every session, debit, result and new report audit carries its purchase identity. Resolve legacy links only from reliable provenance or one unambiguous purchase; retain unresolved evidence outside visible progress, never guess an exported purchase. Reports and history are purchase-scoped with independent ten-row pagination and retained Back/filter/selected-exercise state. Only one exercise chart expands; exports include all recorded exercises. Owner/Admin history remains out of Trainer snapshots. Progress and session PDFs share the OneFitfinity page layout, exercise title casing, table styling and numbered footer. Progress reports use the app chart with print colours and larger labels. Each exercise starts on a new page. Overflows repeat the chart and headings and continue the records in order. The PDF renderer bounds memory while preparing pages.
+**BR-046** — **Reports and sharing.** Progress reports are PDF-only. Staff choose the destination on their device. If file sharing is unavailable, they can use **Open PDF**. Every session, debit, result and new report audit carries its purchase identity. Resolve legacy links only from reliable provenance or one unambiguous purchase; retain unresolved evidence outside visible progress, never guess an exported purchase. Reports and history are purchase-scoped with independent ten-row pagination and retained Back/filter/selected-exercise state. Only one exercise chart expands; exports include all recorded exercises. Owner/Admin history remains out of Trainer snapshots. Progress and session PDFs share the OneFitfinity page layout, exercise title casing, table styling and numbered footer. Progress reports use the app chart with print colours and larger labels. Each exercise starts on a new page. Overflows repeat the chart and headings and continue the records in order. The PDF renderer bounds memory while preparing pages.
 
 <a id="br-047"></a>
 
@@ -308,7 +308,7 @@ The main Clients list keeps its status filter and omits row badges. Assigned Cli
 
 Keep the selection editable during preparation. Verify each recording and its expiry. If any selected file fails, identify the failed step or exercise, retain the selection and block partial sharing. Cancelling the device menu is silent. Unsupported file combinations must give a clear error. Do not open another dialog, substitute a link or claim WhatsApp delivery. Session export never updates the legacy WhatsApp handoff fields.
 
-**Manage Sessions and Schedules** allows an Admin to share progress reports, session PDFs and recordings. Select available clips by default. Require an explicit Share or Download action. Recheck the selected content and recording versions before preparing files. When off, hide sharing actions and reject file requests. Progress reports record `pdf_share_opened` only when native sharing resolves. Retry a failed audit with the same action ID without repeating the share. Preserve truthful labels on legacy CSV and WhatsApp events and reject new CSV actions.
+**Manage Sessions and Schedules** allows an Admin to share progress reports, session PDFs and recordings. For session exports, select available clips by default and require an explicit Share or Download action. Recheck the selected content and recording versions before preparing files. When off, hide sharing actions and reject file requests. Progress reports record `pdf_share_opened` only when native sharing resolves. Retry a failed audit with the same action ID without repeating the share. Preserve truthful labels on legacy CSV and WhatsApp events and reject new CSV actions.
 
 <a id="br-048"></a>
 
@@ -418,7 +418,11 @@ Loading indicators use the supplied transparent pink/purple mark with a repeatin
 
 <a id="br-065"></a>
 
-**BR-065** — Staff invitations use Cognito-managed credentials and the [staff invitation template](deployment/email.md). Trainer deactivation, client welcome (no login), later package purchases and acknowledged-session credit/validity updates use a separate message per recipient with branded HTML and a plain-text alternative. A no-show correction uses a separate receipt and confirms that no additional credit was deducted. Creation with a package combines welcome, assigned Trainer, credits and validity into one email per addressed person. Creation without a package queues no welcome. Adding the first package later uses the purchase notice. Progress shares a PDF through the device share sheet. The user chooses the destination. The portal does not queue email from that action. The separate report email API still requires recipient confirmation and current report-sharing authority. Preparation alone never sends. Queue the intent atomically with the business transaction, preserve frozen recipient/content and original receipts, and suppress duplicate event sends. Report content excludes private comments, health assessments and video attachments. SES acceptance is not delivery. Unknown provider outcomes must not automatically resend; only definitive throttle rejections may retry within the bounded policy. Enable sending per target only after its sender, permissions, worker and provider acceptance are configured. [Email setup](deployment/email.md) owns configuration and recovery.
+**BR-065** — Staff invitations use Cognito-managed credentials and the [staff invitation template](deployment/email.md). Trainer deactivation, client welcome (no login), later package purchases and acknowledged-session credit/validity updates use a separate message per recipient with branded HTML and a plain-text alternative. A no-show correction uses a separate receipt and confirms that no additional credit was deducted. Creation with a package combines welcome, assigned Trainer, credits and validity into one email per addressed person. Creation without a package queues no welcome. Adding the first package later uses the purchase notice.
+
+**Progress reports.** OneFitfinity never generates, queues or sends a progress report email. This includes direct API requests and retries of previously queued reports. Staff may choose a mail app on their own device when sharing the [PDF](#br-046). The PDF excludes private comments, health assessments and video attachments.
+
+For supported emails, queue the intent atomically with the business transaction, preserve frozen recipient, content and original receipts, and suppress duplicate sends. SES acceptance is not delivery. Unknown provider outcomes must not automatically resend; only definitive throttle rejections may retry within the bounded policy. Enable sending per target only after its sender, permissions, worker and provider acceptance are configured. [Email setup](deployment/email.md) owns configuration and recovery.
 
 
 <a id="approved-authentication-policy--source-implemented-activation-pending"></a>

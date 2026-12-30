@@ -27,14 +27,12 @@ it('preserves report previews but retains conservative invalidation for commands
   expect(mutationReads('/api/people/a/assessment-pdfs/export')).toBeNull()
   const imported = mutationReads('/api/people/a/assessment-pdfs/import')
   for (const key of ['details/clients/a', 'details/assessment-pdfs/a/0', 'details/assessments/a']) expect(imported(key)).toBe(true)
-  for (const path of ['/api/report-sharing/review', '/api/report-email/review']) expect(mutationReads(path)).toBeNull()
+  expect(mutationReads('/api/report-sharing/review')).toBeNull()
   const share = mutationReads('/api/report-sharing')
   for (const key of ['approvals/page=1', 'inbox/page=1', 'summary']) expect(share(key)).toBe(true)
   for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week', 'view/session/subject=a']) expect(share(key)).toBe(false)
-  for (const path of ['/api/new-command', '/api/report-email']) {
-    const matches = mutationReads(path)
-    for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week']) expect(matches(key)).toBe(true)
-  }
+  const matches = mutationReads('/api/new-command')
+  for (const key of ['ownProfile', 'context', 'details/clients/x', 'view/calendar/week']) expect(matches(key)).toBe(true)
 })
 
 it.each(['/api/client-onboarding/matches?include_trainer_names=true', '/api/clients/a/renewal-matches', '/api/clients/a/weekly-schedule-review', '/api/clients/a/reactivation-review', '/api/clients/a/packages/b/reactivation-review', '/api/trainers/a/deactivation-review', '/api/people/a/assessment-pdfs/review'])('does not treat the read-only preview %s as a mutation', path => {

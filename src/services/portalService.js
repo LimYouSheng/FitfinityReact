@@ -17,8 +17,7 @@ export const portalMethods = Object.freeze([
   'previewClientReactivation', 'previewClientReactivationDates', 'previewClientDeactivation', 'readClientAssessments',
   'readAssessmentHistory', 'readOriginalAssessmentPdfs', 'readOriginalAssessmentPdf', 'exportAssessmentPdfs',
   'reviewAssessmentPdfs', 'importAssessmentPdfs', 'recoverAssessmentPdfImport', 'readContent',
-  'prepareReportSharing', 'retryReportSharing', 'reviewReportEmail', 'sendReportEmail',
-  'recoverReportEmail', 'retryReportEmail', 'readAdminRequests', 'readAdminAttachment',
+  'prepareReportSharing', 'retryReportSharing', 'readAdminRequests', 'readAdminAttachment',
   'decideAdminRequest',
 ])
 

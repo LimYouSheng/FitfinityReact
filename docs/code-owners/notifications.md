@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 30 December 2026, 00:16 SGT*
+*Last updated · 30 December 2026, 08:50 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -345,7 +345,7 @@ The [HTML renderer](../../backend/app/email_templates.py) separates session deta
 
 Use the full OneFitfinity logo above the pink-to-purple rule, a dark title and lavender detail rows. Finish with the small app mark beside **OneFitfinity**, **105 Clementi Street 12, #01-26** and **Singapore 120105**. Keep the name and address as text even when images are blocked. The two public images come from the configured staff portal origin with no recipient parameters. Without that portal, omit the artwork. The [SES renderer](../../backend/app/email_templates.py) escapes dynamic text and appends the gym address to the plain-text alternative at send time. [Cognito](../../backend/infrastructure/cognito.json) serves the invitation and a shared verification-code template for password recovery and address verification. The Trainer address challenge uses SES. Keep credentials out of subjects, logs, Messages and push.
 
-The numbered flows below are joined by the Owner or authorized Admin authenticator reset notice and the explicit progress report email. The package update renderer remains available without a separate automatic send trigger. Styling does not add delivery events.
+An authenticator reset by the Owner or an authorised Admin also triggers an account notice. The package update renderer remains available without a separate automatic send trigger. Styling does not add delivery events.
 
 ### Staff email
 
@@ -435,7 +435,7 @@ Start each message with “Hi {name},”. Send separate, individually addressed 
 
 Send one welcome when the initial package is included. A client created without a package gets no email until a later purchase, which uses template 8. Send one attendance receipt for the committed outcome, never one per signature. A later correction uses template 11 without a second deduction. Avoid duplicate delivery on retries.
 
-No automatic email for schedule changes, postponements, Trainer reassignment, the renewal threshold, health forms or remuneration approvals. Progress uses the device share sheet in the UI. Keep the explicit report API separate from automatic events.
+No automatic email for schedule changes, postponements, Trainer reassignment, the renewal threshold, health forms or remuneration approvals. Progress shares a PDF through the device. OneFitfinity never emails it.
 
 ## Errors and connection banners
 
@@ -497,7 +497,7 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 
 | Recipient | Email implemented in source | Messages | Device push when enabled |
 | --- | --- | --- | --- |
-| Client | Welcome with first package, later purchase, day-before training reminder, acknowledgement and a progress report only on explicit API request | None. A client has no staff login. | None. There is no client account to bind to a device. |
+| Client | Welcome with first package, later purchase, day-before training reminder and acknowledgement | None. A client has no staff login. | None. There is no client account to bind to a device. |
 | Admin | Invitation, password recovery and verification at the proposed address | See the [approved matrix](#approved-message-policy) | See the [role allowlist](#device-alerts) |
 | Trainer | Invitation, password recovery, verification at the proposed address and account deactivation | See the [approved matrix](#approved-message-policy) | See the [role allowlist](#device-alerts) |
 | Owner | Initial invitation, password recovery and verification at the proposed address | See the [approved matrix](#approved-message-policy) | See the [role allowlist](#device-alerts) |
@@ -518,7 +518,6 @@ An [email](../deployment/email.md#events) goes to an address. A Message belongs 
 | [New package on an existing client](../../backend/app/api/client_renewal_save.py) | Transactional purchase summary to each person with an address | The package update template alone does not send mail on deactivation, deletion, restoration or Undo. |
 | [Training reminder](../../backend/app/session_reminders.py) | One email per booked session, person and training date. The [evening dispatcher](../deployment/email.md#training-reminders) checks tomorrow’s schedule from 18:00 Singapore time. | Skip missing addresses, inactive records, archived packages, open, completed and cancelled sessions. No staff Message, push or settings. |
 | [Session acknowledgement](../../backend/app/api/session_acknowledgements.py) | Per addressed client, use separate completion, no-show and correction receipts. | A correction confirms that no additional credit was deducted. |
-| [Report email API](../../backend/app/api/report_email.py) | Explicit confirmation through the API queues the reviewed text progress report separately to each addressed person after any required approval | Progress uses device sharing. A preview, a PDF download and sharing videos do not send this email. No video, private notes or health form content. |
 
 **Installation from an invitation.** The portal link opens Sign in. Choose **Install OneFitfinity** below **Forgot password?** to open a browser offer where supported. Chrome and Edge decide when the offer is available. Safari on macOS Sonoma or later uses File → Add to Dock. On iPhone and iPad use Safari → Share → Add to Home Screen. The action stays hidden in the installed window. Password forms request autocomplete off. The browser and password manager control save prompts.
 
@@ -542,7 +541,7 @@ The [banner](../../src/components/NotificationProvider.jsx) displays one result 
 | [Messages, catalogue, requests and creation](../../src/App.jsx) | Decision, cancellation, renewal dismissal, Undo, creation and library feedback. Read state changes the row. | Quiet read changes are appropriate. Do not send a push for reading a push. |
 | [Owner](../../src/features/owner/OwnerProfilePage.jsx) and [Admin management](../../src/features/staff/AdminManagementPage.jsx) | Updated fields or closed editor on success, local failures | Affected Admin access merits separate review. A self-edit needs no shared notice. |
 | [Forms](../../src/features/clients/ClientAssessmentWorkspace.jsx) and [PDF exchange](../../src/features/clients/AssessmentPdfExchange.jsx) | Save feedback, import review and reload, download or local error | No general staff push. A refreshed list alone gives little confirmation of which forms were imported. |
-| [Report email API](../../src/services/apiReportEmail.js) and [session files](../../src/features/sessions/SessionSummaryExport.jsx) | Progress uses Share only. The separate email API confirms queueing. File errors show a banner and picker cancellation is quiet. | Keep queueing, device handoff and receipt distinct. Add private delivery exceptions for email only. |
+| [Progress PDF](../../src/features/clients/StrengthProgress.jsx) and [session files](../../src/features/sessions/SessionSummaryExport.jsx) | Progress offers Share with Open PDF as a fallback. File errors show a banner and picker cancellation is quiet. | Device sharing never queues a OneFitfinity email or confirms delivery. |
 | [Account email](../../src/features/account/ProfileEmailEditor.jsx), passwords and MFA | Private editor or authentication feedback | Never put codes, addresses or secrets into a shared notice. |
 | [Admin invitation](../../src/features/staff/CreateAdminDialog.jsx) and Trainer invitation | Local invitation outcome. A Trainer creation warning can be replaced by a later refresh warning. | Preserve uncertain invitation state until resolved. |
 | [Remuneration](../../src/features/remuneration/ApiRemunerationRoute.jsx) | Approval confirmation | Keep amounts and rates private. |
@@ -586,7 +585,7 @@ Use the [approved role matrix](#approved-message-policy) for business outcomes a
 
 Each managed Trainer email reservation ID also identifies its private message. A retry cannot duplicate the notice. Missing receipts for older pending requests are restored at successful Trainer sign-in. Reading a notice never retrieves the pending address, sends a code or changes login. Superseded and completed states retire the unread reminder. Owner and Admin self-service changes use My Profile. The Owner can also start or verify an active Admin’s change from that Admin’s profile. These changes do not create a Trainer inbox notice.
 
-Personal profile changes, authentication and outgoing delivery receipts have separate paths. Report queueing does not confirm delivery. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push requires an enabled policy and device consent. Incoming messages use WebSocket wakeups while connected.
+Personal profile changes, authentication and outgoing delivery receipts have separate paths. Completion email and a conditional renewal reminder are distinct from a routine staff completion message. Device push requires an enabled policy and device consent. Incoming messages use WebSocket wakeups while connected.
 
 ## Operation inventory
 
@@ -635,8 +634,6 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/people/{person_id}/assessments` | Assessment creation or revision | Current package Trainers on completion. Include operations once for final required completion | None | No push | [assessments](../../backend/app/api/assessments.py) |
 | `/api/remuneration/{cycle_key}/approval` | Approve all outstanding ready trainers together | Owners, Admins with Manage Remuneration and each approved Trainer for their own record | None | Same audience as individual approval | [remuneration](../../backend/app/api/remuneration.py) |
 | `/api/remuneration/{cycle_key}/{trainer_id}/approval` | Approve pay | Owners, Admins with Manage Remuneration and the relevant Trainer | None | Optional private alert without amount | [remuneration](../../backend/app/api/remuneration.py) |
-| `/api/report-email` | Queue report email | Private final failure or unknown outcome for the initiating staff member | Explicit email queue | Flag final failure or unknown to sender | [report_email](../../backend/app/api/report_email.py), [email_delivery](../../backend/app/email_delivery.py) |
-| `/api/report-email/review` | Review report email | Preview only | None | No push | [report_email](../../backend/app/api/report_email.py) |
 | `/api/report-sharing` | Authorize PDF sharing | No delivery claim. Check Manage Sessions and Schedules for Admins | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/report-sharing/review` | Review sharing | Preview only | None | No push | [report_sharing](../../backend/app/api/report_sharing.py) |
 | `/api/requests/{request_id}/cancel` | Cancel request | Operations and cancelling Trainer | None | Withdraw stale request alert | [request_cancellation](../../backend/app/api/request_cancellation.py) |

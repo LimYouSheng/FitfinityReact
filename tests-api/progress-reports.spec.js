@@ -126,24 +126,18 @@ for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${r
   await context.close()
 })
 
-test('progress offers only Share while the existing report email API keeps its durable receipt', async ({ page }, info) => {
+test('progress remains PDF-only after reload and old email requests cannot reach a handler', async ({ page }, info) => {
   const { client, session } = await open(page, info, 'report')
   const selection = { kind: 'progress', targetId: client.id, purchaseId: session.purchaseId, includeSummary: true, videoIds: [] }
-  const send = async () => {
-    await expect(page.getByRole('button', { name: 'Email Report', exact: true })).toHaveCount(0)
-    const review = await post(page, '/api/report-email/review', selection)
-    expect(review.status()).toBe(200)
-    const { expected, recipients } = await review.json()
-    expect(recipients.map(row => row.email)).toEqual([`${info.project.name}-report-client@example.test`])
-    const saved = await post(page, '/api/report-email', { ...selection, expected })
-    expect(saved.status()).toBe(200)
-    return saved.json()
-  }
-  const first = await send()
-  expect(first.queued).toBe(1)
+  const path = '/api/report-email'
+  await expect(page.getByRole('button', { name: /Email Report|Email Progress/i })).toHaveCount(0)
+  // The browser harness mounts StaticFiles at /, so unmatched POSTs reach its 405.
+  // The API alone returns 404 for all three paths (test_progress_pdf_only.py).
+  expect((await post(page, path + '/review', selection)).status()).toBe(405)
+  expect((await post(page, path, { ...selection, expected: '0'.repeat(64) })).status()).toBe(405)
+  expect((await apiRequest(page, 'GET', path + '/' + session.purchaseId)).status()).toBe(404)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Share Progress Report PDF', exact: true })).toBeEnabled()
-  expect(await read(page, `/api/report-email/${first.requestId}`)).toEqual(first)
-  expect(await send()).toEqual(first)
+  await expect(page.getByRole('button', { name: /Email Report|Email Progress/i })).toHaveCount(0)
   expect(page.url()).toContain(`/clients/${client.id}/progress/${session.purchaseId}`)
 })

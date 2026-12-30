@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 00:27 SGT*
+*Last updated · 30 December 2026, 08:50 SGT*
+
+## PDF-only progress reports
+
+*30 December 2026*
+
+The staff app already offered Share and the Open PDF fallback. The preview gallery exposed a separate email template and three live code paths for reviewing recipients, queueing a text report and recovering a receipt. The [current rule](business-rules.md#br-065) supersedes earlier email decisions and measurements in this history. Removed all three routes, the renderer, the adapter commands and the obsolete email button fixture. The [sharing API](api-contract/reporting-and-operations.md#session-export), access checks and purchase-specific audit remain.
+
+The [dispatcher](../backend/app/email_delivery.py) closes pending reports and retries from earlier versions before contacting the provider. Existing receipts and delivery evidence remain intact. No database migration, Cognito template change or new email setting is required for this removal.
+
+The old code failed the new checks for the email commands, review and submission routes, rendering and queued reports. [Regression tests](../backend/tests/test_progress_pdf_only.py) check PDF authorisation and history with email enabled, the retired routes including a real prior receipt, suppression of both new and retrying legacy rows and delivery of an unrelated welcome email. The first local run lacked isolated media storage. With that service running, all 128 focused backend tests passed. The seven PDF and dispatch cases passed again with the historical receipt check. All 144 focused frontend tests passed.
+
+The reviewed API now has 211 HTTP operations across 195 paths and 310 schemas. Only three routes and their four exclusive schemas were removed. Frontend discovery found 3,157 tests across 227 files after eight obsolete email tests retired and two boundary tests were added. Backend discovery found 1,806 tests. Refreshed the API source checksum, with no dependency change. A local HTTP check confirmed 404 for the three retired routes. In the [browser harness](../backend/tests/browser_server.py), the static file handler answers unmatched POSTs with 405 and GETs with 404. The [browser scenario](../tests-api/progress-reports.spec.js) awaits GitHub CI. The blank developer checks UAT-069 and ALERT-03 already cover the PDF handoff and absence of email.
 
 ## Daily gym hours
 
@@ -1601,7 +1613,7 @@ Use existing Save-time reviews where the original state can be compared or the u
 | Postpone and Previous Plan opened immediately in all four held-response cases across both roles. | Keep previews for affected slots and source exercises. Never replace or postpone until explicitly confirmed. |
 | Both roles waited on Client Sign and video. Trainer Sign and the limited client view also waited. Six of ten popup probes failed the immediate-dialog assertion. | Mount the known structure on tap. Only fetch missing signature evidence, authorized media or limited names. No camera access, signing, unrestricted detail or expiry assumptions during loading. |
 | The first pass uses a temporary review dialog (since removed) for assignment, lifecycle, package and report actions. | Replace the temporary surface with the final component. Use locally known facts immediately. Fetch only missing recipient, conflict, replacement or affected-record information. Defer eligibility-only checks to the user's commitment. |
-| [Email Report](../src/test/fixtures/ReportEmailButton.jsx) starts [sharing preparation](../src/services/apiReportSharing.js) before recipient confirmation. That path can create an approval request. | Keep opening and recipient display free of side effects. Keep approval and sending explicit. Closing a preview must not submit, queue, retry or lose track of a request. |
+| Email Report (since retired) starts [sharing preparation](../src/services/apiReportSharing.js) before recipient confirmation. That path can create an approval request. | Keep opening and recipient display free of side effects. Keep approval and sending explicit. Closing a preview must not submit, queue, retry or lose track of a request. |
 | Profile, general client fields, package setup and exercise editing have local entry paths. Messages selects the row before marking read. | Preserve these paths. Test open controls while a normal refresh is outstanding. Keep intentional read receipts separate from validation. Exercise search and history can load missing data within their own controls. |
 
 The pre-change inventory covered 335 production JS/JSX files, 269 literal buttons and 453 JSX interaction sites. The original focused run passed 597 of 611 tests. Twelve failures involved replacing a temporary dialog and two covered stale export text. The final dialog now owns both loading and ready states, and the export expectations match the current labels. See the [follow-up checks](#permission-repair) for access changes.
@@ -1680,7 +1692,7 @@ The common issue is that a busy indicator can start on the originating button wh
 | Recording | [ExercisePlanEditor](../src/features/sessions/ExercisePlanEditor.jsx) waits before selecting the exercise. | Recording access, expiry, replacement, safe playback and pending saves |
 | Session sign-off | [SessionDetailsPage](../src/features/sessions/SessionDetailsPage.jsx) waits before setting the signing method. | Existing signatures, signing order, role, completion, credits and payment |
 | Limited session client | [ApiSessionDetailsRoute](../src/features/sessions/ApiSessionDetailsRoute.jsx) waits for restricted details. | Show only permitted fields. Never substitute an unrestricted client profile. |
-| Progress report email | [ReportEmailButton](../src/test/fixtures/ReportEmailButton.jsx) waits for approval preparation and recipient review. | Keep approval submission and sending explicit. Verify recipients before enabling Send. |
+| Progress report email | `ReportEmailButton` (since retired) waits for approval preparation and recipient review. | Keep approval submission and sending explicit. Verify recipients before enabling Send. |
 
 #### Keep and extend existing patterns
 
@@ -2221,7 +2233,7 @@ The [matched follow-up](api-contract/identity-and-staff.md#query-structure-and-l
 
 ## 13 December 2026 Singapore — Report review and email queueing
 
-[Round 17](api-contract/reporting-and-operations.md#report-delivery) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
+[Round 17](#report-delivery) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
 
 ## 13 December 2026 Singapore — Exercise publication and report sharing
 

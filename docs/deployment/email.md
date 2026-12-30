@@ -1,12 +1,12 @@
 # Transactional email setup
 
-*Documentation review · 30 December 2026, 00:16 SGT*
+*Documentation review · 30 December 2026, 08:50 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
 ## Branded delivery
 
-SES sends the frozen plain text and its escaped HTML rendering together. Test both alternatives, including a name with punctuation, a long progress report and a code on its own line. The API release supplies the renderer. Cognito supplies its own staff invitation and verification code HTML independently. Review the [separate pool change](workflows/manual.md#delivery-setup-and-verification) and verify real receipt before recording acceptance. Preserve the configured sender, account recovery rules and role links.
+SES sends the frozen plain text and its escaped HTML rendering together. Test both alternatives, including a name with punctuation, a long package name and a code on its own line. The API release supplies the renderer. Cognito supplies its own staff invitation and verification code HTML independently. Review the [separate pool change](workflows/manual.md#delivery-setup-and-verification) and verify real receipt before recording acceptance. Preserve the configured sender, account recovery rules and role links.
 
 ## Real AWS resources and SES sandbox
 
@@ -48,13 +48,16 @@ For the developer pool, see the [verified installation](../journey.md#developer-
 | Package added to an existing client, including their first purchase | Each client person | Purchased package, credits and inclusive validity dates. |
 | Day before training | Each client person with an email address | One reminder with the booked date, Singapore time and session Trainer. |
 | Session acknowledgement | Each client person | Completion or chargeable no-show with balance and validity. Corrections state that no additional credit was deducted. |
-| Explicit confirmation via the report email API | Each client person | Progress report from persisted measurements; no private trainer comments or video files. |
 
 The dispatcher renders escaped HTML from the queued content and includes a plain-text alternative. Queuing and provider acceptance do not establish receipt.
 
 Existing Cognito password-recovery and login-email verification messages also inherit the configured pool sender. Authenticator-app MFA continues to use authenticator codes, not emailed codes.
 
-Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. Progress in the portal uses the device share sheet and does not invoke the report email API. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Only a permitted, explicitly confirmed report email request queues mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
+Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit. Retrying either original request does not queue another message.
+
+**Progress is PDF-only.** There is no provider template or setting to enable. After deployment, share a PDF for a client with an email address and check that the app records the share without adding a delivery. A user can choose a mail app in the device share sheet.
+
+The internal `POST /internal/email-dispatch` worker requires the signed scheduler request with its bounded body and timestamp. It accepts no recipient or report input. When the worker claims an old pending progress report, including a scheduled retry, it records `failed` with `event_retired` before any provider call. Leave these rows closed. Retain historical receipts. Review interrupted attempts under the existing unknown-outcome procedure. A provider handoff that already happened cannot be recalled.
 
 ### Training reminders
 
