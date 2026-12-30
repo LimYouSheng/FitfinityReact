@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSessionDate } from '../app/sessionRules.js'
@@ -6,7 +7,6 @@ const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9
 const version = v => Number.isSafeInteger(v) && v > 0
 const keys = (v, allowed) => v && Object.keys(v).every(k => allowed.includes(k))
 const rows = v => Array.isArray(v) && v.length <= 2000 && new Set(v.map(r => r?.id)).size === v.length
-const time = v => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'The Trainer deactivation could not be verified.') }
 function validTrainerDeactivation(v) {
   return keys(v, ['id', 'version', 'name', 'accountId', 'accountVersion', 'expected', 'sessions']) && uuid(v.id) && version(v.version)
@@ -14,7 +14,7 @@ function validTrainerDeactivation(v) {
     && (v.accountId === null ? v.accountVersion === null : uuid(v.accountId) && version(v.accountVersion))
     && rows(v.sessions) && v.sessions.every(s => keys(s, ['id', 'version', 'clientId', 'clientName', 'purchaseId', 'trainerId', 'scheduleState', 'date', 'startsAt', 'endsAt', 'choices'])
       && uuid(s.id) && version(s.version) && uuid(s.clientId) && uuid(s.purchaseId) && s.trainerId === v.id && typeof s.clientName === 'string'
-      && (s.scheduleState === 'open' ? [s.date, s.startsAt, s.endsAt].every(x => x === null) : s.scheduleState === 'booked' && validSessionDate(s.date) && time(s.startsAt) && time(s.endsAt) && s.startsAt < s.endsAt)
+      && (s.scheduleState === 'open' ? [s.date, s.startsAt, s.endsAt].every(x => x === null) : s.scheduleState === 'booked' && validSessionDate(s.date) && validInterval(s.startsAt, s.endsAt))
       && rows(s.choices) && s.choices.every(t => keys(t, ['id', 'name', 'version', 'error']) && uuid(t.id) && t.id !== v.id && version(t.version) && typeof t.name === 'string' && (t.error === null || typeof t.error === 'string' && t.error.trim())))
 }
 const validSelection = (reviewed, replacements) => replacements && typeof replacements === 'object' && !Array.isArray(replacements)

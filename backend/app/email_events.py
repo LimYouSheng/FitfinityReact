@@ -5,6 +5,7 @@ from sqlalchemy import select
 from app.email_delivery import enqueue
 from app.models.people import ClientPerson, Trainer
 from app.models.training import PackagePurchase
+from app.schedule_time import format_end
 
 
 def package_values(purchase, used=0):
@@ -40,7 +41,7 @@ def package_notice(session, purchase, event_key, *, kind="package_added", used=0
     if booking is not None:
         details.update(
             date=booking.training_date.isoformat(),
-            time=f"{booking.starts_at:%H:%M} – {booking.ends_at:%H:%M}",
+            time=f"{booking.starts_at:%H:%M} – {format_end(booking.ends_at)}",
         )
     if kind != "session_correction":
         trainer_id = booking.trainer_id if booking is not None else purchase.trainer_id

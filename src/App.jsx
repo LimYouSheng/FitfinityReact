@@ -152,8 +152,10 @@ function StaffPortal({ navigation }) {
   const { refreshConfirmed } = usePortalActions()
   const { user, data: db, policy } = snapshot
   const apiMode = snapshot.capabilities?.apiBackedWorkflows === true
-  const clientCreationEnabled = adminAllows(user, 'clientCreation') && (!apiMode || (snapshot.capabilities?.clientCreation === true && typeof services.previewClientMatches === 'function'))
-  const trainerCreationEnabled = adminAllows(user, 'trainerCreation') && (!apiMode || snapshot.capabilities?.trainerCreation === true)
+  const clientCreationEnabled = apiMode
+    ? adminAllows(user, 'clientCreation') && snapshot.capabilities?.clientCreation === true && typeof services.previewClientMatches === 'function'
+    : canAddClient(user, db.trainers)
+  const trainerCreationEnabled = managesOperations(user) && adminAllows(user, 'trainerCreation') && (!apiMode || snapshot.capabilities?.trainerCreation === true)
   const packageReadOnly = !adminAllows(user, 'packageCatalogue') || (apiMode && snapshot.capabilities?.packageWrites !== true)
   const enabledRoutes = apiMode ? ['dashboard', 'account', 'clients', ...(snapshot.capabilities?.exerciseLibraryWorkflows ? ['exercises'] : []), ...(snapshot.capabilities?.remunerationWorkflows ? ['remuneration'] : []), ...(snapshot.capabilities?.sessionReads ? ['sessions'] : []), ...(snapshot.capabilities?.personalMessages ? ['messages'] : []), ...(managesOperations(user) ? ['trainers', 'packages', ...(snapshot.capabilities?.contentWorkflows ? ['content'] : []), ...(user.role === 'owner' ? ['owner-profile', 'admins'] : [])] : ['my-profile']), 'change-password'] : undefined
   const [accountBusy, setAccountBusy] = useState(false)
@@ -353,7 +355,7 @@ function StaffPortal({ navigation }) {
     />
   if (apiMode && (!enabledRoutes.includes(route) || (creatingClient && !clientCreationEnabled) || (creatingTrainer && !trainerCreationEnabled) || (route === 'clients' && parts[2] && !(snapshot.capabilities?.sessionOutcomeWrites && parts[2] === 'progress' && parts.length <= 4)))) {
     page = <UnavailablePage message="This workflow is not available yet." />
-  } else if (creatingClient && (apiMode ? clientCreationEnabled : canAddClient(user, trainers))) {
+  } else if (creatingClient && clientCreationEnabled) {
     page = (
       <AddClientPage onName={setCreationName}
         saveDisabled={snapshot.checkingClientGrants === true}
@@ -393,7 +395,7 @@ function StaffPortal({ navigation }) {
         creationAllowed={apiMode ? clientCreationEnabled : undefined}
       />
     )
-  } else if (creatingTrainer && trainerCreationEnabled && managesOperations(user)) {
+  } else if (creatingTrainer && trainerCreationEnabled) {
     page = (
       <AddTrainerPage onName={setCreationName}
         recovery={apiMode ? trainerCreation : undefined}

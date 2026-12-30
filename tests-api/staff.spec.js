@@ -33,6 +33,18 @@ for (const role of ['owner', 'admin']) test(`${role} Trainer creation persists p
   const result = await saved.json(), key = saved.request().headers()['idempotency-key']
   const highlighted = page.locator('[data-created-row]')
   await expect(highlighted).toContainText(name)
+  const pending = highlighted.getByText('Pending', { exact: true })
+  await expect(pending).toBeVisible()
+  const { gap, offset } = await pending.evaluate(pill => {
+    const name = pill.parentElement.querySelector('.compact-primary')
+    const text = document.createRange()
+    text.selectNodeContents(name)
+    const label = name.getBoundingClientRect()
+    const badge = pill.getBoundingClientRect()
+    return { gap: badge.left - text.getBoundingClientRect().right, offset: (label.top + label.bottom - badge.top - badge.bottom) / 2 }
+  })
+  expect(Math.abs(gap - 6)).toBeLessThan(1)
+  expect(Math.abs(offset)).toBeLessThan(1)
   await highlighted.getByRole('button', { name: `View ${name}` }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await page.reload()

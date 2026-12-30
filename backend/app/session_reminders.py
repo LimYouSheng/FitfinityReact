@@ -9,6 +9,7 @@ from app.email_templates import render
 from app.models.email_delivery import EmailDelivery
 from app.models.people import Client, ClientPerson, Trainer
 from app.models.training import PackagePurchase, TrainingSession
+from app.schedule_time import format_end
 
 REMINDER_KIND = "session_reminder"
 
@@ -74,7 +75,7 @@ def due_reminder(session, now, *, retry_key=None):
         {
             "name": name,
             "date": tomorrow.isoformat(),
-            "time": f"{starts_at:%H:%M} – {ends_at:%H:%M}",
+            "time": f"{starts_at:%H:%M} – {format_end(ends_at)}",
             "trainer": trainer,
         },
     )

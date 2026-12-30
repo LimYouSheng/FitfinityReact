@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { DAYS } from '../app/constants.js'
@@ -6,7 +7,6 @@ import { validSessionDate } from '../app/sessionRules.js'
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const version = v => Number.isSafeInteger(v) && v > 0
 const keys = (v, allowed) => v && Object.keys(v).every(k => allowed.includes(k))
-const time = v => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
 const rows = v => Array.isArray(v) && v.length <= 2000 && new Set(v.map(s => s?.id)).size === v.length
 const fail = () => { throw new ApiError('API_RESPONSE', 'The weekly schedule could not be verified.') }
 export const weeklySlots = reviewed => reviewed.slots.map(s => ({ id: s.id, day: DAYS[s.weekday], from: s.startsAt, to: s.endsAt }))
@@ -15,12 +15,12 @@ function validWeeklyReview(v) {
     && uuid(v.id) && version(v.version) && typeof v.name === 'string' && uuid(v.purchaseId) && version(v.purchaseVersion) && uuid(v.trainerId) && version(v.trainerVersion)
     && ['applied', 'requested'].includes(v.outcome) && /^[0-9a-f]{64}$/.test(v.expected)
     && rows(v.slots) && v.slots.length > 0 && v.slots.length <= 7 && new Set(v.slots.map(s => s.weekday)).size === v.slots.length
-    && v.slots.every(s => keys(s, ['id', 'weekday', 'startsAt', 'endsAt']) && uuid(s.id) && Number.isInteger(s.weekday) && s.weekday >= 0 && s.weekday < 7 && time(s.startsAt) && time(s.endsAt) && s.startsAt < s.endsAt)
-    && rows(v.sessions) && v.sessions.every(s => keys(s, ['id', 'version', 'trainerId', 'date', 'startsAt', 'endsAt', 'slotId']) && uuid(s.id) && version(s.version) && uuid(s.trainerId) && validSessionDate(s.date) && time(s.startsAt) && time(s.endsAt) && s.startsAt < s.endsAt && (s.slotId === null || uuid(s.slotId)))
+    && v.slots.every(s => keys(s, ['id', 'weekday', 'startsAt', 'endsAt']) && uuid(s.id) && Number.isInteger(s.weekday) && s.weekday >= 0 && s.weekday < 7 && validInterval(s.startsAt, s.endsAt))
+    && rows(v.sessions) && v.sessions.every(s => keys(s, ['id', 'version', 'trainerId', 'date', 'startsAt', 'endsAt', 'slotId']) && uuid(s.id) && version(s.version) && uuid(s.trainerId) && validSessionDate(s.date) && validInterval(s.startsAt, s.endsAt) && (s.slotId === null || uuid(s.slotId)))
 }
 const validInput = input => validWeeklyReview(input?.reviewed) && input.id === input.reviewed.id && rows(input.slots)
   && input.slots.length === input.reviewed.slots.length && new Set(input.slots.map(s => s?.day)).size === input.slots.length
-  && input.slots.every(s => keys(s, ['id', 'day', 'from', 'to']) && input.reviewed.slots.some(old => old.id === s.id) && DAYS.includes(s.day) && time(s.from) && time(s.to) && s.from < s.to)
+  && input.slots.every(s => keys(s, ['id', 'day', 'from', 'to']) && input.reviewed.slots.some(old => old.id === s.id) && DAYS.includes(s.day) && validInterval(s.from, s.to))
 const bodyFor = ({ reviewed, slots }) => ({ expected: reviewed.expected, slots: slots.map(s => ({ id: s.id, weekday: DAYS.indexOf(s.day), startsAt: s.from, endsAt: s.to })) })
 export function clientWeeklyScheduleCommands(http, actionSession) {
   const scopeFor = input => input.id

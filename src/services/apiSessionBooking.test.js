@@ -102,3 +102,19 @@ it.each(['owner', 'admin'])('lets an %s review another booking while preserving 
   await expect(command.save(retained, 0)).rejects.toMatchObject({ code: 'SAVE_SETTLED', commandPending: false })
   expect(http.post).toHaveBeenCalledOnce()
 })
+
+it('preserves 00:00 through a booking save, the returned positions and the next edit', async () => {
+  const values = input()
+  Object.assign(values.patch, { from: '23:00', to: '00:00' })
+  const saved = result()
+  Object.assign(saved.session, { startsAt: '23:00', endsAt: '00:00' })
+  const http = {
+    get: vi.fn(async () => ({ ...review(), session: saved.session, version: saved.session.version })),
+    post: vi.fn(async () => saved),
+  }
+  const command = sessionBookingCommands(http, sessionFor)
+  expect(await command.save(values, 0)).toEqual(saved)
+  expect(http.post.mock.calls[0][1]).toMatchObject({ date: '2026-10-24', startsAt: '23:00', endsAt: '00:00' })
+  const reopened = await command.review({ id: id(1), expectedVersion: 3 }, 0)
+  expect(reopened.draft).toEqual(values.patch)
+})

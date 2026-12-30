@@ -114,7 +114,10 @@ async function prepareLibraryExercise(page, exercise) {
 }
 
 export async function onboardClient(page, name, email, trainerId, templateId, start, weekday, asTrainer = false) {
-  await page.goto('/#/clients/new')
+  if (asTrainer) {
+    await button(page, 'Home').click()
+    await button(page.getByRole('group', { name: 'Trainer Dashboard' }), 'Add Client').click()
+  } else await page.goto('/#/clients/new')
   for (const [label, value] of [['Client name', name], ['Client email', email], ['Client phone number', '91234567'],
     ['Client birthday', '1990-01-02'], ['Client emergency contact name', 'Emergency Contact'],
     ['Client emergency contact phone number', '98765432']]) await field(page, label).fill(value)
@@ -281,18 +284,22 @@ export async function runSessionJourney(page, browserName, testInfo, walkthrough
   expect(bookings).toHaveLength(2)
   const booking = bookings.find(row => row.sessionNumber === 1)
   expect(booking).toMatchObject({ date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
-  // Purchase requires a future date. Use the Owner's reviewed booking command to
-  // make this same session eligible for today's Trainer signature and completion.
+  // The previous Singapore day is already past opening even when CI runs before 05:00.
+  // Use the Owner's reviewed command to move the booked session, keeping sign-off real.
+  const yesterday = new Date(directory.businessDate + 'T00:00:00Z')
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1)
   const sessionPath = `/api/sessions/${booking.id}`
   const review = await read(page, `${sessionPath}/booking-review`)
   expect(review.session).toMatchObject({ id: booking.id, date: start, trainerId, startsAt: '18:00', endsAt: '19:00' })
-  const change = { date: directory.businessDate, trainerId, startsAt: '00:00', endsAt: '01:00' }
+  const change = { date: yesterday.toISOString().slice(0, 10), trainerId, startsAt: '05:00', endsAt: '06:00' }
   const rescheduled = walkthrough ? await walkthrough.editBooking(page, sessionPath, change) : await post(page, `${sessionPath}/booking`, { expected: review.expected, ...change })
   expect(rescheduled.status()).toBe(200)
   expect(await rescheduled.json()).toMatchObject({ client: { id: client.id }, session: { id: booking.id, ...change } })
   expect((await read(page, `${sessionPath}/details`)).session).toMatchObject({ id: booking.id, ...change })
   if (walkthrough) await walkthrough.checkBooking(page, { bookings, booking, start, trainerId, review, sessionPath, change })
   await enterInvitedAccount(page, trainerEmail, trainer)
+  await expect(button(page, 'Add Trainer')).toHaveCount(0)
+  if (!walkthrough) await expect(button(page, 'Add Client')).toHaveCount(0)
   if (walkthrough) await walkthrough.secondClient(page, { client, token, trainerId, template, start, weekday })
   await page.goto(`/#/sessions/${booking.id}`)
   if (walkthrough) await walkthrough.plan(page, exercise, (page, name, check) => planExercises(page, name, check, walkthrough))

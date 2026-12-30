@@ -13,7 +13,7 @@ from sqlalchemy.orm import aliased
 from app.alerts import ATTENDANCE, stage
 from app.api import session_outcomes, session_signoffs
 from app.api.admin_supervision import supervised, supervised_recovery
-from app.api.notice_delivery import copy_for
+from app.api.notice_delivery import copy_for, slot_text
 from app.api.renewal_policy import renewal_alternative
 from app.api.request_cancellation import DECISION_LOCK
 from app.api.schemas import Contract
@@ -215,7 +215,7 @@ def notify_attendance(session, principal, booking, method, correction, used, tot
         .join(assigned, assigned.id == PackagePurchase.trainer_id)
         .where(PackagePurchase.id == booking.purchase_id)
     ).one()
-    slot = f"{booking.training_date:%d/%m/%Y} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}"
+    slot = slot_text(booking)
     lines = [slot, f"Trainer · {trainer.name}", f"Session · {booking.session_number}"]
     if correction:
         lines.append("Late / No-show changed to Completed.")

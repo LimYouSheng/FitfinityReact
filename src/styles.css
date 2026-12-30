@@ -1999,7 +1999,15 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .modal-head > button.icon-button:focus-visible{outline-offset:-2px}
 .modal-head .icon-button:is(:hover,:active){background:light-dark(#d7def2,#303a60)}
 @media(max-width:600px){
-  .modal-head{min-height:56px;padding-left:14px}
+  /* Use the existing title gutter and keep the visible × in its original position. */
+  .modal-head{--close-inset:0px;--close-size:48px;--close-space:48px;min-height:56px;padding-left:14px}
+  .modal-head > button.icon-button{padding:0 0 4px 4px}
+  /* Centre the original 40px keyboard ring on the ×, inside the larger tap area. */
+  .modal-head > button.icon-button:focus-visible{outline-width:0}
+  .modal-head > button.icon-button:focus-visible::after{
+    content:"";position:absolute;inset:2px 2px 6px 6px;pointer-events:none;
+    border-radius:inherit;outline:inherit;outline-width:2px;outline-offset:inherit
+  }
   .modal-head h2{font-size:var(--size-text)}
 }
 .control-icon{display:block;width:16px;height:16px;flex:none}
@@ -2177,7 +2185,7 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .compact-name-wrap{
   min-width:0;
   display:flex;
-  align-items:flex-start;
+  align-items:center;
   gap:6px;
 }
 
@@ -3940,7 +3948,7 @@ body .onboarding-availability .onboarding-time-row:has(.slot-plus){
   align-items:end;gap:8px;width:100%;min-width:0
 }
 body .onboarding-availability .onboarding-time-row:has(.slot-plus)>.onboarding-field{
-  min-width:0;width:100%;margin:0;padding:0;grid-row:1;align-self:end
+  min-width:0;width:100%;margin:0;padding:0;grid-row:1;align-self:end;grid-template-columns:minmax(0,1fr)
 }
 body .onboarding-availability .onboarding-time-row:has(.slot-plus) input[type=time],
 body .onboarding-availability .onboarding-time-row button.slot-plus[data-action-size]{
@@ -3948,7 +3956,12 @@ body .onboarding-availability .onboarding-time-row button.slot-plus[data-action-
   margin:0;align-self:end;min-width:0;width:100%;border-radius:7px
 }
 body .onboarding-availability .onboarding-time-row:has(.slot-plus) input[type=time]{
-  font-size:14px;padding:0 9px;font-variant-numeric:tabular-nums;max-width:none;cursor:pointer
+  font-size:14px;padding:0 9px;font-variant-numeric:tabular-nums;max-width:100%;cursor:pointer
+}
+/* iOS gives native time controls a preferred width larger than a phone column. */
+@supports (-webkit-touch-callout:none){
+  .onboarding-time-row input[type=time]{-webkit-appearance:none;appearance:none;line-height:normal}
+  .onboarding-time-row input[type=time]::-webkit-date-and-time-value{margin:0;text-align:center}
 }
 body .onboarding-availability .onboarding-time-row button.slot-plus[data-action-size]{
   height:36px;min-height:36px;max-height:36px;width:36px;justify-self:start;margin:0 0 4px;

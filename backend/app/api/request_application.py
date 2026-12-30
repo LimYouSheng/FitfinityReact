@@ -13,6 +13,7 @@ from app.api import trainer_availability as availability
 from app.authorization import conflict
 from app.models.communications import RequestSlot
 from app.models.people import Trainer, TrainerAvailability
+from app.schedule_time import format_end
 
 
 def context(session, principal, request):
@@ -48,7 +49,7 @@ def windows(rows, side):
             {
                 "weekday": row.weekday,
                 "startsAt": row.starts_at.strftime("%H:%M"),
-                "endsAt": row.ends_at.strftime("%H:%M"),
+                "endsAt": format_end(row.ends_at),
             }
             for row in rows
             if row.side == side
@@ -107,7 +108,7 @@ def apply(session, principal, request, viewed):
                     "id": row.slot_identity,
                     "weekday": row.weekday,
                     "startsAt": row.starts_at.strftime("%H:%M"),
-                    "endsAt": row.ends_at.strftime("%H:%M"),
+                    "endsAt": format_end(row.ends_at),
                 }
                 for row in rows
                 if row.side == "new"
@@ -180,7 +181,7 @@ def apply(session, principal, request, viewed):
         expected=view.expected,
         date=target_date.isoformat(),
         startsAt=start.strftime("%H:%M"),
-        endsAt=end.strftime("%H:%M"),
+        endsAt=format_end(end),
         trainerId=trainer_id,
     )
     if not booking_review.validate_change(session, view, booking, trainers, [], body):

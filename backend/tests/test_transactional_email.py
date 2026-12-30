@@ -139,6 +139,11 @@ def test_explicit_throttling_retries_boundedly(domain_db):
         assert session.get(EmailDelivery, identity).attempts == 5
 
 
+def test_progress_report_has_no_email_template():
+    with pytest.raises(ValueError, match="Unsupported email event"):
+        render("progress_report", {"name": "One", "report": "Exercise measurements"})
+
+
 def test_plain_templates_exclude_private_fields_and_credentials():
     value = render(
         "client_welcome",
@@ -176,7 +181,6 @@ def test_plain_templates_exclude_private_fields_and_credentials():
         "trainer": "T",
         "date": "2026-12-03",
         "time": "12:00 – 13:00",
-        "report": "Progress",
     }
     for kind in (
         "client_welcome",
@@ -186,7 +190,6 @@ def test_plain_templates_exclude_private_fields_and_credentials():
         "session_correction",
         "package_added",
         "package_update",
-        "progress_report",
         "trainer_termination",
         "authenticator_reset",
         "password_changed",
@@ -196,16 +199,18 @@ def test_plain_templates_exclude_private_fields_and_credentials():
         for copy in (email.subject, email.text, html_body(email)):
             assert "OneFitfinity" in copy, kind
             assert "fitfinity" not in copy.replace("OneFitfinity", "").casefold(), kind
-        if kind != "progress_report":
-            html = html_body(email)
-            assert "border:1px solid" in html
-            if kind.startswith("session_"):
-                assert html.count(">Session details<") == 1
-            if kind in {"client_welcome", "package_added", "package_update"}:
-                assert html.count(">Package details<") == 1
-                assert html.count(">Package balance<") == 1
-            if kind.endswith(("_changed", "_reset", "_termination")):
-                assert ">Account update<" in html and ">Need help?<" in html
+        branded = html_body(email, "https://staff.example.test")
+        assert branded.count('<img src="https://staff.example.test/') == 2
+        assert "105 Clementi Street 12, #01-26<br>Singapore 120105" in branded
+        html = html_body(email)
+        assert "border:1px solid" in html
+        if kind.startswith("session_"):
+            assert html.count(">Session details<") == 1
+        if kind in {"client_welcome", "package_added", "package_update"}:
+            assert html.count(">Package details<") == 1
+            assert html.count(">Package balance<") == 1
+        if kind.endswith(("_changed", "_reset", "_termination")):
+            assert ">Account update<" in html and ">Need help?<" in html
     code = SimpleNamespace(subject="Verify your OneFitfinity email", text="123456")
     assert ">Verification code<" in html_body(code) and ">123456<" in html_body(code)
     unsafe = render("package_added", {**sample, "package": "<script>alert(1)</script>"})
@@ -223,15 +228,28 @@ def test_ses_uses_one_recipient_and_truthful_error_categories():
             assert request["Content"]["Simple"]["Body"]["Text"]["Charset"] == "UTF-8"
             html = request["Content"]["Simple"]["Body"]["Html"]["Data"]
             assert 'role="presentation"' in html and "#502698" in html
-            assert "OneFitfinity" in html and "<img" not in html
+            assert html.count("<img") == 2
+            assert 'src="https://staff.example.test/assets/images/fitfinity-logo.jpg"' in html
+            assert 'src="https://staff.example.test/icons/icon-192.png"' in html
+            assert "105 Clementi Street 12, #01-26<br>Singapore 120105" in html
+            assert "Singapore 120105" in request["Content"]["Simple"]["Body"]["Text"]["Data"]
             assert "&lt;b&gt;Test&lt;/b&gt;" in html and "<b>Test</b>" not in html
             if self.failure:
                 raise self.failure
             return {"MessageId": "accepted"}
 
     client = Client()
-    provider = SesEmail("ap-southeast-1", "sender@example.test", client=client)
+    settings = SimpleNamespace(
+        aws_region="ap-southeast-1",
+        email_sender="sender@example.test",
+        email_configuration_set="",
+        staff_invitations_enabled=True,
+        staff_portal_url="https://staff.example.test/",
+    )
+    provider = SesEmail.from_settings(settings)
+    provider.client = client
     content = render("trainer_termination", {"name": "One <b>Test</b>"})
+    assert "<img" not in html_body(content)
     assert provider.send("one@example.test", content, uuid4()) == "accepted"
     client.failure = ReadTimeoutError(endpoint_url="https://example.test")
     with pytest.raises(DeliveryFailure) as caught:

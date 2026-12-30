@@ -1,10 +1,12 @@
 """One SES submission per durable attempt; ambiguous responses must not auto-resend."""
 
+from urllib.parse import urlsplit
+
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.email_templates import html_body
+from app.email_templates import GYM_ADDRESS, html_body
 
 # Retain actionable AWS categories without persisting provider messages or addresses.
 REJECTION_CODES = frozenset(
@@ -31,9 +33,24 @@ class DeliveryFailure(Exception):
 
 
 class SesEmail:
-    def __init__(self, region, sender, configuration_set="", client=None):
+    def __init__(self, region, sender, configuration_set="", client=None, *, asset_origin=""):
+        self.asset_origin = asset_origin
         self.region, self.sender = region, sender
         self.configuration_set, self.client = configuration_set, client
+
+    @classmethod
+    def from_settings(cls, settings):
+        # Invitation configuration validates the portal against the exact trusted origins.
+        origin = ""
+        if settings.staff_invitations_enabled:
+            portal = urlsplit(settings.staff_portal_url)
+            origin = f"{portal.scheme}://{portal.netloc}"
+        return cls(
+            settings.aws_region,
+            settings.email_sender,
+            settings.email_configuration_set,
+            asset_origin=origin,
+        )
 
     def send(self, recipient, content, delivery_id):
         """Return SES acceptance evidence, not a claim that the recipient received it."""
@@ -48,6 +65,9 @@ class SesEmail:
                     max_pool_connections=1,
                 ),
             )
+        text = content.text.rstrip()
+        if not text.endswith("OneFitfinity"):
+            text += "\n\nOneFitfinity"
         request = {
             "FromEmailAddress": self.sender,
             "Destination": {"ToAddresses": [recipient]},
@@ -55,8 +75,8 @@ class SesEmail:
                 "Simple": {
                     "Subject": {"Data": content.subject, "Charset": "UTF-8"},
                     "Body": {
-                        "Text": {"Data": content.text, "Charset": "UTF-8"},
-                        "Html": {"Data": html_body(content), "Charset": "UTF-8"},
+                        "Text": {"Data": f"{text}\n{GYM_ADDRESS}\n", "Charset": "UTF-8"},
+                        "Html": {"Data": html_body(content, self.asset_origin), "Charset": "UTF-8"},
                     },
                 }
             },

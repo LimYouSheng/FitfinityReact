@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { mutateSessionRecords } from './sessionMutation.js'
 import { applySessionPostponement } from '../app/sessionPostponement.js'
 import { managesOperations } from '../app/permissions.js'
@@ -102,7 +103,7 @@ export const requestService = {
         if (request.type === 'session_time') {
           if (session.acknowledgement || hasSessionDebit(db.packageCreditTransactions ?? [], session.id)) throw new Error('Acknowledged or debited sessions cannot change their booking.')
           const next = request.next
-          if (!next || !/^\d{4}-\d{2}-\d{2}$/.test(next.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(next.from) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(next.to) || next.from >= next.to) {
+          if (!next || !/^\d{4}-\d{2}-\d{2}$/.test(next.date) || !validInterval(next.from, next.to)) {
             throw new Error('The requested date or time is invalid.')
           }
           const timeError = sessionTimeChangeError(session, next, businessNow(new Date(), db.settings.timeZone))

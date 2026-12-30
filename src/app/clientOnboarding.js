@@ -1,3 +1,4 @@
+import { endBoundary } from '../utils/scheduleTime.js'
 import { parseDateOnly } from '../utils/date.js'
 import { validBirthday, validText } from '../utils/validation.js'
 import { normaliseAssessments } from './assessmentForms.js'
@@ -34,7 +35,7 @@ export function addDays(dateString, days) {
 
 export function trainerCoversBlock(trainer, day, from, to) {
   return (trainer?.availability?.[day] ?? []).some(([availableFrom, availableTo]) =>
-    availableFrom <= from && availableTo >= to
+    availableFrom <= from && endBoundary(availableTo) >= endBoundary(to)
   )
 }
 

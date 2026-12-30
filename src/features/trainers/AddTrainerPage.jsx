@@ -12,7 +12,7 @@ import TrainerPermissions from './TrainerPermissions.jsx'
 import { useActionConfirmation } from '../../components/ActionConfirmationProvider.jsx'
 import { useEditGuard } from '../../components/EditGuardProvider.jsx'
 import TrainerGeneralFields from './TrainerGeneralFields.jsx'
-import { DAYS, availabilityBlockError } from '../../app/availability.js'
+import { DAYS, trainerBlockError } from '../../app/availability.js'
 import { TRAINER_ONBOARDING_STEPS, createTrainerDraft, trainerCreationForRates, trainerStepErrors } from '../../app/trainerOnboarding.js'
 
 export default function AddTrainerPage({ onName, viewer, policy, trainers, onCancel, onCreate, onCreated, recovery, realAuthentication = false }) {
@@ -72,7 +72,7 @@ export default function AddTrainerPage({ onName, viewer, policy, trainers, onCan
   const goTo = index => { setErrors({}); setStepIndex(index) }
   const addAvailability = () => {
     const block = { days: DAYS.filter(day => selectedDays.includes(day)), from, to }
-    const error = availabilityBlockError(block, draft.availabilityBlocks, true)
+    const error = trainerBlockError(block, draft.availabilityBlocks)
     if (error) { setErrors({ availability: error }); return }
     update({ availabilityBlocks: [...draft.availabilityBlocks, { ...block, id: `trainer-block-${nextBlockId.current++}` }] })
     setSelectedDays([])

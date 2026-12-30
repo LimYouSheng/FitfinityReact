@@ -10,7 +10,7 @@ import { EditGuardProvider } from './components/EditGuardProvider.jsx'
 import { NotificationProvider } from './components/NotificationProvider.jsx'
 import { createConfiguredPortalServices } from './services/defaultPortalServices.js'
 import { authPolicy, failure, jsonResponse, ownerProfile, sessionInfo } from './test/api.js'
-import { portalContextData, directoryData, directoryId } from './test/directory.js'
+import { portalContextData, directoryData, directoryId, onboardingPolicy } from './test/directory.js'
 import { trainerDeactivationReview } from './test/trainerDeactivation.js'
 
 beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}) })
@@ -40,7 +40,7 @@ function show(route = 'dashboard', data = directoryData(), authentication = {}) 
     if (path === '/api/directory') return state.unavailable ? failure('service_unavailable', 503) : jsonResponse(state.data)
     if (path === '/auth/sign-out') { state.signedIn = false; return jsonResponse({ signedOut: true }) }
     if (path === '/auth/daily-mfa/verify') { state.dailyMfa = { state: 'ready', serverTime: new Date().toISOString(), nextCheckAt: new Date(Date.now() + 86400000).toISOString() }; return jsonResponse({ verifiedAt: new Date().toISOString() }) }
-    if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse({ ...sessionInfo(), ...(state.csrfToken ? { csrfToken: state.csrfToken } : {}), ...(state.expiresAt ? { expiresAt: state.expiresAt } : {}), ...(state.dailyMfa ? { dailyMfa: state.dailyMfa } : {}) }) : failure('SESSION_EXPIRED')
+    if (path === '/me' || path === '/auth/session') return state.signedIn ? jsonResponse({ ...sessionInfo(), ...(state.actor ? { user: state.actor } : {}), ...(state.csrfToken ? { csrfToken: state.csrfToken } : {}), ...(state.expiresAt ? { expiresAt: state.expiresAt } : {}), ...(state.dailyMfa ? { dailyMfa: state.dailyMfa } : {}) }) : failure('SESSION_EXPIRED')
     throw new Error(`Unexpected path ${path}`)
   })
   state.fetch = fetchImpl
@@ -53,6 +53,30 @@ function tab(label) {
   menu?.setAttribute('open', '')
   fireEvent.click(within(menu).getByRole('button', { name: label, exact: true }))
 }
+it.each([[true, false], [true, true], [false, true], [false, false]])(
+  'Trainer dashboard uses client permission %s independently of package permission %s',
+  async (addClient, managePackages) => {
+    const data = directoryData()
+    const [trainer] = data.trainers
+    const actor = { id: data.viewerId, role: 'trainer', trainerId: trainer.id, name: trainer.name, email: trainer.email }
+    Object.assign(trainer, { can_add_client: addClient, can_manage_packages: managePackages })
+    Object.assign(data, { clientCreation: true, clientOnboardingPolicy: onboardingPolicy, clients: [], packages: [] })
+    show('dashboard', data, { actor })
+
+    const header = within(await screen.findByRole('group', { name: 'Trainer Dashboard' }))
+    expect(header.queryByRole('button', { name: 'Add Trainer' })).toBeNull()
+    const button = header.queryByRole('button', { name: 'Add Client' })
+    if (!addClient) {
+      expect(button).toBeNull()
+      return
+    }
+    expect(button).toBeVisible()
+    fireEvent.click(button)
+    const form = within(await screen.findByRole('dialog', { name: 'Add Client' }))
+    expect(!!form.queryByRole('checkbox', { name: 'Add package now' })).toBe(managePackages)
+  }
+)
+
 it.each([true, false])('recovers the cold-open connection loader without navigation (browser online: %s)', async online => {
   const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
   vi.useFakeTimers()

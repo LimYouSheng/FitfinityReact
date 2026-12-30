@@ -20,6 +20,7 @@ from app.api.transaction_locks import transaction_lock
 from app.auth.errors import AuthError
 from app.authorization import conflict, unavailable
 from app.models.api import SessionChangeReceipt
+from app.schedule_time import format_end, parse_end, valid_interval
 
 ChangeKind = Literal["time", "trainer"]
 
@@ -38,7 +39,7 @@ class ChangeTime(Contract):
     @model_validator(mode="after")
     def valid_interval(self):
         date.fromisoformat(self.date)
-        if self.startsAt >= self.endsAt:
+        if not valid_interval(self.startsAt, self.endsAt):
             raise ValueError("Choose a valid interval")
         return self
 
@@ -163,7 +164,7 @@ def save(session, principal, identity, key, kind, body):
         raise AuthError("invalid_trainer", "Choose another active Trainer.", 409)
     day = date.fromisoformat(body.date) if kind == "time" else booking.training_date
     start = time.fromisoformat(body.startsAt) if kind == "time" else booking.starts_at
-    end = time.fromisoformat(body.endsAt) if kind == "time" else booking.ends_at
+    end = parse_end(body.endsAt) if kind == "time" else booking.ends_at
     if kind == "time":
         future_time(now, day, start)
     booking_body = None
@@ -173,7 +174,7 @@ def save(session, principal, identity, key, kind, body):
             expected=view.expected,
             date=day.isoformat(),
             startsAt=start.strftime("%H:%M"),
-            endsAt=end.strftime("%H:%M"),
+            endsAt=format_end(end),
             trainerId=trainer_id,
         )
         changed = booking_review.validate_change(

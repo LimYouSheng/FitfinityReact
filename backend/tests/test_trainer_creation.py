@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.api import trainer_creation
-from app.models.communications import Message
+from app.models.communications import Message, MessageReceipt
 from app.models.people import StaffIdentity, StaffUser, Trainer, TrainerAvailability
 from app.models.staff import StaffInvitation
 from tests.request_budget import request_budget
@@ -124,6 +124,32 @@ def test_complete_owner_creation_persists_profile_and_exact_retry_once(
         "messages": before["messages"] + 2,
     }
     assert invitations.calls.count("ensure") == invitations.calls.count("send") == 1
+
+
+def test_creator_copy_is_read_and_trainer_welcome_is_private(api, domain_db, graph, invitations):
+    before = api.get("/api/portal/summary").json()["unread"]
+    key = uuid4()
+    created = create(api, {**BODY, "slots": []}, key)
+    assert created.status_code == 200, created.text
+    assert receipt(api, key).json() == created.json()
+
+    inbox = api.get("/api/portal/inbox").json()
+    assert inbox["unread"] == api.get("/api/portal/summary").json()["unread"] == before
+    [copy] = [row for row in inbox["items"] if row["trainerId"] == created.json()["id"]]
+    assert copy["title"] == "New trainer created: New Trainer"
+    assert copy["read"] and copy["readAt"]
+    with domain_db.transaction() as session:
+        trainer = session.get(Trainer, UUID(created.json()["id"]))
+        [welcome] = session.scalars(
+            select(Message)
+            .join(MessageReceipt)
+            .where(
+                Message.trainer_id == trainer.id,
+                MessageReceipt.user_id == trainer.user_id,
+                MessageReceipt.read_at.is_(None),
+            )
+        )
+        assert welcome.title == "Welcome to OneFitfinity"
 
 
 def test_admin_uses_server_defaults_and_never_receives_rates(

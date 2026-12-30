@@ -1,6 +1,90 @@
 # Fitfinity complete journey
 
-*Last updated · 28 December 2026, 11:47 SGT*
+*Last updated · 30 December 2026, 11:23 SGT*
+
+## Bookings ending at midnight
+
+*30 December 2026*
+
+The [booking rule](business-rules.md#br-037) now includes midnight in the session end field. The earlier 23:59 limitation below is superseded. The same interpretation applies to availability, package matching, weekly changes and single sessions. PostgreSQL stores the precise boundary. Customer messages, calendar entries, summaries and pay use the booking day and full duration.
+
+Before the change the app and API rejected the final hour. Local tests cover entering 00:00, saving, retrying the same request, reloading the purchase, rejecting overlaps and later endings, and retaining a full hour through pay approval. The 553 focused frontend checks passed. The first UI assertion assumed an ISO date. Checking the rendered day/month/year confirmed the booking retained its original day. In total 230 distinct backend cases passed against isolated test services. The media-dependent group needed a rerun with its Docker storage service. All 252 CI guard tests passed. The contract still has 211 operations. Physical time pickers and GitHub CI remain to be checked.
+
+## Midnight closing
+
+*30 December 2026*
+
+The [fixed schedule](development.md#fixed-gym-hours) now runs from 05:00 to midnight daily in Singapore. Both projects store closing as `24:00`. The public website uses `00:00` the following day for search data. This changes opening hours only. Same-day booking fields still stop at 23:59.
+
+Local checks caught the old 23:59 setting before the change. The updated schedule passed 38 frontend tests, six backend checks without a database and 19 website tests. The two configuration files match. All 16 generated pages with hours show midnight. Code health and API checks passed. Both releases are pending.
+
+## Invitation credentials inside Step 1
+
+*30 December 2026*
+
+The [shared staff invitation](code-owners/notifications.md#staff-email) now puts the email and temporary password in one highlighted box inside Step 1. Both placeholders still appear exactly once. The deadline, instructions, install links, later steps and verification email are unchanged. The invitation check caught the missing box before the change. All 27 local foundation and delivery checks passed afterwards. Sample values and long unbroken values fit at 320, 360, 390, 430 and 608 pixels. The local preview uses synthetic details. The live Cognito template still needs a separate update.
+
+## PDF-only progress reports
+
+*30 December 2026*
+
+The staff app already offered Share and the Open PDF fallback. The preview gallery exposed a separate email template and three live code paths for reviewing recipients, queueing a text report and recovering a receipt. The [current rule](business-rules.md#br-065) supersedes earlier email decisions and measurements in this history. Removed all three routes, the renderer, the adapter commands and the obsolete email button fixture. The [sharing API](api-contract/reporting-and-operations.md#session-export), access checks and purchase-specific audit remain.
+
+The [dispatcher](../backend/app/email_delivery.py) closes pending reports and retries from earlier versions before contacting the provider. Existing receipts and delivery evidence remain intact. No database migration, Cognito template change or new email setting is required for this removal.
+
+The old code failed the new checks for the email commands, review and submission routes, rendering and queued reports. [Regression tests](../backend/tests/test_progress_pdf_only.py) check PDF authorisation and history with email enabled, the retired routes including a real prior receipt, suppression of both new and retrying legacy rows and delivery of an unrelated welcome email. The first local run lacked isolated media storage. With that service running, all 128 focused backend tests passed. The seven PDF and dispatch cases passed again with the historical receipt check. All 144 focused frontend tests passed.
+
+The reviewed API now has 211 HTTP operations across 195 paths and 310 schemas. Only three routes and their four exclusive schemas were removed. Frontend discovery found 3,157 tests across 227 files after eight obsolete email tests retired and two boundary tests were added. Backend discovery found 1,806 tests. Refreshed the API source checksum, with no dependency change. A local HTTP check confirmed 404 for the three retired routes. In the [browser harness](../backend/tests/browser_server.py), the static file handler answers unmatched POSTs with 405 and GETs with 404. The [browser scenario](../tests-api/progress-reports.spec.js) awaits GitHub CI. The blank developer checks UAT-069 and ALERT-03 already cover the PDF handoff and absence of email.
+
+## Daily gym hours
+
+*30 December 2026*
+
+Set the [fixed schedule](development.md#fixed-gym-hours) to 05:00–23:59 every day in Singapore time for the staff app, API and public website. A booking can start at 05:00 or end at 23:59. Existing bookings keep their times. The public build uses the same hours for visitors and search engines.
+
+## Pending beside wrapped names
+
+*30 December 2026*
+
+The [directory](ui-ux/index.md) measured the space after the name’s box. In a 390 px phone preview the wrapped name left an extra 25 px of blank space. Pending now follows the longest visible line and stays centred vertically. The [Trainer creation check](../tests-api/staff.spec.js) measures the visible text. Local previews kept a 6 px gap at 320, 360, 390, 430, 820 and 1180 px, including a return to phone width.
+
+## Grouping sign-in details in Step 1
+
+*30 December 2026*
+
+The [staff invitation](code-owners/notifications.md#staff-email) now shows the email, temporary password and seven-day deadline in Step 1. One inline Staff Portal link replaces the two device rows and button. The email and temporary password sit 6 pixels apart. Installation offers Trainer and Admin links only. The first Owner can use the Staff Portal in Step 1. Authenticator setup still follows installation. The two local invitation previews use sample credentials. The live pool is unchanged.
+
+## Installing before first sign-in
+
+*29 December 2026*
+
+The shared [staff invitation](code-owners/notifications.md#staff-email) now shows all three mobile app links and installation instructions before the Authenticator shortcut. Step 1 separates the Home Screen app from the computer portal. Step 4 contains only the notification prompt. The change is local and requires a separate Cognito template update after review.
+
+## Email branding and phone controls
+
+*29 December 2026*
+
+The local invitation and verification templates share the OneFitfinity logo and address with the transactional email layout. The [delivery guide](deployment/workflows/manual.md#delivery-setup-and-verification) covers literal and parameterised portal templates. Rendered samples used fictional sign-in details. The phone close target grew from 40 to 48 pixels without moving the ×. The separate public website draft restores the gym’s published tap-to-call number.
+
+Read-only developer checks after [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273) confirmed both logo files match the staff portal. Both installed Cognito templates differ from the reviewed source. The invitation still says “your role link”. Cognito uses its default sender. The SES identity is verified, the dispatch schedule is enabled and Singapore SES remains in the sandbox. Use verified recipients until production access is approved.
+
+The WebSocket stage exists, the DynamoDB table and stream are active, expiry is enabled and the Lambda trigger last reported OK. These checks do not establish Web Push delivery. The last private result was 35 events and 57 enabled roles. The [current registry](code-owners/notifications.md#device-alerts) allows 60 across 35 events (Owner 18, Admin 19, Trainer 23). Check the [three Trainer attendance switches](deployment/workflows/index.md#attendance-alerts), original 20 events, other recipient pairs and device consent before an authorised delivery test. No provider setting changed and no email or push was sent.
+
+## Preparing gym hours
+
+*29 December 2026*
+
+The Owner chose fixed [Singapore hours](development.md#fixed-gym-hours) for staff and the website. The times are pending. Tests used synthetic hours to check Trainer availability, matching, new packages, bookings, weekly changes and reactivation dates. Separate public builds checked the unset state and a sample week with a closed day.
+
+## First availability save and Trainer shortcuts
+
+*29 December 2026*
+
+[Developer release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) shipped [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273). The following work is local.
+
+On the first availability save, deleting old slots flushed the change to the Trainer’s pending flag. The explicit version increment then recorded a second change. PostgreSQL reproduced a successful save returning version 4 when the editor expected 3. Both the reply and receipt failed validation and the editor stayed locked. The [save](../backend/app/api/trainer_availability.py) now clears the flag after the deletion so the flag and schedule advance the version together. The [regression test](../backend/tests/test_trainer_availability.py) checks the first result, receipt, duplicate submission, Message count and next edit.
+
+The shared time fields have separate columns. Check the native pickers on an iPhone after deployment. The Trainer dashboard now follows the Clients permission, the directory centres Pending beside the name and the creator’s Message stays read. The [invitation](code-owners/notifications.md#approved-email-templates) names each app link. Apply the shared Cognito template separately before checking a real invitation.
 
 ## Rechecking the open screen
 
@@ -1551,7 +1635,7 @@ Use existing Save-time reviews where the original state can be compared or the u
 | Postpone and Previous Plan opened immediately in all four held-response cases across both roles. | Keep previews for affected slots and source exercises. Never replace or postpone until explicitly confirmed. |
 | Both roles waited on Client Sign and video. Trainer Sign and the limited client view also waited. Six of ten popup probes failed the immediate-dialog assertion. | Mount the known structure on tap. Only fetch missing signature evidence, authorized media or limited names. No camera access, signing, unrestricted detail or expiry assumptions during loading. |
 | The first pass uses a temporary review dialog (since removed) for assignment, lifecycle, package and report actions. | Replace the temporary surface with the final component. Use locally known facts immediately. Fetch only missing recipient, conflict, replacement or affected-record information. Defer eligibility-only checks to the user's commitment. |
-| [Email Report](../src/test/fixtures/ReportEmailButton.jsx) starts [sharing preparation](../src/services/apiReportSharing.js) before recipient confirmation. That path can create an approval request. | Keep opening and recipient display free of side effects. Keep approval and sending explicit. Closing a preview must not submit, queue, retry or lose track of a request. |
+| Email Report (since retired) starts [sharing preparation](../src/services/apiReportSharing.js) before recipient confirmation. That path can create an approval request. | Keep opening and recipient display free of side effects. Keep approval and sending explicit. Closing a preview must not submit, queue, retry or lose track of a request. |
 | Profile, general client fields, package setup and exercise editing have local entry paths. Messages selects the row before marking read. | Preserve these paths. Test open controls while a normal refresh is outstanding. Keep intentional read receipts separate from validation. Exercise search and history can load missing data within their own controls. |
 
 The pre-change inventory covered 335 production JS/JSX files, 269 literal buttons and 453 JSX interaction sites. The original focused run passed 597 of 611 tests. Twelve failures involved replacing a temporary dialog and two covered stale export text. The final dialog now owns both loading and ready states, and the export expectations match the current labels. See the [follow-up checks](#permission-repair) for access changes.
@@ -1630,7 +1714,7 @@ The common issue is that a busy indicator can start on the originating button wh
 | Recording | [ExercisePlanEditor](../src/features/sessions/ExercisePlanEditor.jsx) waits before selecting the exercise. | Recording access, expiry, replacement, safe playback and pending saves |
 | Session sign-off | [SessionDetailsPage](../src/features/sessions/SessionDetailsPage.jsx) waits before setting the signing method. | Existing signatures, signing order, role, completion, credits and payment |
 | Limited session client | [ApiSessionDetailsRoute](../src/features/sessions/ApiSessionDetailsRoute.jsx) waits for restricted details. | Show only permitted fields. Never substitute an unrestricted client profile. |
-| Progress report email | [ReportEmailButton](../src/test/fixtures/ReportEmailButton.jsx) waits for approval preparation and recipient review. | Keep approval submission and sending explicit. Verify recipients before enabling Send. |
+| Progress report email | `ReportEmailButton` (since retired) waits for approval preparation and recipient review. | Keep approval submission and sending explicit. Verify recipients before enabling Send. |
 
 #### Keep and extend existing patterns
 
@@ -2171,7 +2255,7 @@ The [matched follow-up](api-contract/identity-and-staff.md#query-structure-and-l
 
 ## 13 December 2026 Singapore — Report review and email queueing
 
-[Round 17](api-contract/reporting-and-operations.md#report-delivery) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
+[Round 17](#report-delivery) is complete locally. Progress review fell from 17 to 7 SQL executions, email preview from 18 to 8 and queueing from 23 to 12. The same request replayed in 5 executions instead of 14. The 17 local rounds cover all 51 selected operations. Hosted CI and deployment remain separate.
 
 ## 13 December 2026 Singapore — Exercise publication and report sharing
 

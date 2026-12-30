@@ -11,8 +11,26 @@ class EmailContent:
     text: str
 
 
-def email_frame(title, trusted_html):
+GYM_ADDRESS = "105 Clementi Street 12, #01-26\nSingapore 120105"
+
+
+def email_frame(title, trusted_html, asset_origin=""):
     """Inline styling and solid colours also work without images or gradient support."""
+    # Only the configured portal supplies these public, recipient-independent images.
+    origin = escape(asset_origin, quote=True)
+    masthead = mark = ""
+    if origin:
+        masthead = (
+            '<tr><td align="center" bgcolor="#06070a" style="padding:12px;color:white">'
+            f'<img src="{origin}/assets/images/fitfinity-logo.jpg" width="152" height="80" '
+            'style="display:block;border:0;color:white" alt="OneFitfinity"></td></tr>'
+        )
+        mark = (
+            '<td width="48" valign="middle">'
+            f'<img src="{origin}/icons/icon-192.png" width="36" height="36" '
+            'alt="" style="display:block;border:0;border-radius:8px"></td>'
+        )
+    address = GYM_ADDRESS.replace("\n", "<br>")
     return (
         '<!doctype html><html lang="en"><head><meta charset="UTF-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1"></head>'
@@ -21,14 +39,15 @@ def email_frame(title, trusted_html):
         '<tr><td align="center" style="padding:16px 8px">'
         '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
         'style="max-width:560px;background-color:#ffffff;font:16px/1.5 Arial,sans-serif">'
-        '<tr><td height="6" style="background-color:#642aae;line-height:6px;'
+        f'{masthead}<tr><td height="6" style="background-color:#642aae;line-height:6px;'
         'background-image:linear-gradient(90deg,#ec086d,#8621d4,#4b2cc1)">&nbsp;</td></tr>'
         '<tr><td align="left" style="padding:24px;overflow-wrap:anywhere;color:#202438">'
-        '<strong style="color:#502698;font-size:19px">OneFitfinity</strong>'
-        '<h1 style="color:#202438;font-size:26px;line-height:1.2;margin:18px 0">'
+        '<h1 style="color:#202438;font-size:26px;line-height:1.2;margin:0 0 18px">'
         f"{escape(title)}</h1>{trusted_html}"
         '<div style="margin-top:24px;padding-top:14px;border-top:1px solid #dfe2ef;'
-        'font-size:14px;color:#535974">OneFitfinity</div>'
+        'font-size:14px;color:#535974"><table role="presentation" cellspacing="0" '
+        f'cellpadding="0"><tr>{mark}<td style="font:14px/1.45 Arial,sans-serif;color:#535974">'
+        f'<b style="color:#202438">OneFitfinity</b><br>{address}</td></tr></table></div>'
         "</td></tr></table></td></tr></table></body></html>"
     )
 
@@ -46,7 +65,7 @@ def email_section(title, body):
     )
 
 
-def html_body(content):
+def html_body(content, asset_origin=""):
     """Group related fields from the frozen receipt, escaping every user value."""
     fields = {
         "Trainer": "Session details" if "Date: " in content.text else "Package details",
@@ -103,7 +122,7 @@ def html_body(content):
             title = section
         parts.append(markup)
     flush()
-    return email_frame(content.subject, "".join(blocks))
+    return email_frame(content.subject, "".join(blocks), asset_origin)
 
 
 def display_date(value):
@@ -199,9 +218,6 @@ def render(kind, values):
         body = package_summary(values)
     elif kind in {"session_complete", "session_no_show", "session_correction"}:
         subject, body = attendance(kind, values)
-    elif kind == "progress_report":
-        subject = "Your OneFitfinity progress report"
-        body = values["report"].strip()
     else:
         raise ValueError("Unsupported email event")
     return EmailContent(subject, f"Hi {name},\n\n{body}\n\nOneFitfinity\n")

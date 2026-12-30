@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 const receipt = 'work/api-build-receipt.json'
 const inputs = ['src', 'public', 'index.html', 'vite.config.js', 'package.json', 'package-lock.json',
-  'scripts/build-api-test.mjs', 'scripts/api-build-receipt.mjs']
+  'backend/app/opening-hours.json', 'scripts/build-api-test.mjs', 'scripts/api-build-receipt.mjs']
 const rebuild = 'Run npm run build:api-test before starting the API browser suite.'
 
 // Frame paths and content independently so file boundaries and renames affect the digest.

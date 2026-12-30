@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { checkPurchaseDraft, clientMatchBody, decodeClientMatches, purchaseTermsBody } from './apiClientCreation.js'
@@ -9,7 +10,7 @@ const digest = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
 const keys = (v, allowed) => v && Object.keys(v).every(k => allowed.includes(k))
 const date = v => typeof v === 'string' && validSessionDate(v)
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const interval = s => s && typeof s.from === 'string' && typeof s.to === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s.from) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s.to) && s.from < s.to
+const interval = s => s && validInterval(s.from, s.to)
 const slots = draft => draft.fixedWeeklySchedule?.map(({ day, from, to }) => ({ day, from, to }))
 
 function validRenewalReview(v) {

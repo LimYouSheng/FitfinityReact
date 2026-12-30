@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 import { validSessionDate } from '../app/sessionRules.js'
@@ -6,7 +7,6 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-
 const version = value => Number.isSafeInteger(value) && value > 0
 const keys = (value, allowed) => value && Object.keys(value).every(key => allowed.includes(key))
 const named = value => keys(value, ['id', 'name']) && uuid(value.id) && typeof value.name === 'string' && value.name.trim()
-const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
 const unique = rows => Array.isArray(rows) && rows.length <= 2000 && new Set(rows.map(r => r?.id)).size === rows.length
 const fail = () => { throw new ApiError('API_RESPONSE', 'The Trainer assignment could not be verified.') }
 function validAssignmentReview(value) {
@@ -14,7 +14,7 @@ function validAssignmentReview(value) {
     && typeof value.name === 'string' && value.name.trim() && /^[0-9a-f]{64}$/.test(value.expected) && named(value.current)
     && unique(value.purchases) && value.purchases.every(p => keys(p, ['id', 'version', 'trainerId', 'name']) && uuid(p.id) && version(p.version) && uuid(p.trainerId) && typeof p.name === 'string')
     && unique(value.sessions) && value.sessions.every(s => keys(s, ['id', 'version', 'trainerId', 'purchaseId', 'scheduleState', 'date', 'startsAt', 'endsAt']) && uuid(s.id) && version(s.version) && uuid(s.trainerId) && value.purchases.some(p => p.id === s.purchaseId)
-      && (s.scheduleState === 'open' ? [s.date, s.startsAt, s.endsAt].every(v => v === null) : s.scheduleState === 'booked' && validSessionDate(s.date) && time(s.startsAt) && time(s.endsAt) && s.startsAt < s.endsAt))
+      && (s.scheduleState === 'open' ? [s.date, s.startsAt, s.endsAt].every(v => v === null) : s.scheduleState === 'booked' && validSessionDate(s.date) && validInterval(s.startsAt, s.endsAt)))
     && unique(value.choices) && value.choices.every(t => keys(t, ['id', 'version', 'name', 'error']) && uuid(t.id) && t.id !== value.current.id && version(t.version) && typeof t.name === 'string' && (t.error === null || typeof t.error === 'string' && t.error.trim()))
     && unique(value.history) && value.history.every(h => keys(h, ['id', 'at', 'actor', 'previous', 'replacement']) && uuid(h.id) && Number.isFinite(Date.parse(h.at)) && named(h.actor) && named(h.previous) && named(h.replacement))
 }

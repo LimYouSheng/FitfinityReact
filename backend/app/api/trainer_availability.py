@@ -20,6 +20,8 @@ from app.models.communications import (
     Message,
 )
 from app.models.people import StaffUser, Trainer, TrainerAvailability
+from app.opening_hours import require_open
+from app.schedule_time import format_end, parse_end, valid_interval
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
@@ -38,8 +40,10 @@ class SaveAvailability(Contract):
     def nonoverlapping(self):
         previous = None
         for slot in sorted(self.slots, key=lambda row: (row.weekday, row.startsAt, row.endsAt)):
-            if slot.startsAt >= slot.endsAt or (
-                previous and previous.weekday == slot.weekday and previous.endsAt > slot.startsAt
+            if not valid_interval(slot.startsAt, slot.endsAt) or (
+                previous
+                and previous.weekday == slot.weekday
+                and parse_end(previous.endsAt) > time.fromisoformat(slot.startsAt)
             ):
                 raise ValueError("Availability windows must be valid and nonoverlapping")
             previous = slot
@@ -88,7 +92,7 @@ def snapshot(rows):
             {
                 "weekday": row.weekday,
                 "startsAt": row.starts_at.strftime("%H:%M"),
-                "endsAt": row.ends_at.strftime("%H:%M"),
+                "endsAt": format_end(row.ends_at),
             }
             for row in rows
         ],
@@ -189,18 +193,26 @@ def notify(session, principal, trainer, before, after, initial):
 
 
 def apply_availability(session, principal, trainer, after, before=()):
+    """Replace the slots and advance the reviewed Trainer version exactly once."""
+    for slot in after:
+        require_open(
+            slot["weekday"],
+            time.fromisoformat(slot["startsAt"]),
+            parse_end(slot["endsAt"]),
+        )
     initial = trainer.awaiting_availability
-    """Apply an already validated change inside the caller-owned transaction."""
+    # DELETE autoflushes. Clear the first-availability flag only afterwards so
+    # it shares the single versioned Trainer update with the schedule change.
+    session.execute(delete(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id))
     if after:
         trainer.awaiting_availability = False
-    session.execute(delete(TrainerAvailability).where(TrainerAvailability.trainer_id == trainer.id))
     for slot in after:
         session.add(
             TrainerAvailability(
                 trainer_id=trainer.id,
                 weekday=slot["weekday"],
                 starts_at=time.fromisoformat(slot["startsAt"]),
-                ends_at=time.fromisoformat(slot["endsAt"]),
+                ends_at=parse_end(slot["endsAt"]),
             )
         )
     trainer.version += 1

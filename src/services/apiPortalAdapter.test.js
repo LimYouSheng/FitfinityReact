@@ -12,6 +12,23 @@ const adminBody = { name: 'New Admin', email: 'new@example.test', phone_country_
 afterEach(() => vi.restoreAllMocks())
 const make = fetchImpl => createApiPortalAdapter({ baseUrl: 'https://api.example', fetchImpl })
 
+const retiredReportActions = ['reviewReportEmail', 'sendReportEmail', 'retryReportEmail', 'recoverReportEmail']
+
+it('provides PDF sharing without report email commands in the API adapter', () => {
+  const adapter = make(vi.fn())
+  expect(adapter.prepareReportSharing).toBeTypeOf('function')
+  for (const name of retiredReportActions) expect(adapter).not.toHaveProperty(name)
+})
+
+it('keeps old email actions off the portal even when an older adapter supplies them', () => {
+  const legacy = Object.fromEntries(retiredReportActions.map(name => [name, vi.fn()]))
+  const services = createPortalServices({ ...legacy, prepareReportSharing: vi.fn() })
+  for (const surface of [services, services.forSession(1)]) {
+    expect(surface.prepareReportSharing).toBeTypeOf('function')
+    for (const name of retiredReportActions) expect(surface).not.toHaveProperty(name)
+  }
+})
+
 it('rechecks both mounted Trainer profiles without withdrawing independent access on a wake or a grant change', async () => {
   const source = { ...directoryData(), packages: [] }
   source.trainers[0].can_add_client = true

@@ -117,7 +117,7 @@ async function checkBooking(page, { bookings, booking, start, trainerId, review,
   expect(bookings.map(b => b.date).sort()).toEqual([start, next.toISOString().slice(0, 10)])
   for (const item of bookings) expect(item).toMatchObject({ trainerId, startsAt: '18:00', endsAt: '19:00' })
   // A stale submission from the original review must not overwrite the rescheduled booking.
-  const stale = await post(page, sessionPath + '/booking', { expected: review.expected, ...change, startsAt: '01:00', endsAt: '02:00' })
+  const stale = await post(page, sessionPath + '/booking', { expected: review.expected, ...change, startsAt: '06:00', endsAt: '07:00' })
   expect(stale.status()).toBe(409)
   expect((await read(page, sessionPath + '/details')).session).toMatchObject({ id: booking.id, ...change })
 }

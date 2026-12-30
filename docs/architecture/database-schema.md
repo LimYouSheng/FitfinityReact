@@ -1,6 +1,6 @@
 # Database schema
 
-*Documentation review · 20 December 2026, 22:08 SGT*
+*Documentation review · 30 December 2026, 11:23 SGT*
 
 The source map covers **116 application PostgreSQL tables** through the 72 Alembic revisions ending at `20261221_0072`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
@@ -107,6 +107,14 @@ Each purchase owns its Trainer and schedule independently. `clients.trainer_id` 
 | [`assignment_changes`](../../backend/app/models/training.py) | PK: `id`; UK: `event_id, purchase_id`; `event_id, session_id` | Exact purchase/session changes belonging to a reassignment event. |
 
 ## PostgreSQL: Sessions, plans and completion
+
+### Midnight bookings
+
+PostgreSQL `TIME` stores the end of a day as `24:00:00`. This keeps the ordering constraints, interval comparisons and pay calculations exact. The [connection adapters](../../backend/app/postgres_time.py) preserve that boundary for individual times and arrays. Python has no hour 24, so [schedule calculations](../../backend/app/schedule_time.py) reserve `time.max` in memory for minute 1440. The app displays `00:00`. Existing 23:59 ends keep their original meaning.
+
+No migration is required. Once a midnight end is stored, use an API build with these adapters when rolling back. Older Python readers cannot decode that value.
+
+### Session tables
 
 ```mermaid
 erDiagram
@@ -325,7 +333,7 @@ Database constraints protect structural invariants even if a writer bypasses the
 
 ## Transactional email
 
-[`email_delivery.py`](../../backend/app/models/email_delivery.py) and migration 0054 add `email_deliveries` (PK id, unique event_key/recipient, immutable content, mutable bounded attempt/lease/provider state) and `email_report_receipts` (PK id, FK actor_id→staff_users, unique actor/request_key and actor/request_sha256, immutable receipt). Runtime grants allow SELECT/INSERT/UPDATE on deliveries and SELECT/INSERT on receipts, without DELETE. These tables contain recipient addresses and message content; no automatic retention/deletion is implemented. Populated downgrade is rejected. SES acceptance does not establish inbox delivery.
+[`email_delivery.py`](../../backend/app/models/email_delivery.py) and migration 0054 add `email_deliveries` (PK id, unique event_key/recipient, immutable content, mutable bounded attempt/lease/provider state) and `email_report_receipts` (PK id, FK actor_id→staff_users, unique actor/request_key and actor/request_sha256, immutable historical receipt). The latter is retained for schema compatibility only. Progress PDF sharing uses its own audit and never creates delivery or email receipt rows. Runtime grants allow SELECT/INSERT/UPDATE on deliveries and SELECT/INSERT on receipts, without DELETE. These tables contain recipient addresses and message content; no automatic retention/deletion is implemented. Populated downgrade is rejected. SES acceptance does not establish inbox delivery.
 
 ## Trainer permission, session signatures and assessment PDFs
 

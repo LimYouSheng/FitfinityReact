@@ -46,7 +46,9 @@ class EmailDelivery(Record, Base):
     error_code: Mapped[str | None] = mapped_column(String(80))
 
 
-class EmailReportReceipt(Record, Base):
+class LegacyEmailReportReceipt(Record, Base):
+    """Schema metadata for immutable historical receipts from migration 0054."""
+
     __tablename__ = "email_report_receipts"
     __table_args__ = (
         UniqueConstraint("actor_id", "request_key"),

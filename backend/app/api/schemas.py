@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -14,6 +15,10 @@ from pydantic import (
     StrictStr,
     model_validator,
 )
+
+from app.schedule_time import clock_end
+
+EndClock = Annotated[time, AfterValidator(clock_end)]
 
 
 class Contract(BaseModel):
@@ -194,7 +199,7 @@ class SessionSummary(Contract):
     schedule_state: Literal["booked", "open"]
     training_date: date | None
     starts_at: time | None
-    ends_at: time | None
+    ends_at: EndClock | None
     status: Literal["scheduled", "planned", "completed", "cancelled"]
 
 
@@ -300,7 +305,7 @@ class DirectorySlot(Contract):
     id: UUID
     weekday: int
     starts_at: time
-    ends_at: time
+    ends_at: EndClock
 
 
 class DirectoryPurchase(Contract):

@@ -16,6 +16,13 @@ from release_features import boundary_arn, prepare
 from release_observation import digest
 
 
+def literal_message(message, origin):
+    """Installed pools with literal links have no portal parameter or conditions."""
+    html, mappings = message["Fn::Sub"]
+    require(set(mappings) == {"PortalHost"}, "Review new email substitutions")
+    return html.replace("${PortalHost}", origin.removeprefix("https://"))
+
+
 def invitation(installed, origin):
     """Retain the installed pool, parameters, client and URL, changing only invitation copy."""
     require(re.fullmatch(r"https://[a-z0-9.-]+", origin), "Single HTTPS portal origin required")
@@ -38,13 +45,14 @@ def invitation(installed, origin):
         urls = re.findall(r'href="(https://[^"]+)"', body)
         portals = {link for link in urls if link in (origin, origin + "/")}
         require(len(portals) == 1, "Installed invitation must match the serving portal")
-        replacement = value["EmailMessage"]["Fn::Sub"].replace("${StaffPortalUrl}", portals.pop())
+        html = literal_message(value["EmailMessage"], origin)
+        replacement = html.replace("${StaffPortalUrl}", portals.pop())
     require(current["EmailSubject"] == value["EmailSubject"], "Review changed invitation subject")
     current["EmailMessage"] = replacement
     return destination
 
 
-def branded_email_templates(candidate):
+def branded_email_templates(candidate, origin):
     """Separate review artifact for invitation and verification code mail together."""
     source = json.loads(Path(__file__).with_name("cognito.json").read_text())
     desired = source["Resources"]["StaffPool"]["Properties"]["VerificationMessageTemplate"]
@@ -57,6 +65,12 @@ def branded_email_templates(candidate):
         and not {"EmailVerificationMessage", "EmailVerificationSubject"}.intersection(pool),
         "Review existing link or legacy verification settings separately",
     )
+    template = pool["AdminCreateUserConfig"]["InviteMessageTemplate"]
+    if "Fn::If" not in template:
+        require(re.fullmatch(r"https://[a-z0-9.-]+", origin), "Single HTTPS portal origin required")
+        condition, message, _ = desired["EmailMessage"]["Fn::If"]
+        require(condition == "HasStaffPortalUrl", "Unexpected verification condition")
+        desired["EmailMessage"] = literal_message(message, origin)
     current.update(desired)
     return result
 
@@ -150,7 +164,7 @@ def inspect(profile, client, with_stack=False, recipients=()):
     )
     installed = original(pool)
     candidate = invitation(installed, origin)
-    branded = branded_email_templates(candidate)
+    branded = branded_email_templates(candidate, origin)
     ses = client("sesv2")
     account = ses.get_account()
     identity = env["FITFINITY_EMAIL_IDENTITY_ARN"].split(":identity/")[1]

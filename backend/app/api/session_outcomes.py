@@ -26,6 +26,7 @@ from app.models.training import (
     ExerciseResult,
     ExerciseResultRevision,
 )
+from app.schedule_time import minutes
 
 
 class Measurement(Contract):
@@ -88,9 +89,7 @@ class OutcomeSaved(Contract):
 def duration(booking):
     if booking.starts_at is None or booking.ends_at is None:
         return 0
-    return (booking.ends_at.hour * 60 + booking.ends_at.minute) - (
-        booking.starts_at.hour * 60 + booking.starts_at.minute
-    )
+    return minutes(booking.ends_at) - minutes(booking.starts_at)
 
 
 def content_digest(booking, client, purchase, plan, results):

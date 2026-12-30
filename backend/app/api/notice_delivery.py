@@ -6,6 +6,7 @@ from sqlalchemy import inspect
 
 from app.count import quantity
 from app.models.communications import Message, MessageReceipt
+from app.schedule_time import format_end
 
 
 def copy_for(notice, user_id):
@@ -39,7 +40,10 @@ def purchase_description(principal, purchase, trainer):
 def slot_text(booking):
     if not booking.training_date:
         return "Open"
-    return f"{booking.training_date:%d/%m/%Y} · {booking.starts_at:%H:%M}–{booking.ends_at:%H:%M}"
+    return (
+        f"{booking.training_date:%d/%m/%Y} · "
+        f"{booking.starts_at:%H:%M}–{format_end(booking.ends_at)}"
+    )
 
 
 ADMIN_LABELS = {

@@ -1,6 +1,6 @@
 # OneFitfinity business rule inventory
 
-*Documentation review · 26 December 2026, 18:14 SGT*
+*Documentation review · 30 December 2026, 08:50 SGT*
 
 Use this index to trace a report to the [agreed behaviour](business-rules.md), the [responsible code](code-owners/index.md#11-business-rule-to-owner-index) and a check that could settle it. The report column describes the original concern. The check column describes the expected result. Only the business rules define policy.
 
@@ -96,7 +96,7 @@ The count is the number of source rows citing the rule, including cross-referenc
 | [BR-043](business-rules.md#br-043) | Attendance, credit and pay effects | 2 |
 | [BR-044](business-rules.md#br-044) | Pay periods, rates and approvals | 12 |
 | [BR-045](business-rules.md#br-045) | Messages and renewal reminders | 18 |
-| [BR-046](business-rules.md#br-046) | Report scope and provenance | 3 |
+| [BR-046](business-rules.md#br-046) | PDF-only progress sharing, report scope and provenance | 3 |
 | [BR-047](business-rules.md#br-047) | Sharing PDFs and selected recordings | 15 |
 | [BR-048](business-rules.md#br-048) | Exercise library and media | 3 |
 | [BR-049](business-rules.md#br-049) | Recording, compatibility and expiry | 6 |

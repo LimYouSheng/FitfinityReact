@@ -21,9 +21,15 @@ export async function checkTimeRow(page) {
   const hitInset = await add.evaluate(el => -parseFloat(getComputedStyle(el, '::after').right))
   const width = await row.evaluate(el => el.clientWidth - parseFloat(getComputedStyle(el).columnGap) * 2)
   expect(await row.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  let previousRight
   for (const label of ['Availability from', 'Availability to']) {
     const field = await page.getByLabel(label, { exact: true }).boundingBox()
     const input = page.getByLabel(label, { exact: true })
+    const cell = await input.locator('..').boundingBox()
+    expect(Math.abs(field.x - cell.x)).toBeLessThan(1)
+    expect(Math.abs(field.width - cell.width)).toBeLessThan(1)
+    if (previousRight !== undefined) expect(field.x).toBeGreaterThan(previousRight)
+    previousRight = field.x + field.width
     expect(Math.abs(field.width - (width - plus.width - hitInset) / 2)).toBeLessThan(1)
     expect(await input.evaluate(el => el.clientWidth === el.scrollWidth)).toBe(true)
     // Test the blank space away from both the digits and the clock icon.
@@ -37,5 +43,6 @@ export async function checkTimeRow(page) {
     expect(field.width).toBeGreaterThan(plus.width)
     expect(Math.abs(field.y + field.height / 2 - plus.y - plus.height / 2)).toBeLessThanOrEqual(1)
   }
+  expect(plus.x - hitInset).toBeGreaterThan(previousRight)
   await expect(page.getByRole('button', { name: 'Reset Availability' })).toHaveCount(0)
 }

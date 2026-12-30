@@ -84,11 +84,20 @@ export async function assertPopupHeader(page) {
     if (!button) return ['Missing close button']
     const box = header.getBoundingClientRect(), close = button.getBoundingClientRect()
     const errors = []
-    if (close.top - box.top !== 2 || box.right - close.right !== 2 || close.width !== 40 || close.height !== 40) {
-      errors.push('Misplaced close button')
+    const phone = innerWidth <= 600
+    const inset = phone ? 0 : 2
+    const size = phone ? 48 : 40
+    if (close.top - box.top !== inset || box.right - close.right !== inset || close.width !== size || close.height !== size) {
+      errors.push('Misplaced or incorrectly sized close button')
+    }
+    const icon = button.querySelector('svg')?.getBoundingClientRect()
+    if (!icon || Math.abs(box.right - icon.x - icon.width / 2 - 22) > .5 || Math.abs(icon.y + icon.height / 2 - box.top - 22) > .5) {
+      errors.push('Close icon shifted within the header')
     }
     if (button.matches(':focus-visible')) {
-      const style = getComputedStyle(button)
+      const style = getComputedStyle(button, phone ? '::after' : null)
+      if (phone && (style.content === 'none' || style.inset !== '2px 2px 6px 6px')) errors.push('Misplaced close focus ring')
+      if (style.outlineStyle !== 'solid' || style.outlineWidth !== '2px') errors.push('Missing keyboard focus ring')
       const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
       if (ring > Math.min(close.top - box.top, box.right - close.right)) errors.push('Clipped keyboard focus')
     }

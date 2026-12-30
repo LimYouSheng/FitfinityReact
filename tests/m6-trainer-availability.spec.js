@@ -1,4 +1,4 @@
-import { removeAvailability } from './availability-controls.js'
+import { checkTimeRow, removeAvailability } from './availability-controls.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
 import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -48,9 +48,11 @@ test('API direct availability save survives a failed directory refresh without r
 })
 test('API availability keeps an uncommitted intent until its explicit original retry', async ({ page, staffApi }) => {
   await openAvailability(page, staffApi)
+  await checkTimeRow(page)
   staffApi.state.availabilityAbsentUnknown = true
   await submit(page)
   await expect(page.getByRole('alert').first()).toContainText('We couldn’t confirm the change.')
+  await expect(page.getByText('We couldn’t confirm the change.', { exact: true })).toHaveCount(1)
   await expect(page.getByRole('heading', { name: 'Edit Availability', exact: true })).toBeVisible()
   expect(staffApi.state.availabilityAttempts).toHaveLength(1)
   await submit(page)

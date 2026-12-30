@@ -131,6 +131,10 @@ def dispatch_one(database, provider, *, now=None):
             delivery = _claim_reminder(session, now)
             if delivery is None:
                 return None
+        elif delivery.kind == "progress_report":
+            # Old deployments froze the text at enqueue time, before template removal.
+            delivery.state, delivery.error_code = "failed", "event_retired"
+            return {"id": str(delivery.id), "state": "failed"}
         elif delivery.kind == REMINDER_KIND:
             current = due_reminder(session, now, retry_key=delivery.event_key)
             frozen = EmailContent(delivery.subject, delivery.body)

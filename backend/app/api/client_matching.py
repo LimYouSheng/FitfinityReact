@@ -27,6 +27,7 @@ from app.models.training import (
     PackageTemplateRevision,
     TrainingSession,
 )
+from app.opening_hours import DAYS, intersect
 from app.persistence import occupied_booking_clause
 from app.purchase_schedule import (
     DEFAULT_SESSION_MINUTES,
@@ -40,9 +41,9 @@ from app.purchase_schedule import (
     overlaps,
     shared_windows,
 )
+from app.schedule_time import format_end, parse_end, valid_interval
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
-DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 Day = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
@@ -53,13 +54,13 @@ class Preference(Contract):
 
     @model_validator(mode="after")
     def interval(self):
-        if self.from_ >= self.to or len(set(self.days)) != len(self.days):
+        if not valid_interval(self.from_, self.to) or len(set(self.days)) != len(self.days):
             raise ValueError("Choose unique days and a From time earlier than To")
         return self
 
     def slots(self):
         return [
-            WeeklySlot(DAYS.index(day), time.fromisoformat(self.from_), time.fromisoformat(self.to))
+            WeeklySlot(DAYS.index(day), time.fromisoformat(self.from_), parse_end(self.to))
             for day in self.days
         ]
 
@@ -94,7 +95,7 @@ class MatchedSlot(Contract):
 
     @model_validator(mode="after")
     def interval(self):
-        if self.from_ >= self.to:
+        if not valid_interval(self.from_, self.to):
             raise ValueError("Choose a From time earlier than To")
         return self
 
@@ -114,7 +115,7 @@ class TrainerMatch(Contract):
 def displayed(slot):
     return MatchedSlot(
         day=DAYS[slot.weekday],
-        **{"from": slot.starts_at.strftime("%H:%M"), "to": slot.ends_at.strftime("%H:%M")},
+        **{"from": slot.starts_at.strftime("%H:%M"), "to": format_end(slot.ends_at)},
     )
 
 
@@ -194,7 +195,9 @@ def preview(
         select(TrainerAvailability).where(TrainerAvailability.trainer_id.in_(ids)),
         MAX_RECORDS * 100,
     ):
-        availability[slot.trainer_id].append(WeeklySlot(slot.weekday, slot.starts_at, slot.ends_at))
+        window = intersect(slot.weekday, slot.starts_at, slot.ends_at)
+        if window:
+            availability[slot.trainer_id].append(WeeklySlot(slot.weekday, *window))
     for booking in bounded(
         session,
         select(TrainingSession)

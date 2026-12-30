@@ -1,12 +1,12 @@
 # Transactional email setup
 
-*Documentation review · 28 December 2026, 07:34 SGT*
+*Documentation review · 30 December 2026, 08:57 SGT*
 
 SES delivery defaults to disabled. Verify each target’s sender, sandbox or production status, worker configuration, schedule, queue and test inboxes independently. See [delivery evidence](../journey.md#email-evidence) for earlier observations.
 
 ## Branded delivery
 
-SES sends the frozen plain text and its escaped HTML rendering together. Test both alternatives, including a name with punctuation, a long progress report and a code on its own line. The API release supplies the renderer. Cognito supplies its own staff invitation and verification code HTML independently. Review the [separate pool change](workflows/manual.md#delivery-setup-and-verification) and verify real receipt before recording acceptance. Preserve the configured sender, account recovery rules and role links.
+SES sends the frozen plain text and its escaped HTML rendering together. Test both alternatives, including a name with punctuation, a long package name and a code on its own line. The API release supplies the renderer. Cognito supplies its own staff invitation and verification code HTML independently. Review the [separate pool change](workflows/manual.md#delivery-setup-and-verification) and verify real receipt before recording acceptance. Preserve the configured sender, account recovery rules and role links.
 
 ## Real AWS resources and SES sandbox
 
@@ -27,7 +27,7 @@ Use these developer bindings as discovery hints. Check each resource in the sele
 
 Keep Cognito on `COGNITO_DEFAULT`, as explicitly selected by the user. Cognito handles staff invitations and password recovery. It also verifies a new login address when the signed-in Owner or Admin changes their own email. [Managed Trainer verification](workflows/index.md#managed-trainer-email-verification) separately opts into direct SES delivery and pool-scoped directory updates. It requires both a reviewed role and matching boundary. Confirm that the exact destination is eligible under current sandbox restrictions. A successful reservation alone is not delivery evidence. SES production access is needed for unrestricted application transactional email, not for the unchanged Cognito sender. The secret ARN alone does not establish runtime grants, valid key contents, an installed worker or delivery acceptance.
 
-Cognito sends one shared [invitation template](../../backend/infrastructure/cognito.json). The [four steps](../code-owners/notifications.md#staff-email) cover sign-in, adding an account, verifying the code and enabling notifications. Its main link opens the staff portal. Once authenticated in a browser, the app suggests OneFitfinity Owner, OneFitfinity Admin or OneFitfinity Trainer using the verified role. For installation before sign-in, the invitation includes all three named links. Each appends one public hint to the configured portal URL (`?install=owner`, `?install=admin` or `?install=trainer`). Signed-out visits without a valid hint retain OneFitfinity Staff. The hint never selects a login or grants permissions.
+Cognito sends one shared [invitation template](../../backend/infrastructure/cognito.json). The [four steps](../code-owners/notifications.md#staff-email) cover sign-in, adding an account, verifying the code and enabling notifications. Mobile installation comes before the Authenticator shortcut and Step 1. Step 1 opens with the inline Staff Portal link and seven-day deadline. A single highlighted box contains the email and temporary password above the sign-in instructions. Step 4 only asks them to enable notifications. Once authenticated in a browser, the app suggests OneFitfinity Owner, OneFitfinity Admin or OneFitfinity Trainer using the verified role. Before sign-in the invitation offers only Trainer (`?install=trainer`) and Admin (`?install=admin`) links. The Owner can use the Staff Portal in Step 1. A separate Admin account uses the Admin link. Signed-out visits without a valid hint retain OneFitfinity Staff. The hint never selects a login or grants permissions.
 
 The [build](../../vite.config.js) generates three manifests from the shared settings with distinct IDs and launch URLs. They share a service worker scope. The [portal](../../src/app/installPrompt.js) updates the manifest, document title and Apple Home Screen title. An installed copy retains its launch label. The operating system controls the final name and storage isolation. Verify [separate iPad installations](../uat/developer.md#two-home-screen-apps-on-one-physical-ipad) before relying on simultaneous logins. Existing icons may retain their original name.
 
@@ -48,13 +48,16 @@ For the developer pool, see the [verified installation](../journey.md#developer-
 | Package added to an existing client, including their first purchase | Each client person | Purchased package, credits and inclusive validity dates. |
 | Day before training | Each client person with an email address | One reminder with the booked date, Singapore time and session Trainer. |
 | Session acknowledgement | Each client person | Completion or chargeable no-show with balance and validity. Corrections state that no additional credit was deducted. |
-| Explicit confirmation via the report email API | Each client person | Progress report from persisted measurements; no private trainer comments or video files. |
 
 The dispatcher renders escaped HTML from the queued content and includes a plain-text alternative. Queuing and provider acceptance do not establish receipt.
 
 Existing Cognito password-recovery and login-email verification messages also inherit the configured pool sender. Authenticator-app MFA continues to use authenticator codes, not emailed codes.
 
-Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. Progress in the portal uses the device share sheet and does not invoke the report email API. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit; retrying either original request does not queue another message. Only a permitted, explicitly confirmed report email request queues mail. The recipient/content preview is rechecked at submission. Repeated identical report content for the same actor returns the original receipt, including after a fresh login. Approval and report-email recovery remain separate operations.
+Each person receives a separate message, including couples. Creating a client with a package queues one combined message per person with an email address. Creating a client without a package queues no welcome. A purchase added later sends a purchase notice. No-show confirmation and its later signature correction each queue an acknowledgement update, both showing the same single used credit. Retrying either original request does not queue another message.
+
+**Progress is PDF-only.** There is no provider template or setting to enable. After deployment, share a PDF for a client with an email address and check that the app records the share without adding a delivery. A user can choose a mail app in the device share sheet.
+
+The internal `POST /internal/email-dispatch` worker requires the signed scheduler request with its bounded body and timestamp. It accepts no recipient or report input. When the worker claims an old pending progress report, including a scheduled retry, it records `failed` with `event_retired` before any provider call. Leave these rows closed. Retain historical receipts. Review interrupted attempts under the existing unknown-outcome procedure. A provider handoff that already happened cannot be recalled.
 
 ### Training reminders
 

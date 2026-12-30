@@ -1,5 +1,6 @@
 """Review frozen report content before an explicit device share; never send a report."""
 
+from datetime import time
 from typing import Literal
 from uuid import UUID
 
@@ -23,6 +24,7 @@ from app.auth.errors import AuthError
 from app.authorization import client_record, conflict, report_purchase, unavailable
 from app.count import quantity
 from app.models.admin_requests import AdminOperationRequest
+from app.schedule_time import minutes, parse_end
 
 router = APIRouter(prefix="/api/report-sharing", tags=["Report sharing"], responses=ERROR_RESPONSES)
 
@@ -67,11 +69,9 @@ def automatic_summary(detail):
     booking = detail.session
     duration = 0
     if booking.startsAt and booking.endsAt:
-
-        def minutes(value):
-            return int(value[:2]) * 60 + int(value[3:])
-
-        duration = max(0, minutes(booking.endsAt) - minutes(booking.startsAt))
+        duration = max(
+            0, minutes(parse_end(booking.endsAt)) - minutes(time.fromisoformat(booking.startsAt))
+        )
     completed = booking.status == "completed"
     heading = "Exercises completed" if completed else "Planned exercises"
     empty = "No exercises recorded as completed." if completed else "No exercises planned."

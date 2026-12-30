@@ -44,6 +44,7 @@ from app.models.training import (
     TrainingSession,
 )
 from app.persistence import signature_evidence
+from app.schedule_time import format_end
 
 MAX_SESSIONS = MAX_RECORDS * 365
 
@@ -64,7 +65,7 @@ def row(booking, principal):
         sessionNumber=booking.session_number,
         date=booking.training_date,
         startsAt=booking.starts_at.strftime("%H:%M") if booking.starts_at else None,
-        endsAt=booking.ends_at.strftime("%H:%M") if booking.ends_at else None,
+        endsAt=format_end(booking.ends_at) if booking.ends_at else None,
         status=booking.status,
     )
 

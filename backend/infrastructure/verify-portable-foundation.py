@@ -118,24 +118,33 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertEqual(fallback, {"Ref": "AWS::NoValue"})
         self.assertEqual(invitation["EmailSubject"], "Your OneFitfinity staff account")
         self.assertEqual(changed["Policies"]["PasswordPolicy"]["TemporaryPasswordValidityDays"], 7)
-        message = invitation["EmailMessage"]["Fn::Sub"]
+        message, assets = invitation["EmailMessage"]["Fn::Sub"]
+        self.assertEqual(
+            assets["PortalHost"]["Fn::Select"], [2, {"Fn::Split": ["/", {"Ref": "StaffPortalUrl"}]}]
+        )
         code = changed["VerificationMessageTemplate"]
         self.assertEqual(code["DefaultEmailOption"], "CONFIRM_WITH_CODE")
-        self.assertEqual(code["EmailMessage"].count("{####}"), 1)
-        self.assertNotIn("{username}", code["EmailMessage"])
-        for body in (message, code["EmailMessage"]):
+        gate, branded, fallback = code["EmailMessage"]["Fn::If"]
+        self.assertEqual(gate, "HasStaffPortalUrl")
+        verification, verification_assets = branded["Fn::Sub"]
+        self.assertEqual(assets, verification_assets)
+        self.assertNotIn("<img", fallback)
+        for body in (verification, fallback):
+            self.assertEqual(body.count("{####}"), 1)
+            self.assertNotIn("{username}", body)
+        for body in (message, verification):
+            self.assertEqual(body.count("<img"), 2)
+            for asset in ("assets/images/fitfinity-logo.jpg", "icons/icon-192.png"):
+                self.assertIn('src="https://${PortalHost}/' + asset + '"', body)
+            self.assertIn("105 Clementi Street 12, #01-26<br>Singapore 120105", body)
             self.assertIn('role="presentation"', body)
             self.assertIn("#502698", body)
             self.assertLess(len(body), 20000)
         for placeholder in ("{username}", "{####}"):
             self.assertEqual(message.count(placeholder), 1)
         for text in (
-            "<b>Email</b><br>{username}",
-            "<b>Temporary password</b><br>{####}",
-            'href="${StaffPortalUrl}">Open Staff Portal</a>',
             "15–128 characters and no spaces",
             "Keep one entry per email address",
-            "within 7 days",
             "Enter code manually",
             "Microsoft Authenticator",
             "Other account",
@@ -143,21 +152,59 @@ class PortableFoundationTests(unittest.TestCase):
             "6-digit code",
             "Choose any name you’ll recognise",
             "Paste the setup key from the portal",
-            "Open the app from your Home Screen and sign in.",
             "Enable notifications</b> → <b>Allow</b>",
             "Use this same entry for sign-in and daily verification.",
             "Safari",
             "Share",
             "Add to Home Screen",
             "iPhone or iPad",
-            'href="${StaffPortalUrl}?install=owner">OneFitfinity Owner</a>',
-            'href="${StaffPortalUrl}?install=admin">OneFitfinity Admin</a>',
-            'href="${StaffPortalUrl}?install=trainer">OneFitfinity Trainer</a>',
             "Chrome",
             "Install app",
         ):
             self.assertIn(text, message)
-        self.assertIn("Go to <b>Step 1 — Sign in</b>", message)
+        setup, steps = message.split("Step 1 — Sign in</h3>")
+        install, authenticator = setup.split("Get Microsoft Authenticator</td>")
+        self.assertNotIn("role link", message.lower())
+        self.assertIn("Install the mobile app", install)
+        self.assertIn("Add to Home Screen", install)
+        self.assertIn("Install app", install)
+        self.assertIn("Go to <b>Step 1 — Sign in</b>", authenticator)
+        sign_in = steps.split("Step 2 — Add your account</h3>", 1)[0]
+        for removed in ("Sign-in details", "Phone or tablet", "Computer", "Open Staff Portal"):
+            self.assertNotIn(removed, message)
+        self.assertEqual(message.count('href="${StaffPortalUrl}"'), 1)
+        self.assertIn('<a href="${StaffPortalUrl}">Staff Portal</a> within 7 days.', sign_in)
+        # Credentials stay together inside Step 1, after the deadline and before the directions.
+        panels = re.findall(r'<table role="presentation"[^>]*>.*?</table>', sign_in, re.S)
+        self.assertEqual(len(panels), 1)
+        credentials = panels[0]
+        intro, directions = sign_in.split(credentials)
+        self.assertIn("within 7 days.", intro)
+        self.assertIn("Copy the temporary password", directions)
+        self.assertIn("table-layout:fixed", credentials)
+        self.assertIn("background-color:#f5f3fc", credentials)
+        self.assertIn("border-left:4px solid #642aae", credentials)
+        self.assertIn("padding-top:6px", credentials)
+        self.assertEqual(
+            re.sub(r"<[^>]+>", "", credentials),
+            "Email{username}Temporary password{####}",
+        )
+        self.assertEqual(credentials.count("overflow-wrap:anywhere"), 2)
+        self.assertRegex(credentials, r"monospace[^>]*>\{####\}</span>")
+        notifications = steps.split("Step 4 — Enable notifications</h3>")[1].split("</table>")[0]
+        self.assertEqual(
+            re.sub(r"<[^>]+>", "", notifications),
+            "Tap your profile icon at the top right → Enable notifications → Allow.",
+        )
+        self.assertNotIn("href=", notifications)
+        self.assertEqual(message.count("?install="), 2)
+        self.assertNotIn("Owners, tap", message)
+        for role in ("Admin", "Trainer"):
+            link = f'href="${{StaffPortalUrl}}?install={role.lower()}">OneFitfinity {role}</a>'
+            self.assertEqual(message.count(link), 1)
+            self.assertIn(f"{role}s, tap <a {link}", install)
+            self.assertLess(install.index(link), install.index("Add to Home Screen"))
+        self.assertNotIn("?install=", steps)
         self.assertEqual(
             re.findall(r"<h3(?: [^>]*)?>(.*?)</h3>", message),
             [
@@ -171,7 +218,7 @@ class PortableFoundationTests(unittest.TestCase):
         self.assertLess(
             message.index("Add to Home Screen"), message.index("Enable notifications</b>")
         )
-        self.assertLess(message.index("privacy notice"), message.index("Open Staff Portal"))
+        self.assertLess(message.index("privacy notice"), message.index('href="${StaffPortalUrl}"'))
         self.assertLess(message.index("Account name"), message.index("Secret key"))
         self.assertNotIn("Google Authenticator", message)
         self.assertNotIn("second entry", message)

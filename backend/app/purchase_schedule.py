@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import date, time, timedelta
 from itertools import combinations
 
+from app.schedule_time import end_at_minute, minutes, valid_times
+
 
 class CadenceUnavailable(ValueError):
     """The selected weekdays cannot fit all purchased sessions within validity."""
@@ -24,11 +26,7 @@ class WeeklySlot:
         if (
             type(self.weekday) is not int
             or not 0 <= self.weekday <= 6
-            or any(
-                type(t) is not time or t.tzinfo is not None or t.second or t.microsecond
-                for t in (self.starts_at, self.ends_at)
-            )
-            or self.starts_at >= self.ends_at
+            or not valid_times(self.starts_at, self.ends_at)
         ):
             raise ValueError("Choose a valid weekday and minute-precision time interval")
 
@@ -96,10 +94,6 @@ def overlaps(booking, occupied):
 DEFAULT_SESSION_MINUTES = 60
 
 
-def minutes(value):
-    return value.hour * 60 + value.minute
-
-
 def shared_windows(preferences, availability, duration):
     """Intersect each preference with one declared trainer interval."""
     for preference in preferences:
@@ -132,7 +126,7 @@ def free_windows(windows, busy, duration):
     latest = -1
     for start, end, day in sorted(gaps, key=lambda pair: (pair[0], -pair[1])):
         if end > latest:
-            yield WeeklySlot(day, time(*divmod(start, 60)), time(*divmod(end, 60)))
+            yield WeeklySlot(day, time(*divmod(start, 60)), end_at_minute(end))
             latest = end
 
 
@@ -180,7 +174,7 @@ def default_schedule(windows, duration):
     chosen = {}
     for window in windows:
         if window.weekday not in chosen:
-            end = time(*divmod(minutes(window.starts_at) + duration, 60))
+            end = end_at_minute(minutes(window.starts_at) + duration)
             chosen[window.weekday] = WeeklySlot(window.weekday, window.starts_at, end)
     return list(chosen.values())
 
