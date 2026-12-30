@@ -52,6 +52,20 @@ for (const screen of themeScreens(theme)) {
       await expect(banner).toHaveAttribute('data-timed', 'false')
     } else if (![269, 271, 277, 291, 317, 323, 325, 339, 343].includes(state)) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
+    if (state === 138 || state === 307) {
+      const pending = page.locator('.compact-name-wrap .inline-inactive').filter({ hasText: /^Pending$/ }).first()
+      await expect(pending).toBeVisible()
+      const { gap, centre } = await pending.evaluate(pill => {
+        const label = pill.parentElement.querySelector('.compact-primary')
+        const range = document.createRange()
+        range.selectNodeContents(label)
+        const right = Math.max(...Array.from(range.getClientRects(), line => line.right))
+        const name = label.getBoundingClientRect(), badge = pill.getBoundingClientRect()
+        return { gap: badge.left - right, centre: (badge.top + badge.bottom - name.top - name.bottom) / 2 }
+      })
+      expect(Math.abs(gap - 6)).toBeLessThan(.5)
+      expect(Math.abs(centre)).toBeLessThan(.5)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     const backdrop = page.locator('.modal-backdrop:visible').last()
     const modal = await backdrop.isVisible()

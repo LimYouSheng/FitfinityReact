@@ -95,7 +95,9 @@ export async function assertPopupHeader(page) {
       errors.push('Close icon shifted within the header')
     }
     if (button.matches(':focus-visible')) {
-      const style = getComputedStyle(button)
+      const style = getComputedStyle(button, phone ? '::after' : null)
+      if (phone && (style.content === 'none' || style.inset !== '2px 2px 6px 6px')) errors.push('Misplaced close focus ring')
+      if (style.outlineStyle !== 'solid' || style.outlineWidth !== '2px') errors.push('Missing keyboard focus ring')
       const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
       if (ring > Math.min(close.top - box.top, box.right - close.right)) errors.push('Clipped keyboard focus')
     }

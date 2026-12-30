@@ -112,7 +112,7 @@ For A1 through L6, the [decision directory](../code-owners/confirmation-coverage
 
 ## Decisions and results
 
-Popup headers share one [close control](../../src/styles.css) across confirmations, editors, calendar details and Messages. At widths up to 600 CSS pixels the tap area is 48 × 48 and reaches the top right corner. The × stays centred 22 pixels from each edge. Wider screens keep a 40 × 40 button inset by 2 pixels. Check that tapping near the bottom left of the phone target works, the title and neighbouring actions remain clear and a disabled × stays disabled.
+Popup headers share one [close control](../../src/styles.css) across confirmations, editors, calendar details and Messages. At widths up to 600 CSS pixels the tap area is 48 × 48 and reaches the top right corner. The × and its 40 × 40 keyboard focus ring stay centred 22 pixels from each edge. Wider screens keep a 40 × 40 button inset by 2 pixels. Check that tapping near the bottom left of the phone target works, the title and neighbouring actions remain clear and a disabled × stays disabled.
 
 | Behaviour | Screens | IDs | Compare |
 | --- | ---: | --- | --- |
