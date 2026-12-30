@@ -26,6 +26,7 @@ from app.models.training import (
     PurchaseScheduleSlot,
     TrainingSession,
 )
+from app.schedule_time import valid_times
 
 
 class PersistenceConflict(ValueError):
@@ -89,16 +90,7 @@ def require_valid_session_schedule(
     ends_at: time,
 ) -> None:
     """Validate calendar dates and minute-precision local intervals."""
-    if (
-        type(training_date) is not date
-        or type(starts_at) is not time
-        or type(ends_at) is not time
-        or any(
-            value.tzinfo is not None or value.second or value.microsecond
-            for value in (starts_at, ends_at)
-        )
-        or starts_at >= ends_at
-    ):
+    if type(training_date) is not date or not valid_times(starts_at, ends_at):
         raise ValueError("Choose a valid date, start time and end time")
 
 

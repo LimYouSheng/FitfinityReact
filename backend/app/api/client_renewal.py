@@ -17,6 +17,7 @@ from app.auth.errors import AuthError
 from app.authorization import assigned_client, conflict, require_package_management, unavailable
 from app.models.training import PurchasePreference, PurchaseScheduleSlot
 from app.purchase_schedule import WeeklySlot
+from app.schedule_time import format_end, parse_end
 
 
 class RenewalSlot(MatchedSlot):
@@ -63,7 +64,7 @@ class RenewalMatchRequest(MatchRequest):
                 WeeklySlot(
                     DAYS.index(slot.day),
                     time.fromisoformat(slot.from_),
-                    time.fromisoformat(slot.to),
+                    parse_end(slot.to),
                 )
         return self
 
@@ -160,14 +161,14 @@ def review(session, principal, identity, *, write=False):
             RenewalSlot(
                 id=s.id,
                 day=DAYS[s.weekday],
-                **{"from": s.starts_at.strftime("%H:%M"), "to": s.ends_at.strftime("%H:%M")},
+                **{"from": s.starts_at.strftime("%H:%M"), "to": format_end(s.ends_at)},
             )
             for s in slots
         ],
         clientPreferences=[
             Preference(
                 days=[DAYS[p.weekday]],
-                **{"from": p.starts_at.strftime("%H:%M"), "to": p.ends_at.strftime("%H:%M")},
+                **{"from": p.starts_at.strftime("%H:%M"), "to": format_end(p.ends_at)},
             )
             for p in preferences
         ],
@@ -186,7 +187,7 @@ def matches(session, principal, identity, body, *, include_trainer_names=False):
         None
         if body.fixedWeeklySchedule is None
         else [
-            WeeklySlot(DAYS.index(s.day), time.fromisoformat(s.from_), time.fromisoformat(s.to))
+            WeeklySlot(DAYS.index(s.day), time.fromisoformat(s.from_), parse_end(s.to))
             for s in body.fixedWeeklySchedule
         ]
     )

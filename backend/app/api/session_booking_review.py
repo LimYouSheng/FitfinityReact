@@ -19,6 +19,7 @@ from app.models.people import Client, Trainer
 from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
 from app.opening_hours import require_open
 from app.persistence import occupied_booking_clause
+from app.schedule_time import format_end, parse_end, valid_interval
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
@@ -63,7 +64,7 @@ class SaveSessionBooking(Contract):
     @model_validator(mode="after")
     def valid_interval(self):
         date.fromisoformat(self.date)
-        if self.startsAt >= self.endsAt:
+        if not valid_interval(self.startsAt, self.endsAt):
             raise ValueError("Choose a valid interval")
         return self
 
@@ -76,7 +77,7 @@ def position(row):
         scheduleState=row.schedule_state,
         date=row.training_date.isoformat() if row.training_date else None,
         startsAt=row.starts_at.strftime("%H:%M") if row.starts_at else None,
-        endsAt=row.ends_at.strftime("%H:%M") if row.ends_at else None,
+        endsAt=format_end(row.ends_at) if row.ends_at else None,
         trainerId=row.trainer_id,
         slotId=row.schedule_slot_id,
     )
@@ -157,7 +158,7 @@ def validate_change(session, view, booking, trainers, pending, body):
     if view.expected != body.expected:
         raise conflict()
     next_date = date.fromisoformat(body.date)
-    start, end = time.fromisoformat(body.startsAt), time.fromisoformat(body.endsAt)
+    start, end = time.fromisoformat(body.startsAt), parse_end(body.endsAt)
     if booking.schedule_state == "booked" and (
         booking.training_date,
         booking.starts_at,

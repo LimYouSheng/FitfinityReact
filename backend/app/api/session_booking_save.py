@@ -26,6 +26,7 @@ from app.models.api import SessionBookingReceipt
 from app.models.communications import Message, SessionEvent
 from app.models.people import StaffUser, Trainer
 from app.models.training import PackagePurchase, TrainingSession
+from app.schedule_time import parse_end
 from app.session_numbering import position_changes
 
 
@@ -205,7 +206,7 @@ def apply_booking(
             old_start=booking.starts_at,
             old_end=booking.ends_at,
             new_start=time.fromisoformat(body.startsAt),
-            new_end=time.fromisoformat(body.endsAt),
+            new_end=parse_end(body.endsAt),
             old_trainer_id=booking.trainer_id,
             new_trainer_id=body.trainerId,
             actor_id=principal.user_id,
@@ -219,7 +220,7 @@ def apply_booking(
     booking.training_date = date.fromisoformat(body.date)
     booking.starts_at, booking.ends_at = (
         time.fromisoformat(body.startsAt),
-        time.fromisoformat(body.endsAt),
+        parse_end(body.endsAt),
     )
     previous = None
     if not request_id and booking.trainer_id != body.trainerId:

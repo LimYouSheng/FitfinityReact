@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
 
@@ -5,7 +6,6 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-
 const version = value => Number.isSafeInteger(value) && value > 0
 const keys = (value, allowed) => value && Object.keys(value).every(key => allowed.includes(key))
 const date = value => typeof value === 'string' && !value.startsWith('0000') && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
-const time = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
 const optionalError = value => value === null || typeof value === 'string' && value.trim().length > 0
 function validReactivationReview(value, packageMode = false) {
   return keys(value, ['id', 'version', 'name', 'expected', 'purchaseIds', 'rows', 'packageError', ...(packageMode ? ['packageId'] : [])]) && uuid(value.id) && version(value.version)
@@ -17,7 +17,7 @@ function validReactivationReview(value, packageMode = false) {
       && uuid(r.id) && version(r.version) && uuid(r.purchaseId) && uuid(r.trainerId) && typeof r.trainerName === 'string' && r.trainerName.trim()
       && typeof r.locked === 'boolean' && optionalError(r.error)
       && (r.scheduleState === 'open' ? !r.locked && [r.originalDate, r.date, r.startsAt, r.endsAt].every(v => v === null)
-        : r.scheduleState === 'booked' && date(r.originalDate) && date(r.date) && time(r.startsAt) && time(r.endsAt) && r.startsAt < r.endsAt))
+        : r.scheduleState === 'booked' && date(r.originalDate) && date(r.date) && validInterval(r.startsAt, r.endsAt)))
 }
 export const clientReactivationCommands = (http, actionSession) => reactivationCommands(http, actionSession, false)
 export const packageReactivationCommands = (http, actionSession) => reactivationCommands(http, actionSession, true)

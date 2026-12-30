@@ -29,6 +29,7 @@ from app.models.communications import Message
 from app.models.people import StaffUser, Trainer, TrainerAvailability
 from app.models.staff import StaffInvitation
 from app.opening_hours import require_open
+from app.schedule_time import parse_end
 
 DEFAULT_RATES = {"peak": 8000, "offPeak": 5500}
 
@@ -149,9 +150,7 @@ def reserve(session, principal, key, body):
     invitation = reserve_invitation(session, key, principal.user_id, digest, body.email, now)
     if invitation is None:
         for slot in body.slots:
-            require_open(
-                slot.weekday, time.fromisoformat(slot.startsAt), time.fromisoformat(slot.endsAt)
-            )
+            require_open(slot.weekday, time.fromisoformat(slot.startsAt), parse_end(slot.endsAt))
         user = StaffUser(name=body.name, email=body.email, role="trainer")
         session.add(user)
         session.flush()
@@ -183,7 +182,7 @@ def reserve(session, principal, key, body):
                     trainer_id=trainer.id,
                     weekday=slot.weekday,
                     starts_at=time.fromisoformat(slot.startsAt),
-                    ends_at=time.fromisoformat(slot.endsAt),
+                    ends_at=parse_end(slot.endsAt),
                 )
             )
         invitation = StaffInvitation(

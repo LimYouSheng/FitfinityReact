@@ -27,6 +27,7 @@ from app.models.training import (
 )
 from app.persistence import occupied_booking_clause
 from app.purchase_schedule import WeeklySlot, covered
+from app.schedule_time import format_end
 
 
 class AssignmentTrainer(Contract):
@@ -222,7 +223,7 @@ def inspect(session, principal, identity, *, write=False, purchase_id=None):
                 scheduleState=b.schedule_state,
                 date=b.training_date,
                 startsAt=b.starts_at.strftime("%H:%M") if b.starts_at else None,
-                endsAt=b.ends_at.strftime("%H:%M") if b.ends_at else None,
+                endsAt=format_end(b.ends_at) if b.ends_at else None,
             )
             for b in eligible
         ],

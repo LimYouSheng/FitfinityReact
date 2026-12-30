@@ -21,6 +21,7 @@ from app.authorization import conflict, unavailable
 from app.models.api import RequestResolutionReceipt
 from app.models.communications import ChangeRequest, Message, MessageReceipt, RequestEvent
 from app.models.people import StaffUser, Trainer
+from app.schedule_time import format_end
 
 
 class ResolveRequest(Contract):
@@ -166,7 +167,8 @@ def save(session, principal, identity, key, body):
         request.resolution_note += f"\nThe original {subject} remains unchanged."
     elif request.kind == "session_time":
         request.resolution_note += (
-            f"\n{request.new_date:%d/%m/%Y} · {request.new_start:%H:%M}–{request.new_end:%H:%M}"
+            f"\n{request.new_date:%d/%m/%Y} · "
+            f"{request.new_start:%H:%M}–{format_end(request.new_end)}"
         )
     elif request.kind == "session_postpone":
         request.resolution_note += "\nDate/time not set"

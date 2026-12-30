@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 30 December 2026, 11:04 SGT*
+*Last updated · 30 December 2026, 11:23 SGT*
 
 ## Current work
 
@@ -18,7 +18,7 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Local follow-up.** The [first availability save](docs/journey.md#first-availability-save-and-trainer-shortcuts), phone time fields, Trainer dashboard shortcut, [Pending alignment](docs/journey.md#pending-beside-wrapped-names) and invitation wording are under review. The creator’s Message stays read. Focused checks passed. GitHub CI and deployment are pending.
 
-**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The [local schedule](docs/journey.md#midnight-closing) is 05:00–midnight daily in Singapore time. Both projects need a release. Same-day booking fields still stop at 23:59. Existing bookings stay unchanged.
+**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The [local schedule](docs/journey.md#midnight-closing) is 05:00–midnight daily in Singapore time. Both projects need a release. [Midnight bookings](docs/journey.md#bookings-ending-at-midnight) accept 00:00 as the end of the selected day. Verify a 23:00–00:00 booking on a phone after release. Keep the [database reader](docs/architecture/database-schema.md#midnight-bookings) compatible on rollback. Existing bookings stay unchanged.
 
 **Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) offers Trainer and Admin installation links. [Step 1](docs/journey.md#invitation-credentials-inside-step-1) now highlights the email and temporary password together below the Staff Portal link and deadline. Step 4 remains dedicated to notifications. No new release or provider change has been made.
 

@@ -25,6 +25,7 @@ from app.models.training import (
     TrainingSession,
 )
 from app.opening_hours import require_open
+from app.schedule_time import format_end, parse_end, valid_interval
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 
@@ -69,7 +70,7 @@ class SaveClientWeeklySchedule(Contract):
         if (
             len({s.id for s in self.slots}) != len(self.slots)
             or len({s.weekday for s in self.slots}) != len(self.slots)
-            or any(s.startsAt >= s.endsAt for s in self.slots)
+            or any(not valid_interval(s.startsAt, s.endsAt) for s in self.slots)
         ):
             raise ValueError("Keep distinct weekly days and valid time intervals")
         return self
@@ -172,7 +173,7 @@ def inspect(session, principal, identity, *, write=False):
             id=s.id,
             weekday=s.weekday,
             startsAt=s.starts_at.strftime("%H:%M"),
-            endsAt=s.ends_at.strftime("%H:%M"),
+            endsAt=format_end(s.ends_at),
         )
         for s in slots
     ]
@@ -183,7 +184,7 @@ def inspect(session, principal, identity, *, write=False):
             trainerId=b.trainer_id,
             date=b.training_date,
             startsAt=b.starts_at.strftime("%H:%M"),
-            endsAt=b.ends_at.strftime("%H:%M"),
+            endsAt=format_end(b.ends_at),
             slotId=b.schedule_slot_id,
         )
         for b in eligible
@@ -229,13 +230,13 @@ def changes(session, viewed, slots, bookings, now, body):
     if all(
         after[s.id].weekday == s.weekday
         and after[s.id].startsAt == s.starts_at.strftime("%H:%M")
-        and after[s.id].endsAt == s.ends_at.strftime("%H:%M")
+        and after[s.id].endsAt == format_end(s.ends_at)
         for s in slots
     ):
         raise AuthError("SCHEDULE_UNCHANGED", "Change a weekly day or time before saving.", 422)
     for old in slots:
         new = after[old.id]
-        start, end = time.fromisoformat(new.startsAt), time.fromisoformat(new.endsAt)
+        start, end = time.fromisoformat(new.startsAt), parse_end(new.endsAt)
         if (new.weekday, start, end) != (old.weekday, old.starts_at, old.ends_at):
             require_open(new.weekday, start, end)
     eligible = {row.id for row in viewed.sessions}
@@ -269,7 +270,7 @@ def changes(session, viewed, slots, bookings, now, body):
                     409,
                 )
             selected = after[previous.id]
-        start, end = time.fromisoformat(selected.startsAt), time.fromisoformat(selected.endsAt)
+        start, end = time.fromisoformat(selected.startsAt), parse_end(selected.endsAt)
         try:
             day = booking.training_date + timedelta(
                 days=selected.weekday - booking.training_date.weekday()

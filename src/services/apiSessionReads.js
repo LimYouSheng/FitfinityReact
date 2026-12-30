@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { validSignoff } from './apiSessionAcknowledgements.js'
 import { ApiError } from './apiClient.js'
 import { validSessionDate } from '../app/sessionRules.js'
@@ -7,7 +8,6 @@ const integer = (v, min = 0) => Number.isSafeInteger(v) && v >= min
 const text = v => typeof v === 'string'
 const keys = (v, allowed) => v && Object.keys(v).every(k => allowed.includes(k))
 const rows = (v, max = 2000) => Array.isArray(v) && v.length <= max && new Set(v.map(r => r?.id)).size === v.length
-const time = v => text(v) && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
 const timestamp = v => text(v) && Number.isFinite(Date.parse(v))
 const status = v => ['active', 'inactive'].includes(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'Session records could not be verified. Reload before continuing.') }
@@ -20,7 +20,7 @@ const trainer = t => keys(t, ['id', 'name', 'status', 'onboardingPending']) &&
 const purchase = p => keys(p, ['id', 'clientId', 'trainerId', 'name', 'status', 'stage', 'total', 'used', 'validityDays', 'startDate', 'endDate']) && uuid(p.id) && uuid(p.clientId) && uuid(p.trainerId) && text(p.name) && status(p.status) && ['current', 'queued', 'archived'].includes(p.stage) && integer(p.total, 1) && integer(p.used) && p.used <= p.total && integer(p.validityDays, 1) && validSessionDate(p.startDate) && validSessionDate(p.endDate) && p.startDate <= p.endDate
 function sessionRow(s) {
   return keys(s, ['readAccess', 'id', 'version', 'clientId', 'purchaseId', 'trainerId', 'scheduleState', 'sessionNumber', 'date', 'startsAt', 'endsAt', 'status']) && ['operations', 'assigned', 'historical'].includes(s.readAccess) && uuid(s.id) && integer(s.version, 1) && uuid(s.clientId) && uuid(s.purchaseId) && uuid(s.trainerId) && ['scheduled', 'planned', 'completed', 'cancelled'].includes(s.status)
-    && (s.scheduleState === 'open' ? s.date === null && s.startsAt === null && s.endsAt === null && s.sessionNumber === null && s.status !== 'completed' : s.scheduleState === 'booked' && validSessionDate(s.date) && time(s.startsAt) && time(s.endsAt) && s.startsAt < s.endsAt && integer(s.sessionNumber, 1))
+    && (s.scheduleState === 'open' ? s.date === null && s.startsAt === null && s.endsAt === null && s.sessionNumber === null && s.status !== 'completed' : s.scheduleState === 'booked' && validSessionDate(s.date) && validInterval(s.startsAt, s.endsAt) && integer(s.sessionNumber, 1))
 }
 const authorized = (s, user) => user.role === 'trainer' ? (s.readAccess === (s.trainerId === user.trainerId ? 'assigned' : 'historical')) : s.readAccess === 'operations'
 const mapped = (s, user) => ({ ...(user.role === 'trainer' ? { readableByTrainerId: user.trainerId } : {}), id: s.id, version: s.version, clientId: s.clientId, packageId: s.purchaseId, trainerId: s.trainerId, scheduleState: s.scheduleState === 'booked' ? 'scheduled' : 'open', sessionNumber: s.sessionNumber, date: s.date, from: s.startsAt, to: s.endsAt, status: s.status === 'scheduled' ? 'not_planned' : s.status })

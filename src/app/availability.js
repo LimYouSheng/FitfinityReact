@@ -1,8 +1,8 @@
+import { clockMinutes, endBoundary, intervalsOverlap, isClockTime, validInterval } from '../utils/scheduleTime.js'
 import { matchingHours, openingHoursError } from './openingHours.js'
 import { DAYS } from './constants.js'
 
 export { DAYS } from './constants.js'
-const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 
 /** Availability windows share one validation boundary in both onboarding flows. */
 export function availabilityBlockError(block, existing = [], rejectOverlaps = false) {
@@ -10,8 +10,7 @@ export function availabilityBlockError(block, existing = [], rejectOverlaps = fa
     return 'Select at least one possible day.'
   }
   if (new Set(block.days).size !== block.days.length) return 'Choose each day only once.'
-  if (typeof block.from !== 'string' || typeof block.to !== 'string' ||
-    !TIME.test(block.from) || !TIME.test(block.to) || block.from >= block.to) {
+  if (!validInterval(block.from, block.to)) {
     return 'Choose a From time earlier than To.'
   }
   const days = DAYS.filter(day => block.days.includes(day))
@@ -20,7 +19,7 @@ export function availabilityBlockError(block, existing = [], rejectOverlaps = fa
     return 'This availability block is already added.'
   }
   if (rejectOverlaps && existing.some(item => item.days.some(day => days.includes(day)) &&
-    item.from < block.to && block.from < item.to)) {
+    intervalsOverlap(item.from, item.to, block.from, block.to))) {
     return 'This time overlaps another block on a selected day.'
   }
   return ''
@@ -52,10 +51,9 @@ export function validSessionMinutes(value) {
 }
 
 export function preferenceContains(block, slot) {
-  return block.days.includes(slot.day) && block.from <= slot.from && slot.to <= block.to
+  return block.days.includes(slot.day) && block.from <= slot.from && endBoundary(slot.to) <= endBoundary(block.to)
 }
 
-const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3))
 const clockTime = value => [Math.floor(value / 60), value % 60].map(part => String(part).padStart(2, '0')).join(':')
 
 /** Intersect a client's preference with each declared trainer interval on that day. */
@@ -64,13 +62,14 @@ export function sharedWindows(trainer, block, day, duration) {
   const window = matchingHours(day, block.from, block.to)
   if (!window) return []
   return (trainer.availability?.[day] ?? []).map(([start, end]) => ({
-    day, from: start > window[0] ? start : window[0], to: end < window[1] ? end : window[1],
-  })).filter(window => minutes(window.to) - minutes(window.from) >= duration)
-    .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+    day, from: start > window[0] ? start : window[0], to: endBoundary(end) < endBoundary(window[1]) ? end : window[1],
+  })).filter(window => clockMinutes(endBoundary(window.to)) - clockMinutes(window.from) >= duration)
+    .sort((a, b) => a.from.localeCompare(b.from) || endBoundary(a.to).localeCompare(endBoundary(b.to)))
 }
 
 export function offsetTime(value, delta) {
-  const result = minutes(value) + delta
+  const result = clockMinutes(delta < 0 ? endBoundary(value) : value) + delta
+  if (result === 1440) return '00:00'
   return result >= 0 && result < 1440 ? clockTime(result) : ''
 }
 
@@ -79,21 +78,21 @@ export function freeWindows(windows, occupied, duration) {
   const busy = occupied.slice().sort((a, b) => a.from.localeCompare(b.from))
   const gaps = []
   for (const window of windows) {
-    let start = minutes(window.from)
-    const limit = minutes(window.to)
+    let start = clockMinutes(window.from)
+    const limit = clockMinutes(endBoundary(window.to))
     for (const booking of busy) {
-      const stop = minutes(booking.from)
+      const stop = clockMinutes(booking.from)
       if (stop >= limit) break
       if (stop - start >= duration) gaps.push({ ...window, from: clockTime(start), to: booking.from })
-      start = Math.max(start, minutes(booking.to))
+      start = Math.max(start, clockMinutes(endBoundary(booking.to)))
       if (start + duration > limit) break
     }
     if (start + duration <= limit) gaps.push({ ...window, from: clockTime(start) })
   }
   let latest = ''
-  return gaps.sort((a, b) => a.from.localeCompare(b.from) || b.to.localeCompare(a.to)).filter(gap => {
-    if (gap.to <= latest) return false
-    latest = gap.to
+  return gaps.sort((a, b) => a.from.localeCompare(b.from) || endBoundary(b.to).localeCompare(endBoundary(a.to))).filter(gap => {
+    if (endBoundary(gap.to) <= latest) return false
+    latest = endBoundary(gap.to)
     return true
   })
 }
@@ -117,7 +116,7 @@ export function matchingChoice(match, choice, duration) {
     const window = windows[Math.max(index, 0)]
     const from = selected?.start ?? window.from
     const to = offsetTime(from, duration)
-    const valid = index >= 0 && TIME.test(from) && from >= window.from && to && to <= window.to
+    const valid = index >= 0 && isClockTime(from) && from >= window.from && to && endBoundary(to) <= endBoundary(window.to)
     return { windows, index, window, from, to, valid }
   })
   const valid = options.every(option => option.valid) && (!choice || choice.days === weekdays.join())

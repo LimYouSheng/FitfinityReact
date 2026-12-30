@@ -1,6 +1,6 @@
 # Sessions and media
 
-*Documentation review · 30 December 2026, 08:50 SGT*
+*Documentation review · 30 December 2026, 11:23 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -48,6 +48,8 @@ Direct and preloaded session details include `trainer.onboardingPending` only wh
 [API menu](index.md) · [Category workflows](#http-operations)
 
 ## Booking constraints
+
+For availability, matching, purchases and booking changes, use `00:00` in `to` or `endsAt` for midnight at the end of the selected Singapore day. Directory and Message time fields retain seconds, so this value reads back as `00:00:00`. The start date and weekday stay unchanged. A slot from 23:00 to 00:00 lasts 60 minutes. Exclude its end from overlap checks. Reject 23:00–00:01, equal start and end times, and a midnight end when the gym closes earlier. Do not submit `24:00` as an API time.
 
 New dates and times must fit within the [configured hours](../development.md#fixed-gym-hours). Single bookings and weekly changes outside the schedule return `422 outside_opening_hours`. A replacement date during reactivation reports the problem on the affected row. Existing times and historical records remain readable.
 

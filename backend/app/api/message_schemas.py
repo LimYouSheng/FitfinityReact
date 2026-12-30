@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import Field, StrictBool, StrictInt
 
-from app.api.schemas import Contract
+from app.api.schemas import Contract, EndClock
 
 
 class MessageReadState(Contract):
@@ -26,7 +26,7 @@ class MessageRequestSlot(Contract):
     slot_identity: UUID
     weekday: int = Field(ge=0, le=6)
     starts_at: time
-    ends_at: time
+    ends_at: EndClock
 
 
 class RequestResolutionActor(Contract):
@@ -53,10 +53,10 @@ class MessageRequest(Contract):
     replacement_trainer_id: UUID | None
     old_date: date | None
     old_start: time | None
-    old_end: time | None
+    old_end: EndClock | None
     new_date: date | None
     new_start: time | None
-    new_end: time | None
+    new_end: EndClock | None
     resolved_at: datetime | None
     resolution_note: str
     resolved_by: RequestResolutionActor | None = None

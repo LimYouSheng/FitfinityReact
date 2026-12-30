@@ -18,6 +18,7 @@ from app.models.communications import Message
 from app.models.evidence import RemunerationApproval, RemunerationLine
 from app.models.people import Client, StaffUser, Trainer
 from app.models.training import Acknowledgement, PackagePurchase, TrainingSession
+from app.schedule_time import format_end, minutes
 
 
 def digest(value):
@@ -132,7 +133,7 @@ def draft(session, key, trainer, business_date):
         if booking.status == "completed" and ack is None:
             issues.append("Completion evidence is unavailable")
         start, end = booking.starts_at, booking.ends_at
-        minutes = (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+        duration = minutes(end) - minutes(start)
         row = PayRow(
             sessionId=booking.id,
             source=source(booking, ack),
@@ -141,8 +142,8 @@ def draft(session, key, trainer, business_date):
             clientType="Couple" if client.kind == "couple" else "Individual",
             date=booking.training_date,
             **{"from": start.strftime("%H:%M")},
-            to=end.strftime("%H:%M"),
-            durationMinutes=minutes if billable and ack and ack.method != "late_no_show" else 0,
+            to=format_end(end),
+            durationMinutes=duration if billable and ack and ack.method != "late_no_show" else 0,
             status=booking.status,
             billable=billable,
             band=band,
@@ -216,7 +217,7 @@ def approved_record(session, approval, current):
             clientType="Couple" if line.client_kind == "couple" else "Individual",
             date=line.training_date,
             **{"from": line.starts_at.strftime("%H:%M")},
-            to=line.ends_at.strftime("%H:%M"),
+            to=format_end(line.ends_at),
             durationMinutes=line.minutes,
             status="completed",
             billable=True,

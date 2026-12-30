@@ -4,12 +4,16 @@ from datetime import time, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
 from app import opening_hours as gym
+from app.api.session_outcomes import duration
+from app.models.training import TrainingSession
 from tests import test_client_creation as clients
 from tests import test_client_matching as matching
 from tests import test_client_reactivation_review as reactivation
 from tests import test_client_weekly_schedule as weekly
+from tests import test_remuneration_api as pay
 from tests import test_session_booking_api as bookings
 from tests import test_trainer_availability as availability
 from tests import test_trainer_creation as trainers
@@ -113,3 +117,102 @@ def test_reactivation_preserves_existing_times_and_checks_moves(api, graph, monk
     response = reactivation.preview(api, graph, before["expected"], moved)
     row = next(r for r in response.json()["rows"] if r["id"] in moved)
     assert "closed" in row["error"]
+
+
+@pytest.mark.database
+def test_midnight_booking_keeps_its_day_duration_and_pay(api, domain_db, graph):
+    identity = graph["session_id"]
+    body = bookings.payload(api, identity, startsAt="23:00", endsAt="00:00")
+    key = uuid4()
+    response = bookings.save(api, identity, body, key)
+    assert response.status_code == 200, response.text
+    assert bookings.save(api, identity, body, key).json() == response.json()
+    saved = bookings.review(api, identity)["session"]
+    assert (saved["date"], saved["startsAt"], saved["endsAt"]) == (body["date"], "23:00", "00:00")
+    with domain_db.transaction() as session:
+        assert duration(session.get(TrainingSession, identity)) == 60
+        assert (
+            session.scalar(
+                text("select ends_at::text from training_sessions where id = :id"), {"id": identity}
+            )
+            == "24:00:00"
+        )
+    other = graph["second_session_id"]
+    overlap = bookings.payload(api, other, date=body["date"], startsAt="23:59", endsAt="00:00")
+    assert bookings.save(api, other, overlap).status_code == 409
+    for start, end in [("23:00", "00:01"), ("00:00", "00:00"), ("22:00", "21:00")]:
+        invalid = bookings.payload(api, other, startsAt=start, endsAt=end)
+        assert bookings.save(api, other, invalid).status_code == 422
+    cycle = pay.complete(domain_db, graph)
+    viewed = pay.detail(api, graph, cycle)
+    assert viewed["minutes"] == 120
+    assert pay.save(api, graph, cycle, viewed).status_code == 200
+    assert pay.detail(api, graph, cycle)["minutes"] == 120
+
+
+@pytest.mark.database
+def test_midnight_trainer_availability_and_earlier_closing(
+    trainer_api, graph, domain_db, monkeypatch
+):
+    version = availability.direct(domain_db, graph)
+    slots = [{"weekday": 2, "startsAt": "21:00", "endsAt": "00:00"}]
+    configure(monkeypatch, ["05:00", "23:59"])
+    rejected(availability.save(trainer_api, graph, version, slots))
+    configure(monkeypatch, ["05:00", "24:00"])
+    overlap = slots + [{"weekday": 2, "startsAt": "23:00", "endsAt": "23:59"}]
+    assert availability.save(trainer_api, graph, version, overlap).status_code == 422
+    result = availability.save(trainer_api, graph, version, slots)
+    assert result.status_code == 200, result.text
+    with domain_db.transaction() as session:
+        assert availability.windows(session, graph) == slots
+
+
+@pytest.mark.database
+@pytest.mark.parametrize("graph", ["future"], indirect=True)
+def test_midnight_matching_and_fixed_weekly_schedule(api, graph, domain_db):
+    declare_midnight_hours(domain_db, graph)
+    day = gym.DAYS[graph["start_date"].weekday()]
+    preference = {"days": [day], "from": "23:00", "to": "00:00"}
+    match = matching.preview(api, graph, includeWindows=True, clientPreferences=[preference])
+    assert match.status_code == 200, match.text
+    slot = {"day": day, "from": "23:00", "to": "00:00"}
+    assert match.json()["matches"][0]["windows"] == [[slot]]
+    assert match.json()["matches"][0]["schedule"] == [slot]
+    body = weekly.payload(api, graph)
+    body["slots"][0].update(startsAt="23:00", endsAt="00:00")
+    result = weekly.save(api, graph, body)
+    assert result.status_code == 200, result.text
+    assert weekly.read(api, graph)["slots"] == body["slots"]
+    assert not matching.preview(api, graph, clientPreferences=[preference]).json()["matches"]
+
+
+def declare_midnight_hours(domain_db, graph):
+    matching.declared_hours(domain_db, graph)
+    with domain_db.transaction() as session:
+        session.execute(
+            text(
+                "UPDATE trainer_availability SET ends_at = '24:00', version = version + 1 "
+                "WHERE trainer_id = :id"
+            ),
+            {"id": graph["trainer_id"]},
+        )
+
+
+@pytest.mark.database
+@pytest.mark.parametrize("graph", ["future"], indirect=True)
+def test_midnight_purchase_reopens_in_directory_and_calendar(api, domain_db, graph):
+    declare_midnight_hours(domain_db, graph)
+    payload = clients.body(graph)
+    for field in ("clientPreferences", "fixedWeeklySchedule"):
+        payload[field][0].update({"from": "23:00", "to": "00:00"})
+    response = clients.post(api, graph, payload)
+    assert response.status_code == 200, response.text
+    identity = response.json()["id"]
+    directory = api.get("/api/directory").json()
+    client = next(c for c in directory["clients"] if c["id"] == identity)
+    assert client["purchases"][0]["schedule"][0]["ends_at"] == "00:00:00"
+    calendar = api.get("/api/session-calendar").json()
+    sessions = [s for s in calendar["sessions"] if s["clientId"] == identity]
+    assert sessions and all(s["endsAt"] == "00:00" for s in sessions)
+    detail = api.get(f"/api/sessions/{sessions[0]['id']}/details").json()
+    assert detail["session"]["endsAt"] == "00:00"

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { availabilityBlockError, sharedWindows, trainerBlockError } from './availability.js'
+import { sessionDurationMinutes, sessionScheduleError } from './sessionRules.js'
+import { sessionBookingConflict } from './bookingAvailability.js'
+import { availabilityBlockError, freeWindows, matchingChoice, offsetTime, sharedWindows, trainerBlockError } from './availability.js'
 import { bookingHoursError, openingHoursError } from './openingHours.js'
 
 vi.mock('../../backend/app/opening-hours.json', () => ({
@@ -31,4 +33,30 @@ describe('Singapore gym hours', () => {
     expect(sharedWindows({ availability }, { ...block, to: '08:50' }, 'Tuesday', 60)).toEqual([])
     expect(sharedWindows({ availability }, block, 'Sunday', 60)).toEqual([])
   })
+})
+
+it('allows the closing minute only at midnight and counts the full last hour', () => {
+  const late = { day: 'Saturday', date: '2027-01-02', from: '23:00', to: '00:00' }
+  expect(sessionScheduleError(late)).toBeNull()
+  expect(bookingHoursError(late)).toBe('')
+  expect(bookingHoursError({ ...late, date: '2027-01-01', from: '19:00' })).toContain('08:00–20:00')
+  expect(sessionDurationMinutes(late)).toBe(60)
+  expect(sessionDurationMinutes({ ...late, from: '23:59' })).toBe(1)
+  expect(sessionScheduleError({ ...late, to: '00:01' })).toBeTruthy()
+  expect(sessionScheduleError({ ...late, from: '00:00' })).toBeTruthy()
+  expect(sessionBookingConflict({ sessions: [{ ...late, id: '1', status: 'completed' }] },
+    { ...late, from: '23:59' })).toBeTruthy()
+})
+
+it('offers the last matching slot and blocks overlaps without rolling past midnight', () => {
+  const block = { days: ['Saturday'], from: '21:00', to: '00:00' }
+  expect(trainerBlockError(block, [])).toBe('')
+  expect(trainerBlockError({ ...block, from: '23:00', to: '23:30' }, [block])).toContain('overlaps')
+  const trainer = { availability: { Saturday: [['23:00', '00:00']] } }
+  const windows = sharedWindows(trainer, block, 'Saturday', 60)
+  expect(windows).toEqual([{ day: 'Saturday', from: '23:00', to: '00:00' }])
+  expect(matchingChoice({ windows: [windows] }, null, 60).schedule[0].to).toBe('00:00')
+  expect(offsetTime('00:00', -60)).toBe('23:00')
+  expect(offsetTime('23:01', 60)).toBe('')
+  expect(freeWindows(windows, [{ from: '22:00', to: '00:00' }], 60)).toEqual([])
 })

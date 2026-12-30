@@ -26,6 +26,7 @@ from app.models.communications import (
 )
 from app.models.people import StaffUser
 from app.models.training import TrainingSession
+from app.schedule_time import format_end, parse_end
 
 
 class WeeklySavedClient(Contract):
@@ -109,7 +110,7 @@ def save(session, principal, identity, key, body):
 def describe_slots(slots):
     days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     return ", ".join(
-        f"{days[s.weekday]} · {s.starts_at:%H:%M}–{s.ends_at:%H:%M}"
+        f"{days[s.weekday]} · {s.starts_at:%H:%M}–{format_end(s.ends_at)}"
         for s in sorted(slots, key=lambda slot: slot.weekday)
     )
 
@@ -149,7 +150,7 @@ def apply_weekly(session, principal, client, purchase, trainer, slots, bookings,
     for slot in slots:
         start, end = (
             time.fromisoformat(after[slot.id].startsAt),
-            time.fromisoformat(after[slot.id].endsAt),
+            parse_end(after[slot.id].endsAt),
         )
         weekday = after[slot.id].weekday
         if (slot.weekday, slot.starts_at, slot.ends_at) != (weekday, start, end):

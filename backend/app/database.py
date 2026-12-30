@@ -8,6 +8,7 @@ from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import Settings
+from app.postgres_time import configure_schedule_times
 
 
 class Base(DeclarativeBase):
@@ -41,6 +42,7 @@ class Database:
                 ),
             },
         )
+        event.listen(self.engine, "connect", configure_schedule_times)
         from app.message_socket import MessageSocket
         from app.push_delivery import setup
 

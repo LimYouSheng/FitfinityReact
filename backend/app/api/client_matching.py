@@ -41,6 +41,7 @@ from app.purchase_schedule import (
     overlaps,
     shared_windows,
 )
+from app.schedule_time import format_end, parse_end, valid_interval
 
 CLOCK = r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
 Day = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -53,13 +54,13 @@ class Preference(Contract):
 
     @model_validator(mode="after")
     def interval(self):
-        if self.from_ >= self.to or len(set(self.days)) != len(self.days):
+        if not valid_interval(self.from_, self.to) or len(set(self.days)) != len(self.days):
             raise ValueError("Choose unique days and a From time earlier than To")
         return self
 
     def slots(self):
         return [
-            WeeklySlot(DAYS.index(day), time.fromisoformat(self.from_), time.fromisoformat(self.to))
+            WeeklySlot(DAYS.index(day), time.fromisoformat(self.from_), parse_end(self.to))
             for day in self.days
         ]
 
@@ -94,7 +95,7 @@ class MatchedSlot(Contract):
 
     @model_validator(mode="after")
     def interval(self):
-        if self.from_ >= self.to:
+        if not valid_interval(self.from_, self.to):
             raise ValueError("Choose a From time earlier than To")
         return self
 
@@ -114,7 +115,7 @@ class TrainerMatch(Contract):
 def displayed(slot):
     return MatchedSlot(
         day=DAYS[slot.weekday],
-        **{"from": slot.starts_at.strftime("%H:%M"), "to": slot.ends_at.strftime("%H:%M")},
+        **{"from": slot.starts_at.strftime("%H:%M"), "to": format_end(slot.ends_at)},
     )
 
 

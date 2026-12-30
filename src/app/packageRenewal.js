@@ -1,3 +1,4 @@
+import { preferenceContains } from './availability.js'
 import { businessClock } from './clock.js'
 import { addDays, buildClientSessions, clientStepErrors, firstSessionDate, packageForDraft, scheduleFitsWindows } from './clientOnboarding.js'
 import { requireActiveClient, clientPackages } from './clientPackages.js'
@@ -26,7 +27,7 @@ export function packageDraftForClient(client, sessions, packages, today, reviewe
   const firstScheduled = firstSessionDate(minimumStartDate, client.fixedWeeklySchedule)
   const clientPreferences = structuredClone(client.clientPreferences ?? [])
   for (const slot of client.fixedWeeklySchedule ?? []) {
-    if (!clientPreferences.some(block => block.days.includes(slot.day) && block.from <= slot.from && slot.to <= block.to)) {
+    if (!clientPreferences.some(block => preferenceContains(block, slot))) {
       clientPreferences.push({ id: `saved-${slot.id}`, days: [slot.day], from: slot.from, to: slot.to })
     }
   }

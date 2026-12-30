@@ -30,6 +30,7 @@ from app.authorization import conflict, require_package_management, unavailable
 from app.models.people import LifecycleEvent, Trainer
 from app.models.training import Acknowledgement, CreditDebit, TrainingSession
 from app.opening_hours import outside_hours
+from app.schedule_time import format_end
 
 
 class ReactivationDates(Contract):
@@ -266,7 +267,7 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
                 originalDate=booking.training_date,
                 date=day,
                 startsAt=booking.starts_at.strftime("%H:%M") if booking.starts_at else None,
-                endsAt=booking.ends_at.strftime("%H:%M") if booking.ends_at else None,
+                endsAt=format_end(booking.ends_at) if booking.ends_at else None,
                 locked=locked,
                 error=error,
             )

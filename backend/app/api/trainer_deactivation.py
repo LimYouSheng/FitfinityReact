@@ -18,6 +18,7 @@ from app.authorization import conflict
 from app.models.people import Client, Trainer
 from app.models.training import Acknowledgement, CreditDebit, PackagePurchase, TrainingSession
 from app.persistence import occupied_booking_clause
+from app.schedule_time import format_end
 
 
 class TrainerDeactivationChoice(Contract):
@@ -222,7 +223,7 @@ def inspect(session, principal, identity, replacements=None, *, write=False):
                 scheduleState=booking.schedule_state,
                 date=booking.training_date,
                 startsAt=booking.starts_at.strftime("%H:%M") if booking.starts_at else None,
-                endsAt=booking.ends_at.strftime("%H:%M") if booking.ends_at else None,
+                endsAt=format_end(booking.ends_at) if booking.ends_at else None,
                 choices=choices,
             )
         )

@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { pendingSession, requireSessionVersion } from './sessionRecovery.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
@@ -6,15 +7,14 @@ import { validSessionDate } from '../app/sessionRules.js'
 const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v)
 const version = v => Number.isSafeInteger(v) && v > 0
 const keys = (v, fields) => v && Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k))
-const time = v => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v)
 const fail = () => { throw new ApiError('API_RESPONSE', 'The session booking could not be verified.') }
 export const validBookingPosition = v => keys(v, ['id', 'version', 'sessionNumber', 'scheduleState', 'date', 'startsAt', 'endsAt', 'trainerId', 'slotId']) && uuid(v.id) && version(v.version) && uuid(v.trainerId) && (v.slotId === null || uuid(v.slotId))
-  && (v.scheduleState === 'open' ? v.sessionNumber === null && v.date === null && v.startsAt === null && v.endsAt === null && v.slotId === null : v.scheduleState === 'booked' && version(v.sessionNumber) && validSessionDate(v.date) && time(v.startsAt) && time(v.endsAt) && v.startsAt < v.endsAt)
+  && (v.scheduleState === 'open' ? v.sessionNumber === null && v.date === null && v.startsAt === null && v.endsAt === null && v.slotId === null : v.scheduleState === 'booked' && version(v.sessionNumber) && validSessionDate(v.date) && validInterval(v.startsAt, v.endsAt))
 export const bookingDraft = reviewed => ({ date: reviewed.session.date ?? '', from: reviewed.session.startsAt ?? '', to: reviewed.session.endsAt ?? '', trainerId: reviewed.session.trainerId })
 export const validBookingReview = v => keys(v, ['id', 'version', 'clientId', 'clientVersion', 'purchaseId', 'purchaseVersion', 'expected', 'session', 'trainers']) && uuid(v.id) && version(v.version) && uuid(v.clientId) && version(v.clientVersion) && uuid(v.purchaseId) && version(v.purchaseVersion) && /^[0-9a-f]{64}$/.test(v.expected)
   && validBookingPosition(v.session) && v.session.id === v.id && v.session.version === v.version && Array.isArray(v.trainers) && v.trainers.length <= 2000 && new Set(v.trainers.map(t => t?.id)).size === v.trainers.length
   && v.trainers.every(t => keys(t, ['id', 'version', 'name']) && uuid(t.id) && version(t.version) && typeof t.name === 'string' && t.name.trim())
-const validDraft = v => keys(v, ['date', 'from', 'to', 'trainerId']) && validSessionDate(v.date) && time(v.from) && time(v.to) && v.from < v.to && uuid(v.trainerId)
+const validDraft = v => keys(v, ['date', 'from', 'to', 'trainerId']) && validSessionDate(v.date) && validInterval(v.from, v.to) && uuid(v.trainerId)
 
 // Preserve one original intent across response loss; recovery reads its actor-private receipt.
 export function sessionBookingCommands(http, actionSession) {

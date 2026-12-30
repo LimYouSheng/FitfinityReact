@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { validPayCycle } from '../app/remuneration.js'
 import { canViewRemuneration, canManageRemuneration } from '../app/permissions.js'
 import { ApiError } from './apiClient.js'
@@ -11,7 +12,6 @@ const fail = () => { throw new ApiError('API_RESPONSE', 'Remuneration could not 
 const invalid = () => { throw new ApiError('INVALID_REQUEST', 'Choose a trainer and reviewed pay cycle.') }
 const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
 const text = value => typeof value === 'string' && Boolean(value.trim())
-const time = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 export function payPeriod(value) {
   if (!value || !validPayCycle(value.key) || ![value.start, value.end, value.payout].every(validSessionDate) || value.start >= value.end || value.end >= value.payout || value.end !== `${value.key}-15` || value.payout !== `${value.key}-16`) fail()
 }
@@ -21,7 +21,7 @@ function record(value, user, current = false) {
   if (user.role === 'trainer' && value.trainerId !== user.trainerId) fail()
   if (new Set(value.rows.map(row => row.sessionId)).size !== value.rows.length) fail()
   for (const row of value.rows) {
-    if (!uuid(row.sessionId) || !uuid(row.clientId) || !text(row.clientName) || !['Individual', 'Couple'].includes(row.clientType) || !hash(row.source) || !validSessionDate(row.date) || row.date < value.cycle.start || row.date > value.cycle.end || !time(row.from) || !time(row.to) || row.from >= row.to || !integer(row.durationMinutes) || typeof row.billable !== 'boolean' || !['scheduled', 'planned', 'completed'].includes(row.status) || !['peak', 'offPeak'].includes(row.band) || !(row.amountCents === null || integer(row.amountCents)) || !Array.isArray(row.issues) || !row.issues.every(text)) fail()
+    if (!uuid(row.sessionId) || !uuid(row.clientId) || !text(row.clientName) || !['Individual', 'Couple'].includes(row.clientType) || !hash(row.source) || !validSessionDate(row.date) || row.date < value.cycle.start || row.date > value.cycle.end || !validInterval(row.from, row.to) || !integer(row.durationMinutes) || typeof row.billable !== 'boolean' || !['scheduled', 'planned', 'completed'].includes(row.status) || !['peak', 'offPeak'].includes(row.band) || !(row.amountCents === null || integer(row.amountCents)) || !Array.isArray(row.issues) || !row.issues.every(text)) fail()
   }
   if (value.totalSessions !== value.rows.length || value.sessions !== value.rows.filter(row => row.billable).length || value.minutes !== value.rows.reduce((sum, row) => sum + row.durationMinutes, 0) || value.amountCents !== value.rows.reduce((sum, row) => sum + (row.amountCents ?? 0), 0) || value.reviewCount !== value.rows.filter(row => row.issues.length).length) fail()
   if (value.status === 'Approved') {

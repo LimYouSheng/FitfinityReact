@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 11:04 SGT*
+*Last updated · 30 December 2026, 11:23 SGT*
+
+## Bookings ending at midnight
+
+*30 December 2026*
+
+The [booking rule](business-rules.md#br-037) now includes midnight in the session end field. The earlier 23:59 limitation below is superseded. The same interpretation applies to availability, package matching, weekly changes and single sessions. PostgreSQL stores the precise boundary. Customer messages, calendar entries, summaries and pay use the booking day and full duration.
+
+Before the change the app and API rejected the final hour. Local tests cover entering 00:00, saving, retrying the same request, reloading the purchase, rejecting overlaps and later endings, and retaining a full hour through pay approval. The 553 focused frontend checks passed. The first UI assertion assumed an ISO date. Checking the rendered day/month/year confirmed the booking retained its original day. In total 230 distinct backend cases passed against isolated test services. The media-dependent group needed a rerun with its Docker storage service. All 252 CI guard tests passed. The contract still has 211 operations. Physical time pickers and GitHub CI remain to be checked.
 
 ## Midnight closing
 

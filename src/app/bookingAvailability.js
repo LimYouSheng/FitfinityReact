@@ -1,3 +1,4 @@
+import { intervalsOverlap } from '../utils/scheduleTime.js'
 import { isOpenSession } from './sessionRules.js'
 import { sessionIsInactive } from './clientPackages.js'
 
@@ -13,7 +14,7 @@ export function sessionBookingConflict({ sessions = [], clients = [] }, session,
   return sessions.find(other =>
     (!session.id || other.id !== session.id) && other.date === next.date &&
     (other.trainerId === next.trainerId || (next.clientId && other.clientId === next.clientId)) &&
-    other.from < next.to && next.from < other.to && sessionOccupiesTime(other, clients)
+    intervalsOverlap(next.from, next.to, other.from, other.to) && sessionOccupiesTime(other, clients)
   )
 }
 

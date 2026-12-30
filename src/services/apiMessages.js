@@ -1,3 +1,4 @@
+import { validInterval } from '../utils/scheduleTime.js'
 import { validSessionDate } from '../app/sessionRules.js'
 import { adminMessageAllowed } from '../app/adminProjection.js'
 import { ApiError } from './apiClient.js'
@@ -31,7 +32,7 @@ function proposal(value) {
   const slots = value.slots.map(slot => {
     if (!slot || Object.keys(slot).some(key => !['side', 'slot_identity', 'weekday', 'starts_at', 'ends_at'].includes(key)) || !['old', 'new'].includes(slot.side) || !uuid(slot.slot_identity) || !Number.isInteger(slot.weekday) || !days[slot.weekday]) fail()
     const from = clock(slot.starts_at), to = clock(slot.ends_at)
-    if (from >= to) fail()
+    if (!validInterval(from, to)) fail()
     return { side: slot.side, id: slot.slot_identity, day: days[slot.weekday], from, to }
   })
   const result = { type: value.kind, trainerId: value.trainer_id, clientId: value.client_id, clientPackageId: value.purchase_id, sessionId: value.session_id }
@@ -47,7 +48,7 @@ function proposal(value) {
     if (value.kind === 'session_postpone') {
       if (!validSessionDate(value.old_date) || [value.new_date, value.new_start, value.new_end].some(field => field !== null)) fail()
       const before = { scheduleState: 'scheduled', date: value.old_date, from: clock(value.old_start), to: clock(value.old_end) }
-      if (before.from >= before.to) fail()
+      if (!validInterval(before.from, before.to)) fail()
       result.previous = before
       result.changes = [{ sessionId: value.session_id, before, next: { scheduleState: 'open', date: '', from: '', to: '' } }]
     } else if (value.kind === 'session_time') {
@@ -56,7 +57,7 @@ function proposal(value) {
       if (!previousOpen && !validSessionDate(value.old_date)) fail()
       result.previous = previousOpen ? { scheduleState: 'open', date: '', from: '', to: '' } : { date: value.old_date, from: clock(value.old_start), to: clock(value.old_end) }
       result.next = { date: value.new_date, from: clock(value.new_start), to: clock(value.new_end) }
-      if ((!previousOpen && result.previous.from >= result.previous.to) || result.next.from >= result.next.to) fail()
+      if ((!previousOpen && !validInterval(result.previous.from, result.previous.to)) || !validInterval(result.next.from, result.next.to)) fail()
     } else {
       if (!value.replacement_trainer_id || value.replacement_trainer_id === value.trainer_id) fail()
       result.previousTrainerId = value.trainer_id

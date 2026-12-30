@@ -1,3 +1,4 @@
+import { endBoundary, validInterval } from '../utils/scheduleTime.js'
 import { clientStepErrors, validateClientDraft } from '../app/clientOnboarding.js'
 import { ApiError } from './apiClient.js'
 import { reconciledCommand } from './apiCommand.js'
@@ -7,7 +8,7 @@ import { normaliseAssessments } from '../app/assessmentForms.js'
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const interval = s => s && days.includes(s.day) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.from) && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.to) && s.from < s.to
+const interval = s => s && days.includes(s.day) && validInterval(s.from, s.to)
 
 export function checkPurchaseDraft(draft, { matching = false } = {}) {
   if (!uuid(draft?.packageId) || !Number.isSafeInteger(draft.packageVersion) || draft.packageVersion < 1 ||
@@ -50,7 +51,7 @@ export function decodeClientMatches(value, query) {
             query.clientPreferences.some(block => preferenceContains(block, slot)) &&
             sessionDurationMinutes(slot) >= duration) &&
             new Set(group.map(slot => slot.day)).size === schedule.length)) return false
-      if (!schedule.every(s => match.windows[0].some(w => s.day === w.day && w.from === s.from && s.to <= w.to))) return false
+      if (!schedule.every(s => match.windows[0].some(w => s.day === w.day && w.from === s.from && endBoundary(s.to) <= endBoundary(w.to)))) return false
     }
     return schedule.every(slot => query.clientPreferences.some(block => preferenceContains(block, slot)) &&
       (retained ? retained.some(saved => saved.day === slot.day && saved.from === slot.from && saved.to === slot.to)
