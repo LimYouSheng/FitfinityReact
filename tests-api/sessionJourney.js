@@ -241,7 +241,7 @@ async function planExercises(page, exercise, checkChoices, walkthrough) {
   await button(page, 'Add Exercise').click()
   await page.getByRole('combobox', { name: 'Exercise 1 name' }).click()
   await button(page, 'Custom Exercise').click()
-  await field(page, 'Exercise 1 custom name').fill('Warm-up walk')
+  await field(page, 'Exercise 1 custom name').fill(walkthrough ? 'Warm-up' : 'Warm-up walk')
   if (walkthrough) await walkthrough.preserveDraft(page)
   await button(page, 'Save').click()
   const submit = button(page.getByRole('dialog'), 'Confirm')
