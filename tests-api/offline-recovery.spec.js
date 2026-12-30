@@ -174,16 +174,37 @@ test('an active notes draft survives a concurrent directory version and still re
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
     await another.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(otherPanel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
-    const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/me')
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await refreshed
+    // Login can finish while the profile is still checking access. Wait for the
+    // exact client and return context before trying the original draft.
+    const [identity, access, profile] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/me'),
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/context'),
+      page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return url.pathname === '/api/portal/directory' && url.searchParams.get('resource') === 'clients' &&
+          url.searchParams.get('subject') === client.id
+      }),
+      page.evaluate(() => window.dispatchEvent(new Event('focus'))),
+    ])
+    for (const response of [identity, access, profile]) {
+      expect(response.status()).toBe(200)
+      await response.finished()
+    }
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(draft)
+    const save = panel.getByRole('button', { name: 'Save', exact: true })
+    await expect(save).toBeEnabled()
+    await save.click()
+    const confirm = page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true })
+    await expect(confirm).toBeEnabled()
     const rejected = page.waitForResponse(response => response.url().endsWith(`/api/clients/${client.id}/notes`) && response.request().method() === 'POST')
-    await panel.getByRole('button', { name: 'Save', exact: true }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
+    await confirm.click()
     expect((await rejected).status()).toBe(409)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('alert')).toHaveText('The client changed and your edits weren’t saved — review the latest details before trying again.')
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(draft)
-    expect((await read(page, `/api/clients/${client.id}/notes`)).remarks).toBe('Concurrent committed value')
+    expect(await read(page, `/api/clients/${client.id}/notes`)).toMatchObject({
+      remarks: 'Concurrent committed value', version: client.version + 1,
+    })
   } finally { await another.close() }
 })
 

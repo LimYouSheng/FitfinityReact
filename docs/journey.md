@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 13:35 SGT*
+*Last updated · 30 December 2026, 15:10 SGT*
+
+## Remarks after a concurrent edit
+
+*30 December 2026*
+
+[PR #275](https://github.com/LimYouSheng/FitfinityReact/pull/275) merged at `605a33b2`. All three devices passed the exercise walkthrough. In a separate [phone test on main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52696409268/job/163085885891), Save briefly became unavailable as the app checked the client. The test waited only for sign-in verification. It attempted Save before the client check finished and timed out waiting for Confirm. The trace showed the original draft and no second write. The desktop browser job separately missed a runner.
+
+The [concurrent Remarks scenario](../tests-api/offline-recovery.spec.js) now waits for identity, access and the specific client profile before pressing Save. It checks that the server rejects the original version, the dialog closes, the unsaved-edits alert appears, the draft survives and the other editor’s saved value and version remain intact. This verifies the existing [changed records rule](business-rules.md#changed-records).
 
 ## Exercise draft on reconnect
 

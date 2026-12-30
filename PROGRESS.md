@@ -1,10 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 30 December 2026, 13:35 SGT*
+*Last updated · 30 December 2026, 15:10 SGT*
 
 ## Current work
 
-**Reconnect walkthrough.** [#274](https://github.com/LimYouSheng/FitfinityReact/pull/274) merged at `8acbbc5f` after 32 successful checks. The [main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52683426994) exposed a [timing race in the exercise test](docs/journey.md#exercise-draft-on-reconnect). A separate tablet browser job did not receive a runner. Run the corrected walkthrough and full CI on GitHub before release. The change affects the tests only.
+**Return checks.** [#274](https://github.com/LimYouSheng/FitfinityReact/pull/274) and [#275](https://github.com/LimYouSheng/FitfinityReact/pull/275) each passed 32 PR checks. The [exercise draft walkthrough](docs/journey.md#exercise-draft-on-reconnect) passed on main at `605a33b2`. A different [Remarks test](docs/journey.md#remarks-after-a-concurrent-edit) clicked Save during the client return check. Verify the corrected test in full GitHub CI before the developer release. These two test corrections leave production behaviour unchanged.
 
 **Progress reports are PDF-only.** The [merged change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. The updated browser case passed on the PR. Verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 
