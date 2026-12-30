@@ -5,7 +5,7 @@ import { bookingHoursError, openingHoursError } from './openingHours.js'
 vi.mock('../../backend/app/opening-hours.json', () => ({
   default: { weekly: {
     Monday: ['07:30', '21:30'], Tuesday: ['08:00', '20:00'], Wednesday: ['08:00', '20:00'],
-    Thursday: ['08:00', '20:00'], Friday: ['08:00', '20:00'], Saturday: ['00:00', '24:00'], Sunday: null,
+    Thursday: ['08:00', '20:00'], Friday: ['08:00', '20:00'], Saturday: ['05:00', '24:00'], Sunday: null,
   } },
 }))
 
@@ -15,7 +15,8 @@ describe('Singapore gym hours', () => {
     expect(bookingHoursError({ date: '2026-12-27', from: '10:00', to: '11:00' })).toContain('closed on Sunday')
     expect(openingHoursError('Monday', '07:29', '08:00')).toContain('07:30–21:30 SGT')
     expect(openingHoursError('Monday', '21:00', '21:31')).toContain('07:30–21:30 SGT')
-    expect(openingHoursError('Saturday', '00:00', '23:59')).toBe('')
+    expect(openingHoursError('Saturday', '04:59', '06:00')).toContain('05:00–midnight SGT')
+    expect(openingHoursError('Saturday', '05:00', '23:59')).toBe('')
   })
   it('requires every selected Trainer day to fit and keeps client preferences flexible', () => {
     const block = { days: ['Monday', 'Tuesday'], from: '07:30', to: '08:30' }

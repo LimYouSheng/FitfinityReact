@@ -6,7 +6,10 @@ export function openingHoursError(day, from, to) {
   if (configuration.weekly === null) return ''
   const hours = configuration.weekly[day]
   if (!hours) return `OneFitfinity is closed on ${day}.`
-  if (from < hours[0] || to > hours[1]) return `Choose a time within ${day} opening hours (${hours[0]}–${hours[1]} SGT).`
+  if (from < hours[0] || to > hours[1]) {
+    const closing = hours[1] === '24:00' ? 'midnight' : hours[1]
+    return `Choose a time within ${day} opening hours (${hours[0]}–${closing} SGT).`
+  }
   return ''
 }
 

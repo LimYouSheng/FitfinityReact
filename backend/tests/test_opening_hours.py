@@ -31,6 +31,10 @@ def test_bad_interval_does_not_disable_checks(hours):
 
 
 def test_unset_closed_and_boundary_hours_are_distinct(monkeypatch):
+    for day, hours in enumerate(gym.WEEK):
+        assert hours == ["05:00", "24:00"]
+        assert "05:00–midnight SGT" in gym.outside_hours(day, time(4, 59), time(6))
+        assert gym.intersect(day, time(4), time(23, 59)) == (time(5), time(23, 59))
     with pytest.raises(ValueError):
         gym.read_week({"Monday": None})
     monkeypatch.setattr(gym, "WEEK", gym.read_week(None))

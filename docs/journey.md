@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 08:57 SGT*
+*Last updated · 30 December 2026, 11:04 SGT*
+
+## Midnight closing
+
+*30 December 2026*
+
+The [fixed schedule](development.md#fixed-gym-hours) now runs from 05:00 to midnight daily in Singapore. Both projects store closing as `24:00`. The public website uses `00:00` the following day for search data. This changes opening hours only. Same-day booking fields still stop at 23:59.
+
+Local checks caught the old 23:59 setting before the change. The updated schedule passed 38 frontend tests, six backend checks without a database and 19 website tests. The two configuration files match. All 16 generated pages with hours show midnight. Code health and API checks passed. Both releases are pending.
 
 ## Invitation credentials inside Step 1
 

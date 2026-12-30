@@ -42,7 +42,8 @@ def outside_hours(weekday: int, start: time, end: time) -> str | None:
     if hours is None:
         return f"OneFitfinity is closed on {DAYS[weekday]}."
     if not (hours[0] <= start.strftime("%H:%M") and end.strftime("%H:%M") <= hours[1]):
-        return f"Choose a time within {DAYS[weekday]} opening hours ({hours[0]}–{hours[1]} SGT)."
+        closing = "midnight" if hours[1] == "24:00" else hours[1]
+        return f"Choose a time within {DAYS[weekday]} opening hours ({hours[0]}–{closing} SGT)."
     return None
 
 
