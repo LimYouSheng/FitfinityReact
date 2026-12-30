@@ -49,6 +49,44 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+it.each([
+  ['dashboard', true, 1],
+  ['dashboard', false, 0],
+  ['clients', true, 0],
+  ['dashboard/day/2026-09-02', true, 0],
+])('only slides in a launch dashboard (%s, motion %s)', async (path, motion, count) => {
+  vi.spyOn(await import('./services/mockDb.js'), 'delay').mockResolvedValue()
+  vi.stubGlobal('matchMedia', query => ({
+    matches: motion && query === '(prefers-reduced-motion: no-preference)',
+    addEventListener() {}, removeEventListener() {},
+  }))
+  const animate = vi.fn()
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
+  Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate })
+  try {
+    await show(path)
+    expect(animate).toHaveBeenCalledTimes(count)
+    if (count) {
+      const panel = animate.mock.contexts[0]
+      expect(panel).toContainElement(screen.getByRole('heading', { name: 'Welcome back, Chau' }))
+      expect(panel).not.toContainElement(document.querySelector('.topbar'))
+      expect(animate.mock.calls[0][0]).toEqual([{ transform: 'translateX(100vw)' }, { transform: 'translateX(0)' }])
+    }
+    if (path.startsWith('dashboard/day/')) return
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    if (path === 'dashboard') {
+      nav(OWNER_NAV.find(item => item.key === 'clients'))
+      await route('clients')
+    }
+    click('Home')
+    await screen.findByRole('heading', { name: 'Welcome back, Chau' })
+    expect(animate).toHaveBeenCalledTimes(count)
+  } finally {
+    if (original) Object.defineProperty(Element.prototype, 'animate', original)
+    else delete Element.prototype.animate
+  }
+})
+
 const mainRoutes = [['owner', 'u-owner', OWNER_NAV], ['trainer', 'u-marcus', TRAINER_NAV]]
   .flatMap(([role, id, items]) => items.filter(item => item.key !== 'dashboard').map(item => [role, item.key, id, item]))
 it.each(mainRoutes)('supports %s %s Back and Forward including a revisited Dashboard', async (_, key, id, item) => {

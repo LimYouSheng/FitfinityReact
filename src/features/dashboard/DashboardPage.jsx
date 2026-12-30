@@ -69,10 +69,14 @@ function CalendarDay({ day, today, count, month, pending, onOpenDay, column }) {
   </section>
 }
 
+export function DashboardGreeting({ name }) {
+  const displayName = name?.trim()
+  return <h1>Welcome back{displayName && <>, <br /><span className="welcome-name">{displayName}</span></>}</h1>
+}
+
 export default function DashboardPage({ user, showCalendar = true, sessions, clients, trainers, today, state, onState, onOpenSession, onAddClient, onAddTrainer, renewals, selectedDay, onOpenDay, onCloseDay }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const pending = usePendingResource('calendar')
-  const displayName = user.name?.trim()
   const { mode, date } = calendarSelection(state, today)
   const trainer = user.role === 'trainer'
   const month = mode === 'month'
@@ -128,7 +132,7 @@ export default function DashboardPage({ user, showCalendar = true, sessions, cli
   return (
     <>
       <div className="page-head dashboard-page-head" role="group" aria-label={`${staffRoleLabel(user)} Dashboard`}>
-        <h1>Welcome back{displayName && <>, <span className="welcome-name">{displayName}</span></>}</h1>
+        <DashboardGreeting name={user.name} />
         {(onAddClient || onAddTrainer) && (
           <div className="dashboard-quick-actions">
             {onAddClient && <button data-action-size="creation" type="button" className="onboarding-button primary" onClick={onAddClient} aria-label="Add Client"><span className="new-object">Client<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 10H17M10 3V17"/></svg></span></button>}

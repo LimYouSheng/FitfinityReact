@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 15:10 SGT*
+*Last updated · 31 December 2026, 07:48 SGT*
+
+## Dashboard opening
+
+*31 December 2026*
+
+The [developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52713697852) shipped through [#276](https://github.com/LimYouSheng/FitfinityReact/pull/276) at `3ba82bb5` on 30 December. Earlier [release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) shipped #273. Neither includes this dashboard change.
+
+On the released source, the new launch case found no entrance and all three role checks found no break before the name. The local change implements [BR-051](business-rules.md#br-051). The [navigation](../src/App.navigation.test.jsx) and [greeting](../src/features/dashboard/DashboardPage.test.jsx) files passed all 37 cases. Four new cases bring the expected unit inventory to 3,164 across 227 files.
+
+Reviewed 95 synthetic dashboard, calendar, navigation and update previews. The greeting changed 77 references across desktop, landscape tablet and phone, including calendars behind dialogs. The remaining 18 were identical. On 320 and 390 pixel phone previews the two-word name stayed together with the Client shortcut shown or hidden. The installed-device check remains open.
 
 ## Remarks after a concurrent edit
 

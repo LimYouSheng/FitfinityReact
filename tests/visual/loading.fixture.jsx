@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import App from '../../src/App.jsx'
+import { DashboardGreeting } from '../../src/features/dashboard/DashboardPage.jsx'
 import { NotificationProvider } from '../../src/components/NotificationProvider.jsx'
 import { ActionConfirmationProvider } from '../../src/components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../src/components/EditGuardProvider.jsx'
@@ -26,7 +27,7 @@ function Contents() {
   if (state.startsWith('update')) {
     const value = state === 'update' ? 'ready' : state === 'update-progress' ? { completed: 24, total: 40 } : 'idle'
     return <UpdateStatus.Provider value={value}><AppShell user={user} userId={user.id} users={[user]} messages={[]} route="dashboard" canGoBack onBack={() => {}} onRoute={() => {}}>
-      <div className="page-head dashboard-page-head"><h1>Welcome back, {user.name}</h1></div>
+      <div className="page-head dashboard-page-head"><DashboardGreeting name={user.name} /></div>
     </AppShell></UpdateStatus.Provider>
   }
   if (state === 'offline-entry') return <App services={disconnectedServices} />

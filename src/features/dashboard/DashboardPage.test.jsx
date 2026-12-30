@@ -14,9 +14,13 @@ it.each(['Owner', 'Admin', 'Trainer'])('greets the signed-in %s by display name 
   expect(header.getByRole('heading', { level: 1, name: 'Welcome back, Lim You Sheng' })).toBeVisible()
   expect(header.queryByText('Operations')).toBeNull()
   view.rerender(dashboard('  Mei Lin  '))
+  const name = header.getByText('Mei Lin')
+  expect(name.previousElementSibling?.tagName).toBe('BR')
+  expect(name.parentElement).toHaveAccessibleName('Welcome back, Mei Lin')
   expect(header.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back, Mei Lin$/)
   view.rerender(dashboard('  '))
   expect(header.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back$/)
+  expect(header.getByRole('heading', { level: 1 }).querySelector('br')).toBeNull()
 })
 
 it.each(['owner', 'trainer'])('%s calendar shows counts or every weekly session, and day popups preserve all scoped records', role => {
