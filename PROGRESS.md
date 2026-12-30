@@ -1,10 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 30 December 2026, 11:23 SGT*
+*Last updated · 30 December 2026, 13:35 SGT*
 
 ## Current work
 
-**Progress reports are PDF-only.** The [local change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. Local checks passed. Run the updated browser case on GitHub and verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
+**Reconnect walkthrough.** [#274](https://github.com/LimYouSheng/FitfinityReact/pull/274) merged at `8acbbc5f` after 32 successful checks. The [main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52683426994) exposed a [timing race in the exercise test](docs/journey.md#exercise-draft-on-reconnect). A separate tablet browser job did not receive a runner. Run the corrected walkthrough and full CI on GitHub before release. The change affects the tests only.
+
+**Progress reports are PDF-only.** The [merged change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. The updated browser case passed on the PR. Verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 
 All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityReact/pull/270). [#271](https://github.com/LimYouSheng/FitfinityReact/pull/271) merged at `5d3a397b` with the Staff01 and R01b access fixes. All 31 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52175189203/attempts/3) passed across four workflows. The [business rules](docs/business-rules.md) and [observation index](docs/business-rule-inventory.md) from #262 remain the baseline.
 
@@ -16,11 +18,11 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Developer baseline.** [#273](https://github.com/LimYouSheng/FitfinityReact/pull/273) merged at `3c5ebaae`. [Release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) resumed the developer API and passed health and coordinator cleanup checks.
 
-**Local follow-up.** The [first availability save](docs/journey.md#first-availability-save-and-trainer-shortcuts), phone time fields, Trainer dashboard shortcut, [Pending alignment](docs/journey.md#pending-beside-wrapped-names) and invitation wording are under review. The creator’s Message stays read. Focused checks passed. GitHub CI and deployment are pending.
+**Trainer changes.** The [first availability save](docs/journey.md#first-availability-save-and-trainer-shortcuts), phone time fields, Trainer dashboard shortcut, [Pending alignment](docs/journey.md#pending-beside-wrapped-names) and invitation wording merged in #274. The creator’s Message stays read. The staff app still needs a developer release.
 
-**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The [local schedule](docs/journey.md#midnight-closing) is 05:00–midnight daily in Singapore time. Both projects need a release. [Midnight bookings](docs/journey.md#bookings-ending-at-midnight) accept 00:00 as the end of the selected day. Verify a 23:00–00:00 booking on a phone after release. Keep the [database reader](docs/architecture/database-schema.md#midnight-bookings) compatible on rollback. Existing bookings stay unchanged.
+**Opening hours.** The staff app, API and OneFitfinityWeb use a [fixed week](docs/development.md#fixed-gym-hours). The [schedule](docs/journey.md#midnight-closing) is 05:00–midnight daily in Singapore time. The [website release](https://github.com/LimYouSheng/OneFitfinityWeb/actions/runs/52675899272) published the phone number and opening hours on GitHub Pages. [Midnight bookings](docs/journey.md#bookings-ending-at-midnight) accept 00:00 as the end of the selected day. Verify a 23:00–00:00 booking on a phone after release. Keep the [database reader](docs/architecture/database-schema.md#midnight-bookings) compatible on rollback. Existing bookings stay unchanged.
 
-**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) offers Trainer and Admin installation links. [Step 1](docs/journey.md#invitation-credentials-inside-step-1) now highlights the email and temporary password together below the Staff Portal link and deadline. Step 4 remains dedicated to notifications. No new release or provider change has been made.
+**Email and phone review.** The [local previews and developer checks](docs/journey.md#email-branding-and-phone-controls) cover both Cognito templates, the SES mail frame and the larger phone × target. OneFitfinityWeb has a separate public call link. The [revised invitation](docs/code-owners/notifications.md#staff-email) offers Trainer and Admin installation links. [Step 1](docs/journey.md#invitation-credentials-inside-step-1) now highlights the email and temporary password together below the Staff Portal link and deadline. Step 4 remains dedicated to notifications. The Cognito templates still need a separate provider update.
 
 **Next action.** After review and release, test a first availability save and a second edit on iPhone without restarting. Check both time pickers, scrolling and the larger close target. Apply the approved Cognito templates separately before checking delivery.
 

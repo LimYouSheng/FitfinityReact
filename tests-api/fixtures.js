@@ -156,7 +156,7 @@ export async function watchPlaceholders(page) {
 
 // Hold just the relevant GET while the app comes back. Exercise the
 // real response and fail on a loader even if it vanishes before the assertion.
-export async function checkQuietReturn(page, path, whileHeld, { reconnect = false } = {}) {
+export async function checkQuietReturn(page, path, whileHeld, { reconnect = false, whileOffline } = {}) {
   const target = url => url.pathname === path
   const gate = Promise.withResolvers()
   const request = page.waitForRequest(req => req.method() === 'GET' && target(new URL(req.url())))
@@ -167,7 +167,15 @@ export async function checkQuietReturn(page, path, whileHeld, { reconnect = fals
   await page.route(target, routeRead)
   try {
     await watchPlaceholders(page)
-    if (reconnect) {
+    if (whileOffline) {
+      await page.context().setOffline(true)
+      try {
+        await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
+        await whileOffline()
+      } finally {
+        await page.context().setOffline(false)
+      }
+    } else if (reconnect) {
       await page.evaluate(() => window.dispatchEvent(new Event('offline')))
       await expect(page.getByRole('status', { name: 'No connection', exact: true })).toBeVisible()
       await page.evaluate(() => window.dispatchEvent(new Event('online')))

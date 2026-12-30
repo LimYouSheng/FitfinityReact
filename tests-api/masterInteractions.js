@@ -1,4 +1,4 @@
-import { expect, read } from './fixtures.js'
+import { checkQuietReturn, expect, read } from './fixtures.js'
 
 const button = (root, name) => root.getByRole('button', { name, exact: true })
 
@@ -66,15 +66,13 @@ export async function editBooking(page, path, change) {
 
 export async function preserveDraft(page) {
   const name = page.getByLabel('Exercise 1 custom name', { exact: true })
-  await page.context().setOffline(true)
-  try {
-    await expect(page.getByLabel('No connection', { exact: true })).toBeVisible()
-    await name.fill('Warm-up walk')
-  } finally {
-    await page.context().setOffline(false)
-  }
-  // An open workspace waits for a verified server read before claiming recovery.
-  await expect(page.getByLabel('No connection', { exact: true })).toBeVisible()
+  const offline = page.getByRole('status', { name: 'No connection', exact: true })
+  // Check the warning while verification is outstanding, even on a fast connection.
+  await checkQuietReturn(page, '/me', async () => {
+    await expect(offline).toBeVisible()
+    await expect(name).toHaveValue('Warm-up walk')
+  }, { whileOffline: () => name.fill('Warm-up walk') })
+  await expect(offline).toHaveCount(0)
   await expect(name).toHaveValue('Warm-up walk')
   await button(page, 'Save').click()
   await button(page.getByRole('dialog'), 'Close dialog').click()

@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 11:23 SGT*
+*Last updated · 30 December 2026, 13:35 SGT*
+
+## Exercise draft on reconnect
+
+*30 December 2026*
+
+[Staff app #274](https://github.com/LimYouSheng/FitfinityReact/pull/274) passed all 32 checks and merged at `8acbbc5f`. The [visual review](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52678519148) retained the original popup focus outlines and verified twelve Pending references across both themes and three device sizes. [Website #1](https://github.com/LimYouSheng/OneFitfinityWeb/pull/1) published the gym phone and hours. Both appeared on all 15 public pages and the 404 page.
+
+On [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52683426994/job/163043289971), the tablet walkthrough checked for an offline warning after restoring the network. The trace showed a successful identity read within 20 ms and the draft remained intact. The separate tablet browser job never received a macOS runner.
+
+The [walkthrough](../tests-api/masterInteractions.js) now changes the exercise name while offline, holds the real identity request during the warning check, then verifies recovery and the edited name before and after cancelling Save. The [shared helper](../tests-api/fixtures.js) checks for loading flashes while the request is pending. App behaviour, permissions and the [return rule](business-rules.md#return-and-reconnect) are unchanged.
 
 ## Bookings ending at midnight
 
