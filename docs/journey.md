@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 11:30 SGT*
+*Last updated · 31 December 2026, 12:47 SGT*
 
 ## Directory indicators and acceptance copies
 
@@ -23,6 +23,8 @@ The new row check failed on the previous version. All 45 focused tests passed af
 ## Dashboard opening
 
 *31 December 2026*
+
+The [desktop check on #277](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52898172349/job/163777773266) measured a moving renewal badge before the Dashboard reached its final position. The document width checks had already passed. The browser test now awaits the Dashboard’s own animation before measuring both badges. The width, alignment, size and read-state assertions remain in place. Reduced motion has no animation to wait for.
 
 The [developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52713697852) shipped through [#276](https://github.com/LimYouSheng/FitfinityReact/pull/276) at `3ba82bb5` on 30 December. Earlier [release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) shipped #273. Neither includes this dashboard change.
 
