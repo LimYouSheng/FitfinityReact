@@ -1,6 +1,23 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 14:03 SGT*
+*Last updated · 31 December 2026, 15:57 SGT*
+
+## Developer image review for run 52921846265
+
+*31 December 2026*
+
+[Coordinator 52921846265](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52921846265) published the image for `0c4ee092`. The completed scan reported two High findings, so the strict check blocked it. The earlier image approval had expired. The API stayed available and the schema upgrade did not start.
+
+LimYouSheng approved [this developer exception](../backend/infrastructure/developer-scan-waiver.json) for the retained image and all six findings through 3 January 2027 at 23:59 SGT. It excludes production. The original artifact checksum matched GitHub. The 658 source hashes and the target fingerprint matched the reviewed build.
+
+| Debian 13 package | Findings in the retained scan | Review |
+| --- | --- | --- |
+| `libc6` 2.41-12+deb13u6 | High [146837](https://security-tracker.debian.org/tracker/CVE-2026-146837) and [146838](https://security-tracker.debian.org/tracker/CVE-2026-146838), Low [145112](https://security-tracker.debian.org/tracker/CVE-2026-145112) and [148716](https://security-tracker.debian.org/tracker/CVE-2026-148716) | The app does not directly call the affected message catalog or character conversion functions. The deployment uses the default UTF-8 configuration. The library remains in the runtime. |
+| `libsqlite3-0` 3.46.1-7+deb13u2 | Medium [162442](https://security-tracker.debian.org/tracker/CVE-2026-162442) and [162672](https://security-tracker.debian.org/tracker/CVE-2026-162672) | The app requires PostgreSQL. The Python image still includes SQLite. |
+
+The signed Debian 13 package lists offered no newer fixes at review time. Indirect use by native dependencies remains unverified. Check for upstream fixes and rebuild and rescan when available. Stop testing by expiry unless a remediated image has replaced this one. Expiry leaves an already running service online.
+
+The previous policy rejected the archived scan. The updated policy accepted the exact scan and its downstream receipt locally. Protected [recovery](deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) must check the live scan again. The original scan reaches 24 hours on 1 January 2027 at 15:33:59 SGT. A stale scan needs separate authorisation to rescan. Changed findings require a new review.
 
 ## Trainer deactivation and deferred bookings
 
