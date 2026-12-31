@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 13:12 SGT*
+*Last updated · 31 December 2026, 14:03 SGT*
 
 ## Trainer deactivation and deferred bookings
 
@@ -10,7 +10,9 @@ The Owner or authorised Admin can leave individual sessions awaiting a Trainer w
 
 The original API returned 422 for an explicit deferral. The new PostgreSQL coverage exercises mixed replacements, an entirely deferred batch, retry, assignment through Edit and package deletion with Undo. Initial UI checks caught a disabled profile link beside Needs trainer. The final layout uses a static label. The GitHub API walkthrough covers the combined path after reactivation.
 
-The weekly schedule review also accepts a booking with no Trainer. A time change keeps it unassigned. Local checks passed for 383 focused frontend tests, 292 backend tests and 1,258 offline infrastructure tests. The GitHub browser walkthrough and full CI remain pending.
+The weekly schedule review also accepts a booking with no Trainer. A time change keeps it unassigned. Local checks passed for 383 focused frontend tests, 292 backend tests and 1,258 offline infrastructure tests.
+
+The [first run on #278](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52910445695) exposed two old dropdown expectations, a midnight conflict fixture with no Trainer or client identity, and a browser case expecting a blocked dialog when nobody qualified. The corrected cases check the single Assign Later option, exclude unavailable Trainers and verify one deferred save with unchanged times. The midnight case now distinguishes a real Trainer collision from unrelated unassigned bookings and still blocks a second booking for the same client. All 3,170 unit tests passed locally after the corrections.
 
 ## Directory indicators and acceptance copies
 
