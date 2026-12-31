@@ -37,6 +37,8 @@ export function visibleSessionsForUser(user, sessions, clients = []) {
 }
 
 export const isOpenSession = session => session.scheduleState === 'open'
+export const needsTrainer = session => session.trainerId === null
+export const needsScheduling = session => isOpenSession(session) || needsTrainer(session)
 export const sessionSequence = session => isOpenSession(session) ? 'Open session' : `Session ${session.sessionNumber}`
 
 /** Reorder display positions without moving evidence between identities. */

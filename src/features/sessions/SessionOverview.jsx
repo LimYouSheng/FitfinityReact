@@ -40,7 +40,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
 
   const cover = !loading && isCoveredSession(client, session)
   const pendingClient = !loading && clientPending(client)
-  const pendingTrainer = !loading && (trainer.onboardingPending || trainerPending(trainer))
+  const pendingTrainer = !loading && trainer && (trainer.onboardingPending || trainerPending(trainer))
   const pendingPeople = pendingClient && pendingTrainer ? 'Client & trainer' : pendingClient ? 'Client' : pendingTrainer ? 'Trainer' : ''
   const inHeader = useSessionLayout(headerLayout)
   const onboarding = pendingPeople && <StatusBadge tone="amber">{pendingPeople} pending</StatusBadge>
@@ -107,15 +107,16 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
           {!loading && <SessionClientBadge label={sessionClientLabel(client)} />}
         </SessionPerson>
 
-        <SessionPerson label="Trainer" editing={activeEditor === 'details'} open={loading ? undefined : onOpenTrainer}>
+        <SessionPerson label="Trainer" editing={activeEditor === 'details' || (!loading && !trainer)} open={loading ? undefined : onOpenTrainer}>
           {activeEditor === 'details' ? (
             <SelectField onOpen={schedule.loadTrainers} aria-label={isOwner ? 'Session trainer' : 'Requested replacement trainer'}
-              disabled={saving || uncertain || (!isOwner && schedule.timeChanged)} value={detailsDraft.trainerId} onChange={updateField('trainerId')}>
-              {!options.some(item => item.id === trainer.id) && <option value={trainer.id}>{trainer.name}</option>}
+              disabled={saving || uncertain || (!isOwner && schedule.timeChanged)} value={detailsDraft.trainerId ?? ''} onChange={updateField('trainerId')}>
+              {!trainer && <option value="" disabled hidden>Select trainer</option>}
+              {trainer && !options.some(item => item.id === trainer.id) && <option value={trainer.id}>{trainer.name}</option>}
               {schedule.loadingTrainers && <option disabled value="">Loading trainers…</option>}
               {options.filter(item => item.status !== 'inactive').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </SelectField>
-          ) : <strong>{loading ? <LoadingIndicator label="Loading trainer…" /> : trainer.name}</strong>}
+          ) : <strong className={!loading && !trainer ? 'amber-word' : undefined}>{loading ? <LoadingIndicator label="Loading trainer…" /> : trainer?.name ?? 'Needs trainer'}</strong>}
         </SessionPerson>
 
         <div className="session-overview-item">
@@ -129,7 +130,7 @@ export default function SessionOverview({ scheduleAllowed = true, loading = fals
               <label>To<input autoComplete="off" aria-label={isOwner ? 'Session end time' : 'Requested end time'} type="time" disabled={timeDisabled}
                 value={detailsDraft.to} onChange={updateField('to')} /></label>
             </div>
-          ) : <strong>{loading ? <LoadingIndicator label="Loading date and time…" /> : isOpenSession(session) ? 'Date/time not set' : <>{weekday(session.date)}, {formatDate(session.date)} <span className="session-value-unit">· {session.from}–{session.to}</span></>}</strong>}
+          ) : <strong className={!loading && isOpenSession(session) ? 'amber-word' : undefined}>{loading ? <LoadingIndicator label="Loading date and time…" /> : isOpenSession(session) ? 'Date/time not set' : <>{weekday(session.date)}, {formatDate(session.date)} <span className="session-value-unit">· {session.from}–{session.to}</span></>}</strong>}
         </div>
 
         <div className="session-overview-item" aria-label="Session package details">

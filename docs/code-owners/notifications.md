@@ -1,6 +1,6 @@
 # Notifications
 
-*Last updated · 30 December 2026, 08:57 SGT*
+*Last updated · 31 December 2026, 11:52 SGT*
 
 [Approved policy](#approved-message-policy) · [Purchases by actor](#package-purchases-by-actor) · [Approved session wording](#approved-session-wording) · [Trainer and Admin approvals](#trainer-and-admin-approvals) · [Client and package management](#client-and-package-management) · [Renewal follow-ups](#renewal-follow-ups) · [Remuneration and rates](#remuneration-and-rates) · [Account, permissions and security](#account-permissions-and-security) · [Email templates](#approved-email-templates) · [Errors and connection banners](#errors-and-connection-banners) · [Staff and client channels](#channels-by-recipient) · [Messages](#current-messages-audience) · [Booking transfer](#direct-booking-transfer) · [Banners](#what-the-person-using-the-app-sees) · [POST inventory](#operation-inventory) · [Device alerts](#device-alerts)
 
@@ -111,7 +111,7 @@ An authorised Admin needs the named permission at the time of access. A staff me
 | Availability changed or cleared | Push | Push with Manage Sessions and Schedules | Saved | Trainer availability changed. Review scheduling. |
 | Trainer permissions changed | Push | Push with Manage Trainer Permissions | Push | Trainer access changed. / Your permissions changed. |
 | Session rates changed | Push | Push with Manage Trainer Rates | Push | Trainer rates changed. / Your session rates changed. |
-| Deactivated with or without reassignment | Push | Push with Deactivate and Reactivate Trainers | No device alert to inactive account. Keep existing email. | A Trainer was deactivated. Review coverage. |
+| Deactivated with replacements, Assign Later or both | Push | Push with Deactivate and Reactivate Trainers | No device alert to inactive account. Keep existing email. | A Trainer was deactivated. Review coverage. |
 | Replacement work assigned | Combined above | Combined above | One Push per replacement Trainer | New sessions were assigned to you. |
 | Reactivated | Push | Push with Deactivate and Reactivate Trainers | Message after next sign-in | A Trainer was reactivated. |
 | Trainer authenticator reset | Push | Confirmation for authorised actor only | Private Message after sign-in and existing security email | A Trainer authenticator was reset. |
@@ -657,7 +657,7 @@ Operations means eligible Owners and ordinary Admin visibility. Private and fina
 | `/api/staff/trainers` | Create Trainer | Owner and authorised Admins, separate Trainer welcome | Staff invitation | Owner and Admins with Add and Edit Trainers | [trainer_creation](../../backend/app/api/trainer_creation.py) |
 | `/api/trainers/{trainer_id}/approvals` | Change Trainer permissions | Owner, authorised Admins and affected Trainer | None | Management with Manage Trainer Permissions and affected Trainer | [trainer_approvals](../../backend/app/api/trainer_approvals.py) |
 | `/api/trainers/{trainer_id}/availability` | Change availability | Owner, authorised Admins and submitting Trainer | None | Management with Manage Sessions and Schedules | [trainer_availability](../../backend/app/api/trainer_availability.py) |
-| `/api/trainers/{trainer_id}/deactivation` | Deactivate Trainer and reassign work | Owner and authorised Admins. One summary per replacement | Termination queue | Management with lifecycle permission and each replacement | [trainer_deactivation_save](../../backend/app/api/trainer_deactivation_save.py) |
+| `/api/trainers/{trainer_id}/deactivation` | Deactivate Trainer and review bookings | Owner and authorised Admins. Count immediate replacements and bookings still needing a Trainer separately. Send each active replacement only their own summary | Termination queue | Management with lifecycle permission and each replacement | [trainer_deactivation_save](../../backend/app/api/trainer_deactivation_save.py) |
 | `/api/trainers/{trainer_id}/deactivation-review` | Review Trainer deactivation | Preview only | None | No push | [trainer_deactivation_save](../../backend/app/api/trainer_deactivation_save.py) |
 | `/api/trainers/{trainer_id}/email-change` | Start Trainer email change | Private affected Trainer notice | Verification flow | No address or code in push | [email_changes](../../backend/app/api/email_changes.py), [email_notices](../../backend/app/email_notices.py) |
 | `/api/trainers/{trainer_id}/personal-details` | Edit Trainer details | Owner, authorised Admins and affected Trainer | None | Affected Trainer | [trainer_details](../../backend/app/api/trainer_details.py) |

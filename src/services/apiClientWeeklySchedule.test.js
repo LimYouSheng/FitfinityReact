@@ -6,7 +6,8 @@ import { directoryData, directoryId } from '../test/directory.js'
 import { weeklyInput, weeklyResult, weeklyReview } from '../test/clientWeeklySchedule.js'
 const request = (input = weeklyInput()) => ({ service: 'clientService', operation: 'saveFixedWeeklySchedule', input })
 it('forwards configured review/preview/save with scoped digest, CSRF and stable write identity', async () => {
-  const fetch = vi.fn(async (url, o) => jsonResponse(url.endsWith('/me') ? sessionInfo() : o.method === 'GET' ? weeklyReview() : url.endsWith('-review') ? { expected: 'a'.repeat(64), outcome: 'applied', updatedSessions: 1 } : weeklyResult()))
+  let review = weeklyReview()
+  const fetch = vi.fn(async (url, o) => jsonResponse(url.endsWith('/me') ? sessionInfo() : o.method === 'GET' ? review : url.endsWith('-review') ? { expected: 'a'.repeat(64), outcome: 'applied', updatedSessions: 1 } : weeklyResult()))
   const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
   expect((await services.reviewClientWeeklySchedule({ id: directoryId(7), expectedVersion: 2 })).reviewed).toEqual(weeklyReview())
   const changed = weeklyInput()
@@ -15,6 +16,9 @@ it('forwards configured review/preview/save with scoped digest, CSRF and stable 
   expect(await services.clientService.saveFixedWeeklySchedule(changed)).toEqual(weeklyResult())
   const posts = fetch.mock.calls.filter(([, o]) => o.method === 'POST')
   expect(posts).toHaveLength(2)
+  review = weeklyReview()
+  review.sessions[0].trainerId = null
+  expect((await services.reviewClientWeeklySchedule({ id: directoryId(7), expectedVersion: 2 })).reviewed).toEqual(review)
   for (const [, o] of posts) {
     expect(JSON.parse(o.body)).toEqual({ expected: 'a'.repeat(64), slots: [{ id: directoryId(6), weekday: 1, startsAt: '12:00', endsAt: '13:00' }] })
     expect(o.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)

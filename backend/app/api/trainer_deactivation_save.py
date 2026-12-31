@@ -72,11 +72,14 @@ def save(session, principal, identity, key, body):
     )
     if body.expected != viewed.expected or set(body.replacements) != {b.id for b in bookings}:
         raise conflict()
+    deferred = sum(value is None for value in body.replacements.values())
     for row in viewed.sessions:
+        if body.replacements[row.id] is None:
+            continue
         selected = next((t for t in row.choices if t.id == body.replacements[row.id]), None)
         if selected is None or selected.error:
             raise conflict()
-    assigned = {trainers[tid].user_id for tid in body.replacements.values()}
+    assigned = {trainers[tid].user_id for tid in body.replacements.values() if tid is not None}
     recipients = session.execute(
         select(StaffUser.id, StaffUser.role).where(
             StaffUser.status == "active",
@@ -97,13 +100,17 @@ def save(session, principal, identity, key, body):
                 session_id=booking.id,
                 session_version=booking.version,
                 kind="trainer_deactivation",
-                note="Reassigned before Trainer deactivation.",
+                note="Reassigned before Trainer deactivation."
+                if replacement_id
+                else "Trainer deactivated. Assignment deferred.",
                 old_trainer_id=trainer.id,
                 new_trainer_id=replacement_id,
                 actor_id=principal.user_id,
                 actor_name=principal.name,
             )
         )
+        if replacement_id is None:
+            continue
         replacement_user = trainers[replacement_id].user_id
         if replacement_user in active:
             transfers.setdefault(replacement_id, []).append(reviewed[booking.id])
@@ -139,7 +146,7 @@ def save(session, principal, identity, key, body):
             reason="owner",
             actor_id=principal.user_id,
             actor_name=principal.name,
-            note="Remaining sessions reassigned; application access closed.",
+            note="Remaining sessions reviewed. Application access closed.",
         )
     )
     session.flush()
@@ -163,14 +170,19 @@ def save(session, principal, identity, key, body):
             actor_name=principal.name,
         )
     )
+    summary = (
+        f"{len(bookings) - deferred} reassigned, {deferred} "
+        f"{'needs a trainer' if deferred == 1 else 'need a trainer'}."
+        if deferred
+        else f"{len(bookings)} upcoming session{'s' if len(bookings) != 1 else ''} reassigned."
+    )
     messages.append(
         notice_for(
             principal,
             owners,
             kind="trainer_status",
             title=f"Trainer deactivated · {trainer.name}",
-            body=f"{len(bookings)} upcoming session{'s' if len(bookings) != 1 else ''} "
-            f"reassigned.\nDeactivated by {principal.name}",
+            body=f"{summary}\nDeactivated by {principal.name}",
             trainer_id=trainer.id,
         )
     )

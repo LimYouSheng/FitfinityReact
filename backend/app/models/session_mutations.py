@@ -82,7 +82,7 @@ class MutationSession(Snapshot, Base):
     __table_args__ = (choices("side", "before", "after"),)
     client_id: Mapped[UUID] = mapped_column()
     purchase_id: Mapped[UUID] = mapped_column()
-    trainer_id: Mapped[UUID] = mapped_column()
+    trainer_id: Mapped[UUID | None] = mapped_column()
     schedule_slot_id: Mapped[UUID | None] = mapped_column()
     schedule_state: Mapped[str] = mapped_column(String(length=16))
     session_number: Mapped[int | None] = mapped_column(Integer())

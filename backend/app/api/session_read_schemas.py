@@ -16,7 +16,7 @@ class CalendarSession(Contract):
     version: int
     clientId: UUID
     purchaseId: UUID
-    trainerId: UUID
+    trainerId: UUID | None
     scheduleState: Literal["booked", "open"]
     sessionNumber: int | None
     date: date | None
@@ -114,7 +114,7 @@ class SessionAcknowledgementRead(Contract):
 class SessionDetailRead(Contract):
     session: CalendarSession
     client: SessionClientLabel
-    trainer: SessionTrainerLabel
+    trainer: SessionTrainerLabel | None
     purchase: SessionPurchaseLabel
     exercisePlan: list[SessionPlanRead]
     retiredPlanItemIds: list[UUID]

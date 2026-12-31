@@ -1838,3 +1838,32 @@ it.each([false, true])('announces replacing a plan with Previous Plan once (reco
     ? { tone: 'warning', message: 'Exercise plan saved and video removed.' }
     : { tone: 'success', message: 'Previous exercise plan copied.' })
 })
+
+it('fills a deferred Trainer using Edit without a false profile link or a second deferral option', async () => {
+  const raw = sessionDetailData()
+  raw.session.trainerId = raw.trainer = null
+  const value = sessionDetail(raw, directoryId(30), staff)
+  const replacement = { id: directoryId(99), name: 'Replacement', version: 1 }
+  const updateDetails = vi.fn().mockResolvedValue({})
+  const services = {
+    readSessionDetails: vi.fn().mockResolvedValue(value),
+    reviewSessionBooking: vi.fn(async () => ({ reviewed: { trainers: [replacement], expected: 1 } })),
+    sessionService: { updateDetails },
+  }
+  show(services, { capabilities: { sessionBookingWrites: true, sessionAcknowledgementWrites: true } })
+  await screen.findByText('Stored client summary')
+  const panel = within(document.querySelector('.session-overview-panel'))
+  expect(panel.getByText('Needs trainer').closest('button')).toBeNull()
+  expect(screen.queryByRole('button', { name: /sign off|no.show/i })).toBeNull()
+  fireEvent.click(panel.getByRole('button', { name: 'Edit' }))
+  const field = panel.getByLabelText('Session trainer')
+  expect(field).toHaveValue('')
+  fireEvent.keyDown(field, { key: 'ArrowDown' })
+  const menu = within(screen.getByRole('listbox'))
+  fireEvent.click(await menu.findByRole('option', { name: replacement.name }))
+  expect([...field.options].map(o => o.text)).not.toContain('Assign Later')
+  fireEvent.click(panel.getByRole('button', { name: 'Save' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await waitFor(() => expect(updateDetails).toHaveBeenCalledOnce())
+  expect(updateDetails.mock.calls[0][0].patch).toMatchObject({ trainerId: replacement.id, date: value.session.date, from: value.session.from, to: value.session.to })
+})

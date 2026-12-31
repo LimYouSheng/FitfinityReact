@@ -76,7 +76,11 @@ def page_details(session, principal, identity, value, joined):
     }
     if set(bookings) != set(ids):
         raise unavailable()
-    trainers = {row[2].id: trainer_label(row[2], row.trainer_pending) for row in joined}
+    trainers = {
+        row[2].id: trainer_label(row[2], row.trainer_pending)
+        for row in joined
+        if row[2] is not None
+    }
     visible = (
         set(clients)
         if principal.manages_operations
@@ -90,7 +94,7 @@ def page_details(session, principal, identity, value, joined):
         (
             bookings[row.id],
             clients[row.clientId],
-            trainers[row.trainerId],
+            trainers[row.trainerId] if row.trainerId else None,
             purchases[row.purchaseId],
         )
         for row in value.sessions
@@ -209,7 +213,7 @@ def scoped_read_page(
     if query.strip():
         statement = (
             statement.join(Client, Client.id == TrainingSession.client_id)
-            .join(Trainer, Trainer.id == TrainingSession.trainer_id)
+            .outerjoin(Trainer, Trainer.id == TrainingSession.trainer_id)
             .where(
                 contains_search_text(Client.name, query) | contains_search_text(Trainer.name, query)
             )

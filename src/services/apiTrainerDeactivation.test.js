@@ -100,3 +100,14 @@ it('preserves ordinary Trainer directory loads while denying deactivation', asyn
   await expect(adapter.invoke(request())).rejects.toMatchObject({ code: 'forbidden' })
   expect(fetch.mock.calls.filter(([, o]) => o.method === 'POST')).toHaveLength(0)
 })
+
+it('sends explicit deferral in the preview and save and rejects a missing decision', async () => {
+  const fetch = vi.fn(async url => jsonResponse(url.endsWith('/me') ? sessionInfo() : url.endsWith('/deactivation') ? saved : trainerDeactivationReview()))
+  const services = createConfiguredPortalServices({ mode: 'api', fetchImpl: fetch }).forSession(0)
+  const deferred = { ...input(), replacements: { [directoryId(30)]: null } }
+  await expect(services.trainerService.deactivate({ ...input(), replacements: {} })).rejects.toMatchObject({ code: 'INVALID_REQUEST' })
+  await services.previewTrainerDeactivation(deferred)
+  expect(await services.trainerService.deactivate(deferred)).toEqual(saved)
+  const requests = fetch.mock.calls.filter(([, o]) => o.method === 'POST')
+  expect(requests.map(([, o]) => JSON.parse(o.body).replacements)).toEqual([deferred.replacements, deferred.replacements])
+})

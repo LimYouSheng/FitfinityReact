@@ -134,7 +134,7 @@ def calendar_rows(session, principal, start, end, ids, capacity, *, prepare=Fals
             (trainer_pending() if prepare else false()).label("trainer_pending"),
         )
         .join(Client, TrainingSession.client_id == Client.id)
-        .join(Trainer, TrainingSession.trainer_id == Trainer.id)
+        .outerjoin(Trainer, TrainingSession.trainer_id == Trainer.id)
         .join(PackagePurchase, TrainingSession.purchase_id == PackagePurchase.id)
         .where(
             TrainingSession.id.in_(
@@ -167,7 +167,9 @@ def project_calendar(principal, result):
     clients, trainers, purchases, used = {}, {}, {}, {}
     for _, client, trainer, purchase, count, exhausted, pending, _ in result:
         clients[client.id] = client_label(client, exhausted, pending)
-        trainers[trainer.id], purchases[purchase.id] = trainer, purchase
+        if trainer is not None:
+            trainers[trainer.id] = trainer
+        purchases[purchase.id] = purchase
         used[purchase.id] = count
     return SessionCalendar(
         viewerId=principal.user_id,
@@ -195,10 +197,12 @@ def detail(session, principal, identity, *, for_share=False):
         )
     ):
         raise unavailable()
-    trainer, pending = session.execute(
-        select(Trainer, trainer_pending()).where(Trainer.id == booking.trainer_id)
-    ).one()
-    trainer = trainer_label(trainer, pending)
+    trainer = None
+    if booking.trainer_id is not None:
+        trainer, pending = session.execute(
+            select(Trainer, trainer_pending()).where(Trainer.id == booking.trainer_id)
+        ).one()
+        trainer = trainer_label(trainer, pending)
     return project_details(session, principal, [(booking, client, trainer, purchase)])[0]
 
 

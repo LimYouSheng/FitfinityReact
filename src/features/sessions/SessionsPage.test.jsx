@@ -90,3 +90,25 @@ it.each(['owner', 'trainer', 'admin'])('keeps onboarding badges off the session 
   expect(cell).not.toHaveTextContent(/pending|inactive/i)
   expect(cell.querySelector('.status-badge')).toBeNull()
 })
+
+it('outlines either missing field, keeps undated sessions first and files dated gaps in ordinary History order', () => {
+  const { clients, trainers, sessions } = calendarData()
+  const dated = { ...sessions[0], from: '10:00', to: '11:00', status: 'planned', packageTotal: 12 }
+  const open = { ...dated, date: null, from: null, to: null, sessionNumber: null, scheduleState: 'open' }
+  const input = [dated, { ...dated, id: 'waiting', trainerId: null, date: '2026-10-14' }, { ...open, id: 'a' },
+    { ...open, id: 'b', trainerId: null }, { ...dated, id: 'past', date: '2026-09-28', trainerId: null },
+    { ...dated, id: 'newer', date: '2026-09-29' }]
+  render(<SessionsPage user={staff} clients={clients} trainers={trainers} sessions={input} today="2026-10-01" onOpen={vi.fn()} />)
+  const rows = () => [...document.querySelectorAll('.session-list-row')]
+  expect(rows().map(row => row.classList.contains('open-session-row'))).toEqual([true, true, false, true])
+  expect(screen.getAllByText('Needs trainer')).toHaveLength(2)
+  expect(document.querySelectorAll('.amber-word')).toHaveLength(4)
+  expect(rows()[1]).toHaveTextContent('Open session')
+  expect(rows()[1]).toHaveTextContent('Needs trainer')
+  fireEvent.change(screen.getByLabelText('Filter sessions by period'), { target: { value: 'history' } })
+  expect(rows()).toHaveLength(2)
+  expect(rows()[0]).toHaveTextContent('29/09/2026')
+  expect(rows()[1]).toHaveTextContent('28/09/2026')
+  expect(rows()[1]).toHaveClass('open-session-row')
+  expect(rows()[1].querySelector('.amber-word')).toHaveTextContent('Needs trainer')
+})

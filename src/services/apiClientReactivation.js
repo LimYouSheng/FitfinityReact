@@ -14,7 +14,7 @@ function validReactivationReview(value, packageMode = false) {
     && Array.isArray(value.rows) && value.rows.length <= 2000 && new Set(value.rows.map(r => r?.id)).size === value.rows.length
     && (!packageMode || uuid(value.packageId) && value.purchaseIds.length === 1 && value.purchaseIds[0] === value.packageId && value.rows.every(r => r?.purchaseId === value.packageId))
     && value.rows.every(r => keys(r, ['id', 'version', 'purchaseId', 'trainerId', 'trainerName', 'scheduleState', 'originalDate', 'date', 'startsAt', 'endsAt', 'locked', 'error'])
-      && uuid(r.id) && version(r.version) && uuid(r.purchaseId) && uuid(r.trainerId) && typeof r.trainerName === 'string' && r.trainerName.trim()
+      && uuid(r.id) && version(r.version) && uuid(r.purchaseId) && (r.trainerId === null || uuid(r.trainerId)) && typeof r.trainerName === 'string' && r.trainerName.trim()
       && typeof r.locked === 'boolean' && optionalError(r.error)
       && (r.scheduleState === 'open' ? !r.locked && [r.originalDate, r.date, r.startsAt, r.endsAt].every(v => v === null)
         : r.scheduleState === 'booked' && date(r.originalDate) && date(r.date) && validInterval(r.startsAt, r.endsAt)))

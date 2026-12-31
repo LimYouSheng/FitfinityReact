@@ -74,7 +74,7 @@ def first_pages(session, principal, identity, client_ids, today):
             ("purchases", "purchaseId"),
         ):
             keys = dict.fromkeys(getattr(row, attribute) for row in rows)
-            value[field] = [labels[field][item] for item in keys]
+            value[field] = [labels[field][item] for item in keys if item is not None]
         total = totals.get(key, 0)
         pages[client].append(
             SessionPage(

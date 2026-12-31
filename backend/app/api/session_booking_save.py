@@ -63,8 +63,12 @@ def reconcile(session, principal, key):
     return SessionBookingState.model_validate(saved.result)
 
 
-def notify(session, principal, booking, client, trainer, previous=None, earlier=None):
+def notify(
+    session, principal, booking, client, trainer, previous=None, earlier=None, *, deferred=False
+):
     """Store a notice and private recipient states in the same booking transaction."""
+    transfer = previous is not None or deferred
+    prior_name = previous.name if previous else "Needs trainer"
     outgoing = previous.user_id if previous and previous.status == "active" else None
     main = (
         select(Trainer.user_id)
@@ -78,7 +82,7 @@ def notify(session, principal, booking, client, trainer, previous=None, earlier=
                 StaffUser.status == "active",
                 (StaffUser.role == "owner")
                 | (StaffUser.id == trainer.user_id)
-                | ((StaffUser.id == main) if previous else False)
+                | ((StaffUser.id == main) if transfer else False)
                 | ((StaffUser.id == outgoing) & (StaffUser.role == "trainer"))
                 | ((StaffUser.id == principal.user_id) & (StaffUser.role == "admin")),
             )
@@ -88,15 +92,15 @@ def notify(session, principal, booking, client, trainer, previous=None, earlier=
     slot = slot_text(booking)
     timing = f"{earlier} → {slot}" if earlier and earlier != slot else slot
     notice = Message(
-        kind="session_transfer" if previous else "session_update",
+        kind="session_transfer" if transfer else "session_update",
         title=f"Session reassigned · {client.name}"
-        if previous
+        if transfer
         else f"Session details saved: {client.name}",
         body=(
-            f"{slot}\n{previous.name} → {trainer.name}\n{timing}"
-            if previous and timing != slot
-            else f"{slot}\n{previous.name} → {trainer.name}"
-            if previous
+            f"{slot}\n{prior_name} → {trainer.name}\n{timing}"
+            if transfer and timing != slot
+            else f"{slot}\n{prior_name} → {trainer.name}"
+            if transfer
             else timing
         )
         + f"\nUpdated by {principal.name}",
@@ -108,7 +112,7 @@ def notify(session, principal, booking, client, trainer, previous=None, earlier=
         actor_name=principal.name,
     )
     session.add(notice)
-    stage(session, notice, "assigned" if previous else "schedule")
+    stage(session, notice, "assigned" if transfer else "schedule")
     removal = None
     if outgoing in recipients and not audience[outgoing]:
         recipients.remove(outgoing)
@@ -223,7 +227,8 @@ def apply_booking(
         parse_end(body.endsAt),
     )
     previous = None
-    if not request_id and booking.trainer_id != body.trainerId:
+    deferred = booking.trainer_id is None
+    if not deferred and not request_id and booking.trainer_id != body.trainerId:
         previous = next(t for t in trainers if t.id == booking.trainer_id)
     booking.trainer_id = body.trainerId
     booking.version += 1
@@ -231,7 +236,9 @@ def apply_booking(
     purchase.version += 1
     renumber_bookings(session, bookings)
     trainer = next(t for t in trainers if t.id == body.trainerId)
-    message_id = notify(session, principal, booking, client, trainer, previous, earlier)
+    message_id = notify(
+        session, principal, booking, client, trainer, previous, earlier, deferred=deferred
+    )
     return message_id
 
 

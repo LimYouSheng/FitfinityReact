@@ -13,7 +13,7 @@ export function sessionBookingConflict({ sessions = [], clients = [] }, session,
     from: patch.from ?? session.from, to: patch.to ?? session.to, trainerId: patch.trainerId ?? session.trainerId }
   return sessions.find(other =>
     (!session.id || other.id !== session.id) && other.date === next.date &&
-    (other.trainerId === next.trainerId || (next.clientId && other.clientId === next.clientId)) &&
+    ((next.trainerId != null && other.trainerId === next.trainerId) || (next.clientId && other.clientId === next.clientId)) &&
     intervalsOverlap(next.from, next.to, other.from, other.to) && sessionOccupiesTime(other, clients)
   )
 }

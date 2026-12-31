@@ -400,3 +400,83 @@ def test_linked_replacements_receive_only_their_own_bookings_and_no_undo(
         assert session.get(StaffUser, graph["user_id"]).status == "inactive"
         for booking in session.scalars(select(TrainingSession)):
             assert booking.trainer_id == assignment.get(str(booking.id), graph["trainer_id"])
+
+
+def test_assign_later_preserves_slot_and_supports_normal_booking_edit(
+    api, domain_db, graph, replacement
+):
+    from tests.test_session_booking_api import review as booking_review
+    from tests.test_session_booking_api import save as book
+
+    identity = graph["session_id"]
+    other = graph["second_session_id"]
+    with domain_db.transaction() as session:
+        user = StaffUser(name="Cover", email="cover@example.test", role="trainer")
+        session.add(user)
+        session.flush()
+        session.get(Trainer, replacement).user_id = user.id
+    before = booking_review(api, identity)["session"]
+    body = payload(api, graph, replacement)
+    body["replacements"][str(identity)] = None
+    key = uuid4()
+    response = save(api, graph, body, key)
+    assert response.status_code == 200, response.text
+    assert save(api, graph, body, key).json() == response.json()
+    assert api.get(f"/api/trainer-deactivations/{key}").json() == response.json()
+    with domain_db.transaction() as session:
+        assert session.get(Trainer, graph["trainer_id"]).status == "inactive"
+        assert session.get(TrainingSession, other).trainer_id == replacement
+        assert session.get(TrainingSession, identity).trainer_id is None
+        assert len(list(session.scalars(select(SessionEvent)))) == 2
+        assignment = session.scalar(select(Message).where(Message.kind == "assignment"))
+        assert assignment.session_id == other
+        notice = session.scalar(select(Message).where(Message.kind == "trainer_status"))
+        assert "1 reassigned" in notice.body and "1 needs a trainer" in notice.body
+    for url in ["/api/session-calendar", "/api/portal/sessions?period=all&prepare=true"]:
+        result = api.get(url)
+        assert result.status_code == 200, result.text
+        assert str(identity) in result.text
+    assert api.get(f"/api/sessions/{identity}/details").json()["trainer"] is None
+    assert api.get(f"/api/sessions/{identity}/acknowledgement-review").status_code == 409
+    viewed = booking_review(api, identity)
+    assert viewed["session"] == {**before, "trainerId": None, "version": before["version"] + 1}
+    attribution = f"/api/sessions/{identity}/attribution"
+    assert api.get(attribution).json()["assigned"] is None
+    change = {k: before[k] for k in ("date", "startsAt", "endsAt")}
+    change.update(expected=viewed["expected"], trainerId=None)
+    assert book(api, identity, change).status_code in (400, 422)
+    result = book(api, identity, {**change, "trainerId": str(replacement)})
+    assert result.status_code == 200, result.text
+    assert result.json()["session"]["trainerId"] == str(replacement)
+    info = api.get(attribution).json()
+    assert info["original"]["id"] == str(graph["trainer_id"])
+    assert info["assigned"]["id"] == str(replacement)
+    assert [entry["newTrainerId"] for entry in info["history"]] == [None, str(replacement)]
+
+
+def test_explicit_deferral_with_no_replacements_and_open_time(api, domain_db, graph):
+    with domain_db.transaction() as session:
+        booking = session.get(TrainingSession, graph["second_session_id"])
+        booking.schedule_state = "open"
+        booking.training_date = booking.starts_at = booking.ends_at = None
+        booking.session_number = booking.schedule_slot_id = None
+    view = read(api, graph)
+    assert all(not row["choices"] for row in view["sessions"])
+    deferred = {row["id"]: None for row in view["sessions"]}
+    body = {"expected": view["expected"], "replacements": deferred}
+    partial = {**body, "replacements": {str(graph["session_id"]): None}}
+    assert save(api, graph, partial).status_code == 409
+    preview = api.post(
+        f"/api/trainers/{graph['trainer_id']}/deactivation-review",
+        json=body,
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert preview.status_code == 200, preview.text
+    assert save(api, graph, body).status_code == 200
+    with domain_db.transaction() as session:
+        assert not session.scalar(select(Message).where(Message.kind == "assignment"))
+        assert session.get(StaffUser, graph["user_id"]).status == "inactive"
+        assert session.get(TrainingSession, graph["second_session_id"]).schedule_state == "open"
+    calendar = api.get("/api/session-calendar").json()
+    assert calendar["trainers"] == []
+    assert {s["id"]: s["trainerId"] for s in calendar["sessions"]} == deferred

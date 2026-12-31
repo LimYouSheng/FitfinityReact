@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 12:47 SGT*
+*Last updated · 31 December 2026, 13:12 SGT*
+
+## Trainer deactivation and deferred bookings
+
+*31 December 2026*
+
+The Owner or authorised Admin can leave individual sessions awaiting a Trainer while closing the outgoing account. A missing selection still blocks submission. Only the explicit Assign Later choice, including the default when no Trainer qualifies, leaves a session unassigned. The retained date decides Calendar and History placement. [BR-014](business-rules.md#br-014) and [BR-039](business-rules.md#br-039) describe how to complete the booking.
+
+The original API returned 422 for an explicit deferral. The new PostgreSQL coverage exercises mixed replacements, an entirely deferred batch, retry, assignment through Edit and package deletion with Undo. Initial UI checks caught a disabled profile link beside Needs trainer. The final layout uses a static label. The GitHub API walkthrough covers the combined path after reactivation.
+
+The weekly schedule review also accepts a booking with no Trainer. A time change keeps it unassigned. Local checks passed for 383 focused frontend tests, 292 backend tests and 1,258 offline infrastructure tests. The GitHub browser walkthrough and full CI remain pending.
 
 ## Directory indicators and acceptance copies
 

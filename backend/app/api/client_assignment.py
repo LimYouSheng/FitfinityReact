@@ -50,7 +50,7 @@ class AssignmentPurchase(Contract):
 class AssignmentSession(Contract):
     id: UUID
     version: int
-    trainerId: UUID
+    trainerId: UUID | None
     purchaseId: UUID
     scheduleState: Literal["booked", "open"]
     date: date | None

@@ -585,3 +585,25 @@ def test_weekday_only_edit_includes_a_manually_moved_booking_without_undo(
         booking = session.get(TrainingSession, graph["second_session_id"])
         assert booking.training_date != manual
         assert session.get(PurchaseScheduleSlot, booking.schedule_slot_id).weekday == new_day
+
+
+def test_weekly_schedule_does_not_fill_a_deferred_cover(api, domain_db, graph, future, replacement):
+    from tests.test_trainer_deactivation import read as review_deactivation
+    from tests.test_trainer_deactivation import save as deactivate
+
+    booking_id = graph["second_session_id"]
+    with domain_db.transaction() as session:
+        session.get(TrainingSession, booking_id).trainer_id = replacement
+    cover = {**graph, "trainer_id": replacement}
+    batch = review_deactivation(api, cover)
+    choice = {"expected": batch["expected"], "replacements": {str(booking_id): None}}
+    assert deactivate(api, cover, choice).status_code == 200
+    viewed = read(api, graph)
+    assert viewed["trainerId"] == str(graph["trainer_id"])
+    assert viewed["sessions"][0]["trainerId"] is None
+    saved = save(api, graph, payload(api, graph))
+    assert saved.status_code == 200, saved.text
+    with domain_db.transaction() as session:
+        booked = session.get(TrainingSession, booking_id)
+        assert booked.trainer_id is None
+        assert booked.starts_at == time(11)

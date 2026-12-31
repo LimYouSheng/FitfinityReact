@@ -106,9 +106,10 @@ export default function DashboardPage({ user, showCalendar = true, sessions, cli
     if (!byDate.has(record.date)) byDate.set(record.date, [])
     byDate.get(record.date).push(record)
   }
+  const trainerCount = new Set(dayRecords.map(row => row.trainerId).filter(Boolean)).size
   const names = new Map(trainers.map(item => [item.id, item.name]))
   const dayGroups = managesOperations(user) ? [...new Set(dayRecords.map(session => session.trainerId))].map(id => ({
-    id, name: names.get(id) ?? 'Trainer unavailable', sessions: dayRecords.filter(session => session.trainerId === id),
+    id, name: id === null ? 'Needs trainer' : names.get(id) ?? 'Trainer unavailable', sessions: dayRecords.filter(session => session.trainerId === id),
   })) : []
   const clientById = new Map(clients.map(client => [client.id, client]))
   const event = session => {
@@ -195,13 +196,13 @@ export default function DashboardPage({ user, showCalendar = true, sessions, cli
               <div>
                 <h2>{weekday(selectedDay)}, {formatDate(selectedDay)}</h2>
                 {!pending && <span className="calendar-day-total">{summary(dayRecords.length)}
-                  {managesOperations(user) && ` · ${dayGroups.length} ${dayGroups.length === 1 ? 'trainer' : 'trainers'}`}</span>}
+                  {managesOperations(user) && ` · ${trainerCount} ${trainerCount === 1 ? 'trainer' : 'trainers'}`}</span>}
               </div>
               <button type="button" className="icon-button" aria-label="Close calendar sessions" onClick={onCloseDay}><ControlIcon name="close" /></button>
             </div>
             <div className="modal-body calendar-day-list">
-              {managesOperations(user) ? dayGroups.map(group => <section className="calendar-trainer-group" key={group.id} aria-label={`${group.name} sessions`}>
-                <div className="calendar-group-title"><h3>{group.name}</h3><span>{summary(group.sessions.length)}</span></div>
+              {managesOperations(user) ? dayGroups.map(group => <section className="calendar-trainer-group" key={group.id ?? 'unassigned'} aria-label={`${group.name} sessions`}>
+                <div className="calendar-group-title"><h3 className={group.id === null ? 'amber-word' : undefined}>{group.name}</h3><span>{summary(group.sessions.length)}</span></div>
                 {group.sessions.map(event)}
               </section>) : dayRecords.map(event)}
               {pending ? event(null) : !dayRecords.length && <p className="empty">No sessions for this day.</p>}

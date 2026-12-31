@@ -236,7 +236,7 @@ def snapshot(
             .where(
                 TrainingSession.purchase_id == PackagePurchase.id,
                 TrainingSession.status.not_in(("completed", "cancelled")),
-                TrainingSession.trainer_id != PackagePurchase.trainer_id,
+                TrainingSession.trainer_id.is_distinct_from(PackagePurchase.trainer_id),
             )
             .exists()
         )

@@ -1,8 +1,8 @@
 # Database schema
 
-*Documentation review · 30 December 2026, 11:23 SGT*
+*Documentation review · 31 December 2026, 11:52 SGT*
 
-The source map covers **116 application PostgreSQL tables** through the 72 Alembic revisions ending at `20261221_0072`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
+The source map covers **116 application PostgreSQL tables** through the 73 Alembic revisions ending at `20261231_0073`. It excludes migration bookkeeping (`alembic_version`), PostgreSQL system tables and test-only fixtures. The original inventory was reviewed against `68b2eb2`.
 
 **Deployment distinction:** this is a source-derived schema map verified in disposable local PostgreSQL 17.11. It is not an inspection of deployed RDS or customer records; the deployed migration head remains separately verified during release. Table presence does not certify provider, device or production acceptance.
 
@@ -15,6 +15,8 @@ The schema owners are [SQLAlchemy models](../../backend/app/models), [Alembic mi
 [Revision 0069](../../backend/migrations/versions/20261218_0069_device_alerts.py) adds the two push tables, the transaction marker `messages.delivery_xid` and the optional `email_deliveries.initiator_id` for private failure notices. The separate [WebSocket table](../deployment/workflows/index.md#live-inbox-and-device-alerts) holds temporary routing records only.
 
 [Revision 0070](../../backend/migrations/versions/20261220_0070_first_sign_in.py) adds `staff_invitations.first_sign_in_pending`. Existing invited Trainers with a retained session, enrolled daily factor or recovery receipt are treated as established. Invited Trainers without any of that evidence appear Pending until they finish sign-in. The next successful login clears the flag in the same transaction as the new session. Sign-out, session cleanup and authenticator recovery leave it cleared.
+
+[Revision 0073](../../backend/migrations/versions/20261231_0073_assign_later.py) allows a missing current Trainer on unfinished sessions, their archives and mutation snapshots. A session transfer can record an empty previous assignment. Completed sessions and package ownership still require a Trainer. Undo retains the original attribution. Downgrade refuses any retained null evidence.
 
 [Revision 0072](../../backend/migrations/versions/20261221_0072_quiet_session_content.py) allows quiet handoff receipts and a single reversal of package deactivation with deletion.
 

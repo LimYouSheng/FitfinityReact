@@ -118,3 +118,15 @@ it('preserves 00:00 through a booking save, the returned positions and the next 
   const reopened = await command.review({ id: id(1), expectedVersion: 3 }, 0)
   expect(reopened.draft).toEqual(values.patch)
 })
+
+it('can fill a deferred Trainer through Edit but cannot save another unassigned booking', async () => {
+  const original = review()
+  original.session.trainerId = null
+  const http = { get: vi.fn(async () => original), post: vi.fn(async () => result()) }
+  const command = sessionBookingCommands(http, sessionFor)
+  const { reviewed } = await command.review({ id: id(1), expectedVersion: 2 }, 0)
+  const edit = { ...input(), reviewed }
+  await expect(command.save({ ...edit, patch: { ...edit.patch, trainerId: null } }, 0)).rejects.toThrow()
+  expect(http.post).not.toHaveBeenCalled()
+  expect(await command.save(edit, 0)).toEqual(result())
+})

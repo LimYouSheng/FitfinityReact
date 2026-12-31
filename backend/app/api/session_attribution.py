@@ -20,8 +20,8 @@ from app.models.session_attribution import (
 
 class AssignmentRead(Contract):
     id: UUID
-    oldTrainerId: UUID
-    newTrainerId: UUID
+    oldTrainerId: UUID | None
+    newTrainerId: UUID | None
     recordedBy: SessionActorRead
     recordedAt: datetime
     reason: str
@@ -33,7 +33,7 @@ class AttributionRead(Contract):
     sessionId: UUID
     originalState: Literal["captured", "legacy_unresolved"]
     original: SessionActorRead | None
-    assigned: SessionActorRead
+    assigned: SessionActorRead | None
     performedBy: SessionActorRead | None
     history: list[AssignmentRead]
 
@@ -58,11 +58,21 @@ def read(session, principal, identity):
     events = bounded(
         session,
         select(SessionEvent)
-        .join(
+        .outerjoin(
             SessionTrainerAssignmentHistory,
             SessionTrainerAssignmentHistory.event_id == SessionEvent.id,
         )
-        .where(SessionEvent.session_id == identity)
+        .where(
+            SessionEvent.session_id == identity,
+            SessionTrainerAssignmentHistory.event_id.is_not(None)
+            | (
+                SessionEvent.kind.in_(
+                    ("trainer_deactivation", "session_details", "client_trainer_assignment")
+                )
+                & SessionEvent.old_trainer_id.is_distinct_from(SessionEvent.new_trainer_id)
+                & (SessionEvent.old_trainer_id.is_(None) | SessionEvent.new_trainer_id.is_(None))
+            ),
+        )
         .order_by(SessionEvent.created_at, SessionEvent.session_version, SessionEvent.id),
     )
     return AttributionRead(

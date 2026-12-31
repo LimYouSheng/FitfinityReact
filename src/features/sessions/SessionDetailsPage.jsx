@@ -164,7 +164,7 @@ export default function SessionDetailsPage({
   const canEditPlan = (isOwner || assignedTrainer) && (sessionEditable || (readOnly && planEditable && !recordInactive && !['completed', 'cancelled'].includes(session.status)))
   const canEditNotes = !readOnly && !recordInactive && (isOwner || assignedTrainer)
   const correcting = session.acknowledgement?.method === 'late_no_show'
-  const canSign = (!readOnly || acknowledgementEditable) && !recordInactive && (isOwner || assignedTrainer) && session.status !== 'cancelled'
+  const canSign = session.trainerId !== null && (!readOnly || acknowledgementEditable) && !recordInactive && (isOwner || assignedTrainer) && session.status !== 'cancelled'
   const dateError = sessionActionError(session, today)
   const [, updateClock] = useState(0)
   const signingError = sessionSigningError(session, businessClock(new Date(), policy?.timeZone))

@@ -51,7 +51,7 @@ class RetainedSession(Contract):
     id: UUID
     version: int
     purchaseId: UUID
-    trainerId: UUID
+    trainerId: UUID | None
     trainerName: str
     scheduleState: Literal["booked", "open"]
     originalDate: date | None
@@ -243,12 +243,12 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
             if booking.schedule_state == "open"
             else dates.get(booking.id, booking.training_date)
         )
-        trainer = trainers[booking.trainer_id]
+        trainer = trainers[booking.trainer_id] if booking.trainer_id else None
         locked = booking.id in acknowledged or booking.id in debited
         error = None
         if booking.schedule_state == "open" and booking.id in dates:
             error = "Schedule an open session through Change ad-hoc date/time after reactivation."
-        elif trainer.status != "active":
+        elif trainer and trainer.status != "active":
             error = "Reactivate the assigned trainer before restoring this session."
         elif locked and day != booking.training_date:
             error = "Acknowledged sessions cannot be rescheduled."
@@ -262,7 +262,7 @@ def prepare(session, principal, identity, body, *, write, package_id=None):
                 version=booking.version,
                 purchaseId=booking.purchase_id,
                 trainerId=booking.trainer_id,
-                trainerName=trainer.name,
+                trainerName=trainer.name if trainer else "Needs trainer",
                 scheduleState=booking.schedule_state,
                 originalDate=booking.training_date,
                 date=day,
