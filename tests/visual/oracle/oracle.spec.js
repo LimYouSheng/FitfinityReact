@@ -52,7 +52,7 @@ for (const screen of themeScreens(theme)) {
       await expect(banner).toHaveAttribute('data-timed', 'false')
     } else if (![269, 271, 277, 291, 317, 323, 325, 339, 343].includes(state)) await page.mouse.move(1, 1)
     await page.evaluate(() => document.fonts.ready)
-    if (state === 138 || state === 307) {
+    if (state === 138) {
       const pending = page.locator('.compact-name-wrap .inline-inactive').filter({ hasText: /^Pending$/ }).first()
       await expect(pending).toBeVisible()
       const { gap, centre } = await pending.evaluate(pill => {

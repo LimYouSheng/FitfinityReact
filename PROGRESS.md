@@ -1,8 +1,10 @@
 # Fitfinity current progress and handover
 
-*Last updated · 31 December 2026, 07:48 SGT*
+*Last updated · 31 December 2026, 10:08 SGT*
 
 ## Current work
+
+**Assigned Clients.** The [assigned client rows](docs/journey.md#pending-intake-in-assigned-clients) on `feat/dashboard-opening` now omit Pending. Check the updated light and dark references in GitHub alongside the dashboard changes.
 
 **Dashboard opening.** The local `feat/dashboard-opening` branch starts from `3ba82bb5`. The [dashboard review](docs/journey.md#dashboard-opening) covers the one-time entrance and two-line greeting. Run the GitHub browser and visual checks before release, then verify the opening on installed devices with and without reduced motion.
 

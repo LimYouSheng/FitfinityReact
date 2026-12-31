@@ -30,12 +30,17 @@ it.each(['Admins', 'Trainers', 'Assigned Clients', 'Clients'])('distinguishes in
   await screen.findByText('Row 0')
   expect(readPage).toHaveBeenCalledOnce()
   const badges = [...document.querySelectorAll('.compact-list-row .inline-inactive')]
+  if (list === 'Clients' || list === 'Assigned Clients') {
+    const pending = screen.getByText('Row 1').closest('.compact-list-row')
+    expect(pending).not.toHaveClass('inactive-row')
+    expect(pending.querySelector('.inline-inactive')).toBeNull()
+  }
   if (list === 'Clients') {
     expect(badges).toHaveLength(0)
     return
   }
   const inactive = list === 'Assigned Clients' ? 'Client inactive' : 'Inactive'
-  expect(badges.map(badge => badge.textContent)).toEqual(list === 'Admins' ? [inactive] : ['Pending', inactive])
+  expect(badges.map(badge => badge.textContent)).toEqual(list === 'Trainers' ? ['Pending', inactive] : [inactive])
   expect(badges.at(-1)).toHaveClass('status-badge', 'neutral')
-  if (list !== 'Admins') expect(badges[0]).not.toHaveClass('neutral')
+  if (list === 'Trainers') expect(badges[0]).not.toHaveClass('neutral')
 })

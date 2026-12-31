@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 07:48 SGT*
+*Last updated · 31 December 2026, 10:08 SGT*
+
+## Pending intake in Assigned Clients
+
+*31 December 2026*
+
+[BR-039](business-rules.md#br-039) keeps intake details on the client profile. Assigned Clients no longer labels pending clients or styles them as inactive. Inactive clients keep their label. Trainer setup stays visible in Trainers and on the Trainer profile. The remuneration list and breakdown show the pay status even when the Trainer still needs to sign in.
+
+The new row check failed on the previous version. All 45 focused tests passed after the change, along with the separate check for restoring the list page and filters after viewing a client. Of 15 previews, the six pending intake references changed across phone, iPad and desktop in light and dark mode. The other nine matched. Full visual checks remain for GitHub.
 
 ## Dashboard opening
 
