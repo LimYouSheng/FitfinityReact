@@ -233,15 +233,12 @@ class DeveloperWaiverChecks(unittest.TestCase):
         ):
             validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
 
-    def test_previous_developer_image_is_no_longer_covered(self):
-        self.digest = "sha256:d209ba5e6f2bdacecc6286e886b849b9d755315a1684905ab7f15e0872d87626"
-        with self.assertRaisesRegex(RuntimeError, "image digest"):
-            self.accept()
-
     def test_other_digest_with_identical_runtime_and_findings_blocks(self):
-        self.digest = "sha256:" + "b" * 64
-        with self.assertRaisesRegex(RuntimeError, "image digest"):
-            self.accept()
+        previous_image = "sha256:d209ba5e6f2bdacecc6286e886b849b9d755315a1684905ab7f15e0872d87626"
+        for digest in (previous_image, "sha256:" + "b" * 64):
+            self.digest = digest
+            with self.subTest(digest=digest), self.assertRaisesRegex(RuntimeError, "image digest"):
+                self.accept()
 
 
 if __name__ == "__main__":
