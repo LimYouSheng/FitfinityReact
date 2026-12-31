@@ -1,12 +1,14 @@
 # Fitfinity current progress and handover
 
-*Last updated · 31 December 2026, 14:03 SGT*
+*Last updated · 31 December 2026, 15:57 SGT*
 
 ## Current work
 
 **Dashboard and lists.** [#277](https://github.com/LimYouSheng/FitfinityReact/pull/277) merged at `d45b30e8` after all 32 PR checks passed. All 31 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52906789244/attempts/2) passed after a targeted phone walkthrough rerun. The [intermediate release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52910323281) was cancelled before the protected job started. It covers the [one-time Dashboard entrance](docs/journey.md#dashboard-opening), greeting and [directory indicators](docs/journey.md#directory-indicators-and-acceptance-copies). The API and database are unchanged. Check UI-DASH-01 and UI-LISTS-01 on installed devices using the [developer checklist](docs/uat/developer.md).
 
-**Trainer deactivation.** [#278](https://github.com/LimYouSheng/FitfinityReact/pull/278) builds on `d45b30e8` and adds [Assign Later](docs/business-rules.md#br-039) during deactivation only. Release both changes together with the coordinated API, frontend and [schema 0073](docs/architecture/database-schema.md) release. GitHub browser checks and deployment remain pending.
+**Developer release on hold.** [#278](https://github.com/LimYouSheng/FitfinityReact/pull/278) merged at `0c4ee092` with [Assign Later](docs/business-rules.md#br-039) during Trainer deactivation. [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52916659414/attempts/2) passed. [Coordinator 52921846265](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52921846265) stopped at the image check before pausing the API. The Dashboard and list changes from #277, #278 and [schema 0073](docs/architecture/database-schema.md) await recovery.
+
+**Next step.** After the [developer waiver](docs/journey.md#developer-image-review-for-run-52921846265) passes PR and main checks, follow [image recovery](docs/deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) for target `developer` and `recovery_run=52921846265`. Review only that recovery in `aws-test`. Verify schema, traffic, health and cleanup. Stop developer testing or replace the image with a remediated release by 3 January 2027 at 23:59 SGT.
 
 **Progress reports are PDF-only.** The [merged change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. The updated browser case passed on the PR. Verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 
