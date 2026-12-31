@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 17:55 SGT*
+*Last updated · 31 December 2026, 20:21 SGT*
+
+## Developer image review for run 52961777844
+
+*31 December 2026*
+
+[Run 52961777844](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52961777844) retained the [#280](https://github.com/LimYouSheng/FitfinityReact/pull/280) image at `c29d17fc` and stopped before maintenance. Its digest differed from the [#278 image](#developer-image-review-for-run-52921846265). The runtime fingerprint and all six findings matched the previous review, including package versions and severity. There were two High and two Low glibc findings and two Medium SQLite findings.
+
+LimYouSheng approved only `sha256:e277eae1b70daa062f1903d2446e3182993d78df13987b5942ff7e3b076f8849` for developer testing through 3 January 2027 at 23:59 SGT. The [waiver](../backend/infrastructure/developer-scan-waiver.json) replaces the previous image binding. Production is excluded. The archived candidate matched all 658 backend source hashes. The original scan and its acceptance receipt passed local validation.
+
+Use [protected recovery](deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) for the original run after verification. Recovery must check the retained image and current scan again. Replace the image with a remediated release or stop developer testing by the deadline.
 
 ## Trainer replacement and list paging
 
