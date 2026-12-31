@@ -1,4 +1,5 @@
 import { searchKey } from '../../utils/validation.js'
+import { DirectoryName } from '../../components/StatusBadge.jsx'
 import DirectorySearch from '../../components/DirectorySearch.jsx'
 import { useCreatedList } from '../../hooks/useCreationReturn.js'
 import { clientIsActive, clientPending } from '../../app/clientActivity.js'
@@ -128,9 +129,7 @@ export default function ClientsPage({ user, clients, trainers, onOpen, onAdd, cr
               key={client.id}
               onOpen={() => onOpen(client.id)}
             >
-              <div className="compact-name-wrap">
-                <strong className="compact-primary">{client.name}</strong>
-              </div>
+              <DirectoryName name={client.name} pending={clientPending(client)} />
 
               <span className="compact-secondary">{trainerName(client)}</span>
 

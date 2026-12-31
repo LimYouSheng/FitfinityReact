@@ -96,6 +96,11 @@ test('M4 dashboard renewal preview opens shared details and keeps read state in 
   }
   const total = page.getByRole('status', { name: 'Total renewal follow-ups' }).locator('.renewal-count')
   await expect(total).toHaveText('12')
+  // Check the final badge positions once the Dashboard has slid into place.
+  // The width and row checks above also run while the launch animation is active.
+  await page.locator('[data-page="dashboard"]').evaluate(async dashboard => {
+    await Promise.all(dashboard.getAnimations().map(animation => animation.finished))
+  })
   const badges = await page.locator('.dashboard-sections .list-count').evaluateAll(nodes => nodes.map(node => {
     const { x, width, height } = node.getBoundingClientRect()
     return { x, width, height, size: getComputedStyle(node.querySelector('strong')).fontSize }

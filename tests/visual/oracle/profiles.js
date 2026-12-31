@@ -269,10 +269,10 @@ export async function directory(ui) {
   if (id === 137) {
     await field('Filter clients by status').selectOption('pending')
     await click('List filters')
-  }
-  if (id === 137) {
-    await expect(page.getByText('Ava Lim', { exact: true })).toBeVisible()
-    await expect(page.locator('.client-compact-grid .inline-inactive')).toHaveCount(0)
+    const row = page.locator('.client-compact-grid.compact-list-row').filter({ hasText: 'Ava Lim' })
+    await expect(row.locator('.compact-primary')).toHaveText('Ava Lim')
+    await expect(row.locator('.inline-inactive')).toHaveText('Pending')
+    await expect(row).not.toHaveClass(/inactive-row/)
   }
   if (id === 138) await expect(page.locator('main .inline-inactive').filter({ hasText: 'Pending' }).first()).toBeVisible()
   if ([36, 37, 38, 41].includes(id)) {

@@ -65,6 +65,18 @@ export default function App({ services }) {
 
 function PortalRoot() {
   const { activeEdit } = useEditGuard()
+  // Consume the first visible workspace even on a deep link. The workspace
+  // itself can remount after a background return without restarting the app.
+  const opened = useRef(false)
+  const onOpen = useCallback(workspace => {
+    if (!workspace || opened.current) return
+    opened.current = true
+    if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
+    workspace.querySelector('[data-page="dashboard"]')?.animate?.(
+      [{ transform: 'translateX(100vw)' }, { transform: 'translateX(0)' }],
+      { duration: 320, easing: 'cubic-bezier(.22,.75,.25,1)' },
+    )
+  }, [])
   const [viewRevision, setViewRevision] = useState(0)
   const expireView = useCallback(() => setViewRevision(current => current + 1), [])
   const { snapshot, loading, refresh, resumeSessionChecks, services, adminCreation, clientCreation, trainerCreation } = usePortalData()
@@ -75,7 +87,7 @@ function PortalRoot() {
   if (workspaceUserId) {
     const locked = snapshot?.dailyMfa && snapshot.dailyMfa.state !== 'ready'
     return <>
-      <div hidden={Boolean(locked)} inert={Boolean(locked)}>
+      <div ref={snapshot?.data && !locked ? onOpen : null} hidden={Boolean(locked)} inert={Boolean(locked)}>
         {snapshot?.data && <PortalWorkspace key={`${workspaceUserId}/${snapshot.user?.role}/${snapshot.sessionGeneration}/${viewRevision}`} userId={workspaceUserId} onViewExpired={expireView} />}
       </div>
       {locked && <BeforeVerification key={`${workspaceUserId}/${snapshot.sessionGeneration}`} hasWorkspace={Boolean(snapshot.data)}>
@@ -509,7 +521,7 @@ function StaffPortal({ navigation }) {
       emailAuth={apiMode ? services.auth : undefined} cachedEmailChange={snapshot.accountReads?.emailChange}
       canCorrectEmail={snapshot.capabilities?.trainerEmailCorrections} onSaved={reload} />
   } else if (route === 'dashboard') {
-    page = dashboard
+    page = <div data-page={path}>{dashboard}</div>
   } else {
     page = <UnavailablePage />
   }

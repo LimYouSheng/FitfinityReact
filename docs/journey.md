@@ -1,6 +1,36 @@
 # Fitfinity complete journey
 
-*Last updated · 30 December 2026, 15:10 SGT*
+*Last updated · 31 December 2026, 12:47 SGT*
+
+## Directory indicators and acceptance copies
+
+*31 December 2026*
+
+The main Clients directory now uses the same Pending label as Trainers, superseding the main-list decision in #250. The decision for Assigned Clients below still applies. See [BR-039](business-rules.md#br-039) and the [interface guide](ui-ux/index.md).
+
+The new main-list assertion failed on the missing label before the change. The five affected test files passed 82 cases, and the navigation check for returning to the same Assigned Clients page and filters passed separately. Of 18 light and dark directory previews across phone, iPad and desktop, six main Clients references changed only in the badge area. The other 12 matched. The full browser and visual suites remain for GitHub.
+
+The [developer checklist](uat/developer.md) and its [fillable copy](uat/developer.pdf) include UI-DASH-01 and UI-LISTS-01. The Owner and Admin iPad guides and both Trainer guides use the refreshed Dashboard images. The two other phone guides already matched. Disposable copies passed save and reopen checks for all 603 developer fields, 620 staff checkboxes and 168 staff text fields. The masters remain blank.
+
+## Pending intake in Assigned Clients
+
+*31 December 2026*
+
+[BR-039](business-rules.md#br-039) keeps intake details on the client profile. Assigned Clients no longer labels pending clients or styles them as inactive. Inactive clients keep their label. Trainer setup stays visible in Trainers and on the Trainer profile. The remuneration list and breakdown show the pay status even when the Trainer still needs to sign in.
+
+The new row check failed on the previous version. All 45 focused tests passed after the change, along with the separate check for restoring the list page and filters after viewing a client. Of 15 previews, the six pending intake references changed across phone, iPad and desktop in light and dark mode. The other nine matched. Full visual checks remain for GitHub.
+
+## Dashboard opening
+
+*31 December 2026*
+
+The [desktop check on #277](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52898172349/job/163777773266) measured a moving renewal badge before the Dashboard reached its final position. The document width checks had already passed. The browser test now awaits the Dashboard’s own animation before measuring both badges. The width, alignment, size and read-state assertions remain in place. Reduced motion has no animation to wait for.
+
+The [developer release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52713697852) shipped through [#276](https://github.com/LimYouSheng/FitfinityReact/pull/276) at `3ba82bb5` on 30 December. Earlier [release 52229639788](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52229639788) shipped #273. Neither includes this dashboard change.
+
+On the released source, the new launch case found no entrance and all three role checks found no break before the name. The local change implements [BR-051](business-rules.md#br-051). The [navigation](../src/App.navigation.test.jsx) and [greeting](../src/features/dashboard/DashboardPage.test.jsx) files passed all 37 cases. Four new cases bring the expected unit inventory to 3,164 across 227 files.
+
+Reviewed 95 synthetic dashboard, calendar, navigation and update previews. The greeting changed 77 references across desktop, landscape tablet and phone, including calendars behind dialogs. The remaining 18 were identical. On 320 and 390 pixel phone previews the two-word name stayed together with the Client shortcut shown or hidden. The installed-device check remains open.
 
 ## Remarks after a concurrent edit
 

@@ -73,13 +73,14 @@ export default function TrainerAssignedClients({ trainer, clients, sessions, wee
 
       <div className="compact-list" aria-label="Assigned client list">
         <div className="compact-list-head client-compact-grid"><span>Client</span><span>Type</span><span>View</span></div>
-        {assignedClientPagination.items.map(client => (
-          <RecordRow className={`compact-list-row client-compact-grid ${!clientPending(client) && !clientIsActive(client) ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
-            <DirectoryName name={client.name} pending={clientPending(client)} inactive={!clientIsActive(client)} inactiveLabel="Client inactive" />
+        {assignedClientPagination.items.map(client => {
+          const inactive = !clientPending(client) && !clientIsActive(client)
+          return <RecordRow className={`compact-list-row client-compact-grid ${inactive ? 'inactive-row' : ''}`} key={client.id} onOpen={() => onOpenClient(client.id)}>
+            <DirectoryName name={client.name} inactive={inactive} inactiveLabel="Client inactive" />
             <span className="compact-secondary">{client.type}</span>
             <RecordLink className="compact-view" aria-label={`View ${client.name}`} onClick={() => onOpenClient(client.id)} />
           </RecordRow>
-        ))}
+        })}
         {loading && !assignedClientPagination.items.length && <div className="compact-list-row client-compact-grid"><div className="compact-name-wrap"><strong className="compact-primary"><LoadingIndicator label="Loading assigned client…" /></strong></div><span className="compact-secondary"><LoadingIndicator label="Loading client package…" /></span><RecordLink className="compact-view" disabled aria-label="View client" /></div>}
         {!loading && !remote?.error && !assignedClientPagination.items.length && <div className="empty">No matching assigned clients.</div>}
       </div>

@@ -44,8 +44,12 @@ async function reviewBooking({ id, page, data, session, open, tab, click, time }
     await expect(list.getByText('Type', { exact: true })).toBeVisible()
     await expect(list.getByText('Package', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Pending trainer requirements')).toHaveText('First Sign-in')
-    const row = page.locator('.client-compact-grid').filter({ hasText: longName }).last()
-    await expect(row.getByText('Pending', { exact: true })).toBeVisible()
+    const row = list.locator('.compact-list-row').filter({ hasText: longName })
+    await expect(row).toHaveCount(1)
+    await expect(row.getByRole('button', { name: 'View ' + longName, exact: true })).toBeVisible()
+    await expect(row).not.toHaveClass(/inactive-row/)
+    await expect(row.locator('.inline-inactive')).toHaveCount(0)
+    await expect(list.getByText('Pending', { exact: true })).toHaveCount(0)
     return
   }
   if (id === 303 || id === 305) {
