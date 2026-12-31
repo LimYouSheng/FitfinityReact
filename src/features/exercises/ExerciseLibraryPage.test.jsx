@@ -97,7 +97,22 @@ describe('exercise library form and summary', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Deactivate selected exercises' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^(Select|Edit exercise selection)$/ })).toBeNull()
-    click('Next'); expect(screen.getByText('Page 2 of 5')).toBeVisible()
+    const firstRow = () => screen.getAllByRole('row')[1].textContent
+    const original = firstRow()
+    const seen = new Set([original])
+    for (let page = 2; page <= 5; page++) {
+      click('Next')
+      expect(screen.getByText('Page ' + page + ' of 5')).toBeVisible()
+      expect(seen.has(firstRow())).toBe(false)
+      seen.add(firstRow())
+    }
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    for (let page = 4; page >= 1; page--) {
+      click('Previous')
+      expect(firstRow()).toBe([...seen][page - 1])
+    }
+    click('Next')
+    expect(screen.getByText('Page 2 of 5')).toBeVisible()
     click('List filters')
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Smith' } })
     expect(screen.queryByText('Page 2 of 5')).not.toBeInTheDocument()

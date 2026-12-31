@@ -1,14 +1,16 @@
 # Fitfinity current progress and handover
 
-*Last updated · 31 December 2026, 15:57 SGT*
+*Last updated · 31 December 2026, 17:55 SGT*
 
 ## Current work
 
+**Trainer replacement and list paging.** The candidate based on `af6a5d9d` fixes a blank screen on Next and a PT Package picker that closed between pages. Both failures were reproduced locally. See [regression evidence](docs/journey.md#trainer-replacement-and-list-paging) and [18 paginated views](docs/development.md#pagination-coverage). No permission, sorting, database or visual reference changes.
+
+**Next step.** Check the full PR and main results, including the browser journeys on GitHub. The developer release below predates these fixes. After a separately approved release, repeat UI-ASSIGN-01 on the installed app with more than ten bookings. Check Next, Previous, Cancel, reopen, reassignment and Assign Later across the page boundary. Check PT Package on a second page with a touch device.
+
 **Dashboard and lists.** [#277](https://github.com/LimYouSheng/FitfinityReact/pull/277) merged at `d45b30e8` after all 32 PR checks passed. All 31 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52906789244/attempts/2) passed after a targeted phone walkthrough rerun. The [intermediate release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52910323281) was cancelled before the protected job started. It covers the [one-time Dashboard entrance](docs/journey.md#dashboard-opening), greeting and [directory indicators](docs/journey.md#directory-indicators-and-acceptance-copies). The API and database are unchanged. Check UI-DASH-01 and UI-LISTS-01 on installed devices using the [developer checklist](docs/uat/developer.md).
 
-**Developer release on hold.** [#278](https://github.com/LimYouSheng/FitfinityReact/pull/278) merged at `0c4ee092` with [Assign Later](docs/business-rules.md#br-039) during Trainer deactivation. [Main verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52916659414/attempts/2) passed. [Coordinator 52921846265](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52921846265) stopped at the image check before pausing the API. The Dashboard and list changes from #277, #278 and [schema 0073](docs/architecture/database-schema.md) await recovery.
-
-**Next step.** After the [developer waiver](docs/journey.md#developer-image-review-for-run-52921846265) passes PR and main checks, follow [image recovery](docs/deployment/workflows/index.md#explicit-recovery-of-an-image-scan-hold) for target `developer` and `recovery_run=52921846265`. Review only that recovery in `aws-test`. Verify schema, traffic, health and cleanup. Stop developer testing or replace the image with a remediated release by 3 January 2027 at 23:59 SGT.
+**Developer release.** [#278](https://github.com/LimYouSheng/FitfinityReact/pull/278) merged at `0c4ee092` with [Assign Later](docs/business-rules.md#br-039). After [#279](https://github.com/LimYouSheng/FitfinityReact/pull/279) merged at `af6a5d9d`, [recovery 52929364733](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52929364733) released the retained application through #278 to developer. [Schema 0073](docs/architecture/database-schema.md), resume, health and cleanup passed. The [developer image waiver](docs/journey.md#developer-image-review-for-run-52921846265) is limited to that image through 3 January 2027 at 23:59 SGT. Replace it with a remediated release or stop developer testing by then.
 
 **Progress reports are PDF-only.** The [merged change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. The updated browser case passed on the PR. Verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 
@@ -20,7 +22,7 @@ All seven groups merged through [#270](https://github.com/LimYouSheng/FitfinityR
 
 **Return checks for #273.** All 3,156 unit cases passed after the account-change fix. The [three earlier reviews](docs/journey.md#rechecking-the-open-screen) preceded that fix. The [return rule](docs/business-rules.md#return-and-reconnect) keeps the existing text shimmer for missing values on an uncached page. Already visible data stays in place while the app checks for changes. Explicit checks for both loading states passed.
 
-**Developer baseline.** [Release 52713697852](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52713697852) shipped through [#276](https://github.com/LimYouSheng/FitfinityReact/pull/276) at `3ba82bb5`. The API resumed and passed health checks. The coordinator finished cleanup.
+**Earlier developer release.** [Release 52713697852](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52713697852) shipped through [#276](https://github.com/LimYouSheng/FitfinityReact/pull/276) at `3ba82bb5`. The API resumed and passed health checks. The coordinator finished cleanup.
 
 **Trainer changes.** The [first availability save](docs/journey.md#first-availability-save-and-trainer-shortcuts), phone time fields, Trainer dashboard shortcut, [Pending alignment](docs/journey.md#pending-beside-wrapped-names) and invitation wording merged in #274. The creator’s Message stays read. The developer release includes these changes.
 

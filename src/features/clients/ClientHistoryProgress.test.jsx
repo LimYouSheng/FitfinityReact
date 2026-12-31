@@ -46,7 +46,7 @@ it('retains independent server pages when switching between History and Upcoming
   const readSessionPage = vi.fn(async ({ period, page }) => ({
     currentPage: page, pageCount: 2, total: 20, sessionTrainers: seed.trainers,
     items: Array.from({ length: 10 }, (_, i) => ({
-      id: period + i, clientId: client.id, packageId: client.package.id, trainerId: client.trainerId,
+      id: period + page + '-' + i, clientId: client.id, packageId: client.package.id, trainerId: client.trainerId,
       sessionNumber: i + (page - 1) * 10 + 1, from: '10:00', to: '11:00',
       date: period === 'history' ? '2026-09-08' : '2026-09-10', status: period === 'history' ? 'completed' : 'planned',
     })),
@@ -58,6 +58,14 @@ it('retains independent server pages when switching between History and Upcoming
   expect(screen.getByLabelText('Session History')).toHaveTextContent('Session 11 /')
   expect(screen.getByLabelText('List pages')).toHaveTextContent('Page 2 of 2')
   expect(readSessionPage).toHaveBeenLastCalledWith(expect.objectContaining({ client: client.id, period: 'history', page: 2 }))
+  for (const tab of ['Session History', 'Upcoming Sessions']) {
+    if (tab === 'Upcoming Sessions') await act(async () => click(tab))
+    expect(screen.getByLabelText(tab)).toHaveTextContent('Session 11 /')
+    await act(async () => click('Previous'))
+    expect(screen.getByLabelText(tab)).toHaveTextContent('Session 1 /')
+    expect(screen.getByLabelText(tab)).not.toHaveTextContent('Session 11 /')
+    expect(screen.getByLabelText('List pages')).toHaveTextContent('Page 1 of 2')
+  }
 })
 
 it('shows only the current no-show in client history and rejects out-of-page attendance', async () => {
@@ -108,6 +116,10 @@ it('preserves page two and the selected exercise on Back while progress loads ag
   showProfile({ readClientProgress })
   await act(async () => click('Progress'))
   click('Next')
+  expect(screen.queryByRole('button', { name: 'Show Exercise 1 progress chart' })).toBeNull()
+  click('Previous')
+  expect(screen.getByRole('button', { name: 'Show Exercise 1 progress chart' })).toBeVisible()
+  click('Next')
   click('Show Exercise 11 progress chart')
   click('All clients')
   expect(screen.getByRole('heading', { name: 'Clients' })).toBeVisible()
@@ -134,6 +146,29 @@ it('orders same-day loads by workout time and counts sessions separately from se
   expect(screen.getByText('Completed').nextElementSibling).toHaveTextContent(/^2$/)
   expect(screen.getByText(`3 / ${client.package.total}`)).toBeVisible()
   expect(screen.getByRole('img', { name: 'Squat load progress chart' }).querySelectorAll('circle')).toHaveLength(3)
+})
+
+it('keeps the chosen past package expanded across page turns without moving the current package', () => {
+  const packageHistory = Array.from({ length: 12 }, (_, i) => ({
+    id: 'past-' + i, name: 'Past purchase ' + i, used: 1, total: 1,
+    startDate: (2010 + i) + '-01-01', endDate: (2010 + i) + '-01-31', fullyUsedAt: (2010 + i) + '-01-02T05:00:00Z',
+  }))
+  showProfile({}, { ...client, package: { ...client.package, name: 'Current purchase' }, packageHistory: packageHistory.reverse() })
+  click('Package')
+  expect(screen.getByText('Past purchase 11')).toBeVisible()
+  expect(screen.queryByText('Past purchase 0')).toBeNull()
+  click('Next')
+  expect(screen.getByText('Current purchase')).toBeVisible()
+  const oldest = () => screen.getByText('Past purchase 0').closest('button')
+  fireEvent.click(oldest())
+  expect(oldest()).toHaveAttribute('aria-expanded', 'true')
+  click('Previous')
+  expect(screen.queryByText('Past purchase 0')).toBeNull()
+  expect(screen.getByText('Past purchase 11')).toBeVisible()
+  click('Next')
+  expect(oldest()).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(oldest())
+  expect(oldest()).toHaveAttribute('aria-expanded', 'false')
 })
 
 it('opens the linked past purchase on its own page and leaves Previous and Next usable', () => {

@@ -806,6 +806,12 @@ def seed(db, settings):
                 add_purchase(
                     session, purchase, slots, preferences, bookings, expected_client_version=1
                 )
+                if purpose == "staff":
+                    # Use the normal two-session template across six purchases. Every
+                    # booking has the same client label and a distinct weekly slot.
+                    for week in range(2, 12, 2):
+                        batch = purchase_parts(graph, start + timedelta(weeks=week))
+                        add_purchase(session, *batch, expected_client_version=cohort_client.version)
                 if purpose.startswith("video"):
                     session.add(
                         ExercisePlanItem(

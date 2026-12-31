@@ -488,8 +488,8 @@ export default function TrainerProfilePage({
         <TrainerAssignedClients weeklyFrequencies={policy.weeklyFrequencies} trainer={trainer} clients={clients} sessions={sessions} onOpenClient={onOpenClient} loading={loading} />
       )}
 
-      <TrainerDeactivationDialog trainer={trainer} trainers={trainers} clients={clients} sessions={sessions}
-        deactivateOpen={deactivateOpen} setDeactivateOpen={setDeactivateOpen} onDeactivate={onDeactivate} />
+      {deactivateOpen && <TrainerDeactivationDialog trainer={trainer} trainers={trainers} clients={clients} sessions={sessions}
+        deactivateOpen setDeactivateOpen={setDeactivateOpen} onDeactivate={onDeactivate} />}
     </>
   )
 }
