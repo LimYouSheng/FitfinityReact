@@ -1,9 +1,14 @@
+import useAppNavigation from '../../hooks/useAppNavigation.js'
+import { PageState } from '../../hooks/usePageState.js'
+import { PortalData } from '../../hooks/usePortalData.js'
+import { seed } from '../../data/seed.js'
+import ApiTrainerProfileEntry from './ApiTrainerProfileEntry.jsx'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider, useEditGuard } from '../../components/EditGuardProvider.jsx'
-import { trainerDeactivationReview } from '../../test/trainerDeactivation.js'
+import { replacementReviewSessions, trainerDeactivationReview } from '../../test/trainerDeactivation.js'
 import ApiTrainerDeactivationButton from './ApiTrainerDeactivationButton.jsx'
 
 afterEach(cleanup)
@@ -182,4 +187,114 @@ it('hides only the instruction on the first choice and requires a decision on ev
   await waitFor(() => expect(save).toBeEnabled())
   fireEvent.click(save)
   await waitFor(() => expect(workflow.save).toHaveBeenCalledWith({ reviewed: batch, replacements: { [first.id]: null, other: first.choices[0].id } }))
+})
+
+function ProfileNavigationState({ children }) {
+  const { pageState } = useAppNavigation('owner')
+  return <PageState.Provider value={pageState}>{children}</PageState.Provider>
+}
+
+it('pages the API Trainer replacement review without losing choices or submitting early', async () => {
+  const review = trainerDeactivationReview()
+  const trainer = { ...seed.trainers[0], id: review.id, version: review.version, name: review.name }
+  review.sessions = replacementReviewSessions()
+  const services = {
+    readDirectoryPage: vi.fn().mockResolvedValue({ items: [trainer], scope: { authority: 'a'.repeat(64), personalWrite: true } }),
+    reviewTrainerDeactivation: vi.fn().mockResolvedValue({ reviewed: review, replacements: {} }),
+    previewTrainerDeactivation: vi.fn().mockResolvedValue(review),
+    trainerService: { deactivate: vi.fn().mockResolvedValue({}) },
+  }
+  const snapshot = {
+    user: { id: 'owner', role: 'owner' }, sessionGeneration: 0, serverAt: 'first', policy: seed.settings,
+    data: { trainers: [], clients: [], sessions: [] },
+    capabilities: { readCaching: true, apiBackedWorkflows: true, trainerDeactivationWrites: true },
+  }
+  const navigate = vi.fn()
+  const refresh = vi.fn().mockResolvedValue({})
+  const entry = history.state
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  try {
+    render(<PortalData value={{ snapshot, services, refresh }}><ActionConfirmationProvider><EditGuardProvider>
+      <ProfileNavigationState><ApiTrainerProfileEntry subject={trainer.id} ownerMode navigate={navigate} /></ProfileNavigationState>
+    </EditGuardProvider></ActionConfirmationProvider></PortalData>)
+    const openReview = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Deactivate Trainer' }))
+      const dialog = within(await screen.findByRole('dialog'))
+      await dialog.findByText('Page 1 of 2')
+      return dialog
+    }
+    const initial = await openReview()
+    fireEvent.click(initial.getByRole('button', { name: 'Next' }))
+    expect(initial.getByText('Page 2 of 2')).toBeVisible()
+    expect(initial.getByText(/Choose a trainer or/)).toBeVisible()
+    fireEvent.click(initial.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const dialog = await openReview()
+    const action = name => dialog.getByRole('button', { name })
+    const fields = () => dialog.getAllByLabelText('Reassign API Client')
+    const replacement = review.sessions[0].choices[0].id
+    expect(fields()).toHaveLength(10)
+    expect(action('Previous')).toBeDisabled()
+    await act(async () => fireEvent.change(fields()[0], { target: { value: replacement } }))
+    fireEvent.click(action('Next'))
+    expect(dialog.getByText('Page 2 of 2')).toBeVisible()
+    expect(action('Next')).toBeDisabled()
+    expect(fields()).toHaveLength(2)
+    expect(fields()[1]).toHaveValue('later')
+    expect(action('Deactivate Trainer')).toBeDisabled()
+    expect(dialog.queryByText(/Choose a trainer or/)).toBeNull()
+    await act(async () => fireEvent.change(fields()[0], { target: { value: 'later' } }))
+    fireEvent.click(action('Previous'))
+    expect(fields()[0]).toHaveValue(replacement)
+    fireEvent.click(action('Next'))
+    expect(fields()[0]).toHaveValue('later')
+    expect(services.trainerService.deactivate).not.toHaveBeenCalled()
+    expect(services.previewTrainerDeactivation).toHaveBeenCalledTimes(2)
+    fireEvent.click(action('Deactivate Trainer'))
+    await waitFor(() => expect(services.trainerService.deactivate).toHaveBeenCalledTimes(1))
+    expect(services.trainerService.deactivate.mock.calls[0][0].replacements).toEqual(
+      Object.fromEntries(review.sessions.map((row, i) => [row.id, i === 0 ? replacement : null])))
+  } finally {
+    cleanup()
+    scroll.mockRestore()
+    history.replaceState(entry, '', location.href)
+  }
+})
+
+it.each([10, 11])('reviews %i bookings when nobody is available and saves Assign Later exactly once', async count => {
+  const sessions = replacementReviewSessions().slice(0, count).map(row => ({ ...row, choices: [] }))
+  const batch = { ...reviewed, sessions }
+  const saving = Promise.withResolvers()
+  const workflow = workflowFor({
+    review: vi.fn().mockResolvedValue({ reviewed: batch, replacements: {} }),
+    save: vi.fn(() => saving.promise),
+  })
+  show(workflow)
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate Trainer' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const fields = () => dialog.getAllByLabelText('Reassign API Client')
+  await dialog.findByText(count + ' remaining sessions')
+  expect(fields()).toHaveLength(10)
+  if (count === 10) expect(dialog.queryByLabelText('List pages')).toBeNull()
+  else {
+    fireEvent.click(dialog.getByRole('button', { name: 'Next' }))
+    expect(fields()).toHaveLength(1)
+    expect(dialog.getByText(/17\/06\/2027/)).toBeVisible()
+  }
+  for (const select of fields()) {
+    expect(select.options).toHaveLength(1)
+    expect(select).toHaveValue('later')
+  }
+  fireEvent.click(dialog.getByRole('button', { name: 'Deactivate Trainer' }))
+  const savingButton = dialog.getByRole('button', { name: 'Deactivating' })
+  expect(savingButton).toBeDisabled()
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  fireEvent.click(savingButton)
+  expect(workflow.preview).not.toHaveBeenCalled()
+  expect(workflow.save).toHaveBeenCalledExactlyOnceWith({
+    reviewed: batch, replacements: Object.fromEntries(sessions.map(row => [row.id, null])),
+  })
+  await act(async () => saving.resolve({}))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(workflow.saved).toHaveBeenCalledOnce()
 })

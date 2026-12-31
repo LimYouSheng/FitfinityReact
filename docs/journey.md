@@ -1,6 +1,22 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 15:57 SGT*
+*Last updated · 31 December 2026, 17:55 SGT*
+
+## Trainer replacement and list paging
+
+*31 December 2026*
+
+The API Trainer profile mounted a hidden replacement list and the visible review with the same history key. With 12 bookings, Next caused opposing page resets until React stopped rendering. A full profile test reproduced the update-depth error before any deactivation request. The earlier two-booking PostgreSQL journey never reached Next. The smaller dialog test did not mount app navigation.
+
+Mount the local dialog only while open and let each review own its page number. Keep each decision keyed to the booking, even when the same client appears on every row. Cancel discards the review and reopening starts on page one. The new tests cover the exact ten-row boundary, automatic Assign Later, cross-page choices, disabled submission and a single complete request. The GitHub PostgreSQL journey checks all 12 bookings after reactivation and after filling the one deferred slot.
+
+Testing [all paginated views](development.md#pagination-coverage) also reproduced a PT Package menu closing on Next. The field remounted as a loading placeholder after the request started. The open menu now keeps its anchor while its own controls show progress. The initial load still uses the existing placeholder. Tests hold the page response, check focus and repeated input, then change the selected template across pages.
+
+## Developer recovery through PR 278
+
+*31 December 2026*
+
+[Waiver PR #279](https://github.com/LimYouSheng/FitfinityReact/pull/279) merged at `af6a5d9d`. [Recovery 52929364733](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52929364733) resumed [run 52921846265](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52921846265) with its retained image for `0c4ee092`. The developer backup was available, the database reached `20261231_0073` and the coordinator reported resume, health and cleanup complete. The served homepage matched the release artifact and both health endpoints returned HTTP 200. This release predates the pagination fixes.
 
 ## Developer image review for run 52921846265
 

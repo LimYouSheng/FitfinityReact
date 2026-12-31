@@ -1,4 +1,4 @@
-import { trainerDeactivationReview } from '../src/test/trainerDeactivation.js'
+import { replacementReviewSessions, trainerDeactivationReview } from '../src/test/trainerDeactivation.js'
 
 export function trainerDeactivationApiFixture({ state, path, request, body, json, error }) {
   const target = /^\/api\/trainers\/([^/]+)\/deactivation(-review)?$/.exec(path)
@@ -12,6 +12,7 @@ export function trainerDeactivationApiFixture({ state, path, request, body, json
   const trainer = state.directory.trainers.find(t => t.id === target[1])
   if (!trainer || trainer.status !== 'active') { error('state_conflict', 409); return true }
   const viewed = { ...trainerDeactivationReview(), id: trainer.id, version: trainer.version, name: trainer.name, expected: trainer.version.toString(16).padStart(64, '0') }
+  if (state.trainerDeactivationBatch) viewed.sessions = replacementReviewSessions()
   if (state.trainerDeactivationEmpty) viewed.sessions = []
   if (state.trainerDeactivationOpen) viewed.sessions = viewed.sessions.map(s => ({ ...s, scheduleState: 'open', date: null, startsAt: null, endsAt: null }))
   if (state.trainerDeactivationConflict) viewed.sessions = viewed.sessions.map(s => ({ ...s, choices: s.choices.map(t => ({ ...t, error: 'Already booked' })) }))

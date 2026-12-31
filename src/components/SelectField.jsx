@@ -77,6 +77,11 @@ export default function SelectField({ children, onChange, menuControls, onOpen, 
     </select>
     <span className="select-field-chevron" aria-hidden="true">{displayValue}<ControlIcon name="chevron" /></span>
     {open && <FieldPopover anchorRef={ref} onClose={() => setOpen(false)} role={menuControls ? 'dialog' : 'listbox'} id={menuControls ? undefined : id} activeOptionId={highlighted >= 0 ? `${id}-${highlighted}` : undefined} aria-label={props['aria-label'] ?? 'Choose an option'}
+      onClickCapture={event => {
+        // A paging button may become disabled as soon as it is pressed.
+        // Keep focus inside the picker before that can dismiss the menu.
+        if (menuControls && event.target.closest('nav button')) ref.current.focus({ preventScroll: true })
+      }}
       onBlur={event => { if (menuControls && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== ref.current) setOpen(false) }}
       onKeyDown={event => {
         if (menuControls && event.target.matches('input') && event.key === 'ArrowDown') {

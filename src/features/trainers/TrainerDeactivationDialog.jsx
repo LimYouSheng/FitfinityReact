@@ -5,7 +5,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import SelectField from '../../components/SelectField.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import useOpeningReview from '../../hooks/useOpeningReview.js'
-import usePagination from '../../hooks/usePagination.js'
+import { paginate } from '../../app/pagination.js'
 import { remainingTrainerSessions } from '../../app/status.js'
 import { availableReplacementTrainers } from '../../app/bookingAvailability.js'
 import { lifecycleFailure } from '../../app/lifecycleFailure.js'
@@ -26,7 +26,9 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
     () => view ? view.sessions.map(row => ({ ...row, from: row.startsAt, to: row.endsAt })) : remainingTrainerSessions(trainer.id, sessions, clients),
     [trainer.id, sessions, clients, view]
   )
-  const remainingPagination = usePagination(remaining, `${trainer.id}|${deactivateOpen}`, 'trainer.reassignmentPage')
+  // A replacement review owns its page just as it owns its unsaved choices.
+  const [page, setPage] = useState(1)
+  const remainingPagination = paginate(remaining, page)
 
   const replacementOptions = new Map(remaining.map(session => [session.id,
     view ? session.choices.filter(t => !t.error) : availableReplacementTrainers({ trainers, clients, sessions }, session, choices)]))
@@ -110,7 +112,7 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
               </div>
             )
           })}
-          <PaginationControls {...remainingPagination} onPage={remainingPagination.setPage} />
+          <PaginationControls {...remainingPagination} onPage={setPage} />
         </div>
       ) : (
         <div className="notice">No remaining sessions are tagged to this trainer.</div>

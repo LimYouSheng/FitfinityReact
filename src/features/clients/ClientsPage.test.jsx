@@ -41,6 +41,8 @@ it('loads and caches exact pages while keeping controls and value rows mounted',
   await screen.findByText('Paged Client 11')
   expect(shimmers()).toHaveLength(0)
   expect(screen.queryByText('Paged Client 1')).toBeNull()
+  fireEvent.click(screen.getByText('Paged Client 11'))
+  expect(open).toHaveBeenCalledExactlyOnceWith(directoryId(110))
   fireEvent.click(screen.getByRole('button', { name: 'Previous', exact: true }))
   await screen.findByText('Paged Client 1')
   expect(fetch).toHaveBeenCalledTimes(2)

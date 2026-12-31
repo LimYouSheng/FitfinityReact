@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 31 December 2026, 11:52 SGT*
+*Documentation review · 31 December 2026, 17:55 SGT*
 
 Verified same-repository PR builds replace the shared Pages demo before merge; main republishes after merge. Fork PRs retain downloadable artifacts only. Publication is serialized and checks the current PR/head or current main before publishing. The `github-pages` environment must permit both `main` and `refs/pull/*/merge`. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
 
@@ -326,6 +326,19 @@ Dependency updates: run `npm ci`, then `npm run versions:refresh` and review `do
 
 For failed/queued CI, follow the [CI diagnosis skill](../.agents/skills/fitfinity-ci-diagnosis/SKILL.md) for exact-run evidence and bounded experiments; this document remains the setup/command owner.
 
+## Pagination coverage
+
+Exercise the real Previous and Next controls with more than ten rows. Check row identity, disabled limits and the effect of selecting or opening a later row. A page count alone cannot catch a rendering loop or a closed picker. The 18 views below include two session tabs that share one component.
+
+| Views | Test owner | Evidence |
+| --- | --- | --- |
+| Admin, Trainers, Assigned Clients, package templates, Content | `src/App.pagination.test.jsx` | Three pages, open last row, Back, return to first page |
+| Remuneration, PT Package picker | `src/App.pagination.test.jsx` | Open pay cycle and filter from page two. Hold the package response and check repeated input, keyboard focus and selection across pages |
+| Clients, Sessions | `ClientsPage.test.jsx`, `SessionsPage.test.jsx` | Exact page reads, cached return and correct later record |
+| Client Upcoming Sessions, Session History, Past Packages, strength charts, Past Progress | `ClientHistoryProgress.test.jsx` | Independent pages, expansion, Back and linked purchases |
+| Exercise library, exercise picker, Messages | `ExerciseLibraryPage.test.jsx`, `exerciseCatalogIntegration.test.jsx`, `MessagesPage.test.jsx` | Catalogue traversal, picking from a later page, filters and no incidental read receipt |
+| Trainer replacement review | `ApiTrainerDeactivationButton.test.jsx`, `tests/m6-trainer-deactivation.spec.js`, `tests-api/records.spec.js` | Full profile navigation, cancellation and reopening, Owner and Admin choices, then persistence through reactivation and later assignment |
+
 ## Browser testing coverage
 
 In interactive browser tests, call [`waitForDialogLayout(target)`](../tests/dialog-layout.js) before reading popup dimensions or gesture coordinates each time a dialog opens. Pass the dialog locator or a control inside it. WebKit can report slightly different heights for equal rows during the opening slide. The helper waits only for `dialog-arrive` on the enclosing card so loading indicators can keep running. Keep the original size and alignment assertions.
@@ -396,4 +409,4 @@ Session pagination preparation is verified in `portalSessionPagePreparation.test
 
 ### Current implementation versus historical receipts
 
-Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation include a combined read for fresh logins, authenticated update reloads and installed apps restored in a new document. Other API groups and AWS performance still need measurement. The unit verifier requires 3,170 cases in 227 files. The backend collects 1,814 cases. The master walkthrough compares the downloaded PDF and saved recording to the files passed to the simulated native picker. Recipient delivery needs a device check. The simulator suite requires 1,206 browser cases and the integrated API browser suite requires 504. The regression suite covers 138 scenarios and each Oracle theme covers 186 scenarios at three viewport sizes for a total of 1,530 comparisons. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.
+Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation include a combined read for fresh logins, authenticated update reloads and installed apps restored in a new document. Other API groups and AWS performance still need measurement. The unit verifier requires 3,181 cases in 228 files. The backend collects 1,814 cases. The master walkthrough compares the downloaded PDF and saved recording to the files passed to the simulated native picker. Recipient delivery needs a device check. The simulator suite requires 1,206 browser cases and the integrated API browser suite requires 504. The regression suite covers 138 scenarios and each Oracle theme covers 186 scenarios at three viewport sizes for a total of 1,530 comparisons. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.
