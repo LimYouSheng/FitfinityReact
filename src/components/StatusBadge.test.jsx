@@ -33,10 +33,12 @@ it.each(['Admins', 'Trainers', 'Assigned Clients', 'Clients'])('distinguishes in
   if (list === 'Clients' || list === 'Assigned Clients') {
     const pending = screen.getByText('Row 1').closest('.compact-list-row')
     expect(pending).not.toHaveClass('inactive-row')
-    expect(pending.querySelector('.inline-inactive')).toBeNull()
+    if (list === 'Assigned Clients') expect(pending.querySelector('.inline-inactive')).toBeNull()
+    else expect(pending.querySelector('.inline-inactive')).toHaveTextContent(/^Pending$/)
   }
   if (list === 'Clients') {
-    expect(badges).toHaveLength(0)
+    expect(badges).toHaveLength(1)
+    expect(badges[0]).not.toHaveClass('neutral')
     return
   }
   const inactive = list === 'Assigned Clients' ? 'Client inactive' : 'Inactive'

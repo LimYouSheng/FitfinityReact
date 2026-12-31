@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 31 December 2026, 10:08 SGT*
+*Last updated · 31 December 2026, 11:30 SGT*
 
 ## Current work
 
-**Assigned Clients.** The [assigned client rows](docs/journey.md#pending-intake-in-assigned-clients) on `feat/dashboard-opening` now omit Pending. Check the updated light and dark references in GitHub alongside the dashboard changes.
+**Dashboard and lists.** The first local change set on `feat/dashboard-opening` starts from `3ba82bb5` ([#276](https://github.com/LimYouSheng/FitfinityReact/pull/276)). It covers the [one-time Dashboard entrance](docs/journey.md#dashboard-opening), greeting and [directory indicators](docs/journey.md#directory-indicators-and-acceptance-copies). The API and database are unchanged. Run full GitHub CI including the browser and visual suites before merge. Check UI-DASH-01 and UI-LISTS-01 on installed devices using the [developer checklist](docs/uat/developer.md).
 
-**Dashboard opening.** The local `feat/dashboard-opening` branch starts from `3ba82bb5`. The [dashboard review](docs/journey.md#dashboard-opening) covers the one-time entrance and two-line greeting. Run the GitHub browser and visual checks before release, then verify the opening on installed devices with and without reduced motion.
+**Next change set.** Trainer deactivation with Assign Later needs separate API, storage, access, scheduling and interface work. The mockups are separate from this branch. The existing replacement requirement still applies.
 
 **Progress reports are PDF-only.** The [merged change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. The updated browser case passed on the PR. Verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 

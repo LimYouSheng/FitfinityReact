@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 10:08 SGT*
+*Last updated · 31 December 2026, 11:30 SGT*
+
+## Directory indicators and acceptance copies
+
+*31 December 2026*
+
+The main Clients directory now uses the same Pending label as Trainers, superseding the main-list decision in #250. The decision for Assigned Clients below still applies. See [BR-039](business-rules.md#br-039) and the [interface guide](ui-ux/index.md).
+
+The new main-list assertion failed on the missing label before the change. The five affected test files passed 82 cases, and the navigation check for returning to the same Assigned Clients page and filters passed separately. Of 18 light and dark directory previews across phone, iPad and desktop, six main Clients references changed only in the badge area. The other 12 matched. The full browser and visual suites remain for GitHub.
+
+The [developer checklist](uat/developer.md) and its [fillable copy](uat/developer.pdf) include UI-DASH-01 and UI-LISTS-01. The Owner and Admin iPad guides and both Trainer guides use the refreshed Dashboard images. The two other phone guides already matched. Disposable copies passed save and reopen checks for all 603 developer fields, 620 staff checkboxes and 168 staff text fields. The masters remain blank.
 
 ## Pending intake in Assigned Clients
 
