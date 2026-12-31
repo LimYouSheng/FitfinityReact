@@ -21,7 +21,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads(scan_waiver.POLICY.read_text())
         self.now = datetime.fromisoformat(self.policy["approved_at"]) + timedelta(seconds=1)
-        self.digest = "sha256:d209ba5e6f2bdacecc6286e886b849b9d755315a1684905ab7f15e0872d87626"
+        self.digest = "sha256:e277eae1b70daa062f1903d2446e3182993d78df13987b5942ff7e3b076f8849"
         self.files = json.loads(
             Path(__file__).with_name("scan-waiver-source-fixture.json").read_text()
         )
@@ -72,7 +72,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
             profile=DEVELOPER,
         )
         self.assertEqual(counts, {"HIGH": 2, "MEDIUM": 2, "LOW": 2})
-        self.assertEqual(self.policy["evidence_run"], 52921846265)
+        self.assertEqual(self.policy["evidence_run"], 52961777844)
         self.assertEqual(decision["kind"], "developer_exception")
         self.assertEqual(decision["image_digest"], self.digest)
         self.assertEqual(decision["expires_at"], "2027-01-03T23:59:59+08:00")
@@ -83,7 +83,7 @@ class DeveloperWaiverChecks(unittest.TestCase):
 
     def test_expiry_and_future_approval_block(self):
         for now in (
-            datetime(2026, 12, 31, 7, 55, 0, tzinfo=UTC),
+            datetime(2026, 12, 31, 12, 18, 9, tzinfo=UTC),
             datetime(2027, 1, 3, 15, 59, 59, tzinfo=UTC),
         ):
             with self.subTest(now=now), self.assertRaisesRegex(RuntimeError, "expired or future"):
@@ -232,6 +232,11 @@ class DeveloperWaiverChecks(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "receipt differs"),
         ):
             validate_scan_acceptance(receipt, [self.page()], self.now, profile=DEVELOPER)
+
+    def test_previous_developer_image_is_no_longer_covered(self):
+        self.digest = "sha256:d209ba5e6f2bdacecc6286e886b849b9d755315a1684905ab7f15e0872d87626"
+        with self.assertRaisesRegex(RuntimeError, "image digest"):
+            self.accept()
 
     def test_other_digest_with_identical_runtime_and_findings_blocks(self):
         self.digest = "sha256:" + "b" * 64
