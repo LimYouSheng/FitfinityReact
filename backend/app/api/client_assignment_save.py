@@ -114,7 +114,8 @@ def save(session, principal, identity, key, body):
         purchase.trainer_id = choice.id
         purchase.version += 1
     for booking in bookings:
-        recipients.add(booking.trainer_id)
+        if booking.trainer_id is not None:
+            recipients.add(booking.trainer_id)
         session.add(
             AssignmentChange(
                 event_id=event.id,

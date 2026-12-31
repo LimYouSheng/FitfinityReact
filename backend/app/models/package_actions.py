@@ -104,7 +104,7 @@ class SessionArchive(Record, Base):
     session_id: Mapped[UUID] = mapped_column(index=True)
     client_id: Mapped[UUID]
     purchase_id: Mapped[UUID]
-    trainer_id: Mapped[UUID] = mapped_column(ForeignKey("trainers.id"))
+    trainer_id: Mapped[UUID | None] = mapped_column(ForeignKey("trainers.id"))
     contents_sha256: Mapped[str] = mapped_column(String(64), server_default=text("''"))
     original_version: Mapped[int] = mapped_column(Integer)
     original_created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

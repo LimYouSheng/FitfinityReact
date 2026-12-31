@@ -54,7 +54,7 @@ class TrainerDeactivationReview(Contract):
 
 class TrainerDeactivationSelection(Contract):
     expected: str = Field(pattern=r"^[0-9a-f]{64}$")
-    replacements: dict[UUID, UUID] = Field(max_length=2000)
+    replacements: dict[UUID, UUID | None] = Field(max_length=2000)
 
 
 def overlapping(left, right):

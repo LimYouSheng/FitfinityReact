@@ -109,16 +109,21 @@ it.each([503, 429])('retains editable replacement choices after a preflight %s w
   await waitFor(() => expect(workflow.saved).toHaveBeenCalledOnce())
   expect(workflow.save.mock.calls[1]).toEqual(workflow.save.mock.calls[0])
 })
-it('does not submit when server batch preview reports a replacement conflict', async () => {
+it('defaults to Assign Later when a preview removes the last eligible replacement', async () => {
   const blocked = trainerDeactivationReview(); blocked.sessions[0].choices[0].error = 'Already booked'
   const workflow = workflowFor({ preview: vi.fn().mockResolvedValue(blocked) })
   show(workflow)
   fireEvent.click(screen.getByRole('button', { name: 'Deactivate Trainer' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(await within(dialog).findByLabelText('Reassign API Client'), { target: { value: reviewed.sessions[0].choices[0].id } })
-  await screen.findByText('No active trainer is free for this session. Resolve the booking conflict before deactivation.')
-  expect(within(dialog).getByRole('button', { name: 'Deactivate Trainer' })).toBeDisabled()
+  const field = within(dialog).getByLabelText('Reassign API Client')
+  await waitFor(() => expect(field).toHaveValue('later'))
+  expect(field).toBeEnabled()
+  expect([...field.options].map(option => option.text)).toEqual(['Assign Later'])
+  expect(within(dialog).queryByText(/Choose a trainer or/)).not.toBeInTheDocument()
   expect(workflow.save).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate Trainer' }))
+  await waitFor(() => expect(workflow.save).toHaveBeenCalledWith({ reviewed: blocked, replacements: { [blocked.sessions[0].id]: null } }))
 })
 
 it.each(['unmounted', 'another edit', 'edit ended'])('ignores a delayed review after the button is %s', async change => {
@@ -151,4 +156,30 @@ it('retires rejected replacements and releases the edit guard without reporting 
   expect(workflow.save).toHaveBeenCalledOnce()
   expect(workflow.saved).not.toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Deactivate Trainer' })).toBeEnabled()
+})
+
+it('hides only the instruction on the first choice and requires a decision on every row', async () => {
+  const batch = trainerDeactivationReview()
+  const first = batch.sessions[0]
+  const second = { ...first, id: 'other', clientName: 'Other client' }
+  batch.sessions.push(second)
+  const workflow = workflowFor({
+    review: vi.fn().mockResolvedValue({ reviewed: batch, replacements: {}, uncertain: false }),
+    preview: vi.fn().mockResolvedValue(batch),
+  })
+  show(workflow)
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate Trainer' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const firstField = await dialog.findByLabelText('Reassign API Client')
+  const save = dialog.getByRole('button', { name: 'Deactivate Trainer' })
+  expect(dialog.getByText(/Choose a trainer or/)).toBeVisible()
+  expect([...firstField.options].filter(row => !row.hidden).map(row => row.text)).toEqual(['Assign Later', 'Replacement Trainer'])
+  fireEvent.change(firstField, { target: { value: 'later' } })
+  await waitFor(() => expect(firstField).toBeEnabled())
+  expect(dialog.queryByText(/Choose a trainer or/)).toBeNull()
+  expect(save).toBeDisabled()
+  fireEvent.change(dialog.getByLabelText('Reassign Other client'), { target: { value: first.choices[0].id } })
+  await waitFor(() => expect(save).toBeEnabled())
+  fireEvent.click(save)
+  await waitFor(() => expect(workflow.save).toHaveBeenCalledWith({ reviewed: batch, replacements: { [first.id]: null, other: first.choices[0].id } }))
 })

@@ -52,13 +52,26 @@ test('API Trainer deactivation retains Open sessions without inventing a schedul
   await inactive(page, staffApi)
   expect(staffApi.state.trainerDeactivationSavedSessions[0]).toMatchObject({ scheduleState: 'open', date: null, startsAt: null, endsAt: null })
 })
-test('API Trainer deactivation cannot submit an unavailable replacement batch', async ({ page, staffApi }) => {
+test('API Trainer deactivation excludes the unavailable Trainer and defaults to Assign Later', async ({ page, staffApi }) => {
   await open(page, staffApi)
   staffApi.state.trainerDeactivationConflict = true
   await page.getByRole('button', { name: 'Deactivate Trainer', exact: true }).click()
-  await expect(dialog(page)).toContainText('No active trainer is free for this session')
-  await expect(dialog(page).getByRole('button', { name: 'Deactivate Trainer' })).toBeDisabled()
+  const select = dialog(page).getByRole('combobox', { name: 'Reassign API Client' })
+  await expect(select).toHaveValue('later')
+  await expect(select.locator('option')).toHaveText(['Assign Later'])
+  await select.click()
+  const list = page.getByRole('listbox', { name: 'Reassign API Client' })
+  await expect(list.getByRole('option')).toHaveText(['Assign Later'])
+  await list.getByRole('option', { name: 'Assign Later' }).click()
+  await expect(list).toHaveCount(0)
   expect(staffApi.state.trainerDeactivationAttempts ?? []).toHaveLength(0)
+  await dialog(page).getByRole('button', { name: 'Deactivate Trainer', exact: true }).click()
+  await inactive(page, staffApi)
+  expect(staffApi.state.trainerDeactivationAttempts).toHaveLength(1)
+  expect(staffApi.state.trainerDeactivationAttempts[0].body.replacements).toEqual({ [directoryId(30)]: null })
+  expect(staffApi.state.trainerDeactivationSavedSessions[0]).toMatchObject({
+    trainerId: null, date: '2027-06-07', startsAt: '10:00', endsAt: '11:00',
+  })
 })
 test('API interrupted committed Trainer deactivation reconciles without another write', async ({ page, staffApi }) => {
   await open(page, staffApi)

@@ -18,7 +18,7 @@ function validTrainerDeactivation(v) {
       && rows(s.choices) && s.choices.every(t => keys(t, ['id', 'name', 'version', 'error']) && uuid(t.id) && t.id !== v.id && version(t.version) && typeof t.name === 'string' && (t.error === null || typeof t.error === 'string' && t.error.trim())))
 }
 const validSelection = (reviewed, replacements) => replacements && typeof replacements === 'object' && !Array.isArray(replacements)
-  && Object.entries(replacements).every(([id, trainer]) => reviewed.sessions.some(s => s.id === id && s.choices.some(t => t.id === trainer)))
+  && Object.entries(replacements).every(([id, trainer]) => reviewed.sessions.some(s => s.id === id && (trainer === null || s.choices.some(t => t.id === trainer))))
 export function trainerDeactivationCommands(http, actionSession) {
   const save = reconciledCommand(http, actionSession, {
     scopeFor: input => input.id,
@@ -56,7 +56,7 @@ export function trainerDeactivationCommands(http, actionSession) {
     },
     async save({ retryOnly, ...input }, generation) {
       if (!validTrainerDeactivation(input?.reviewed) || input.id !== input.reviewed.id || !validSelection(input.reviewed, input.replacements)
-        || input.reviewed.sessions.some(s => !s.choices.some(t => t.id === input.replacements[s.id] && t.error === null))) throw new ApiError('INVALID_REQUEST', 'Review an available replacement for every remaining session.')
+        || input.reviewed.sessions.some(s => input.replacements[s.id] !== null && !s.choices.some(t => t.id === input.replacements[s.id] && t.error === null))) throw new ApiError('INVALID_REQUEST', 'Choose a trainer or Assign Later for each session.')
       return save(input, generation, { retryOnly })
     },
     async reconcile(generation) {

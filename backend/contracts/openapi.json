@@ -960,14 +960,28 @@
             "type": "string"
           },
           "newTrainerId": {
-            "format": "uuid",
-            "title": "Newtrainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newtrainerid"
           },
           "oldTrainerId": {
-            "format": "uuid",
-            "title": "Oldtrainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldtrainerid"
           },
           "reason": {
             "title": "Reason",
@@ -1140,9 +1154,16 @@
             "title": "Startsat"
           },
           "trainerId": {
-            "format": "uuid",
-            "title": "Trainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainerid"
           },
           "version": {
             "title": "Version",
@@ -1218,7 +1239,14 @@
         "additionalProperties": false,
         "properties": {
           "assigned": {
-            "$ref": "#/components/schemas/SessionActorRead"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionActorRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "history": {
             "items": {
@@ -1569,9 +1597,16 @@
             "title": "Startsat"
           },
           "trainerId": {
-            "format": "uuid",
-            "title": "Trainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainerid"
           },
           "version": {
             "title": "Version",
@@ -1728,9 +1763,16 @@
             "type": "string"
           },
           "trainerId": {
-            "format": "uuid",
-            "title": "Trainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainerid"
           },
           "version": {
             "title": "Version",
@@ -2608,9 +2650,16 @@
             "type": "string"
           },
           "trainerId": {
-            "format": "uuid",
-            "title": "Trainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainerid"
           },
           "version": {
             "title": "Version",
@@ -11567,9 +11616,16 @@
             "title": "Startsat"
           },
           "trainerId": {
-            "format": "uuid",
-            "title": "Trainerid",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trainerid"
           },
           "trainerName": {
             "title": "Trainername",
@@ -12959,7 +13015,14 @@
             "type": "array"
           },
           "trainer": {
-            "$ref": "#/components/schemas/SessionTrainerLabel"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionTrainerLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trainerComments": {
             "title": "Trainercomments",
@@ -14178,8 +14241,15 @@
           },
           "replacements": {
             "additionalProperties": {
-              "format": "uuid",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "maxProperties": 2000,
             "propertyNames": {

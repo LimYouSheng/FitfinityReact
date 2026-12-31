@@ -209,10 +209,11 @@ export const trainerService = {
 
       const changes = remaining.map(session => {
         const replacementId = replacements[session.id]
+        if (replacementId === null) return { ...session, trainerId: null }
         const replacement = db.trainers.find(item => item.id === replacementId)
 
         if (!replacement || replacement.id === id || replacement.status !== 'active') {
-          throw new Error('Every remaining session must be reassigned to an active trainer before deactivation.')
+          throw new Error('Choose an active trainer or Assign Later for each remaining session.')
         }
         return { ...session, trainerId: replacement.id }
       })
@@ -225,7 +226,7 @@ export const trainerService = {
         session.trainerId = replacementId
 
       }
-      for (const replacementId of new Set(remaining.map(row => row.trainerId))) {
+      for (const replacementId of new Set(remaining.map(row => row.trainerId).filter(Boolean))) {
         const rows = remaining.filter(row => row.trainerId === replacementId)
         db.messages.push({ id: messageId('reassign'), createdAt: new Date().toISOString(),
           recipientTrainerId: replacementId, trainerId: replacementId,
@@ -234,6 +235,7 @@ export const trainerService = {
           body: `Assigned by ${staff.name}\nReview your upcoming sessions.`, kind: 'assignment', readBy: {} })
       }
 
+      const deferred = remaining.filter(row => row.trainerId === null).length
       advanceProfile(trainer)
       trainer.status = 'inactive'
       trainer.deactivatedAt = new Date().toISOString()
@@ -248,7 +250,7 @@ export const trainerService = {
         recipientRole: 'owner',
         trainerId: trainer.id,
         title: `Trainer deactivated · ${trainer.name}`,
-        body: `${remaining.length} upcoming session${remaining.length === 1 ? '' : 's'} reassigned.\nDeactivated by ${staff.name}`,
+        body: deferred ? `${remaining.length - deferred} reassigned, ${deferred} ${deferred === 1 ? 'needs a trainer' : 'need a trainer'}.\nDeactivated by ${staff.name}` : `${remaining.length} upcoming session${remaining.length === 1 ? '' : 's'} reassigned.\nDeactivated by ${staff.name}`,
         kind: 'trainer_status',
         readBy: {},
       })

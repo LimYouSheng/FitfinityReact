@@ -21,7 +21,8 @@ export function trainerDeactivationApiFixture({ state, path, request, body, json
   state.trainerDeactivationAttempts ??= []
   state.trainerDeactivationAttempts.push({ key, body: structuredClone(body) })
   if (saved) { json(saved); return true }
-  if (Object.keys(body.replacements).length !== viewed.sessions.length || viewed.sessions.some(s => !s.choices.some(t => t.id === body.replacements[s.id] && !t.error))) { error('state_conflict', 409); return true }
+  if (Object.keys(body.replacements).length !== viewed.sessions.length || viewed.sessions.some(s =>
+    body.replacements[s.id] !== null && !s.choices.some(t => t.id === body.replacements[s.id] && !t.error))) { error('state_conflict', 409); return true }
   if (state.trainerDeactivationAbsent) { state.trainerDeactivationAbsent = false; error('service_unavailable', 503); return true }
   trainer.status = 'inactive'; trainer.version++
   state.trainerDeactivationSavedSessions = viewed.sessions.map(s => ({ ...s, trainerId: body.replacements[s.id] }))

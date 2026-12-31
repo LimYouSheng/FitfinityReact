@@ -40,7 +40,7 @@ class ClientWeeklySlot(Contract):
 class ClientWeeklySession(Contract):
     id: UUID
     version: int
-    trainerId: UUID
+    trainerId: UUID | None
     date: date
     startsAt: str
     endsAt: str

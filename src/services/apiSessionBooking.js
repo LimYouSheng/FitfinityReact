@@ -8,7 +8,7 @@ const uuid = v => typeof v === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9
 const version = v => Number.isSafeInteger(v) && v > 0
 const keys = (v, fields) => v && Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k))
 const fail = () => { throw new ApiError('API_RESPONSE', 'The session booking could not be verified.') }
-export const validBookingPosition = v => keys(v, ['id', 'version', 'sessionNumber', 'scheduleState', 'date', 'startsAt', 'endsAt', 'trainerId', 'slotId']) && uuid(v.id) && version(v.version) && uuid(v.trainerId) && (v.slotId === null || uuid(v.slotId))
+export const validBookingPosition = v => keys(v, ['id', 'version', 'sessionNumber', 'scheduleState', 'date', 'startsAt', 'endsAt', 'trainerId', 'slotId']) && uuid(v.id) && version(v.version) && (v.trainerId === null || uuid(v.trainerId)) && (v.slotId === null || uuid(v.slotId))
   && (v.scheduleState === 'open' ? v.sessionNumber === null && v.date === null && v.startsAt === null && v.endsAt === null && v.slotId === null : v.scheduleState === 'booked' && version(v.sessionNumber) && validSessionDate(v.date) && validInterval(v.startsAt, v.endsAt))
 export const bookingDraft = reviewed => ({ date: reviewed.session.date ?? '', from: reviewed.session.startsAt ?? '', to: reviewed.session.endsAt ?? '', trainerId: reviewed.session.trainerId })
 export const validBookingReview = v => keys(v, ['id', 'version', 'clientId', 'clientVersion', 'purchaseId', 'purchaseVersion', 'expected', 'session', 'trainers']) && uuid(v.id) && version(v.version) && uuid(v.clientId) && version(v.clientVersion) && uuid(v.purchaseId) && version(v.purchaseVersion) && /^[0-9a-f]{64}$/.test(v.expected)

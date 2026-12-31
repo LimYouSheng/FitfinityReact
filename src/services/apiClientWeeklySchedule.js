@@ -16,7 +16,7 @@ function validWeeklyReview(v) {
     && ['applied', 'requested'].includes(v.outcome) && /^[0-9a-f]{64}$/.test(v.expected)
     && rows(v.slots) && v.slots.length > 0 && v.slots.length <= 7 && new Set(v.slots.map(s => s.weekday)).size === v.slots.length
     && v.slots.every(s => keys(s, ['id', 'weekday', 'startsAt', 'endsAt']) && uuid(s.id) && Number.isInteger(s.weekday) && s.weekday >= 0 && s.weekday < 7 && validInterval(s.startsAt, s.endsAt))
-    && rows(v.sessions) && v.sessions.every(s => keys(s, ['id', 'version', 'trainerId', 'date', 'startsAt', 'endsAt', 'slotId']) && uuid(s.id) && version(s.version) && uuid(s.trainerId) && validSessionDate(s.date) && validInterval(s.startsAt, s.endsAt) && (s.slotId === null || uuid(s.slotId)))
+    && rows(v.sessions) && v.sessions.every(s => keys(s, ['id', 'version', 'trainerId', 'date', 'startsAt', 'endsAt', 'slotId']) && uuid(s.id) && version(s.version) && (s.trainerId === null || uuid(s.trainerId)) && validSessionDate(s.date) && validInterval(s.startsAt, s.endsAt) && (s.slotId === null || uuid(s.slotId)))
 }
 const validInput = input => validWeeklyReview(input?.reviewed) && input.id === input.reviewed.id && rows(input.slots)
   && input.slots.length === input.reviewed.slots.length && new Set(input.slots.map(s => s?.day)).size === input.slots.length

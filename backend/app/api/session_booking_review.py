@@ -32,7 +32,7 @@ class BookingPosition(Contract):
     date: str | None
     startsAt: str | None
     endsAt: str | None
-    trainerId: UUID
+    trainerId: UUID | None
     slotId: UUID | None
 
 

@@ -54,11 +54,11 @@ def review_context(session, principal, identity, *, write=False, resolving=None)
     view, booking, client, purchase, bookings, trainers, pending, previous = inspect(
         session, principal, identity, write=write, allow_assigned=True
     )
-    trainer = next(t for t in trainers if t.id == booking.trainer_id)
+    trainer = next((t for t in trainers if t.id == booking.trainer_id), None)
     now = session.scalar(select(func.clock_timestamp())).astimezone(ZoneInfo("Asia/Singapore"))
     if (
         booking.schedule_state != "booked"
-        or trainer.status != "active"
+        or (trainer and trainer.status != "active")
         or (booking.training_date, booking.starts_at)
         <= (now.date(), now.time().replace(tzinfo=None))
     ):
@@ -81,7 +81,7 @@ def review_context(session, principal, identity, *, write=False, resolving=None)
         raise AuthError(
             "pending_request", "Resolve the pending schedule or Trainer request first.", 409
         )
-    if not principal.manages_operations and trainer.approve_session_time:
+    if not principal.manages_operations and (not trainer or trainer.approve_session_time):
         raise AuthError("forbidden", "Manage Schedules is disabled.", 403)
     outcome = "applied"
     reviewed = PostponementReview(
@@ -117,7 +117,7 @@ def notify(session, principal, booking, client, trainer, earlier):
             select(StaffUser.id).where(
                 StaffUser.status == "active",
                 (StaffUser.role == "owner")
-                | (StaffUser.id == trainer.user_id)
+                | ((StaffUser.id == trainer.user_id) if trainer else False)
                 | (StaffUser.id == principal.user_id),
             )
         )
@@ -130,7 +130,7 @@ def notify(session, principal, booking, client, trainer, earlier):
         client_id=client.id,
         purchase_id=booking.purchase_id,
         session_id=booking.id,
-        trainer_id=trainer.id,
+        trainer_id=booking.trainer_id,
         request_id=None,
         actor_id=principal.user_id,
         actor_name=principal.name,

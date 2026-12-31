@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 31 December 2026, 11:30 SGT*
+*Documentation review · 31 December 2026, 11:52 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -100,6 +100,10 @@ On a stale review, fetch the current authorised record and retry the read once. 
 <a id="br-014"></a>
 
 **BR-014** — Open sessions have stable identity but no date/time or chronological session number. Scheduling preserves purchase identity, purchased validity and credits. Postponement returns only the eligible target to Open; subsequent positions may change without moving other bookings. Scheduling reads do not complete scheduling writes.
+
+**Time and Trainer are independent.** Only [Trainer deactivation](#br-039) offers **Assign Later**. A dated session without a Trainer keeps its number, calendar slot and client time. It moves into History in normal date order once past. An undated session stays in Upcoming even when it also needs a Trainer. Keep the blue outline if either detail is missing. Show **Open session** and **Needs trainer** independently in amber text, without status pills.
+
+The Owner or an Admin with Manage Sessions and Schedules uses Session Overview → Edit → Save → Confirm. Choose an active Trainer and supply a date and time if missing. Recheck both calendars. Keep the established permission for permanent package reassignment separate. Assign Later consumes no credit and creates no temporary Trainer access, pay, sign-off or reminder to the outgoing Trainer. Never send a client reminder naming a former Trainer. Ordinary session changes still require a Trainer. Postpone changes the time only.
 <a id="br-015"></a>
 
 **BR-015** — Check **Manage Schedules** for a Trainer or **Manage Sessions and Schedules** for an Admin. Recheck current assignment and conflicts before saving. An unchecked control blocks the change. A checked control allows a direct save. On a direct session reassignment, the previous active Trainer receives a [private removal message](code-owners/notifications.md#direct-booking-transfer) showing only the previous slot. Operations and the incoming Trainer retain the normal update. General Details stacks the client’s distinct associated Trainers vertically; each package displays its own Trainer. Show Reassign Trainer only to the Owner or an Admin with **Change Package Trainer** on an eligible package. Permanent reassignment applies only to the explicitly selected package and its eligible sessions, leaving other packages’ Trainers, schedules, credits and history unchanged. Fixed weekly edits retain their separate scope and reviewed evidence.
@@ -267,7 +271,7 @@ The main Clients and Trainers lists show Pending beside the name until setup is 
 | Record | Deactivation | Reactivation |
 | --- | --- | --- |
 | Client | Freeze the client and its active purchases; retain sessions and history by default. | Restore only purchases disabled by that client action. Independently inactive purchases and ambiguous legacy provenance stay inactive; deleted sessions are not recreated. Revalidate retained scheduling without resetting expiry or used credits. |
-| Trainer | Require an active, conflict-free replacement for every unfinished/non-cancelled session on an active client and active purchase, including Open sessions. Reassign the complete reviewed set and deactivate the Trainer/linked application account atomically; revoke existing login sessions. Permanent client reassignment remains a separate operation. | Restore the Trainer and linked application account without reclaiming reassigned sessions or changing purchases/history. Fresh sign-in is required; never revive closed sessions, create a missing provider account or re-enable a separately disabled provider identity. |
+| Trainer | Review every unfinished, non-cancelled session on an active client and active purchase, including past and Open sessions. For each, choose an active, conflict-free replacement or **Assign Later**. Apply the whole batch, deactivate the Trainer and linked application account and revoke existing sign-ins together. The package Trainer stays unchanged. | Restore the Trainer and linked account. Leave reassigned bookings with their replacements and deferred bookings unassigned. Require fresh sign-in. Never reopen old sign-ins, create a missing provider account or re-enable an independently disabled provider identity. |
 | Purchased package | Freeze only that purchase; retain terms, expiry, credits and sessions by default. Undo covers deactivation only when it also deleted eligible bookings. | Restore only the reviewed purchase after scheduling checks, preserving expiry and used credits. Never recreate deleted bookings. |
 | Catalogue package | Remove the template from new-purchase selection without changing existing purchased snapshots. | Restore catalogue eligibility without rewriting purchased terms or creating purchases. |
 

@@ -16,7 +16,7 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
   const { guardNavigation } = useEditGuard()
   const [selection, setReplacements] = useState(null)
   const [preview, setView] = useState(null)
-  const replacements = selection ?? initialReplacements
+  const choices = selection ?? initialReplacements
   const view = preview ?? reviewed
   const [saving, setSaving] = useState(false)
   const checking = useOpeningReview(!deactivateOpen, trainer.id)
@@ -29,8 +29,17 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
   const remainingPagination = usePagination(remaining, `${trainer.id}|${deactivateOpen}`, 'trainer.reassignmentPage')
 
   const replacementOptions = new Map(remaining.map(session => [session.id,
-    view ? session.choices.filter(t => !t.error) : availableReplacementTrainers({ trainers, clients, sessions }, session, replacements)]))
-  const allAssigned = remaining.every(session => replacementOptions.get(session.id).some(item => item.id === replacements[session.id]))
+    view ? session.choices.filter(t => !t.error) : availableReplacementTrainers({ trainers, clients, sessions }, session, choices)]))
+  // An explicit null is different from a row the reviewer has not decided yet.
+  // Derive automatic defaults across all pages, without persisting a choice if
+  // the preview subsequently makes a replacement available again.
+  const replacements = {}
+  for (const { id } of remaining) {
+    const available = replacementOptions.get(id)
+    if (!available.length || choices[id] === null) replacements[id] = null
+    else if (available.some(item => item.id === choices[id])) replacements[id] = choices[id]
+  }
+  const allAssigned = remaining.every(row => Object.hasOwn(replacements, row.id))
 
   return (
     <ConfirmDialog explicitClose={remaining.length > 0}
@@ -57,11 +66,11 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
       }}
     >
       <p>
-        Deactivation removes this trainer from active lists and availability matching.
+        {remaining.length ? <>{trainer.name} will lose access immediately. Bookings marked “Assign Later” stay on the list without a trainer.</> : 'Deactivation removes this trainer from active lists and availability matching.'}
       </p>
 
       {opening?.pending ? <div>Remaining sessions<LoadingIndicator label="Loading reassignment choices…" /></div> : remaining.length > 0 ? (
-        <div className="reassign-list"><strong className="remaining-label">Reassign {remaining.length} remaining {remaining.length===1?'session':'sessions'}</strong>
+        <div className="reassign-list"><strong className="remaining-label">{remaining.length} remaining {remaining.length===1?'session':'sessions'}</strong>
           {remainingPagination.items.map(session => {
             const client = view ? { name: session.clientName } : clients.find(item => item.id === session.clientId)
             const selectableReplacements = replacementOptions.get(session.id)
@@ -75,12 +84,12 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
 
                   <SelectField
                     aria-label={`Reassign ${client?.name ?? session.id}`}
-                    value={selectableReplacements.some(item => item.id === replacements[session.id]) ? replacements[session.id] : ''}
-                    disabled={replacementReadOnly || !selectableReplacements.length || busy || uncertain}
+                    value={replacements[session.id] === null ? 'later' : replacements[session.id] ?? ''}
+                    disabled={replacementReadOnly || busy || uncertain}
                     onChange={async event => {
-                      const next = { ...replacements }
-                      if (event.target.value) next[session.id] = event.target.value
-                      else delete next[session.id]
+                      const value = event.target.value
+                      if (!value) return
+                      const next = { ...choices, [session.id]: value === 'later' ? null : value }
                       setReplacements(next); setError(null)
                       onSelectionChange?.(Object.keys(next).length > 0)
                       if (onPreview) {
@@ -91,12 +100,12 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
                       }
                     }}
                   >
-                    <option value="">{selectableReplacements.length ? 'Select replacement' : 'No trainer available'}</option>
+                    {selectableReplacements.length > 0 && <option value="" disabled hidden>Select replacement</option>}
+                    <option value="later" className="assign-later">Assign Later</option>
                     {selectableReplacements.map(item => (
                       <option key={item.id} value={item.id}>{item.name}</option>
                     ))}
                   </SelectField>
-                  {!selectableReplacements.length && <span>No active trainer is free for this session. Resolve the booking conflict before deactivation.</span>}
                 </label>
               </div>
             )
@@ -107,7 +116,7 @@ export default function TrainerDeactivationDialog({ replacementReadOnly = false,
         <div className="notice">No remaining sessions are tagged to this trainer.</div>
       )}
 
-      {!allAssigned && <p className="validation-copy">Choose an available replacement for every remaining session.</p>}
+      {!allAssigned && selection === null && <p className="validation-copy">Choose a trainer or “Assign Later” for each session.</p>}
       {error && <FailureFeedback error={error} />}
     </ConfirmDialog>
   )

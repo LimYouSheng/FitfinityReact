@@ -44,8 +44,12 @@ it('allows the closing minute only at midnight and counts the full last hour', (
   expect(sessionDurationMinutes({ ...late, from: '23:59' })).toBe(1)
   expect(sessionScheduleError({ ...late, to: '00:01' })).toBeTruthy()
   expect(sessionScheduleError({ ...late, from: '00:00' })).toBeTruthy()
-  expect(sessionBookingConflict({ sessions: [{ ...late, id: '1', status: 'completed' }] },
-    { ...late, from: '23:59' })).toBeTruthy()
+  const booked = { ...late, id: '1', trainerId: 't1', clientId: 'c1', status: 'completed' }
+  const next = { ...late, trainerId: 't1', clientId: 'c2', from: '23:59' }
+  expect(sessionBookingConflict({ sessions: [booked] }, next)).toBe(booked)
+  const deferred = { ...booked, status: 'planned', trainerId: null }
+  expect(sessionBookingConflict({ sessions: [deferred] }, { ...next, trainerId: null })).toBeUndefined()
+  expect(sessionBookingConflict({ sessions: [deferred] }, { ...next, trainerId: null, clientId: 'c1' })).toBe(deferred)
 })
 
 it('offers the last matching slot and blocks overlaps without rolling past midnight', () => {

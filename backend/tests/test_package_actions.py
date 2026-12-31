@@ -607,3 +607,34 @@ def test_combined_deletion_has_one_message_and_restores_every_booking_and_status
             )
         } == set(bookings)
         assert session.get(PackagePurchase, graph["purchase_id"]).status == "active"
+
+
+def test_deferred_session_keeps_attribution_through_package_delete_and_undo(
+    api, domain_db, graph, future
+):
+    from tests.test_trainer_deactivation import read as read_deactivation
+    from tests.test_trainer_deactivation import save as deactivate
+
+    purchase, bookings = future
+    batch = read_deactivation(api, graph)
+    choices = {row["id"]: None for row in batch["sessions"]}
+    assert set(map(str, bookings)).issubset(choices)
+    result = deactivate(api, graph, {"expected": batch["expected"], "replacements": choices})
+    assert result.status_code == 200, result.text
+    action = save(api, graph, review(api, graph, purchase), delete=True)
+    assert action.status_code == 200, action.text
+    path = f"/api/package-actions/{action.json()['id']}"
+    reviewed = api.get(path + "/undo-review")
+    assert reviewed.status_code == 200, reviewed.text
+    restored = api.post(
+        path + "/undo",
+        json={"expected": reviewed.json()["expected"]},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    assert restored.status_code == 200, restored.text
+    with domain_db.transaction() as session:
+        for identity in bookings:
+            assert session.get(TrainingSession, identity).trainer_id is None
+            original = session.get(SessionTrainerAttribution, identity)
+            assert original.original_trainer_id == graph["trainer_id"]
+            assert original.performed_by_trainer_id is None

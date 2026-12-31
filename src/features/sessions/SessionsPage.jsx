@@ -18,7 +18,7 @@ import usePageState from '../../hooks/usePageState.js'
 import { useCallback, useMemo } from 'react'
 import RecordPanel from '../../components/RecordPanel.jsx'
 import PaginationControls from '../../components/PaginationControls.jsx'
-import { isOpenSession, sessionSequence, isSessionHistory, sortSessions, visibleSessionsForUser } from '../../app/sessionRules.js'
+import { isOpenSession, needsScheduling, needsTrainer, sessionSequence, isSessionHistory, sortSessions, visibleSessionsForUser } from '../../app/sessionRules.js'
 import { formatDate, weekday } from '../../utils/date.js'
 import usePagination from '../../hooks/usePagination.js'
 import DateFilterField from '../../components/DateFilterField.jsx'
@@ -34,10 +34,10 @@ function SessionFields({ session, client, trainer, phone }) {
     </div>
   )
   const showTrainer = trainer != null
-  const coach = showTrainer && <span className="compact-secondary session-coach">Trainer: {trainer}</span>
+  const coach = needsTrainer(session) ? <span className="compact-secondary session-coach amber-word">Needs trainer</span> : showTrainer && <span className="compact-secondary session-coach">Trainer: {trainer}</span>
 
   if (phone) {
-    const clock = <strong className="session-time">{open ? 'Open session' : `${session.from}–${session.to}`}</strong>
+    const clock = <strong className={open ? 'session-time amber-word' : 'session-time'}>{open ? 'Open session' : `${session.from}–${session.to}`}</strong>
     const count = open
       ? `${session.packageTotal} ${session.packageTotal === 1 ? 'session' : 'sessions'}`
       : `${sessionSequence(session)}/${session.packageTotal}`
@@ -59,7 +59,7 @@ function SessionFields({ session, client, trainer, phone }) {
       <div className="session-date-cell">
         <div className="session-date-line">
           <strong className="compact-primary">{date}</strong>
-          <span className="compact-secondary session-number">{sessionSequence(session)} / {session.packageTotal}</span>
+          <span className="compact-secondary session-number">{open ? <strong className="amber-word">Open session</strong> : sessionSequence(session)} / {session.packageTotal}</span>
         </div>
         <span className="compact-secondary">{open ? 'Schedule this open session' : <>{day}<span className="session-time">{session.from}–{session.to}</span></>}</span>
       </div>
@@ -84,7 +84,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
   const pageClients = remote?.sessionClients ?? clients
   const pageTrainers = remote?.sessionTrainers ?? trainers
   const clientName = useCallback(id => pageClients.find(client => client.id === id)?.name ?? 'Unknown client', [pageClients])
-  const trainerName = useCallback(id => pageTrainers.find(trainer => trainer.id === id)?.name ?? 'Unknown trainer', [pageTrainers])
+  const trainerName = useCallback(id => id === null ? 'Needs trainer' : pageTrainers.find(trainer => trainer.id === id)?.name ?? 'Unknown trainer', [pageTrainers])
 
   const visible = useMemo(() => {
     const search = searchKey(query)
@@ -187,7 +187,7 @@ export default function SessionsPage({ user, sessions, clients, trainers, today,
 
           {pending && !pagination.items.length && <article className="compact-list-row session-compact-grid session-list-row"><div className="session-date-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session date…" /></strong><span className="compact-secondary"><LoadingIndicator label="Loading session time…" /></span></div><div className="session-client-cell"><strong className="compact-primary"><LoadingIndicator label="Loading session client…" /></strong>{showTrainer && <span className="compact-secondary"><LoadingIndicator label="Loading session trainer…" /></span>}</div><div className="session-action-cell"><RecordLink className="compact-view session-view-button" disabled aria-label="View session" /></div></article>}
           {pagination.items.map(session => (
-              <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
+              <RecordRow as="article" className={`compact-list-row session-compact-grid session-list-row ${needsScheduling(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpen(session.id)}>
                 <SessionFields session={session} phone={phone} client={pageClients.find(client => client.id === session.clientId)}
                   trainer={showTrainer || session.trainerId !== user.trainerId ? trainerName(session.trainerId) : null} />
                 <div className="session-action-cell">

@@ -425,6 +425,7 @@ def image_fixture(source, pinned_contract):
             "20261220_0070",
             "20261220_0071",
             "20261221_0072",
+            "20261231_0073",
         ]
     )
     contract["tables"]["auth_daily_factors"] = ["SELECT", "INSERT", "UPDATE"]
@@ -447,6 +448,7 @@ def image_fixture(source, pinned_contract):
         "migrations/versions/20261220_0070_first_sign_in.py",
         "migrations/versions/20261220_0071_health_form_exchange.py",
         "migrations/versions/20261221_0072_quiet_session_content.py",
+        "migrations/versions/20261231_0073_assign_later.py",
         "app/models/push.py",
         "app/auth/daily_mfa.py",
         "app/auth/daily_totp.py",

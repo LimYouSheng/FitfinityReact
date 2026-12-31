@@ -21,7 +21,7 @@ import ApiClientAssignmentButton from './ApiClientAssignmentButton.jsx'
 import ReassignTrainerDialog from './ReassignTrainerDialog.jsx'
 import ApiPackageActionButton from './ApiPackageActionButton.jsx'
 import { managesOperations, canManageClientPackage } from '../../app/permissions.js'
-import { isOpenSession, isSessionHistory, sessionSequence, sortSessions, sessionStatus } from '../../app/sessionRules.js'
+import { isOpenSession, needsScheduling, needsTrainer, isSessionHistory, sessionSequence, sortSessions, sessionStatus } from '../../app/sessionRules.js'
 import { weeklyFrequencyLabel } from '../../app/packages.js'
 import PaginationControls from '../../components/PaginationControls.jsx'
 import usePagination from '../../hooks/usePagination.js'
@@ -206,10 +206,10 @@ function SessionsTab({ title, history = false, client, sessions, trainers, empty
       <div className="client-record-list client-session-list" aria-label={title}>
         {pagination.items.map(session => {
           const status = history && !['completed', 'cancelled'].includes(session.status) ? { label: 'Not completed', tone: 'amber' } : sessionStatus(session.status)
-          return <RecordRow as="article" className={`client-record-row ${isOpenSession(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpenSession(session.id)}>
+          return <RecordRow as="article" className={`client-record-row ${needsScheduling(session) ? 'open-session-row' : ''}`} key={session.id} onOpen={() => onOpenSession(session.id)}>
             <div>
               <strong>{isOpenSession(session) ? 'Date/time not set' : <>{weekday(session.date)}, {formatDate(session.date)}<span className="session-time">{session.from}–{session.to}</span></>}</strong>
-              <span>{trainerName(session.trainerId)}{isCoveredSession(client, session) && <SessionCoverHelp />} · <span className="session-number">{sessionSequence(session)} / {packageForRecord(client, session)?.total ?? '—'}</span></span>
+              <span>{needsTrainer(session) ? <strong className="amber-word">Needs trainer</strong> : trainerName(session.trainerId)}{isCoveredSession(client, session) && <SessionCoverHelp />} · <span className="session-number">{isOpenSession(session) ? <strong className="amber-word">Open session</strong> : sessionSequence(session)} / {packageForRecord(client, session)?.total ?? '—'}</span></span>
               {(session.lateNoShow || session.acknowledgement?.method === 'late_no_show') && <span className="session-attendance">Late/no-show</span>}
             </div>
             <div className="client-session-actions">

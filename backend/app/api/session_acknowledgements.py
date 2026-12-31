@@ -79,6 +79,10 @@ class AcknowledgementSaved(Contract):
 def inspect(session, principal, identity, *, signing=False):
     """Lock current scope and bind completion to the reviewed plan, results and credit balance."""
     outcome, booking, _, results = session_outcomes.inspect(session, principal, identity)
+    if booking.trainer_id is None:
+        raise AuthError(
+            "trainer_required", "Assign a trainer before signing off this session.", 409
+        )
     previous_row = (
         select(Acknowledgement.id)
         .where(Acknowledgement.session_id == identity)

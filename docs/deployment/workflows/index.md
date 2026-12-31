@@ -1,12 +1,20 @@
 # GitHub deployment workflows and recovery
 
-*Documentation review · 28 December 2026, 07:34 SGT*
+*Documentation review · 31 December 2026, 11:59 SGT*
 
 The release workflow consolidates normal stages into one protected `coordinate` job after source eligibility, using existing dedicated roles and a single environment approval. It stores original stage inputs, run/attempt, source/profile, artifact hashes, operation and stack identities, and verified outcomes in the durable release record and uploaded `release-evidence` directory. Resume follows verified rollout; cleanup verification completes the release. A current schema skips only upgrade-worker stages. Failed or uncertain runs hold without replay; do not feed a coordinator run ID to manual child readers, which still authenticate their original workflow producers. Reconcile the retained stage receipts and resource state before explicit recovery. The successful developer release below verifies its specific path. CloudShell configuration and scheduled email activation remain separate operations.
 
 [Deployment index](../index.md) · [Manual steps and input sources](manual.md)
 
 ## 6. Deployments and rollback
+
+### Trainer deactivation with Assign Later
+
+Release the staff app, API and [migration 0073](../../../backend/migrations/versions/20261231_0073_assign_later.py) together through the coordinated workflow. Existing deployments on 0072 keep their current settings until the migration runs. This change requires no new AWS resources, IAM permissions or manual database updates.
+
+1. Before release, verify the target, backup and reviewed migration plan from 0072 to 0073.
+2. After the workflow resumes and health checks pass, verify the schema revision. Use the [developer checklist](../../uat/developer.md) with test accounts to verify a mixed batch, loss of access for the deactivated Trainer, unchanged dates and later assignment through Edit.
+3. If recovery is needed, preserve the original release evidence. An older app can fail to read unassigned sessions. The downgrade refuses to restore required Trainer columns if a booking, archive or change record still holds a missing Trainer. Use the coordinated forward recovery procedure in that case. Never invent a Trainer or discard history to force a rollback.
 
 ### Trainer package grant and session export
 
@@ -272,7 +280,7 @@ SELECT current_database(), version_num FROM public.alembic_version;
 SELECT enabled, events FROM public.push_policy WHERE singleton FOR UPDATE;
 ```
 
-3. For schema `20261221_0072`, add only missing role flags. Existing settings win, including explicit opt-outs. The API still checks current access for each delivery.
+3. For schema `20261231_0073`, add only missing role flags. Existing settings win, including explicit opt-outs. The API still checks current access for each delivery.
 
 ```sql
 WITH desired AS (
@@ -297,7 +305,7 @@ SET events = p.events || (
   FROM desired
 )
 WHERE singleton AND enabled AND jsonb_typeof(p.events) = 'object'
-  AND EXISTS (SELECT 1 FROM public.alembic_version WHERE version_num = '20261221_0072')
+  AND EXISTS (SELECT 1 FROM public.alembic_version WHERE version_num = '20261231_0073')
   AND NOT EXISTS (
     SELECT 1 FROM desired WHERE p.events ? key AND jsonb_typeof(p.events->key) <> 'object'
   )

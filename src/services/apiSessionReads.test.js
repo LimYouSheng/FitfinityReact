@@ -107,3 +107,15 @@ it('keeps aggregate client participation separate from the single visible purcha
   data.client.inactiveFromPackages = 'false'
   expect(read).toThrow('could not be verified')
 })
+
+it('allows a missing Trainer only with matching session evidence and no invented profile', () => {
+  const data = calendarData(), detail = sessionDetailData()
+  data.sessions[0].trainerId = detail.session.trainerId = detail.trainer = null
+  data.trainers = []
+  expect(sessionCalendar(data, staff).sessions[0].trainerId).toBeNull()
+  expect(sessionDetail(detail, detail.session.id, staff).trainer).toBeNull()
+  detail.trainer = sessionDetailData().trainer
+  expect(() => sessionDetail(detail, detail.session.id, staff)).toThrow()
+  data.sessions[0].status = 'completed'
+  expect(() => sessionCalendar(data, staff)).toThrow()
+})

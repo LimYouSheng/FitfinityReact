@@ -142,6 +142,9 @@ class PurchasePreference(Record, Base):
 class TrainingSession(Versioned, Base):
     __tablename__ = "training_sessions"
     __table_args__ = (
+        CheckConstraint(
+            "status <> 'completed' OR trainer_id IS NOT NULL", name="completed_trainer"
+        ),
         ForeignKeyConstraint(
             ["id", "purchase_id", "client_id"],
             [
@@ -177,8 +180,8 @@ class TrainingSession(Versioned, Base):
     )
     client_id: Mapped[UUID] = mapped_column(ForeignKey("clients.id"), index=True)
     purchase_id: Mapped[UUID] = mapped_column(index=True)
-    trainer_id: Mapped[UUID] = mapped_column(ForeignKey("trainers.id"), index=True)
-    assigned_trainer_id: Mapped[UUID] = mapped_column(Computed("trainer_id", persisted=True))
+    trainer_id: Mapped[UUID | None] = mapped_column(ForeignKey("trainers.id"), index=True)
+    assigned_trainer_id: Mapped[UUID | None] = mapped_column(Computed("trainer_id", persisted=True))
     schedule_slot_id: Mapped[UUID | None] = mapped_column()
     schedule_state: Mapped[str] = mapped_column(String(16), server_default="booked")
     session_number: Mapped[int | None] = mapped_column(Integer)
@@ -356,6 +359,9 @@ class AssignmentEvent(ActorEvidence, Record, Base):
 class AssignmentChange(Record, Base):
     __tablename__ = "assignment_changes"
     __table_args__ = (
+        CheckConstraint(
+            "purchase_id IS NULL OR old_trainer_id IS NOT NULL", name="package_trainer"
+        ),
         CheckConstraint("num_nonnulls(purchase_id, session_id) = 1", name="one_target"),
         CheckConstraint("old_version > 0", name="valid_version"),
         UniqueConstraint("event_id", "purchase_id"),
@@ -364,6 +370,6 @@ class AssignmentChange(Record, Base):
     event_id: Mapped[UUID] = mapped_column(ForeignKey("assignment_events.id"), index=True)
     purchase_id: Mapped[UUID | None] = mapped_column(ForeignKey("package_purchases.id"))
     session_id: Mapped[UUID | None] = mapped_column(ForeignKey("session_identities.id"))
-    old_trainer_id: Mapped[UUID] = mapped_column(ForeignKey("trainers.id"))
+    old_trainer_id: Mapped[UUID | None] = mapped_column(ForeignKey("trainers.id"))
     new_trainer_id: Mapped[UUID] = mapped_column(ForeignKey("trainers.id"))
     old_version: Mapped[int] = mapped_column(Integer)

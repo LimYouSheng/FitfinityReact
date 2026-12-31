@@ -8,7 +8,7 @@ const optionRows = (children, disabled = false) => Children.toArray(children).fl
   const props = child.props
   if (child.type !== 'option') return optionRows(props.children, disabled || props.disabled)
   const text = Children.toArray(props.children).join('')
-  return [{ value: String(props.value ?? text), text, disabled: disabled || props.disabled, hidden: props.hidden }]
+  return [{ value: String(props.value ?? text), text, className: props.className, disabled: disabled || props.disabled, hidden: props.hidden }]
 })
 
 /** Preserve native form semantics while all pointer/keyboard opening uses the app's compact menu. */
@@ -87,7 +87,7 @@ export default function SelectField({ children, onChange, menuControls, onOpen, 
       <div role={menuControls ? 'listbox' : undefined} id={menuControls ? id : undefined} className="select-field-options" aria-label={menuControls ? props['aria-label'] ?? 'Choose an option' : undefined}>
       {options.map((option, index) => !option.hidden && <button key={`${index}-${option.value}`} id={`${id}-${index}`} type="button" role="option"
         aria-selected={String(props.value ?? '') === option.value} disabled={option.disabled} tabIndex={-1}
-        className={highlighted === index ? 'is-highlighted' : ''}
+        className={[option.className, highlighted === index && 'is-highlighted'].filter(Boolean).join(' ')}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(index)}>{option.text}</button>)}
       </div>
     </FieldPopover>}

@@ -61,7 +61,9 @@ def detail_scope(session, principal, value, *, visible_clients=None):
     correction = session_write_actor(
         principal, booking, purchase, allow_final_notes=True
     ) and session_write_state(booking, client, purchase, allow_final_notes=True)
-    trainer_profile = operational or value.trainer.id == principal.trainer_id
+    trainer_profile = value.trainer is not None and (
+        operational or value.trainer.id == principal.trainer_id
+    )
     facts = [
         str(value.session.id),
         str(value.client.id),
@@ -70,7 +72,7 @@ def detail_scope(session, principal, value, *, visible_clients=None):
         value.session.scheduleState,
         value.session.status if terminal else "editable",
         client.status,
-        value.trainer.status,
+        value.trainer.status if value.trainer else None,
         value.purchase.status,
         value.purchase.stage,
         full_client,

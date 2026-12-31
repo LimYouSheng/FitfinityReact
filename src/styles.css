@@ -1506,6 +1506,10 @@ fieldset.onboarding-field>.onboarding-label{margin-bottom:6px}
 .onboarding-time-row input{padding:8px 6px;font-size:var(--size-label)}
 .onboarding-button{flex:0 0 auto;justify-self:start;border:1px solid light-dark(#c8cbd2,#505050);background:light-dark(#f5f5f5,#242424);color:light-dark(#222,#f0f0f0);text-align:center;white-space:nowrap}
 .onboarding-button.primary,.open-session-row{border-color:var(--action-outline)}
+.session-list-row .amber-word,.session-overview-grid .amber-word,.client-record-row .amber-word,.calendar-group-title .amber-word{color:light-dark(#a15000,#ffb347);font-weight:600}
+.session-compact-list .session-list-row .amber-word{color:light-dark(#a15000,#ffb347);font-size:13px;line-height:1.25}
+.session-compact-list .session-list-row .session-coach.amber-word{justify-self:start}
+.session-overview-grid strong.amber-word{font-weight:550}
 .open-session-row{outline:1px solid var(--action-outline);outline-offset:-1px;border-radius:0}
 .onboarding-button.primary{background:#3445bd;color:#fff}
 .onboarding-button:hover:not(:disabled){filter:brightness(1.12)}
@@ -2337,6 +2341,16 @@ body:has(.notification-region) .modal-backdrop{--modal-notice-offset:calc(var(--
 .field-popover{position:fixed;z-index:1200;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid light-dark(#bac3d1,#343a47);border-radius:0;background:light-dark(#ffffff,#11141a);color:light-dark(#202838,#c6ccd7);box-shadow:0 18px 44px rgba(0,0,0,.48)}
 .field-popover [role="option"]{display:block;width:100%;min-height:44px;border:0;border-top:1px solid light-dark(#bac3d1,#292e39);border-radius:0;background:transparent;color:light-dark(#202838,#c6ccd7);padding:9px 11px;font-size:var(--size-text);line-height:1.4;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 .field-popover [role="option"]:first-child{border-top:0}
+body .select-field-options button.assign-later[role="option"]{display:flex;align-items:center;gap:8px;font-weight:600;filter:none}
+.select-field-options .assign-later+button{border-top:1px solid light-dark(#c7cbd4,#464854)}
+.select-field-options .assign-later::before,.reassign-row .select-field:has(option.assign-later:checked)::after{
+  content:"";display:block;width:18px;height:18px;flex:none;pointer-events:none;
+  mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.1%22/%3E%3Cpath%20d%3D%22M12%206.8v5.45l3.7%202.3%22/%3E%3C/svg%3E") center / contain no-repeat;
+  background:light-dark(#a15000,#ffb347)
+}
+.reassign-row .select-field:has(option.assign-later:checked)::after{position:absolute;left:12px;top:50%;transform:translateY(-50%)}
+.reassign-row .select-field:has(option.assign-later:checked)>select{padding-left:38px}
+.reassign-row .select-field:has(select:disabled option.assign-later:checked)::after{opacity:.58}
 .field-popover [role="option"]:hover,.field-popover .select-field-options>.is-highlighted,.field-popover>.is-highlighted{background:light-dark(#f0f3f8,#181d27);color:light-dark(#202838,#fff)}
 .field-popover [role="option"][aria-selected="true"]{background:light-dark(#e9eafb,#1a2453);color:light-dark(#202838,#fff)}
 .field-popover [role="option"]:disabled{opacity:1;cursor:default;color:light-dark(#596273,#a5adba)}
@@ -3377,7 +3391,7 @@ article.message-title-grid.message-title-row:is(.read,.unread):active{
 .record-panel>.list-heading>.filter-toggle{order:2;max-width:34%}
 @container(max-width:305px){.record-panel>.list-heading{column-gap:7px}}
 /* Neutral actions. Keep status indicators and large creation actions distinct. */
-body :where(main, [role=dialog], .modal-card) button:not(.record-create>button,.calendar-date,.calendar-agenda-date,:where(.approval-group h3 button,.session-overview-item,.pending-notice)):not(:has(.status-badge,.message-count,.user-avatar,.calendar-event-status,.avatar)),body .session-overview-item .record-link,body .calendar-modes,body .select-field-options,body .exercise-picker-menu{filter:grayscale(1)}
+body :where(main, [role=dialog], .modal-card) button:not(.record-create>button,.calendar-date,.calendar-agenda-date,:where(.approval-group h3 button,.session-overview-item,.pending-notice)):not(:has(.status-badge,.message-count,.user-avatar,.calendar-event-status,.avatar)),body .session-overview-item .record-link,body .calendar-modes,body .select-field-options:not(:has(.assign-later)),body .exercise-picker-menu{filter:grayscale(1)}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary,.text-action,.danger-button,.secondary-button,.pencil-button):not(.record-create>button,.calendar-modes button){background:light-dark(#f5f5f5,#242424);color:light-dark(#222,#f0f0f0);border-color:light-dark(#c7cbd2,#505050)}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.onboarding-button.primary):not(.record-create>button):enabled{background:light-dark(#292929,#e4e4e4);color:light-dark(white,#181818);border-color:transparent}
 body :where(main, [role=dialog], .modal-card) button:is(.primary-button,.secondary-button,.text-action,.danger-button,.onboarding-button):disabled:not(.calendar-modes button){background:light-dark(#eee,#1c1c1c);border-color:light-dark(#ccc,#373737);color:light-dark(#666,#989898)}

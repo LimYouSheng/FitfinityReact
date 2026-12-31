@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 31 December 2026, 11:30 SGT*
+*Last updated · 31 December 2026, 14:03 SGT*
 
 ## Current work
 
-**Dashboard and lists.** The first local change set on `feat/dashboard-opening` starts from `3ba82bb5` ([#276](https://github.com/LimYouSheng/FitfinityReact/pull/276)). It covers the [one-time Dashboard entrance](docs/journey.md#dashboard-opening), greeting and [directory indicators](docs/journey.md#directory-indicators-and-acceptance-copies). The API and database are unchanged. Run full GitHub CI including the browser and visual suites before merge. Check UI-DASH-01 and UI-LISTS-01 on installed devices using the [developer checklist](docs/uat/developer.md).
+**Dashboard and lists.** [#277](https://github.com/LimYouSheng/FitfinityReact/pull/277) merged at `d45b30e8` after all 32 PR checks passed. All 31 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52906789244/attempts/2) passed after a targeted phone walkthrough rerun. The [intermediate release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52910323281) was cancelled before the protected job started. It covers the [one-time Dashboard entrance](docs/journey.md#dashboard-opening), greeting and [directory indicators](docs/journey.md#directory-indicators-and-acceptance-copies). The API and database are unchanged. Check UI-DASH-01 and UI-LISTS-01 on installed devices using the [developer checklist](docs/uat/developer.md).
 
-**Next change set.** Trainer deactivation with Assign Later needs separate API, storage, access, scheduling and interface work. The mockups are separate from this branch. The existing replacement requirement still applies.
+**Trainer deactivation.** [#278](https://github.com/LimYouSheng/FitfinityReact/pull/278) builds on `d45b30e8` and adds [Assign Later](docs/business-rules.md#br-039) during deactivation only. Release both changes together with the coordinated API, frontend and [schema 0073](docs/architecture/database-schema.md) release. GitHub browser checks and deployment remain pending.
 
 **Progress reports are PDF-only.** The [merged change](docs/journey.md#pdf-only-progress-reports) removes report email from the app services, API, templates and previews. It leaves the device share sheet, Open PDF fallback and share history in place. Pending report emails and retries stop before delivery under the new code. No historical data was removed. The updated browser case passed on the PR. Verify [UAT-069 and ALERT-03](docs/uat/developer.md) after deployment.
 

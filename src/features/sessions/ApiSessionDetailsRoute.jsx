@@ -18,9 +18,9 @@ import { packageForRecord } from '../../app/clientPackages.js'
 
 // Versions and booking times may change during a review; authority changes may not
 // carry an old editor into the newly scoped record.
-const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer.status, packageForRecord(client, session)?.trainerId, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
+const recordScope = ({ session, client, trainer }) => JSON.stringify([session.id, session.clientId, session.trainerId, session.packageId, session.scheduleState, ['completed', 'cancelled'].includes(session.status) ? session.status : 'editable', client.status, trainer?.status, packageForRecord(client, session)?.trainerId, packageForRecord(client, session)?.status, packageForRecord(client, session)?.stage, session.acknowledgement?.id])
 const sameSigningInputs = (before, after) =>
-  before.client.name === after.client.name && before.trainer.name === after.trainer.name &&
+  before.client.name === after.client.name && before.trainer?.name === after.trainer?.name &&
   sameSessionInputs(before.session, after.session, ['exercisePlan', 'exerciseResults', 'outcome', 'clientSummary', 'signoffHistory'])
 const uncertainSave = error => error.commandPending ?? (error.code !== 'INVALID_REQUEST' && !(error.status >= 400 && error.status < 500))
 const scopeDenied = error => [401, 403, 404].includes(error.status) || ['SESSION_CHANGED', 'SESSION_EXPIRED', 'forbidden', 'unauthorized', 'not_found'].includes(error.code)
@@ -137,7 +137,7 @@ export default function ApiSessionDetailsRoute({ selectedSession, navigate, open
   </>
   const { session, client, trainer } = state.value
   const fullClient = viewScope?.clientProfile ?? data.clients.some(c => c.id === client.id)
-  const fullTrainer = viewScope?.trainerProfile ?? data.trainers.some(t => t.id === trainer.id)
+  const fullTrainer = trainer && (viewScope?.trainerProfile ?? data.trainers.some(t => t.id === trainer.id))
   const canOpenClient = fullClient || (!viewScope && session.trainerId === user.trainerId &&
     !['completed', 'cancelled'].includes(session.status) && client.status === 'active' &&
     [client.package, ...client.additionalPackages, ...client.packageHistory].some(p => p?.id === session.packageId && p.status === 'active'))
