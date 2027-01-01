@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 1 January 2027, 18:21 SGT*
+*Documentation review · 1 January 2027, 19:44 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -218,7 +218,7 @@ Schedule["Server schedule ownership under backend/app"]
 
 Source owners: [booking review](../../backend/app/api/session_booking_review.py), [booking save](../../backend/app/api/session_booking_save.py), [change requests](../../backend/app/api/session_changes.py), [postponement](../../backend/app/api/session_postponement.py), [weekly review](../../backend/app/api/client_weekly_schedule.py), [weekly save](../../backend/app/api/client_weekly_schedule_save.py), [numbering](../../backend/app/session_numbering.py), [purchase schedule](../../backend/app/purchase_schedule.py).
 
-[Calendar conflicts](../../backend/app/api/calendar_conflicts.py) checks the ordered proposed times for one client and probes client and Trainer calendars. Restoration excludes inactive rows by occupancy rules. A weekly edit explicitly excludes the original times of moving bookings. [Versioned updates](../../backend/app/api/locked_updates.py) retain the locked originals in the [mutation journal](../../backend/app/api/session_mutation_journal.py) and guard both times with one version check. Only a qualifying deletion can offer [Undo](../business-rules.md#br-023). [Pending schedule rows](../../backend/app/api/pending_slots.py) group slots by proposal for weekly edits and Trainer availability.
+[Calendar conflicts](../../backend/app/api/calendar_conflicts.py) checks the ordered proposed times for one client and probes client and Trainer calendars. Restoration excludes inactive rows by occupancy rules. A weekly edit explicitly excludes the original times of moving bookings. [Versioned updates](../../backend/app/api/locked_updates.py) retain the locked originals in the [mutation journal](../../backend/app/api/session_mutation_journal.py) and guard both times with one version check. Only a qualifying deletion can offer [Undo](../business-rules.md#br-023). The former pending-slot helper has no current caller. See the [backend removal evidence](staff-retirement-inventory.md#backend-removal-scheduled-under-s1).
 
 Weekly review/preview/save use `client_weekly_schedule.inspect` to bind authority and schedule controls to the current purchase’s Trainer, not the legacy client Trainer or private coaching-note eligibility. Future purchases can be scheduled; another purchase or historical assignment does not authorize editing this schedule. The same inspection runs under write locks before saving to recheck purchase and Trainer identity.
 
@@ -409,6 +409,8 @@ Source owners: [backend harness](../../scripts/verify-backend.mjs), [browser har
 [Real-API browser cases](../../tests-api), [backend tests](../../backend/tests) and [browser server](../../backend/tests/browser_server.py) own acceptance probes. Simulator tests are frontend evidence; synthetic Cognito is not live-provider acceptance. Physical-device, deployed-service and operational-drill evidence remain distinct.
 
 The [API navigation suite](../../tests-api/navigation.spec.js) owns [staff navigation coverage](../development.md#staff-navigation-migration), including role menus and the versioned client update. Its [route checks](../../tests-api/navigation-journeys.js) and [history checks](../../tests-api/navigation-history.js) use [responsive menu controls](../../tests/sidebar.js) and [swipe gestures](../../tests/swipe-fixture.js). [Browser fixtures](../../tests-api/fixtures.js) trigger a session refresh against the [isolated records](../../backend/tests/browser_server.py). The [quality check](../../scripts/verify-quality.test.mjs) verifies all 38 journeys on each device profile.
+
+The [staff retirement inventory](staff-retirement-inventory.md) maps demo dependencies, shared code, complexity and stale candidates to the [campaign](../../PROGRESS.md#delivery-order).
 
 ## 11. Business rule to owner index
 
