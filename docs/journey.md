@@ -1,6 +1,20 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 03:42 SGT*
+*Last updated · 2 January 2027, 05:53 SGT*
+
+## Trainer form checks before submission
+
+*2 January 2027*
+
+The [#292 main run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53188634494) finished with 27 of 29 jobs passing. The unit failure also failed the frontend aggregate. All 1,797 browser results matched discovery.
+
+[#293](https://github.com/LimYouSheng/FitfinityReact/pull/293) passed all 30 checks on `c85d77d2`. GitHub assigned no macOS runner to either of the first two phone jobs. Only that profile and its dependent check [ran again](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53190399196/attempts/3). [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53198996089) had the same tree at `a271332d` and passed all 29 jobs on the first attempt. Both passed 3,184 unit tests, 1,128 macOS cases, 669 API cases, all backend groups and three master journeys. All browser results matched by file, location, title and device, including the 21 plan and previous-plan API results. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53190399148) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53198996060) visual runs each passed 1,530 comparisons.
+
+[Trainer drafts](../tests-api/trainer-drafts.spec.js) add seven Owner journeys per device, taking the API inventory from 669 to 690. They reuse the [original interactions](../tests/trainer-onboarding.js) and [required field checks](../tests/required-fields.js). The original tests keep their storage checks. All twelve macOS Trainer titles and all seven new API titles are required on each device. No original case or demo code is retired in this step.
+
+The [first Trainer form run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53202862223/job/164753970260) at `fc7fbdee` passed all 21 new API cases. The existing phone Admin journey reached its final Owner directory read at the 30-second limit. Its trace showed 3.16 seconds creating the first page and time spread across the three sign-ins, forms and navigation. The equivalent phone journey took 19.7–24.3 seconds in the preceding four successful runs. The separate macOS phone job received no runner.
+
+Move the short, read-only Trainer denial case ahead of the Admin journey to absorb the first page startup. Each case still opens its own clean context. The six case bodies, worker counts, 30-second limit and zero retries stay intact. The full suite must run again.
 
 ## Exercise plan on the first tap
 

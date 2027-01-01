@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 03:42 SGT*
+*Last updated · 2 January 2027, 05:31 SGT*
 
 ## Current work
 
@@ -8,11 +8,11 @@
 
 **Baseline.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) separated CI from Pages publishing. [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) and [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) proved the [API navigation journeys](docs/development.md#staff-navigation-migration). [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) retired their duplicate M4 cases at `f9ea35d0`. The demo still runs. See the [source and test inventory](docs/code-owners/staff-retirement-inventory.md) for counts, shared functions, stale candidates and the limits of the audit.
 
-**Current slice.** M1 passed at `0c1bc9ce`. [#291](https://github.com/LimYouSheng/FitfinityReact/pull/291) proved six real API Admin journeys per device. [#292](https://github.com/LimYouSheng/FitfinityReact/pull/292) moved the [macOS Admin suite](tests/admin-access.spec.js) to the staff build and kept all thirteen cases per device. All 30 PR checks passed. The app still contains the demo.
+**Current slice.** M1 passed at `0c1bc9ce`. [#291](https://github.com/LimYouSheng/FitfinityReact/pull/291) and [#292](https://github.com/LimYouSheng/FitfinityReact/pull/292) covered [Admin creation and access](docs/development.md#admin-account-migration). [#293](https://github.com/LimYouSheng/FitfinityReact/pull/293) corrected the first exercise edit after #292’s main failure. [Fresh main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53198996089) passed all 29 jobs at `a271332d`.
 
-**Main correction.** At `72d9ffa8`, a [unit check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53188634494/job/164708831909) showed a stored exercise during a pending plan clear. The [editor correction](docs/journey.md#exercise-plan-on-the-first-tap) removes the late draft reset and adds three regression tests. No campaign case is retired here.
+**M2 Trainer onboarding.** In `test/trainer-onboarding-staff-api`, seven [Trainer form journeys](docs/development.md#trainer-creation-before-confirmation) per device now exercise the staff build, API and isolated database. Verify no creation attempt, an unchanged Trainer directory and no page errors. Keep all twelve original macOS scenarios per device. The demo still runs.
 
-**Next action.** Verify 3,184 units in 228 files, 1,128 frontend cases, 669 isolated API cases, all visual comparisons and the remaining required checks. Resume M2 Trainer onboarding and deactivation after the correction passes on the PR and fresh main. Keep the [Admin coverage](docs/development.md#admin-account-migration) intact.
+**Next action.** Check 690 API and 1,128 frontend results, including the 21 new and 36 original Trainer cases, plus all unit, backend, master and visual checks on the PR and fresh main. Then prove the five Trainer creation and persistence cases per device before replacing any original. Trainer deactivation follows.
 
 ### Delivery order
 
