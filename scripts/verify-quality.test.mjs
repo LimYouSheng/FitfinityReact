@@ -328,14 +328,15 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '669 passed (1m)', true)
+  receipt('api-browser', '690 passed (1m)', true)
+  receipt('api-browser', '669 passed (1m)', false)
   receipt('api-browser', '651 passed (1m)', false)
   receipt('api-browser', '627 passed (1m)', false)
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '669 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '669 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '690 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '690 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -622,7 +623,33 @@ function checkAdminAccounts(suites) {
   ].sort())
 }
 
+function checkTrainerDrafts(suites) {
+  checkDeviceTitles(suites, 'trainer-drafts.spec.js', [
+    'Owner checks Trainer required fields, qualification rows and default rates before submission',
+    'Trainer availability removal and Back preserve rates, identity and permissions',
+    'Trainer availability rejects overlap and pending days while keeping full time controls',
+    'Trainer creation protects touches and returns to Trainers only after Leave',
+    'Trainer review requires a valid email before returning from General Information',
+    'Trainer review keeps permissions and both days after resolving pending availability',
+    'Trainer review wraps long qualifications and keeps the full text after Stay',
+  ].sort())
+}
+
 function checkFrontendNavigation(suites) {
+  checkDeviceTitles(suites, 'm3-trainer-onboarding.spec.js', [
+    'M3 Add Trainer shows one validated section, required fields and default rates',
+    'M3 owner creates a trainer with rates, phone, availability, controls, identity and routed messages',
+    'M3 trainer reset and Back preserve other sections, rates and controls without saving',
+    'M3 trainer availability blocks overlaps and pending days and retains compact controls',
+    'M3 trainer confirmation can be cancelled and retried without duplicate records',
+    'M3 duplicate trainer email leaves the draft recoverable and writes nothing until corrected',
+    'M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trainers',
+    'M3 a newly created trainer is immediately available in automatic client matching and demo identity',
+    'M3 trainer summary shows all sections and saves the reviewed rate and approval quick edits once',
+    'M3 trainer summary General Information edit cannot return with an invalid required email',
+    'M3 trainer summary availability quick edit checks pending blocks and preserves the other draft sections',
+    'M3 long form summary wraps without overflow and Cancel retains the whole draft when staying',
+  ].sort())
   checkDeviceTitles(suites, 'admin-access.spec.js', [
     'Owner creates Admin through System and the Admin cannot open rates or remuneration',
     'Admin popup validates required fields and preserves the draft on browser Back until Close',
@@ -680,6 +707,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   else {
     checkStaffNavigation(discovery.suites)
     checkAdminAccounts(discovery.suites)
+    checkTrainerDrafts(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
       const workers = project === 'tablet' && shard === 1 ? 1 : 2
@@ -699,7 +727,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 669) {
+function shardFixture(count = 690) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -826,12 +854,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 669)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 690)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 669 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 690 cases/)
   }
 })
 for (const [name, mutate] of [
