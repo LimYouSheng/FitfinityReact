@@ -328,13 +328,14 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '651 passed (1m)', true)
+  receipt('api-browser', '669 passed (1m)', true)
+  receipt('api-browser', '651 passed (1m)', false)
   receipt('api-browser', '627 passed (1m)', false)
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '651 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '651 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '669 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '669 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -606,6 +607,17 @@ function checkStaffNavigation(suites) {
   ].sort())
 }
 
+function checkAdminAccounts(suites) {
+  checkDeviceTitles(suites, 'admin-accounts.spec.js', [
+    'invited Admin creates a Trainer at default rates without pay or Admin access',
+    'Admin creation validates fields and preserves edits through Back and Stay until Leave',
+    'Trainer cannot open either Admin creation address or read the Admin directory',
+    'invited Admin reloads My Profile and goes Back to the same Trainer',
+    'Admin creation without randomUUID stores one active account across reload',
+    'Admin creation locates the new namesake on page two in row six',
+  ].sort())
+}
+
 function checkFrontendNavigation(suites) {
   checkDeviceTitles(suites, 'm3-profile-navigation.spec.js', [
     'M3 client profile menu names the active section and respects cancelled edits',
@@ -634,7 +646,7 @@ function checkDeviceTitles(suites, file, expected) {
   const specs = suites.filter(suite => suite.file === file).flatMap(collect)
   for (const project of API_BROWSER_PROJECTS) {
     const titles = specs.filter(spec => spec.tests.some(test => test.projectId === project)).map(spec => spec.title)
-    assert.deepEqual(titles.sort(), expected, project + ' staff navigation ' + file)
+    assert.deepEqual(titles.sort(), expected, project + ' staff scenarios in ' + file)
   }
 }
 
@@ -648,6 +660,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   if (config === 'playwright.config.js') checkFrontendNavigation(discovery.suites)
   else {
     checkStaffNavigation(discovery.suites)
+    checkAdminAccounts(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
       const workers = project === 'tablet' && shard === 1 ? 1 : 2
@@ -667,7 +680,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 651) {
+function shardFixture(count = 669) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -794,12 +807,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 651)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 669)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 651 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 669 cases/)
   }
 })
 for (const [name, mutate] of [

@@ -1,9 +1,9 @@
-import { chooseInvitationPassword } from '../tests/invitation-password.js'
+import { enterInvitedAccount } from './invited-account.js'
 import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
 import { createHmac, randomUUID } from 'node:crypto'
-import { apiRequest, expect, fetchRoute, read, post, signOut } from './fixtures.js'
+import { apiRequest, expect, fetchRoute, read, post } from './fixtures.js'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
@@ -155,26 +155,6 @@ export async function onboardClient(page, name, email, trainerId, templateId, st
   expect(client.purchases).toHaveLength(1)
   expect(client.purchases[0].start_date).toBe(start)
   return client
-}
-
-async function enterInvitedAccount(page, email, name) {
-  await button(page, 'Home').click()
-  await signOut(page)
-  await field(page, 'Email').fill(email)
-  await field(page, 'Password').fill('browser-test-password-only')
-  await button(page, 'Sign In').click()
-  await chooseInvitationPassword(page, 'enrolled-journey-passphrase')
-  await expect(field(page, 'Authenticator setup key')).toBeVisible()
-  const alternate = await page.context().newPage()
-  await alternate.goto('about:blank')
-  await alternate.bringToFront()
-  await page.bringToFront()
-  await expect(field(page, 'Authenticator setup key')).toBeVisible()
-  await expect(field(page, 'Authenticator code')).toBeVisible()
-  await alternate.close()
-  await field(page, 'Authenticator code').fill('123456')
-  await button(page, 'Verify').click()
-  await expect(page.getByRole('heading', { name: `Welcome back, ${name}`, exact: true })).toBeVisible()
 }
 
 async function signAndComplete(page, walkthrough) {
