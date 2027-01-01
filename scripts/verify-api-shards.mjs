@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const API_BROWSER_SHARDS = [1, 2, 3, 4]
-export const API_BROWSER_CASES = 504
+export const API_BROWSER_CASES = 600
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 // Keep the two long tablet journeys from competing for the same WebKit runner.
@@ -38,16 +38,26 @@ export function mergeApiProjectReports(reports) {
 }
 
 /** Compare stable case identities, not just totals, across independently executed shards. */
-export function cases(report) {
+export function cases(report, requiredProjects = []) {
   if (!Array.isArray(report.errors) || report.errors.length) fail('missing or nonempty runner errors')
-  const found = new Map()
+  const found = new Map(), devices = new Map()
   function visit(suites, parents = []) {
     if (!Array.isArray(suites)) fail('missing suite inventory')
     for (const suite of suites) {
       const titles = [...parents, suite.title]
       for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) {
         if (!spec.id || !spec.file || !spec.title || !test.projectId || test.expectedStatus !== 'passed') fail('invalid or disabled case')
-        const key = JSON.stringify([test.projectId, spec.file, spec.line, spec.column, titles, spec.title, spec.id])
+        const scenario = [spec.file, spec.line, spec.column, titles, spec.title]
+        // Playwright IDs vary by device. Compare the underlying journey only
+        // for complete discovery, never for an individual shard or profile.
+        if (requiredProjects.length) {
+          const identity = JSON.stringify(scenario)
+          const seen = devices.get(identity) ?? new Set()
+          if (!requiredProjects.includes(test.projectId) || seen.has(test.projectId)) fail(`unexpected or duplicate device for ${identity}`)
+          seen.add(test.projectId)
+          devices.set(identity, seen)
+        }
+        const key = JSON.stringify([test.projectId, ...scenario, spec.id])
         if (found.has(key)) fail('duplicate case identity')
         found.set(key, test)
       }
@@ -55,13 +65,17 @@ export function cases(report) {
     }
   }
   visit(report.suites)
+  for (const [identity, seen] of devices) {
+    const missing = requiredProjects.filter(name => !seen.has(name))
+    if (missing.length) fail(`missing device coverage for ${identity}: ${missing.join(', ')}`)
+  }
   return found
 }
 
 /** Fail closed on incomplete jobs, missing shards, retries, skips and substituted cases. */
 export function verifyApiShards(inventory, reports, jobResult) {
   if (jobResult !== 'success') fail('all shard jobs must succeed')
-  const expected = cases(inventory)
+  const expected = cases(inventory, API_BROWSER_PROJECTS)
   if (inventory.config?.shard != null || expected.size !== API_BROWSER_CASES) fail(`full inventory must contain exactly ${API_BROWSER_CASES} cases`)
   if (reports.length !== API_BROWSER_SHARDS.length) fail('exactly four shard reports required')
   const seen = new Set(), shards = new Set()

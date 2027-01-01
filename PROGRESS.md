@@ -1,14 +1,16 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 11:53 SGT*
+*Last updated · 1 January 2027, 13:26 SGT*
 
 ## Current work
 
-**Staff demo retirement, first PR.** Start from [#281](https://github.com/LimYouSheng/FitfinityReact/pull/281) at `04f26452`. [Staff verification](.github/workflows/ci.yml) runs the same three required checks without publishing the demo. The [release guide](docs/deployment/workflows/index.md#staff-verification-and-downloadable-builds) covers artifact retrieval and eligible CI evidence. See [scope and local results](docs/journey.md#staff-verification-without-demo-publication).
+**Staff demo retirement, second PR.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) merged at `3463e4b8` after explicit approval. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53091053476) and the other three push workflows passed. The protected AWS coordinator reached review. No deployment approval was given for this step.
 
-**Next action.** Review the complete GitHub checks on the proposed commit and report them. Wait for LimYouSheng’s explicit instruction before **each** campaign merge. Never enable auto-merge. After an authorized merge, check fresh main separately. Keep AWS approval, Pages settings, the public website and the Owner account outside this change.
+**Current change.** [Navigation coverage](docs/development.md#staff-navigation-migration) uses the API-backed app for 20 existing scenarios plus 12 additional role checks per device. All prior tests remain. [Local evidence](docs/journey.md#staff-navigation-through-the-api) covers inventory and rejection checks. Only GitHub browser results establish device-profile execution.
 
-**Coverage before retirement.** Keep demo paths and test counts intact for this step. For each later migration, map the original scenario, role, device, assertions and failure cases to the API-backed app. Prove equivalent coverage against isolated fixtures before retiring any old case or its last supporting code. Preserve visual references, permissions, business rules and test gates. Separate unused-code removal and deployment changes into later reviews.
+**Next action.** Verify the 600 API runs and 1,206 existing browser runs on GitHub alongside the full required checks. Report results and wait for LimYouSheng’s explicit instruction before this and every later campaign merge. Never enable auto-merge. After each authorized merge check fresh main separately. Keep AWS approval, the public website, Pages settings and the Owner account outside the test migration.
+
+**Coverage before retirement.** Retain the existing demo coverage while its replacement runs through CI. For each later migration, map the original scenario, role, device, assertions and failure cases to the API-backed app. Prove equivalent coverage against isolated fixtures before retiring any old case or its last supporting code. Preserve visual references, permissions, business rules and test gates. Separate unused-code removal and deployment changes into later reviews.
 
 **Developer baseline.** [Recovery 52966975566](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52966975566) completed with the retained [#280 application](docs/journey.md#trainer-replacement-and-list-paging), resume, health and coordinator cleanup. The [developer exception](docs/journey.md#developer-image-review-for-run-52961777844) covers that image alone through 3 January 2027 at 23:59 SGT. Replace it with a remediated release or stop developer testing by then.
 

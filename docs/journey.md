@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 11:53 SGT*
+*Last updated · 1 January 2027, 13:26 SGT*
+
+## Staff navigation through the API
+
+*1 January 2027*
+
+[PR #282](https://github.com/LimYouSheng/FitfinityReact/pull/282) passed all 30 PR checks at `36289a67`. The downloaded artifact matched its SHA-256 digest and test merge commit and contained all three builds. LimYouSheng authorized that merge only. [Staff CI on main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53091053476) at `3463e4b8`, [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53091053429), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53091053422) and [preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53091053426) passed. The protected coordinator reached its separate review.
+
+For the next PR, [32 navigation scenarios per device](development.md#staff-navigation-migration) use the isolated API. Comparing Playwright discovery by device, file, suite and title retained all 504 API and 1,206 original browser cases. The API total rose to 600. The previous gate rejected the new total. Changing only the total then allowed a missing tablet case when the same substitution appeared in both discovery and results. The revised checks reject that substitution, an equal-count change on only one device and old totals. The original demo navigation bindings remain in place while the new cases establish parity. This test change leaves application behaviour, reference images and production settings unchanged.
 
 ## Staff verification without demo publication
 

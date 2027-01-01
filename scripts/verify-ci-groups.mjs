@@ -17,7 +17,7 @@ export function verifyNeeds(needs, expected) {
 
 /** Match every discovered browser identity once; retain device and execution policy. */
 export function verifyBrowsers(inventory, reports) {
-  const expected = cases(inventory), seen = new Set(), projects = new Set()
+  const expected = cases(inventory, profiles), seen = new Set(), projects = new Set()
   assert.equal(expected.size, BROWSER_CASES)
   assert.equal(reports.length, profiles.length)
   for (const report of reports) {

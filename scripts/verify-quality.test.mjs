@@ -327,7 +327,10 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '504 passed (1m)', true)
+  receipt('api-browser', '600 passed (1m)', true)
+  receipt('api-browser', '504 passed (1m)', false)
+  receipt('api-browser', '600 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '600 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -565,7 +568,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   // Collect real case identities without starting browsers, providers or databases.
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
   assert.equal(result.status, 0, result.stderr)
-  const inventory = discoveredCases(JSON.parse(result.stdout))
+  const inventory = discoveredCases(JSON.parse(result.stdout), API_BROWSER_PROJECTS)
   assert.equal(inventory.size, expected)
   if (config === 'playwright.api.config.js') {
     const seen = new Set()
@@ -587,8 +590,15 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 504) {
-  const specs = Array.from({ length: count }, (_, index) => ({ id: `case-${index}`, file: 'workflow.spec.js', line: index + 1, column: 1, title: `Case ${index}`, tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] }))
+function shardFixture(count = 600) {
+  const specs = Array.from({ length: count }, (_, index) => {
+    const scenario = Math.floor(index / 3)
+    return {
+      id: `case-${index}`, file: 'workflow.spec.js', line: scenario + 1, column: 1, title: `Case ${scenario}`,
+      tests: [{ projectId: ['desktop-chromium', 'phone', 'tablet'][index % 3], expectedStatus: 'passed', status: 'expected',
+        results: [{ status: 'passed', retry: 0, errors: [] }] }],
+    }
+  })
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2,
     workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: current === 1 ? 1 : 2 },
     projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
@@ -707,13 +717,23 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 504)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 600)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  const { inventory, reports } = shardFixture(498)
-  assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 504 cases/)
+  for (const oldTotal of [498, 504]) {
+    const { inventory, reports } = shardFixture(oldTotal)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 600 cases/)
+  }
 })
 for (const [name, mutate] of [
+  ['a lost tablet case replaced by a desktop case in both discovery and results', data => {
+    for (const report of [data.inventory, data.reports[0]]) {
+      report.suites[0].specs[2].tests[0].projectId = 'desktop-chromium'
+    }
+  }],
+  ['a tablet-only substitution even with equal per-project counts', data => {
+    for (const report of [data.inventory, data.reports[0]]) report.suites[0].specs[2].title = 'different scenario'
+  }],
   ['missing shard', data => data.reports.pop()],
   ['old shard total', data => { data.reports[0].config.shard.total = 3 }],
   ['duplicate shard', data => { data.reports[1].config.shard.current = 1 }],
