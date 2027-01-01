@@ -1,7 +1,10 @@
-import { account, expect, preparedDashboard, read, signIn, test } from './fixtures.js'
+import { account, expect, post, preparedDashboard, read, sessionView, signIn, staleFocus, test } from './fixtures.js'
 import {
   at, checkContentDraft, checkCreationCancel, checkPasswordBack, checkRouteHistory, creationRoutes, nav,
 } from '../tests/navigation-journeys.js'
+import {
+  checkAssignedClient, checkCalendarReturn, checkClientHistory, checkPayHistory, checkRenewalReturn,
+} from '../tests/navigation-history.js'
 
 // Keep the expected destinations independent of the application's menu constants.
 // A missing item must fail its journey instead of disappearing from discovery.
@@ -19,7 +22,7 @@ const destinations = {
 // Use separate seeded identities for the navigation, management and creation
 // groups so each scenario can sign in normally within the API's rate limits.
 async function start(page, role, scope = 'navwork') {
-  const email = role === 'trainer' ? `${test.info().project.name}-navwork@example.test` : account(scope, role)
+  const email = role === 'trainer' ? `${test.info().project.name}-${scope}@example.test` : account(scope, role)
   await signIn(page, role, email, '/#/dashboard')
   await preparedDashboard(page, role)
   const { user } = await read(page, '/me')
@@ -69,3 +72,79 @@ for (const [route, label, add] of creationRoutes) {
     await checkCreationCancel(page, route, label, add)
   })
 }
+
+// Historical pay and the client's history share the same 22 completed bookings.
+// Assignment, calendar and renewals use a separate client whose name never changes.
+for (const role of ['owner', 'trainer']) {
+  test(role + ' pay history restores the completed group, session and amounts across reload, Back and Forward', async ({ page }, info) => {
+    await start(page, role, 'navhistory')
+    const name = info.project.name + ' navhistory Trainer'
+    const { trainers } = await read(page, '/api/directory')
+    const trainer = trainers.find(row => row.name === name)
+    expect(trainer).toBeDefined()
+    if (role === 'trainer') expect(trainers).toEqual([trainer])
+    await checkPayHistory(page, role, trainer)
+  })
+}
+
+/** Commit a name change through the ordinary versioned API during the gesture. */
+async function renameDuringSwipe(page, client, name) {
+  const [person] = client.people
+  const response = await post(page, '/api/clients/' + client.id + '/personal-details', {
+    expectedVersion: client.version, remarks: client.remarks, genderPreference: 'No gender preference',
+    people: [{
+      id: person.id, expectedVersion: person.version, name, birthday: person.birthday,
+      gender: person.gender, email: person.email,
+      phone: { countryCode: person.phone_country_code, number: person.phone_number },
+      emergencyContact: {
+        name: person.emergency_name, relationship: person.emergency_relationship,
+        countryCode: person.emergency_country_code, number: person.emergency_number,
+      },
+    }],
+  })
+  expect(response.status()).toBe(200)
+  expect(await response.json()).toMatchObject({ id: client.id, version: client.version + 1 })
+  const id = new URL(page.url()).hash.split('/').at(-1)
+  const refreshed = page.waitForResponse(result => sessionView(result.url(), id))
+  await staleFocus(page)
+  expect((await refreshed).status()).toBe(200)
+}
+
+test('client history restores page two and the search after a real session refresh during swipe', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date())
+  await start(page, 'owner', 'navhistory')
+  const query = info.project.name + ' navhistory'
+  const client = (await read(page, '/api/directory')).clients.find(row => row.name === query)
+  expect(client).toBeDefined()
+  const refreshed = query + ' refreshed'
+  await checkClientHistory(page, { ...client, query, refreshed }, () => renameDuringSwipe(page, client, refreshed))
+  const saved = await read(page, '/api/clients/' + client.id)
+  expect(saved).toMatchObject({ name: refreshed, version: client.version + 1 })
+})
+
+test('swiping out of a nested client restores Assigned Clients and the trainer search', async ({ page }, info) => {
+  await start(page, 'owner', 'navhistory')
+  const query = info.project.name + ' navwork'
+  const { trainers, clients } = await read(page, '/api/directory')
+  const trainer = trainers.find(row => row.name === query + ' Trainer')
+  const client = clients.find(row => row.name === query)
+  expect(trainer).toBeDefined()
+  expect(client).toMatchObject({ trainer_id: trainer.id })
+  await checkAssignedClient(page, trainer, { ...client, query })
+  await expect(page.getByLabel('Search trainer', { exact: true })).toHaveValue(trainer.name)
+})
+
+test('renewal swipe closes the message first and restores the chosen calendar month', async ({ page }, info) => {
+  await start(page, 'owner', 'navhistory')
+  await checkRenewalReturn(page, info.project.name + ' navwork renewal')
+})
+
+test('calendar swipe closes the day first and session Back restores that booked day', async ({ page }, info) => {
+  await start(page, 'owner', 'navhistory')
+  const { clients, sessions } = await read(page, '/api/session-calendar')
+  const client = clients.find(row => row.name === info.project.name + ' navwork')
+  expect(client).toBeDefined()
+  const booking = sessions.find(row => row.clientId === client.id && row.sessionNumber === 1)
+  expect(booking).toBeDefined()
+  await checkCalendarReturn(page, booking.date, { name: client.name, id: booking.id })
+})

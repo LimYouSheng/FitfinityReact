@@ -199,3 +199,14 @@ export async function checkQuietReturn(page, path, whileHeld, { reconnect = fals
     await page.unroute(target, routeRead)
   }
 }
+
+/** Exercise the approved five-minute detail freshness boundary without sleeping. */
+export async function staleFocus(page) {
+  await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 301000))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+}
+
+export function sessionView(raw, id) {
+  const url = new URL(raw)
+  return url.pathname === '/api/portal/view' && url.searchParams.get('view') === 'session' && url.searchParams.get('subject') === id
+}

@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 13:26 SGT*
+*Last updated · 1 January 2027, 15:24 SGT*
+
+## Navigation history through the API
+
+*1 January 2027*
+
+[PR #284](https://github.com/LimYouSheng/FitfinityReact/pull/284) passed 30 checks at `77f3ccc1`. After explicit merge approval, [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53097941184) at `51d3e5a1` confirmed 600 API browser cases exactly once, 1,206 original browser cases, three master journeys and 3,181 unit tests. [Visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53097941172) matched 1,530 references. [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53097941265) and [release preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53097941171) passed on the first attempt.
+
+The next branch shares the [remaining six M4 journeys](development.md#staff-navigation-migration) between the original and API suites. Discovery by device, file, suite and title retained every existing case and added six per device. Three focused checks failed against the prior 600-case guard and passed after the update to 618. A matching 600-case inventory and result set now fails. The 256 local quality checks include all twelve device and shard partitions. GitHub runs the browser tests. The application, permission rules, visual references and deployment workflows remain unchanged.
 
 ## Staff navigation through the API
 

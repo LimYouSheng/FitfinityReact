@@ -1,4 +1,4 @@
-import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, test, expect, signIn, read, post, account, freshContext, staleFocus, sessionView } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'owner') {
   // Install the clock before the cache captures its time source.
@@ -13,15 +13,6 @@ async function open(page, info, purpose, role = 'owner') {
   // A prepared session may render without a GET; wait for its actual identity.
   await expect(page.locator('.session-overview-panel')).toContainText(client.name)
   return { id: sessions[0].id, client, directory }
-}
-/** Exercise the approved five-minute detail freshness boundary without sleeping. */
-async function staleFocus(page) {
-  await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 301000))
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-}
-function sessionView(raw, id) {
-  const url = new URL(raw)
-  return url.pathname === '/api/portal/view' && url.searchParams.get('view') === 'session' && url.searchParams.get('subject') === id
 }
 async function planDraft(page) {
   await page.getByRole('button', { name: 'Start Plan', exact: true }).click()

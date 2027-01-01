@@ -327,10 +327,11 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '600 passed (1m)', true)
+  receipt('api-browser', '618 passed (1m)', true)
+  receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '600 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '600 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '618 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '618 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -590,7 +591,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 600) {
+function shardFixture(count = 618) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -717,12 +718,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 600)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 618)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504]) {
+  for (const oldTotal of [498, 504, 600]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 600 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 618 cases/)
   }
 })
 for (const [name, mutate] of [
