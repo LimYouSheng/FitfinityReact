@@ -10,5 +10,5 @@ test('M4 content is available, unknown routes are explicit and owner profile is 
   await page.goto('/#/content')
   await checkContentAndUnknownPage(page)
   await selectDemoIdentity(page, 'u-marcus')
-  await checkTrainerProfileScope(page, 'Marcus Tan', 'Marcus Tan')
+  await checkTrainerProfileScope(page, 'Marcus Tan', 'Marcus Tan', 'This profile is available to the owner.')
 })

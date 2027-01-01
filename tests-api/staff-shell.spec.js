@@ -1,4 +1,4 @@
-import { account, expect, read, signIn, signOut, test } from './fixtures.js'
+import { account, apiRequest, expect, read, signIn, signOut, test } from './fixtures.js'
 import { nav } from './navigation-journeys.js'
 import { mockPhysicalOrientation } from '../tests/physical-orientation.js'
 import {
@@ -99,5 +99,7 @@ test('content and unknown routes preserve Owner profile restrictions after a Tra
   const trainer = await openShell(page, 'trainer', 'navhistory')
   const name = info.project.name + ' navhistory'
   expect(trainer.name).toBe(name)
-  await checkTrainerProfileScope(page, name, name + ' Trainer')
+  const ownerProfile = await apiRequest(page, 'GET', '/api/owner-profile')
+  expect(ownerProfile.status()).toBe(403)
+  await checkTrainerProfileScope(page, name, name + ' Trainer', 'This workflow is not available yet.')
 })

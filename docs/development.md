@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 1 January 2027, 21:27 SGT*
+*Documentation review · 1 January 2027, 21:46 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -367,7 +367,7 @@ The [API sidebar and staff suite](../tests-api/staff-shell.spec.js) also runs ei
 | Keyboard | Enter and Space toggle sections. Forward and reverse Tab skip hidden links. Keep Option-Tab on macOS WebKit. |
 | Delayed image | Deliver the actual logo between pointer down and up. Verify stable geometry and successful navigation. Only this case blocks service workers. |
 | Owner profile | Compare the saved Owner details, cancel editing and verify one Back event to Clients, Forward and no horizontal overflow. |
-| Restricted profile | Open Content and an unknown route. After a Trainer signs in, the Owner profile stays unavailable and My Profile opens the Trainer’s record. |
+| Restricted profile | Open Content and an unknown route. After a Trainer signs in, the API must refuse the Owner profile with HTTP 403. Verify the unavailable heading, the exact message for each build, absence of General Information and both URLs. My Profile must open the Trainer’s own record. |
 
 The [quality check](../scripts/verify-quality.test.mjs) compares all 41 navigation and eight sidebar and staff titles per profile against lists independent of both the portal and the tests. Replacing a journey across all three devices fails even when the totals stay the same. The [shared inventory check](../scripts/verify-api-shards.mjs) requires the same scenario on each device in complete discovery, even if a substitution would leave every total unchanged. Each aggregate then matches the actual results to those identities. A partial shard is checked against the complete set during aggregation. Test discovery alone does not establish a passing run.
 

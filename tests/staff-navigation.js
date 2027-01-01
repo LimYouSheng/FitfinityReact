@@ -37,12 +37,15 @@ export async function checkContentAndUnknownPage(page) {
   await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
 }
 
-export async function checkTrainerProfileScope(page, userName, trainerName) {
+export async function checkTrainerProfileScope(page, userName, trainerName, unavailableMessage) {
   await expect(page.getByRole('heading', { name: 'Welcome back, ' + userName, exact: true })).toBeVisible()
   await page.evaluate(() => { location.hash = '#/owner-profile' })
-  await expect(page.getByText('This profile is available to the owner.')).toBeVisible()
+  await expect(page).toHaveURL(/#\/owner-profile$/)
+  await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
+  await expect(page.getByText(unavailableMessage, { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'General Information' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Open profile menu' }).click()
   await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()
+  await expect(page).toHaveURL(/#\/my-profile$/)
   await expect(page.getByRole('heading', { name: trainerName, exact: true })).toBeVisible()
 }
