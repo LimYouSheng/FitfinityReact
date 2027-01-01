@@ -1,3 +1,4 @@
+import { chooseInvitationPassword } from './invitation-password.js'
 import { expandFilters } from './expand-filters.js'
 import { expandSidebarSection, recoverPortalOnReturn } from './fixtures.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
@@ -45,10 +46,7 @@ test('real-mode temporary password, MFA enrollment, account reload and cookie lo
   await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/manifest-trainer' + suffix)
   await expect(page.locator('meta[name=apple-mobile-web-app-title]')).toHaveAttribute('content', 'OneFitfinity Trainer')
   await passwordSignIn(page)
-  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
-  await page.getByLabel('New password', { exact: true }).fill('long-lowercase-passphrase')
-  await page.getByLabel('Confirm new password').fill('long-lowercase-passphrase')
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await chooseInvitationPassword(page, 'long-lowercase-passphrase')
   await expect(page.getByLabel('Authenticator setup key')).toHaveText('ABCDEFGHIJKLMNOP234567')
   await page.getByLabel('Authenticator code').fill('000000')
   await page.getByRole('button', { name: 'Verify', exact: true }).click()

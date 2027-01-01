@@ -1,3 +1,4 @@
+import { chooseInvitationPassword } from '../tests/invitation-password.js'
 import { expandFilters } from '../tests/expand-filters.js'
 import { apiRequest, test, expect, preparedDashboard, signIn, signOut, read, account, freshContext, fetchRoute } from './fixtures.js'
 
@@ -16,10 +17,7 @@ async function mfa(page) {
 
 test('temporary password and MFA enrollment persist a real session; logout prevents private back navigation', async ({ page }) => {
   await password(page, account('authenroll'))
-  await expect(page.getByRole('heading', { name: 'Choose a new password', exact: true })).toBeFocused()
-  await page.getByLabel('New password', { exact: true }).fill('enrolled-passphrase-only')
-  await page.getByLabel('Confirm new password').fill('enrolled-passphrase-only')
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await chooseInvitationPassword(page, 'enrolled-passphrase-only')
   await expect(page.getByLabel('Authenticator setup key')).toHaveText('ABCDEFGHIJKLMNOP234567')
   await page.reload()
   await expect(page.getByLabel('Authenticator code')).toHaveValue('')
