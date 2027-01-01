@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 19:46 SGT*
+*Last updated · 1 January 2027, 20:11 SGT*
 
 ## Current work
 
@@ -8,7 +8,9 @@
 
 **Baseline.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) separated CI from Pages publishing. [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) and [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) proved the [API navigation journeys](docs/development.md#staff-navigation-migration). [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) retired their duplicate M4 cases at `f9ea35d0`. The demo still runs. See the [source and test inventory](docs/code-owners/staff-retirement-inventory.md) for counts, shared functions, stale candidates and the limits of the audit.
 
-**Current slice.** On `docs/staff-retirement-plan`, reconcile this plan and the audit. After [fresh main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152) passes, begin M1 with `m3-profile-navigation` only. Prove all three journeys on desktop, phone and tablet against the isolated API. Keep the originals until the replacement passes on main. Check [profile tabs and navigation](docs/business-rules.md#br-051), role scope, selection, mobile bounds and unsaved edits. No runtime or release change in that slice.
+**Current slice.** [Main CI after #286](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152/attempts/2) passed, including desktop after a runner became available. M1 starts on `docs/staff-retirement-plan` with the [three profile-menu journeys](docs/development.md#staff-navigation-migration) under [BR-051](docs/business-rules.md#br-051). The original frontend checks remain. No production or release code changes.
+
+**Next action.** Verify 627 API cases on GitHub, including 41 navigation titles on each device, the 1,128 frontend cases and all other gates. After a reviewed merge, verify fresh main. Compare the original assertions with the nine new results before retiring any duplicate. Continue with sidebar and staff walkthroughs under M1. See the [audit and verification record](docs/journey.md#profile-menu-coverage-on-the-staff-api).
 
 ### Delivery order
 

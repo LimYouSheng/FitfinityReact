@@ -328,11 +328,12 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '618 passed (1m)', true)
+  receipt('api-browser', '627 passed (1m)', true)
+  receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '618 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '618 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '627 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '627 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -587,6 +588,9 @@ function checkStaffNavigation(suites) {
     'swiping out of a nested client restores Assigned Clients and the trainer search',
     'renewal swipe closes the message first and restores the chosen calendar month',
     'calendar swipe closes the day first and session Back restores that booked day',
+    'Owner changes client profile sections and cancels an unsaved edit',
+    'Owner changes Trainer profile sections and sees the assigned client',
+    'Trainer uses personal profile sections and finds the assigned client in Clients',
   ].sort()
   const specs = suites.filter(suite => suite.file === 'navigation.spec.js').flatMap(suite => suite.specs)
   for (const project of API_BROWSER_PROJECTS) {
@@ -623,7 +627,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 618) {
+function shardFixture(count = 627) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -750,12 +754,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 618)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 627)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600]) {
+  for (const oldTotal of [498, 504, 600, 618]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 618 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 627 cases/)
   }
 })
 for (const [name, mutate] of [
