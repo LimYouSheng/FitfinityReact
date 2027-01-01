@@ -145,7 +145,8 @@ export const test = base.extend({
             }
             if (path === '/api/staff/admins') {
               if (state.user.role !== 'owner') error('forbidden', 403)
-              else json([...state.adminProfiles.values()])
+              else json([...state.adminProfiles.values()].sort((a, b) =>
+                a.details.name.localeCompare(b.details.name) || a.id.localeCompare(b.id)))
               return
             }
             if (path === '/api/admin-requests') {

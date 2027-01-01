@@ -1,4 +1,17 @@
-import { directoryId } from '../src/test/directory.js'
+import { directoryData, directoryId } from '../src/test/directory.js'
+
+export function setTrainerCreationDirectory(state) {
+  const { role } = state.user
+  state.directory = { ...directoryData(), viewerId: state.user.id, trainerCreation: true, personalMessages: true,
+    trainerProfilePolicy: { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] },
+    trainerOnboardingPolicy: { availability: { from: '18:00', to: '19:00' }, approvalDefaults: {
+      availability: role !== 'owner', sessionTime: role !== 'owner', trainerReassignment: role !== 'owner',
+      fixedWeeklySchedule: role !== 'owner', healthFormExchange: true, addClient: role === 'owner', managePackages: role === 'owner',
+    }, ...(role === 'owner' ? { trainerRates: { peak: 80, offPeak: 55 } } : {}) } }
+  state.messageRecords = []
+  if (role === 'admin') { delete state.directory.trainers[0].peak_rate_cents; delete state.directory.trainers[0].off_peak_rate_cents }
+  if (role === 'trainer') state.directory.packages = []
+}
 
 export function trainerCreationApiFixture({ state, path, request, body, json, error }) {
   const receipt = /^\/api\/staff\/trainer-creations\/([^/]+)$/.exec(path)

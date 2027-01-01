@@ -6,7 +6,7 @@ export { expect, test } from './auth-api-fixture.js'
 
 // macOS uses the staff bundle and controlled HTTP. The corresponding tests-api
 // journeys exercise the same controls with FastAPI and an isolated database.
-async function signIn(page, { state }) {
+export async function signIn(page, { state }) {
   await passwordSignIn(page, state.user.email)
   await expect(page.getByRole('heading', { name: 'Multi-factor authentication', exact: true })).toBeFocused()
   await verifyAuthenticator(page)

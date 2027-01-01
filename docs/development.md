@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 2 January 2027, 00:46 SGT*
+*Documentation review · 2 January 2027, 02:34 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -379,18 +379,18 @@ The [browser seed](../backend/tests/browser_server.py) uses the two-session temp
 
 ### Admin account migration
 
-Each [original Admin case](../tests/admin-access.spec.js) below keeps its macOS run while the [API suite](../tests-api/admin-accounts.spec.js) verifies the same interactions against isolated FastAPI and PostgreSQL. The seven other macOS cases in that file keep their controlled HTTP responses. Run each case on desktop, phone and tablet. The [inventory check](../scripts/verify-quality.test.mjs) requires all six additional titles per device, bringing the API total from 651 to 669.
+All thirteen [macOS Admin cases](../tests/admin-access.spec.js) use the staff build with controlled HTTP. Keep the seven recovery, role and creation cases alongside the six below. The [API suite](../tests-api/admin-accounts.spec.js) runs the six journeys against FastAPI and PostgreSQL with synthetic invitations. The [inventory check](../scripts/verify-quality.test.mjs) verifies all thirteen frontend and six API titles on each device. Totals remain 1,128 frontend and 669 API cases.
 
 | Original case | Additional API evidence |
 | --- | --- |
 | Owner creates Admin through System | Complete the [invitation](../tests-api/invited-account.js) and verify the new account. The Admin cannot view rates, Admin navigation or remuneration. Create a Trainer without sending rates. Check the Admin receives neither rate and the Owner sees the stored defaults in cents. |
 | Required fields and dismissal | Verify Continue, touch or mouse, keyboard, dropdown, date, Back, Stay and Leave. No creation request may be sent. Compare the complete Admin list before and after. |
-| Trainer opens a direct URL | Check both `owner-profile/create-admin` and `admins/new`. Require Page unavailable, the staff build’s exact message, no form and HTTP 403 for the Admin directory. The original demo keeps its Owner-only wording. |
+| Trainer opens a direct URL | Check both `owner-profile/create-admin` and `admins/new`. Require Page unavailable, the staff build’s exact message, no form and HTTP 403 for the Admin directory. |
 | My Profile and Back | Complete the invitation. From an existing Trainer, open the new Admin’s own profile, reload and return to the same Trainer and URL. Confirm the signed-in account is unchanged. |
 | Browser without `randomUUID` | Keep `getRandomValues` available. Check the request ID and stored Admin ID, released submit button, closed popup and one active record after reload. |
 | Duplicate name on page two | The [seed](../backend/tests/browser_server.py) has five `ack` scopes on three devices before Acm Operations. A fixed ID places the older namesake after the new one. Require the new email outlined on row six and the original on row seven. Check both records using the server’s located page. |
 
-The staff build excludes inaccessible routes, including remuneration for a newly invited Admin. It displays “This workflow is not available yet.” The demo retains its separate denial messages. Keep the [shared interaction checks](../tests/admin-interactions.js) independent of sign-in and storage.
+Both suites check “This workflow is not available yet.” for denied routes and keep [shared interactions](../tests/admin-interactions.js) on the current staff origin. On macOS, sign out of the Owner account before signing in with the created Admin identity. Verify the Trainer creation request omits rates and the restricted response contains neither pay field. Verify default pay against PostgreSQL in the API suite. The duplicate-name scenario keeps an inactive row and checks the returned order, selected page and highlighted email.
 
 ### Client checks on return
 

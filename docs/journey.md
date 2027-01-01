@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 00:46 SGT*
+*Last updated · 2 January 2027, 02:34 SGT*
+
+## Admin tests on the staff build
+
+*2 January 2027*
+
+[#291](https://github.com/LimYouSheng/FitfinityReact/pull/291) passed all 30 PR checks at `d5bf39b4`. Main at `4e1dbbba` had an identical tree and passed all 29 checks. GitHub assigned no macOS runner to desktop and tablet on the PR and all three profiles on main. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53168354573/attempts/2) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53174901651/attempts/2) attempts repeated only the unassigned jobs and their dependent check.
+
+Both runs passed 1,128 frontend cases, 669 real API cases, three master journeys, all backend groups and 3,181 unit tests. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53168354845) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53174901648) visual runs passed 1,530 cases each. The titles matched by device for 18 new and 39 existing Admin results, 180 navigation results and nine first sign-in results.
+
+The [macOS Admin suite](../tests/admin-access.spec.js) now uses the staff build and controlled HTTP for all thirteen cases per device. The My Profile title drops “demo”. Check the staff denial message and confirm that the restricted Admin cannot send or see pay rates. The [real API suite](../tests-api/admin-accounts.spec.js) continues checking default pay through the Owner account. Both suites use the same [Admin interactions](../tests/admin-interactions.js). No application or visual changes.
 
 ## Admin account coverage
 

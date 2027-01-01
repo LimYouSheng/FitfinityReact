@@ -44,8 +44,15 @@ export async function checkAdminFields(page) {
   await expect(page.getByLabel('Peak session rate', { exact: true })).toHaveCount(0)
 }
 
+export async function checkUnavailable(page, path) {
+  await page.goto(new URL('/#/' + path, page.url()).href)
+  await expect(page).toHaveURL(url => url.hash === '#/' + path)
+  await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
+  await expect(page.getByText('This workflow is not available yet.', { exact: true })).toBeVisible()
+}
+
 export async function checkRestrictedTrainerCreation(page, trainerEmail) {
-  await page.goto('/#/trainers/new')
+  await page.goto(new URL('/#/trainers/new', page.url()).href)
   await expect(page.getByRole('heading', { name: 'Add Trainer' })).toBeVisible()
   await page.getByLabel('Trainer name', { exact: true }).fill('Admin Created Coach')
   await page.getByLabel('Trainer email', { exact: true }).fill(trainerEmail)
