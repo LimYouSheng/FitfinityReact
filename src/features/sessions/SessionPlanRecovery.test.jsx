@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from 'react'
 import { render } from '../../test/renderWithNotifications.jsx'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
@@ -8,6 +9,7 @@ import { staff } from '../../test/api.js'
 import { PortalData } from '../../hooks/usePortalData.js'
 import { ActionConfirmationProvider } from '../../components/ActionConfirmationProvider.jsx'
 import { EditGuardProvider } from '../../components/EditGuardProvider.jsx'
+import ExercisePlanEditor from './ExercisePlanEditor.jsx'
 import SessionsRoute from './SessionsRoute.jsx'
 
 afterEach(cleanup)
@@ -54,9 +56,55 @@ it('reopens a pending clear in the plan editor and saves the original empty repl
   const saveExercisePlan = vi.fn()
   const refresh = await reopen(pending, { saveExercisePlan })
   expect(screen.getByText('Remove all exercises from this session.')).toBeVisible()
+  expect(screen.queryByText('Stored Squat')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Add Exercise' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByText('Stored Squat')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Edit exercise plan' }))
+  expect(screen.getByText('Remove all exercises from this session.')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Previous Plan' })).toBeNull()
   expect(saveExercisePlan).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   expect(saveExercisePlan).toHaveBeenCalledExactlyOnceWith({ ...pending, retryOnly: true })
+})
+
+// Click as soon as the edit control mounts, before passive effects can run.
+function ImmediateEdit({ items, recovery, onSave }) {
+  const [editing, setEditing] = useState(false)
+  useLayoutEffect(() => {
+    screen.getByRole('button', { name: items.length ? 'Edit exercise plan' : 'Start Plan' }).click()
+  }, [items])
+  return <ExercisePlanEditor canEdit items={items} catalog={[]} editing={editing} recovery={recovery}
+    onBeginEdit={() => setEditing(true)} onEndEdit={() => setEditing(false)} onSave={onSave} />
+}
+
+it.each([
+  ['clear', []],
+  ['replacement', [{ id: 'original', name: 'Pending row', reps: '6' }]],
+])('shows the pending %s on the first click and checks only that plan', async (_, recovery) => {
+  const onSave = vi.fn()
+  const items = [{ id: 'saved', name: 'Stored Squat' }]
+  render(<ActionConfirmationProvider><ImmediateEdit items={items} recovery={recovery} onSave={onSave} /></ActionConfirmationProvider>)
+  expect(screen.queryByText('Stored Squat')).toBeNull()
+  if (recovery.length) {
+    expect(screen.getByRole('combobox', { name: 'Exercise 1 name' })).toHaveTextContent('Pending row')
+    expect(screen.getByDisplayValue('6')).toBeDisabled()
+  } else {
+    expect(screen.getByText('Remove all exercises from this session.')).toBeVisible()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  }
+  expect(screen.getByRole('button', { name: 'Add Exercise' })).toBeDisabled()
+  expect(onSave).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('button', { name: 'Edit exercise plan' })
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(recovery)
+})
+
+it('starts with one editable exercise on the first click on an empty plan', () => {
+  const onSave = vi.fn()
+  render(<ActionConfirmationProvider><ImmediateEdit items={[]} onSave={onSave} /></ActionConfirmationProvider>)
+  expect(screen.getByRole('combobox', { name: 'Exercise 1 name' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(onSave).not.toHaveBeenCalled()
 })

@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 02:34 SGT*
+*Last updated · 2 January 2027, 03:42 SGT*
 
 ## Current work
 
@@ -8,9 +8,11 @@
 
 **Baseline.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) separated CI from Pages publishing. [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) and [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) proved the [API navigation journeys](docs/development.md#staff-navigation-migration). [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) retired their duplicate M4 cases at `f9ea35d0`. The demo still runs. See the [source and test inventory](docs/code-owners/staff-retirement-inventory.md) for counts, shared functions, stale candidates and the limits of the audit.
 
-**Current slice.** M1 passed at `0c1bc9ce`. [#291](https://github.com/LimYouSheng/FitfinityReact/pull/291) added six real API Admin journeys per device. All 30 PR and 29 [main checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53174901651/attempts/2) passed. In `test/admin-macos-staff` the [macOS Admin suite](tests/admin-access.spec.js) signs in through the staff build. It keeps all thirteen scenarios per device, including seven existing controlled cases. See [the migration record](docs/development.md#admin-account-migration). The app still contains the demo.
+**Current slice.** M1 passed at `0c1bc9ce`. [#291](https://github.com/LimYouSheng/FitfinityReact/pull/291) proved six real API Admin journeys per device. [#292](https://github.com/LimYouSheng/FitfinityReact/pull/292) moved the [macOS Admin suite](tests/admin-access.spec.js) to the staff build and kept all thirteen cases per device. All 30 PR checks passed. The app still contains the demo.
 
-**Next action.** Compare the 39 macOS and 18 real API Admin results by device. Verify the seven controlled Trainer creation scenarios per device that share the directory setup, all 180 navigation cases and the first sign-in results. Keep the inventories at 1,128 frontend and 669 API cases. After full PR and fresh main checks, continue with Trainer onboarding and deactivation.
+**Main correction.** At `72d9ffa8`, a [unit check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53188634494/job/164708831909) showed a stored exercise during a pending plan clear. The [editor correction](docs/journey.md#exercise-plan-on-the-first-tap) removes the late draft reset and adds three regression tests. No campaign case is retired here.
+
+**Next action.** Verify 3,184 units in 228 files, 1,128 frontend cases, 669 isolated API cases, all visual comparisons and the remaining required checks. Resume M2 Trainer onboarding and deactivation after the correction passes on the PR and fresh main. Keep the [Admin coverage](docs/development.md#admin-account-migration) intact.
 
 ### Delivery order
 

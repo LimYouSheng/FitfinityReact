@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 02:34 SGT*
+*Last updated · 2 January 2027, 03:42 SGT*
+
+## Exercise plan on the first tap
+
+*2 January 2027*
+
+[#292](https://github.com/LimYouSheng/FitfinityReact/pull/292) passed all 30 checks at `b495adcf`. The phone job received no runner on the first attempt. Its [targeted retry](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53181666142/attempts/2) passed 376 cases. All 1,128 frontend and 669 API results matched discovery by file, location, title and device. The [visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53181666186) passed all 1,530 comparisons.
+
+Main at `72d9ffa8` had the same tree. The [unit run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53188634494/job/164708831909) passed 3,180 of 3,181 tests. A pending clear showed the saved exercise. The closed panel could write its stored items into the draft after the first click. The request still referenced the pending items.
+
+Three [regressions](../src/features/sessions/SessionPlanRecovery.test.jsx) reproduced the ordering on the previous editor and passed after removing that write. They cover clearing the plan, replacing it and starting a new exercise. The closed panel displays stored items directly. Opening the [editor](../src/features/sessions/ExercisePlanEditor.jsx) selects the original pending change, a blank first exercise or the current items. Cancel still returns to the stored plan. [BR-018](business-rules.md#br-018), the request, recovery and the interface stay unchanged. The unit check now requires 3,184 cases in 228 files.
 
 ## Admin tests on the staff build
 

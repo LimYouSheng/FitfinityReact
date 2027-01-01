@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 2 January 2027, 02:34 SGT*
+*Documentation review · 2 January 2027, 03:42 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -234,7 +234,7 @@ UI["ExercisePlanEditor.jsx · ordered prescription editing"]
   Apply --> Store["models/training.py + command receipts<br/>Typed plan rows and retained results/media references"]
 ```
 
-Source owners: [plan UI](../../src/features/sessions/ExercisePlanEditor.jsx), [previous-plan confirmation](../../src/features/sessions/PreviousPlanDialog.jsx), [plan commands](../../src/services/apiSessionPlans.js).
+Source owners: [plan UI](../../src/features/sessions/ExercisePlanEditor.jsx), [first edit and pending plan tests](../../src/features/sessions/SessionPlanRecovery.test.jsx), [previous-plan confirmation](../../src/features/sessions/PreviousPlanDialog.jsx), [plan commands](../../src/services/apiSessionPlans.js).
 
 Source owners: [plan transaction](../../backend/app/api/session_plans.py), [training models](../../backend/app/models/training.py).
 

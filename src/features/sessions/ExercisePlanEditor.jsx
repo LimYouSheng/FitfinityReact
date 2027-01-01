@@ -4,7 +4,7 @@ import LoadingIndicator from '../../components/LoadingIndicator.jsx'
 import SavingLabel from '../../components/SavingLabel.jsx'
 import FailureFeedback from '../../components/FailureFeedback.jsx'
 import ControlIcon from '../../components/ControlIcon.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { exerciseVideoCaption } from './exerciseVideo.js'
 import { CUSTOM_EXERCISE, exerciseChoiceFor } from '../../app/exerciseLibrary.js'
 import { validateExercisePlan } from '../../app/sessionRules.js'
@@ -85,7 +85,7 @@ export default function ExercisePlanEditor({
   onRemoveVideo,
 }) {
   const uncertain = Boolean(recovery)
-  const [draft, setDraft] = useState(() => editableItems(items, catalog))
+  const [draft, setDraft] = useState(() => editing ? editableItems(recovery ?? items, catalog) : [])
   const [pendingId, setPendingId] = useState(null)
   const [error, setError] = useState('')
   const confirmAction = useSessionDecision(reviewChanged, setError)
@@ -118,10 +118,8 @@ export default function ExercisePlanEditor({
   }
   const hasBlankName = draft.some(item => !item.name.trim())
 
-  useEffect(() => {
-    if (!editing) setDraft(editableItems(items, catalog))
-  }, [catalog, editing, items])
-
+  // The closed panel reads items directly. Only the opening action seeds the
+  // draft so a late read-only render cannot replace a pending clear or new row.
   const begin = start => {
     if (saving) return
     const first = !uncertain && start && !items.length ? blankExercise() : null
@@ -189,7 +187,7 @@ export default function ExercisePlanEditor({
   }
 
   const cancelEditing = () => {
-    setDraft(editableItems(items, catalog))
+    setDraft([])
     setPendingId(null)
     setError('')
     onEndEdit()
