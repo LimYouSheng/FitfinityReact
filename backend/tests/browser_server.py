@@ -13,7 +13,7 @@ from contextlib import ExitStack, asynccontextmanager, contextmanager
 from datetime import date, timedelta
 from datetime import time as clock_time
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 import psycopg
@@ -542,6 +542,25 @@ def seed(db, settings):
             "ownerprofile",
             "readcache",
             "returncheck",
+        )
+        # Five "ack" scopes per device precede Acm. A UUID above every v4 value
+        # puts this namesake immediately after the new Admin on page two.
+        namesake = StaffUser(
+            id=UUID(int=(1 << 128) - 1),
+            name="Acm Operations",
+            email="existing-operations@example.test",
+            role="admin",
+        )
+        session.add(namesake)
+        session.flush()
+        session.add(
+            AdminProfile(
+                user_id=namesake.id,
+                phone_country_code="+65",
+                phone_number="91234567",
+                birthday=date(1990, 1, 1),
+                gender="Other",
+            )
         )
         allowed_users = {"owner", "admin", "trainer"}
         cohort_owners = {}

@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 1 January 2027, 23:49 SGT*
+*Documentation review · 2 January 2027, 00:46 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -294,7 +294,7 @@ The [full-suite diagram](architecture/diagram.md#full-verification-suite) explai
 
 CI runs four real-API shards in parallel. Each shard runs desktop, phone and tablet in sequence against its own backend and temporary storage. Within each device partition, Playwright uses two workers except for **tablet shard 1**, which uses one so the purchase access and connected session walkthroughs run separately. Device and worker identity select a database. Each journey retains its state through fresh sign-ins and simultaneous edits.
 
-The discovery check compares all twelve partitions with the complete 651-case inventory. Each device includes the [Owner and Admin verification paths](../tests-api/managed-admin-email.spec.js) for an Owner-initiated email change. The runner validates each device’s worker count before merging reports. The `verify / api-browser` gate checks the recorded `workersByProject` values and requires every case to pass exactly once across four successful shards. Missing, duplicated, skipped, retried or failed cases fail the gate.
+The discovery check compares all twelve partitions with the complete 669-case inventory. Each device includes the [Owner and Admin verification paths](../tests-api/managed-admin-email.spec.js) for an Owner-initiated email change. The runner validates each device’s worker count before merging reports. The `verify / api-browser` gate checks the recorded `workersByProject` values and requires every case to pass exactly once across four successful shards. Missing, duplicated, skipped, retried or failed cases fail the gate.
 
 Run `npm run test:api-browser` locally for the full suite. Append `-- --shard=1/4 --reporter=list,json` to diagnose the first shard and set `PLAYWRIGHT_JSON_OUTPUT_FILE` to select the report path. GitHub allows 60 minutes per simulator profile and backend group, 20 minutes each for quality, units, browser build, the master walkthrough and each API shard, and five minutes per aggregate gate. These limits are distinct from test and database timeouts.
 
@@ -308,7 +308,7 @@ The [Owner profile step](../tests-api/master.walkthrough.js) registers the POST 
 
 On the fresh database the Owner first verifies 49 active starter entries before creating any synthetic exercise. The Trainer opens the exercise picker with a blank search. Before typing, the master test checks that the menu and first library choice are in view and compares all displayed first-page names with the active catalogue API. It searches for a starter beyond the first page, selects the new library exercise, adds a custom exercise, saves the plan and checks the names again after reload. The Owner creates a synthetic library entry in this journey. These checks do not establish that a deployed database contains exercises.
 
-The `master-regression` job is separate from the 651 API cases. The API aggregate requires both the four shards and the master job. [Report validation](../scripts/verify-master.mjs) rejects missing or reordered checkpoints, incomplete devices, skips, retries and extra cases. CI retains the log, JSON and any failure traces for 14 days under `fitfinity-master-<run>-<attempt>`. The same application scope and verified baseline rules apply. An earlier baseline without this job cannot attest to it.
+The `master-regression` job is separate from the 669 API cases. The API aggregate requires both the four shards and the master job. [Report validation](../scripts/verify-master.mjs) rejects missing or reordered checkpoints, incomplete devices, skips, retries and extra cases. CI retains the log, JSON and any failure traces for 14 days under `fitfinity-master-<run>-<attempt>`. The same application scope and verified baseline rules apply. An earlier baseline without this job cannot attest to it.
 
 Linux API-browser preparation uses [prepare-browser-apt.py](../scripts/prepare-browser-apt.py) to select one ready HTTPS Ubuntu archive. Bounded probes validate signed metadata for the configured suites and a package-index checksum before writing a direct archive URI. Original suites, components, signing-key bindings and separate security sources remain unchanged; ordinary APT still verifies release validity and package hashes. If no approved archive passes, preparation fails without changing sources. This avoids keeping an unreachable mirror in subsequent index/package queues; readiness does not guarantee later network availability.
 
@@ -376,6 +376,21 @@ All eleven macOS cases per profile use [the staff bundle and controlled HTTP](..
 The [quality check](../scripts/verify-quality.test.mjs) compares the eleven frontend titles, 41 API navigation titles and eight API sidebar and staff titles per profile against lists independent of both the portal and the tests. Replacing a journey across all three devices fails even when the totals stay the same. The [shared inventory check](../scripts/verify-api-shards.mjs) requires the same scenario on each device in complete discovery, even if a substitution would leave every total unchanged. Each aggregate then matches the actual results to those identities. A partial shard is checked against the complete set during aggregation. Test discovery alone does not establish a passing run.
 
 The [browser seed](../backend/tests/browser_server.py) uses the two-session template for eleven historical purchases per device. The 22 separate bookings fall in the cycle ending 15 September 2020. Each has signed completion evidence and a credit debit. The API refresh case saves through the versioned personal details endpoint, advances the test clock beyond the five-minute cache interval and verifies the updated server record. A separate client supplies the assigned profile, renewal and booked day. The API calendar uses the server’s Singapore date. In December, choose the previous month to stay within the allowed year.
+
+### Admin account migration
+
+Each [original Admin case](../tests/admin-access.spec.js) below keeps its macOS run while the [API suite](../tests-api/admin-accounts.spec.js) verifies the same interactions against isolated FastAPI and PostgreSQL. The seven other macOS cases in that file keep their controlled HTTP responses. Run each case on desktop, phone and tablet. The [inventory check](../scripts/verify-quality.test.mjs) requires all six additional titles per device, bringing the API total from 651 to 669.
+
+| Original case | Additional API evidence |
+| --- | --- |
+| Owner creates Admin through System | Complete the [invitation](../tests-api/invited-account.js) and verify the new account. The Admin cannot view rates, Admin navigation or remuneration. Create a Trainer without sending rates. Check the Admin receives neither rate and the Owner sees the stored defaults in cents. |
+| Required fields and dismissal | Verify Continue, touch or mouse, keyboard, dropdown, date, Back, Stay and Leave. No creation request may be sent. Compare the complete Admin list before and after. |
+| Trainer opens a direct URL | Check both `owner-profile/create-admin` and `admins/new`. Require Page unavailable, the staff build’s exact message, no form and HTTP 403 for the Admin directory. The original demo keeps its Owner-only wording. |
+| My Profile and Back | Complete the invitation. From an existing Trainer, open the new Admin’s own profile, reload and return to the same Trainer and URL. Confirm the signed-in account is unchanged. |
+| Browser without `randomUUID` | Keep `getRandomValues` available. Check the request ID and stored Admin ID, released submit button, closed popup and one active record after reload. |
+| Duplicate name on page two | The [seed](../backend/tests/browser_server.py) has five `ack` scopes on three devices before Acm Operations. A fixed ID places the older namesake after the new one. Require the new email outlined on row six and the original on row seven. Check both records using the server’s located page. |
+
+The staff build excludes inaccessible routes, including remuneration for a newly invited Admin. It displays “This workflow is not available yet.” The demo retains its separate denial messages. Keep the [shared interaction checks](../tests/admin-interactions.js) independent of sign-in and storage.
 
 ### Client checks on return
 

@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 23:49 SGT*
+*Last updated · 2 January 2027, 00:46 SGT*
 
 ## Current work
 
@@ -8,9 +8,9 @@
 
 **Baseline.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) separated CI from Pages publishing. [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) and [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) proved the [API navigation journeys](docs/development.md#staff-navigation-migration). [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) retired their duplicate M4 cases at `f9ea35d0`. The demo still runs. See the [source and test inventory](docs/code-owners/staff-retirement-inventory.md) for counts, shared functions, stale candidates and the limits of the audit.
 
-**Current slice.** [#289](https://github.com/LimYouSheng/FitfinityReact/pull/289) moved eleven macOS navigation cases per device off demo sign-in. Its 30 PR checks passed. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53159265481) at `1318747e` failed in a separate invited Trainer walkthrough. M1 stays open pending a clean run. On `test/invitation-password-focus` the [first sign-in tests](docs/development.md#verification-commands) wait for the password heading to receive focus and verify both entries before Continue. See the [trace findings](docs/journey.md#invited-trainer-password-entry). No app behaviour changes.
+**Current slice.** M1 passed on [#290 main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53164972411) at `0c1bc9ce`. All 180 navigation and nine first sign-in results matched across desktop, phone and tablet. [M2 Admin accounts](docs/development.md#admin-account-migration) adds six API scenarios per device on `test/admin-account-journeys`. The API inventory rises from 651 to 669. All 1,128 macOS cases remain, including six demo and seven controlled Admin cases per device. The app and demo both remain available.
 
-**Next action.** Run full CI on the correction and verify the merged revision. Require the phone session walkthrough, first sign-in tests on every profile, all three master journeys and all 180 M1 navigation results. Keep the full inventories of 1,128 frontend and 651 API cases. Only start M2 with the staff account group after fresh main passes.
+**Next action.** Verify [the six journeys](tests-api/admin-accounts.spec.js) on GitHub alongside the original Admin cases. Require full PR and fresh main checks and compare the results by title and device. Only then move the matching macOS cases to the staff build, retaining the controlled failure checks. Continue with Trainer onboarding and deactivation. The sources, tests and evidence for remaining groups are tracked below.
 
 ### Delivery order
 

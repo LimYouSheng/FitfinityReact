@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 23:49 SGT*
+*Last updated · 2 January 2027, 00:46 SGT*
+
+## Admin account coverage
+
+*2 January 2027*
+
+[#290](https://github.com/LimYouSheng/FitfinityReact/pull/290) passed all 30 checks on `a584dc69`. [Staff verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53161748565) and [visual verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53161748591) ran before the merge. The merge at `0c1bc9ce` had the same tree. All 29 main checks passed, including [staff verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53164972411) and [1,530 visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53164972341).
+
+Both runs passed 1,128 frontend and 651 API cases, all backend groups, 3,181 unit tests and all three master journeys. The 41 API navigation, eight API sidebar and eleven macOS navigation cases matched on every device. The three invitation checks passed on each device, including the phone walkthrough that failed on [#289 main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53159265481). This completes M1 in four PRs including the campaign inventory and first sign-in correction.
+
+M2 begins with [Admin accounts](development.md#admin-account-migration). Six existing demo cases now have additional real API counterparts on desktop, phone and tablet. The [originals](../tests/admin-access.spec.js) and seven controlled cases per device remain. The [shared interactions](../tests/admin-interactions.js) retain the original form, navigation, keyboard and touch checks. The new tests also verify stored identities, access, default rates, cancellation and duplicate-name ordering. Synthetic invitations stay inside the isolated browser server. No application, permission, workflow or visual change.
 
 ## Invited Trainer password entry
 
