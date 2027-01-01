@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 20:11 SGT*
+*Last updated · 1 January 2027, 20:25 SGT*
 
 ## Profile menu coverage on the staff API
 
@@ -9,6 +9,8 @@
 M1 adds three [profile journeys](../tests-api/navigation-profiles.js) to [API navigation](../tests-api/navigation.spec.js). They use the existing isolated client and Trainer, authenticate through the staff app and open records from the sidebar. The [original tests](../tests/m3-profile-navigation.spec.js) still run. The expected sections remain independent of the application. This change adds no demo fixtures, product behaviour or visual references.
 
 Playwright discovery preserved the 618 existing API cases and added nine, three per device. The [inventory guard](../scripts/verify-quality.test.mjs) rejected the prior list and each of nine isolated substitutions with the total unchanged. Local discovery does not run browsers. Verify all 627 cases and the unchanged frontend inventory on GitHub before considering a later retirement.
+
+On [#287 at `8531f142`](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53136716099/job/164545270682), the two Trainer journeys passed on all three profiles. The Owner’s client checks completed the UI steps and matched both stored versions. The final email assertion used [PersonSummary](../backend/app/api/schemas.py), which omits contact fields. The corrected test reads the same authorised directory projection before and after Cancel, finds the client by ID and still requires the original email, client and person IDs and both versions. No application or response schema change was needed.
 
 ## Campaign review after navigation migration
 

@@ -62,7 +62,10 @@ export async function checkClientProfile(page, client) {
   await information.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(email).toHaveCount(0)
   await selectSection(page, 'Package')
-  const saved = await read(page, '/api/clients/' + client.id)
+  // Compare the same directory projection as the initial read. The client
+  // summary has versions but deliberately omits contact details.
+  const { clients } = await read(page, '/api/directory')
+  const saved = clients.find(row => row.id === client.id)
   expect(saved).toMatchObject({
     id: client.id, version: client.version,
     people: [{ id: person.id, email: person.email, version: person.version }],
