@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 30 December 2026, 08:50 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -377,7 +377,7 @@ Source owners: [authentication](../../backend/app/models/authentication.py), [pe
 flowchart TB
 Delivery["Repository verification and release"]
   Delivery --> Gates["10.1 · Three required CI gates"]
-  Delivery --> Demo["pages.yml<br/>Main verification and Pages demo publishing"]
+  Delivery --> Verification["ci.yml<br/>Staff checks and retained builds"]
   Delivery --> Image["aws-image.yml + backend/infrastructure<br/>Manual exact-source image publication and scan"]
   Delivery --> Runtime["aws-image-accept.yml + aws-private-runtime.yml<br/>Separately authorized image/runtime acceptance"]
   Delivery --> Hosting["aws-test-hosting.yml<br/>Separately authorized frontend hosting work"]
@@ -385,7 +385,7 @@ Delivery["Repository verification and release"]
   Delivery --> Future["Progress M10 backlog<br/>Mutation, measured latency, SBOM and recovery drills"]
 ```
 
-Source owners: [verification](../../.github/workflows/verify.yml), [demo publication](../../.github/workflows/pages.yml), [image publication](../../.github/workflows/aws-image.yml), [image acceptance](../../.github/workflows/aws-image-accept.yml), [private runtime](../../.github/workflows/aws-private-runtime.yml), [frontend hosting](../../.github/workflows/aws-test-hosting.yml).
+Source owners: [verification](../../.github/workflows/verify.yml), [staff CI entry](../../.github/workflows/ci.yml), [image publication](../../.github/workflows/aws-image.yml), [image acceptance](../../.github/workflows/aws-image-accept.yml), [private runtime](../../.github/workflows/aws-private-runtime.yml), [frontend hosting](../../.github/workflows/aws-test-hosting.yml).
 
 Release scripts and resource reconciliation live in [backend/infrastructure](../../backend/infrastructure); [backend/Dockerfile](../../backend/Dockerfile) owns separate application/test/runtime stages. Normal source merges do not authorize AWS publication or Lambda deployment. Planned M10 work has no implied implemented module owner.
 

@@ -38,7 +38,7 @@ jobs:
 
           **When To Use It:** Shared required verification; not a separate manual deployment.
 
-          **What To Expect:** Expect frontend, backend and real-API aggregate checks with retained reports. A pass verifies this source, not a deployed environment. When called by the staff-demo workflow, successful main verification is followed by Pages publication; PR publication is skipped.
+          **What To Expect:** Frontend, backend and real-API checks retain their reports. Full runs include the root, subpath and API test builds in the browser artifact. Verification leaves the published staff demo unchanged.
 
           This is a workflow guide, not a success receipt. Check job results and retained artifacts.
 

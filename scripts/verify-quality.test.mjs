@@ -20,30 +20,22 @@ import { readQualitySetup, verifyQualitySetup } from './verify-quality.mjs'
 import { readDependencies, validateDependencies, renderInventory, pythonLock } from './dependency-maintenance.mjs'
 
 const lint = new ESLint()
-test('Pages freshness gate publishes only current same-repository PRs and current main', () => {
-  const workflow = parse(fs.readFileSync('.github/workflows/pages.yml', 'utf8'))
-  const command = workflow.jobs.deploy.steps.find(step => step.id === 'current').run
-  const script = command.split("python3 - <<'PY'\n")[1].split('\nPY')[0]
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-pages-freshness-'))
-  try {
-    for (const [event, response, expected] of [
-      ['pull_request', { state: 'open', head: { sha: 'current', repo: { full_name: 'owner/repo' } } }, true],
-      ['pull_request', { state: 'closed', head: { sha: 'current', repo: { full_name: 'owner/repo' } } }, false],
-      ['pull_request', { state: 'open', head: { sha: 'newer', repo: { full_name: 'owner/repo' } } }, false],
-      ['pull_request', { state: 'open', head: { sha: 'current', repo: { full_name: 'fork/repo' } } }, false],
-      ['push', { object: { sha: 'current' } }, true],
-      ['push', { object: { sha: 'newer' } }, false],
-    ]) {
-      const output = path.join(directory, 'output')
-      fs.writeFileSync(output, '')
-      const result = spawnSync('python3', ['-c', `import io, json, os, urllib.request\nurllib.request.urlopen = lambda request, timeout: io.BytesIO(os.environ['TEST_RESPONSE'].encode())\n${script}`], {
-        encoding: 'utf8',
-        env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: event === 'push' ? 'refs/heads/main' : 'refs/pull/42/merge', GITHUB_REPOSITORY: 'owner/repo', GITHUB_SHA: 'current', EXPECTED_HEAD: 'current', PR_NUMBER: '42', GH_TOKEN: 'synthetic', TEST_RESPONSE: JSON.stringify(response), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: path.join(directory, 'summary') },
-      })
-      assert.equal(result.status, 0, result.stderr)
-      assert.equal(fs.readFileSync(output, 'utf8'), `publish=${expected}\n`)
+test('staff CI only verifies, regardless of PR origin, state or branch freshness', () => {
+  const { ci, verify } = readQualitySetup()
+  assert.deepEqual(ci.on, { push: { branches: ['main'] }, pull_request: { branches: ['main'] }, workflow_dispatch: null })
+  assert.deepEqual(ci.jobs, { verify: { uses: './.github/workflows/verify.yml' } })
+  for (const workflow of [ci, verify]) assert.deepEqual(workflow.permissions, { contents: 'read', actions: 'read' })
+  assert.equal(fs.existsSync('.github/workflows/pages.yml'), false)
+})
+test('no workflow can publish the staff demo to Pages', () => {
+  for (const file of fs.readdirSync('.github/workflows').filter(name => /[.]ya?ml$/.test(name))) {
+    const workflow = parse(fs.readFileSync(path.join('.github/workflows', file), 'utf8'))
+    for (const owner of [workflow, ...Object.values(workflow.jobs)]) {
+      assert.notEqual(owner.permissions?.pages, 'write', file)
+      assert.notEqual(owner.environment?.name ?? owner.environment, 'github-pages', file)
+      for (const step of owner.steps ?? []) assert.doesNotMatch(step.uses ?? '', /actions\/(configure-pages|deploy-pages|upload-pages-artifact)@/i, file)
     }
-  } finally { fs.rmSync(directory, { recursive: true, force: true }) }
+  }
 })
 test('browser device and restarted-worker identities cannot share a test database', () => {
   const identities = new Set()
@@ -88,7 +80,7 @@ test('React component references, complete dependencies and Playwright fixture c
 test('the actual workflows and direct tooling dependencies satisfy the complete gate contract', () => {
   verifyQualitySetup(readQualitySetup())
   const release = parse(fs.readFileSync('.github/workflows/aws-release.yml', 'utf8'))
-  assert.deepEqual(release.on.workflow_run.workflows, ['CI - Verify And Publish Staff Demo'])
+  assert.deepEqual(release.on.workflow_run.workflows, ['CI - Staff Verification'])
   assert.deepEqual(release.on.workflow_run.branches, ['main'])
   assert.match(release.jobs.eligibility.if, /AWS_ORCHESTRATION_ENABLED/)
   assert.equal(release.jobs.coordinate.needs, 'eligibility')
@@ -187,9 +179,9 @@ const mutations = [
   ['suppressed image acceptance failure', setup => { setup.acceptance.jobs.accept.steps.find(step => step.run?.includes('image-accept --actions'))['continue-on-error'] = true }],
   ['missing real API browser verification', setup => { delete setup.verify.jobs['api-browser'] }],
   ['optional real API browser verification', setup => { setup.verify.jobs['api-browser-shard'].steps.find(step => step.run?.includes('npm run test:api-browser'))['continue-on-error'] = true }],
-  ['missing PR verification', setup => { delete setup.pages.on.pull_request }],
-  ['path-filtered PR checks', setup => { setup.pages.on.pull_request.paths = ['backend/**'] }],
-  ['optional shared verification', setup => { setup.pages.jobs.verify.if = 'false' }],
+  ['missing PR verification', setup => { delete setup.ci.on.pull_request }],
+  ['path-filtered PR checks', setup => { setup.ci.on.pull_request.paths = ['backend/**'] }],
+  ['optional shared verification', setup => { setup.ci.jobs.verify.if = 'false' }],
   ['missing semantic gate', setup => { setup.verify.jobs.quality.steps = setup.verify.jobs.quality.steps.filter(step => !step.run?.includes('verify:lint')) }],
   ['suppressed unit failure', setup => { setup.verify.jobs.unit.steps.find(step => step.name === 'Unit gate')['continue-on-error'] = true }],
   ['lost pipeline failure status', setup => { const step = setup.verify.jobs.unit.steps.find(step => step.name === 'Unit gate'); step.run = step.run.replace('set -euo pipefail', 'set -eu') }],
@@ -230,11 +222,22 @@ const mutations = [
     step.with['inline-session-policy'] = JSON.stringify(policy)
   }],
   ['missing backend and infrastructure verification', setup => { delete setup.verify.jobs.backend }],
-  ['unrestricted PR deployment', setup => { delete setup.pages.jobs.deploy.if }],
-  ['fork Pages publication', setup => { setup.pages.jobs.deploy.if = "github.event_name == 'pull_request'" }],
-  ['superseded Pages publication', setup => { delete setup.pages.jobs.deploy.steps.find(step => step.id === 'publish').if }],
-  ['concurrent Pages publication', setup => { delete setup.pages.jobs.deploy.concurrency }],
-  ['deployment before verification', setup => { delete setup.pages.jobs.build.needs }],
+  ['unrestricted PR deployment', setup => { setup.ci.jobs.deploy = { needs: 'verify' } }],
+  ['fork Pages publication', setup => { setup.ci.jobs.deploy = { if: "github.event_name == 'pull_request'" } }],
+  ['main-only Pages publication', setup => { setup.ci.jobs.deploy = { if: "github.ref == 'refs/heads/main'" } }],
+  ['privileged verification caller', setup => { setup.ci.permissions.pages = 'write' }],
+  ['verification can mint deployment tokens', setup => { setup.ci.permissions['id-token'] = 'write' }],
+  ['verification inherits secrets', setup => { setup.ci.jobs.verify.secrets = 'inherit' }],
+  ['direct privileged trigger', setup => { setup.ci.on.pull_request_target = {} }],
+  ['manual verification removed', setup => { delete setup.ci.on.workflow_dispatch }],
+  ['release follows retired demo', setup => { setup.release.on.workflow_run.workflows = ['CI - Verify And Publish Staff Demo'] }],
+  ['release follows a second workflow', setup => { setup.release.on.workflow_run.workflows.push('extra') }],
+  ['verification runs cancelled', setup => { setup.ci.concurrency['cancel-in-progress'] = true }],
+  ['missing demo preview', setup => { setup.verify.jobs['browser-build'].steps.find(step => step.id === 'browser_artifact').with.path = 'dist-api-test/' }],
+  ['optional browser artifacts', setup => { setup.verify.jobs['browser-build'].steps.find(step => step.id === 'browser_artifact').with['if-no-files-found'] = 'warn' }],
+  ...['configure-pages', 'upload-pages-artifact', 'deploy-pages'].map(action => [
+    'verification calls ' + action, setup => { setup.verify.jobs.quality.steps.push({ uses: 'actions/' + action + '@main' }) },
+  ]),
   ['credentials in PR checks', setup => { setup.verify.jobs.frontend.permissions = { 'id-token': 'write' } }],
   ['transitive-only parser dependency', setup => { delete setup.packageJson.devDependencies.rolldown }],
   ['unlocked lint dependency', setup => { setup.lock.packages['node_modules/eslint'].version = '0.0.0' }],
@@ -249,7 +252,7 @@ const mutations = [
   ['image publication before tests', setup => { delete setup.image.jobs.image.needs }],
   ['image publication before activation', setup => { setup.image.jobs.image.if = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'" }],
   ['automatic image entry bypasses manual initiation', setup => { setup.image.on.push = { branches: ['main'] } }],
-  ['normal verification waits for release', setup => { setup.pages.jobs.image = { uses: './.github/workflows/aws-image.yml' } }],
+  ['normal verification waits for release', setup => { setup.ci.jobs.image = { uses: './.github/workflows/aws-image.yml' } }],
   ['release verification bypass', setup => { delete setup.image.jobs.verify.needs }],
   ['release source selection bypass', setup => { setup.image.jobs.source.steps[0].run = 'true' }],
   ['release input is not required', setup => { setup.image.on.workflow_dispatch.inputs.source_sha.required = false }],

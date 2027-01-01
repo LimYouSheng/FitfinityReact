@@ -24,7 +24,8 @@ export function readQualitySetup(root = process.cwd()) {
   const read = file => fs.readFileSync(path.join(root, file), 'utf8')
   return {
     dependabot: parse(read('.github/dependabot.yml')),
-    pages: parse(read('.github/workflows/pages.yml')),
+    ci: parse(read('.github/workflows/ci.yml')),
+    release: parse(read('.github/workflows/aws-release.yml')),
     verify: parse(read('.github/workflows/verify.yml')),
     infrastructure: parse(read('.github/workflows/infrastructure.yml')),
     image: parse(read('.github/workflows/aws-image.yml')),
@@ -40,14 +41,17 @@ export function readQualitySetup(root = process.cwd()) {
   }
 }
 
-export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, image, acceptance, preparation, observation, schemaProbe, schemaUpgrade, maintenance, rollout, packageJson, lock }) {
+export function verifyQualitySetup({ dependabot, ci, release, verify, infrastructure, image, acceptance, preparation, observation, schemaProbe, schemaUpgrade, maintenance, rollout, packageJson, lock }) {
   for (const workflow of [image, preparation, observation, schemaProbe, schemaUpgrade, maintenance, rollout]) {
     if (workflow.env?.FITFINITY_DEPLOYMENT_TARGETS_JSON !== '${{ vars.FITFINITY_DEPLOYMENT_TARGETS_JSON }}') fail('deployment target configuration must come from repository variables')
   }
   for (const event of ['pull_request', 'push']) {
-    if (!equal(pages.on?.[event]?.branches, ['main']) || Object.keys(pages.on[event]).some(key => key !== 'branches')) fail(`${event} must run all gates for main without path filtering`)
+    if (!equal(ci.on?.[event]?.branches, ['main']) || Object.keys(ci.on[event]).some(key => key !== 'branches')) fail(`${event} must run all gates for main without path filtering`)
   }
-  if (Object.hasOwn(pages.on, 'pull_request_target')) fail('PR checks must use pull_request')
+  if (!equal(Object.keys(ci.on).sort(), ['pull_request', 'push', 'workflow_dispatch']) || ci.on.workflow_dispatch !== null) fail('staff CI requires only main, PR and manual verification')
+  if (!equal(ci.permissions, { contents: 'read', actions: 'read' }) || !equal(ci.jobs, { verify: { uses: './.github/workflows/verify.yml' } })) fail('staff CI must run only read-only verification without publishing')
+  if (!equal(ci.concurrency, { group: 'fitfinity-ci-${{ github.event_name }}-${{ github.ref }}', 'cancel-in-progress': false })) fail('staff CI must preserve runs per event and ref')
+  if (ci.name !== 'CI - Staff Verification' || !equal(release.on.workflow_run, { workflows: [ci.name], types: ['completed'], branches: ['main'] })) fail('release must follow only completed main staff CI')
   if (!equal(preparation.permissions, { contents: 'read' }) || Object.hasOwn(preparation.on, 'pull_request_target')) fail('release preparation must be credential-free')
   if (!equal(Object.keys(preparation.jobs).sort(), ['frontend-and-schema', 'runtime-build'])) fail('release preparation jobs differ')
   for (const job of Object.values(preparation.jobs)) {
@@ -168,13 +172,11 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   if (observe.steps.find(step => step.env?.HOSTING_ROLE)?.env?.EXPECTED_ROLE !== '${{ needs.target.outputs.hosting_role }}') fail('observation role differs')
   requireGate(observe, 'python3 backend/infrastructure/release_observation.py --profile "$DEPLOYMENT_PROFILE" --output')
   if (observe.steps.find(step => step.run?.includes('release_observation.py'))?.env?.DEPLOYMENT_PROFILE !== '${{ needs.target.outputs.profile }}') fail('observation profile differs')
-  const caller = pages.jobs?.verify
-  if (caller?.uses !== './.github/workflows/verify.yml' || caller.if != null || caller.secrets != null || caller['continue-on-error']) fail('PR and main must call the complete verification workflow unconditionally')
-  if (!Object.hasOwn(verify.on ?? {}, 'workflow_call') || !equal(verify.permissions, { contents: 'read', actions: 'read' })) fail('shared verification must be callable with read-only repository access')
+  if (!equal(verify.on, { workflow_call: null }) || !equal(verify.permissions, { contents: 'read', actions: 'read' })) fail('shared verification must be callable with read-only repository access')
   for (const [name, job] of Object.entries(verify.jobs ?? {})) {
     if (Object.values(job.env ?? {}).some(value => /\$\{\{[^}]*\brunner\./.test(String(value)))) fail('runner context is only available after job scheduling; use step env')
     if ((job.if != null && !(['api-browser', 'frontend', 'backend'].includes(name) && job.if === 'always()') && !(['unit', 'browser-build', 'browser-profile', 'backend-group', 'api-browser-shard', 'master-regression'].includes(name) && job.if === "needs.scope.outputs.run_application == 'true'")) || job['continue-on-error'] || job.environment || job.secrets || Object.entries(job.permissions ?? {}).some(([key, value]) => key !== 'contents' || value !== 'read')) fail('verification jobs must be unconditional without deployment credentials')
-    if ((job.steps ?? []).some(step => /configure-aws-credentials|deploy-pages/.test(step.uses ?? ''))) fail('deployment action in verification')
+    if ((job.steps ?? []).some(step => /configure-aws-credentials|configure-pages|upload-pages-artifact|deploy-pages/i.test(step.uses ?? ''))) fail('deployment action in verification')
   }
   const shard = verify.jobs?.['api-browser-shard'], aggregate = verify.jobs?.['api-browser']
   if (!equal(shard?.strategy, { 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } }) || shard['runs-on'] !== 'ubuntu-24.04' || shard['timeout-minutes'] !== 20) fail('all isolated shards must retain the reviewed runner and budget')
@@ -219,6 +221,8 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
   for (const command of ['npx playwright install --with-deps chromium webkit', 'npx playwright test --project=${{ matrix.profile }} --workers=1 --reporter=list,json']) requireGate(browser, command)
   requireGate(browser, 'test "$(cat browser-build-sha.txt)" = "$GITHUB_SHA"')
   const buildUpload = jobs['browser-build'].steps.find(step => step.id === 'browser_artifact')
+  if (buildUpload?.if !== 'always()' || buildUpload.with?.['if-no-files-found'] !== 'error'
+    || !equal(buildUpload.with?.path?.trim().split('\n'), ['dist/', 'dist-pages/', 'dist-api-test/', 'browser-build-sha.txt'])) fail('retain all browser builds and their source identity')
   const buildIdentity = browser.steps.find(step => step.name === 'Require retained browser build artifact ID')
   if (buildIdentity?.env?.BROWSER_BUILD_ARTIFACT_ID !== '${{ needs.browser-build.outputs.artifact_id }}') fail('build artifact ID must be bound to its producer')
   requireGate(browser, '[[ "$BROWSER_BUILD_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]')
@@ -262,20 +266,8 @@ export function verifyQualitySetup({ dependabot, pages, verify, infrastructure, 
     const reuse = job.steps.find(step => step.env?.CI_REUSE_AGGREGATE)
     if (reuse?.env?.CI_NEEDS !== '${{ toJSON(needs) }}' || reuse.env.CI_REUSE_AGGREGATE !== 'true') fail('reuse must validate actual dependency states')
   }
-  const pagesSource = "github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)"
-  if (pages.jobs?.build?.needs !== 'verify' || pages.jobs.build.if !== undefined || pages.jobs?.deploy?.needs !== 'build' || pages.jobs.deploy.if !== pagesSource) fail('Pages publication must follow verification and exclude fork PRs')
-  const pagesUpload = pages.jobs.build.steps.find(step => step.uses?.startsWith('actions/upload-pages-artifact@'))
-  const pagesPublish = pages.jobs.deploy.steps.find(step => step.uses?.startsWith('actions/deploy-pages@'))
-  const pagesCurrent = pages.jobs.deploy.steps.find(step => step.id === 'current')
-  if (pagesUpload?.if !== pagesSource || pagesPublish?.if !== "steps.current.outputs.publish == 'true'"
-    || !equal(pages.jobs.deploy.concurrency, { group: 'fitfinity-pages-publish', 'cancel-in-progress': false })
-    || pagesCurrent?.env?.EXPECTED_HEAD !== '${{ github.event.pull_request.head.sha }}'
-    || !pagesCurrent?.run?.includes("pull['state'] == 'open'")
-    || !pagesCurrent.run.includes("pull['head']['sha'] == os.environ['EXPECTED_HEAD']")
-    || !pagesCurrent.run.includes("['object']['sha'] == os.environ['GITHUB_SHA']")) fail('Pages publication must serialize and reject superseded source')
   const imageJob = image?.jobs?.image
   const releaseGuard = "github.ref == 'refs/heads/main' && vars.AWS_IMAGE_RELEASE_ENABLED == 'true'"
-  if (pages.jobs?.image || Object.values(pages.jobs ?? {}).some(job => job.uses === './.github/workflows/aws-image.yml')) fail('normal verification must not queue or wait for image publication')
   if (!equal(Object.keys(image?.on ?? {}), ['workflow_dispatch']) || !equal(image.on.workflow_dispatch?.inputs?.source_sha, { description: 'Exact main commit to verify and publish (40-character SHA)', required: true, type: 'string' }) || !equal(image.permissions, { contents: 'read' }) || !equal(imageJob.concurrency, { group: 'fitfinity-${{ needs.source.outputs.environment }}', 'cancel-in-progress': false })) fail('image workflow requires manual exact-source selection and serialized AWS operations')
   const source = image.jobs?.source, releaseVerify = image.jobs?.verify
   if (source?.if !== releaseGuard || source.environment || source['continue-on-error'] || source.permissions || source.steps?.length !== 3) fail('release source selection requires main, explicit activation and no deployment credentials')

@@ -20,7 +20,7 @@ class GateTests(unittest.TestCase):
                 "head_sha": self.source,
                 "head_branch": "main",
                 "event": "push",
-                "path": ".github/workflows/pages.yml",
+                "path": ".github/workflows/ci.yml",
                 "status": "completed",
                 "conclusion": "success",
             },
@@ -33,11 +33,21 @@ class GateTests(unittest.TestCase):
         self.assertEqual(result["deployment_decision"], "HOLD")
         self.select.assert_called_once_with(self.source, DEVELOPER)
 
+    def test_manually_verified_main_is_also_eligible(self):
+        self.event["workflow_run"]["event"] = "workflow_dispatch"
+        result = assess("workflow_run", self.event, self.source, DEVELOPER, select=self.select)
+        self.assertEqual(result["state"], "source_verified")
+        self.select.assert_called_once_with(self.source, DEVELOPER)
+
     def test_foreign_pr_failed_and_obsolete_triggers_are_rejected(self):
         for key, value in (
             ("head_repository", {"full_name": "foreign/repo"}),
             ("head_sha", "b" * 40),
             ("event", "pull_request"),
+            ("event", "schedule"),
+            ("path", ".github/workflows/pages.yml"),
+            ("path", ".github/workflows/verify.yml"),
+            ("head_branch", "feature"),
             ("conclusion", "failure"),
             ("path", ".github/workflows/foreign.yml"),
             ("path", ".github/workflows/codeql.yml"),

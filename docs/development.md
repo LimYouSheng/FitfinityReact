@@ -1,8 +1,8 @@
 # Continuous development guide
 
-*Documentation review · 31 December 2026, 17:55 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
-Verified same-repository PR builds replace the shared Pages demo before merge; main republishes after merge. Fork PRs retain downloadable artifacts only. Publication is serialized and checks the current PR/head or current main before publishing. The `github-pages` environment must permit both `main` and `refs/pull/*/merge`. AWS coordination remains separately protected and opt-in. Local Linux browser failures do not replace authoritative macOS WebKit gates. Keep 30-minute PWA view retention separate from the configured server session lifetime. Source acceptance excludes physical Samsung/iPad and live email acceptance.
+[Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
 > **Guidance only, not a strict requirement.** These workflows are practical examples. [AGENTS](../AGENTS.md) owns engineering rules and action boundaries; this guide does not expand merge, deployment or provider authority.
 
@@ -87,7 +87,7 @@ npm run dev
 
 `npm ci` installs reviewed locked dependencies; do not broadly update dependencies just to start. Reuse matching installations and browser caches. Python runs the FastAPI backend and verification/infrastructure tooling. Docker is required for isolated real-database verification.
 
-Use the URL printed by Vite. Default local composition is demo; an API build must explicitly select its API origin and mode. A demo or static preview does not prove backend persistence. The Pages demo uses `/FitfinityReact/`; root and Pages builds have separate checks. See [configuration](deployment/workflows/index.md#10-configuration) for API/test composition and feature switches.
+Use the URL printed by Vite. Default local composition is demo; an API build must explicitly select its API origin and mode. A demo or static preview does not prove backend persistence. The subpath demo build uses `/FitfinityReact/`; root and Pages builds have separate checks. See [configuration](deployment/workflows/index.md#10-configuration) for API/test composition and feature switches.
 
 Use VS Code and browser breakpoints to reproduce a problem. Record steps, expected/actual behavior, perceived delays and redacted evidence. Routine development and isolated tests require no production database or AWS credentials.
 
@@ -240,11 +240,11 @@ Dependent draft PRs may target an unmerged task branch with exact ancestry recor
 
 | Action | Expected behavior | What it does not establish |
 | --- | --- | --- |
-| PR opened/updated against main | Reusable verification runs frontend, backend and API-browser gates. A successful same-repository PR publishes the Pages demo | Merge, AWS publication or deployment |
+| PR opened/updated against main | Reusable verification runs frontend, backend and API-browser gates. Full runs retain all three browser builds for download | Merge, AWS publication or deployment |
 | Frontend gate | Locked npm audit, lint/verifier regressions, units, builds, PWA/simulator browsers and source health | Real database or provider acceptance |
 | Backend gate | Container, isolated PostgreSQL/storage and offline infrastructure verification | AWS infrastructure execution |
 | API-browser gate | Four real-API shards plus the three-device master walkthrough. The aggregate requires each discovered case exactly once | Real Cognito, physical-device or live AWS acceptance |
-| Authorized source merge | Fresh main verification; Pages demo publishing follows successful verification/build | Lambda updated or production accepted |
+| Authorized source merge | Fresh main verification can queue the separately protected AWS coordinator | Lambda updated or production accepted |
 | Manual AWS image workflow | Exact main revision, fresh verification and existing release/approval gates | Automatic runtime deployment; dispatch still needs authority |
 | Manual AWS rollout step | Authenticates a completed full verification run for the current main SHA and CodeQL, then validates the selected target and reviewed action | Live operation or health until the corresponding protected receipt succeeds |
 | Dependabot generation | Grouped version proposals; security proposals may arrive separately | A patch merged or deployed |

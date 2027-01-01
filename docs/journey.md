@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 31 December 2026, 20:21 SGT*
+*Last updated · 1 January 2027, 11:53 SGT*
+
+## Staff verification without demo publication
+
+*1 January 2027*
+
+[PR #280](https://github.com/LimYouSheng/FitfinityReact/pull/280) passed 32 PR and 31 main checks, including the [browser journeys](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52952009099/attempts/3). [Protected recovery](https://github.com/LimYouSheng/FitfinityReact/actions/runs/52966975566) after [#281](https://github.com/LimYouSheng/FitfinityReact/pull/281) resumed the retained application from run 52961777844. Health and coordinator cleanup passed. The developer Cognito templates were applied. The user’s CloudShell result confirmed the three Trainer attendance switches and 60 enabled role switches across 35 events. The user reported successful phone push, first sign-in, iPad keyboard, popup and playback checks and WhatsApp receipt of a session PDF with multiple recordings. Delivery of the three newly enabled routes still needs a device check.
+
+The first cleanup PR separates [staff CI](../.github/workflows/ci.yml) from publication. The Pages build remains in the existing browser artifact alongside the root build, API fixture and source SHA. This retires the duplicate preview upload and all automatic Pages writes. The last live site is unchanged. The former publication checks for current, stale, closed and fork sources are superseded by checks that no staff workflow grants Pages write access or uses a Pages publisher. Historical candidate receipts keep their original identity.
+
+[CI reuse](../backend/infrastructure/ci_scope.py), [release selection](../backend/infrastructure/release_verification.py) and [coordination](../backend/infrastructure/orchestration_gate.py) require the new entry point. The old workflow failed the new checks. After the change, 1,260 offline infrastructure tests, six workflow input checks and 253 quality checks passed locally. GitHub runs the browser suites. The product test inventory remains 3,181 units, 1,206 browser cases, 504 API browser cases, three master journeys and 1,530 visual checks. No product tests or reference images changed. Each campaign merge requires a separate instruction from LimYouSheng.
 
 ## Developer image review for run 52961777844
 

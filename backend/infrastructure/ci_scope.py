@@ -11,6 +11,7 @@ from pathlib import Path
 
 from operator_checks import require
 
+CI_WORKFLOW = "ci"
 MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 # These policy owners must themselves receive full application verification.
 POLICY_FILES = {
@@ -92,7 +93,7 @@ def baseline(repository, source, read, *, now=None, equivalent=same_application)
 
     now = time.time() if now is None else now
     root = f"repos/{repository}"
-    payload = read(f"{root}/actions/workflows/pages.yml/runs?branch=main&per_page=30")
+    payload = read(f"{root}/actions/workflows/{CI_WORKFLOW}.yml/runs?branch=main&per_page=30")
     for run in payload.get("workflow_runs", []):
         head = run.get("head_sha")
         if not fresh(run, now) or not re.fullmatch(r"[a-f0-9]{40}", head or ""):
@@ -104,7 +105,7 @@ def baseline(repository, source, read, *, now=None, equivalent=same_application)
                 return None
             continue
         try:
-            check_run(run, "pages", head, repository)
+            check_run(run, CI_WORKFLOW, head, repository)
             jobs = read(
                 f"{root}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"
             )

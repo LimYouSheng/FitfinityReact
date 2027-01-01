@@ -1,6 +1,6 @@
 # Architecture decision records
 
-*Documentation review · 25 December 2026, 16:13 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
 [Database schema](database-schema.md) maps PostgreSQL tables, keys and domain relationships.
 
@@ -35,7 +35,7 @@ The design prioritizes prototype parity, transactional correctness, maintainable
 
 **Status.** Implemented; live acceptance separate.
 
-**Decision.** React/Vite renders the Owner, Admin and Trainer portal. Feature screens use injected asynchronous services; `PortalDataProvider` owns authorized snapshots and `useAppNavigation` owns account-scoped history. Explicit demo mode uses prototype data and browser storage. API mode uses `apiPortalAdapter` and FastAPI without falling back to mocks. GitHub Pages hosts the separate demo export. The original editor owns the action and spinner. The adapter retains the submitted details under the same login, and the server stores the receipt. If a reply is lost, the original action checks for that receipt in the background.
+**Decision.** React/Vite renders the Owner, Admin and Trainer portal. Feature screens use injected asynchronous services; `PortalDataProvider` owns authorized snapshots and `useAppNavigation` owns account-scoped history. Explicit demo mode uses prototype data and browser storage. API mode uses `apiPortalAdapter` and FastAPI without falling back to mocks. Full CI retains the separate demo export as a test artifact. The last staff Pages site is frozen. The original editor owns the action and spinner. The adapter retains the submitted details under the same login, and the server stores the receipt. If a reply is lost, the original action checks for that receipt in the background.
 
 UI drafts, submitted commands and post-save reads have separate lifetimes. [Business rules](../business-rules.md#current-business-rules) defines the business constraints. `SessionsRoute` selects the list or a permitted session and keys the editor by session ID. Each editor looks up its own pending action for that record and login. `App` retains global navigation, authentication and profile recovery. `apiBackedWorkflows` identifies API orchestration; individual capabilities still gate writes.
 
@@ -194,7 +194,7 @@ Mutation testing will target critical JavaScript/Python business rules, authoriz
 
 **Status.** Source workflow implemented; deployment evidence separate.
 
-**Decision.** The Docker `application` stage is shared; `test` adds test dependencies without downloading the Lambda adapter, while `runtime` adds the pinned adapter. Final-head frontend/backend/API-browser CI precedes source acceptance. Normal main verification/demo publishing is independent of AWS image approval. Image publication is manually initiated with an exact main SHA, reruns all three gates for that SHA, and then requires the protected AWS environment approval; it never deploys Lambda. Image publication, migrations, deployment and live/provider/device acceptance require their own evidence and applicable authorization. Mutation testing, measured performance budgets and OpenTelemetry/Grafana remain planned work in Progress, not existing capabilities. [Business rules](../business-rules.md#deployment-migration-and-acceptance) owns release safeguards.
+**Decision.** The Docker `application` stage is shared; `test` adds test dependencies without downloading the Lambda adapter, while `runtime` adds the pinned adapter. Final-head frontend/backend/API-browser CI precedes source acceptance. [Staff verification](../../.github/workflows/ci.yml) retains test builds and runs independently of AWS image approval. Image publication is manually initiated with an exact main SHA, reruns all three gates for that SHA, and then requires the protected AWS environment approval; it never deploys Lambda. Image publication, migrations, deployment and live/provider/device acceptance require their own evidence and applicable authorization. Mutation testing, measured performance budgets and OpenTelemetry/Grafana remain planned work in Progress, not existing capabilities. [Business rules](../business-rules.md#deployment-migration-and-acceptance) owns release safeguards.
 
 Dependabot source configuration covers bounded weekly npm, GitHub Actions and Dockerfile-image update PRs; the remaining floating frontend tooling declarations are pinned to their existing lockfile versions. Bot PR execution requires a separate check of lock coverage and CI.
 

@@ -19,7 +19,7 @@ class VerificationTests(unittest.TestCase):
             "created_at": datetime.fromtimestamp(time.time(), UTC).isoformat(),
             "id": 123,
             "run_attempt": 2,
-            "path": ".github/workflows/pages.yml",
+            "path": ".github/workflows/ci.yml",
             "event": "push",
             "head_branch": "main",
             "head_sha": self.source,
@@ -79,7 +79,7 @@ class VerificationTests(unittest.TestCase):
     def discovery_read(self, path):
         if path.endswith("/git/ref/heads/main"):
             return {"object": {"sha": self.source}}
-        if "/workflows/pages.yml/runs?" in path:
+        if "/workflows/ci.yml/runs?" in path:
             return {"total_count": len(self.candidates), "workflow_runs": self.candidates}
         return self.read(path)
 
@@ -92,6 +92,12 @@ class VerificationTests(unittest.TestCase):
 
     def test_discovery_does_not_fall_back_from_newer_failed_run(self):
         self.candidates = [self.run, {**self.run, "id": 125, "conclusion": "failure"}]
+        with self.assertRaises(RuntimeError):
+            discover(self.source, self.profile, self.discovery_read)
+        self.assertEqual(self.paths, [])
+
+    def test_discovery_rejects_retired_pages_evidence(self):
+        self.candidates = [self.run, {**self.run, "id": 125, "path": ".github/workflows/pages.yml"}]
         with self.assertRaises(RuntimeError):
             discover(self.source, self.profile, self.discovery_read)
         self.assertEqual(self.paths, [])
@@ -159,6 +165,9 @@ class VerificationTests(unittest.TestCase):
     def test_foreign_or_incomplete_workflow_runs_are_rejected(self):
         for field, value in (
             ("path", ".github/workflows/other.yml"),
+            ("path", ".github/workflows/pages.yml"),
+            ("path", ".github/workflows/verify.yml"),
+            ("event", "schedule"),
             ("event", "pull_request"),
             ("head_branch", "feature"),
             ("head_sha", "b" * 40),
@@ -380,7 +389,7 @@ class ScopeTests(unittest.TestCase):
         fixture.run["created_at"] = "1970-01-01T00:16:40+00:00"
 
         def read(path):
-            if "pages.yml/runs?branch=main" in path:
+            if "ci.yml/runs?branch=main" in path:
                 return {"workflow_runs": [deepcopy(fixture.run)]}
             return fixture.read(path)
 
@@ -415,6 +424,17 @@ class ScopeTests(unittest.TestCase):
                 equivalent=lambda *_: False,
             )
         )
+        fixture.run["path"] = ".github/workflows/pages.yml"
+        self.assertIsNone(
+            baseline(
+                fixture.profile["github_repository"],
+                "b" * 40,
+                read,
+                now=1001,
+                equivalent=equivalent,
+            )
+        )
+        fixture.run["path"] = ".github/workflows/ci.yml"
         fixture.jobs["jobs"][1]["conclusion"] = "skipped"
         self.assertIsNone(
             baseline(
