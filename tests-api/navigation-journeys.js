@@ -1,8 +1,7 @@
 import { expect } from '@playwright/test'
-import { swipe } from './swipe-fixture.js'
-import { expandSidebarSection } from './sidebar.js'
+import { swipe } from '../tests/swipe-fixture.js'
+import { expandSidebarSection } from '../tests/sidebar.js'
 
-// Both suites exercise these same controls after their own sign-in and setup.
 export const back = page => page.getByRole('button', { name: 'Back', exact: true })
 export const at = (page, route) => expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/${route}`)
 

@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 15:24 SGT*
+*Last updated · 1 January 2027, 18:21 SGT*
+
+## Retiring the duplicate navigation runs
+
+*1 January 2027*
+
+[PR #285](https://github.com/LimYouSheng/FitfinityReact/pull/285) passed 30 checks at `21b940ac`. After explicit merge approval, main at `34edf995` had the same file tree. [API shard 2](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444913/job/164463070450) timed out while downloading Ubuntu dependencies before testing. After an approved retry, [main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444913/attempts/2) confirmed all 618 API cases, 1,206 frontend cases, three master journeys and 3,181 units. [Visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444950) matched 1,530 references. [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444954) and [release preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444964) passed.
+
+The [navigation comparison](development.md#staff-navigation-migration) matched all 26 original journeys per device to the authenticated API suite. Only the 78 duplicate M4 executions leave the macOS frontend jobs. The Ubuntu API jobs keep 38 navigation journeys per profile. The portal readiness assertion now follows sign-in, and the renewal title and booked session checks always run. The [unit fixture](../src/test/fixtures/navigation.js) still supports [navigation units](../src/App.navigation.test.jsx).
+
+Local discovery compared device, file, suite and title before and after the change. All 1,128 remaining frontend cases and all 618 API cases matched. Three focused checks failed against the old 1,206-case requirement and passed after the change. In a separate check, replacing each navigation title in turn across all three profiles kept the correct totals but failed the new guard in all 38 trials. All 257 quality checks passed, including discovery of the twelve API partitions. Browser execution remains on GitHub.
 
 ## Navigation history through the API
 

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
-import { expandFilters } from './expand-filters.js'
+import { expandFilters } from '../tests/expand-filters.js'
 import { at, back, nav } from './navigation-journeys.js'
-import { swipe } from './swipe-fixture.js'
+import { swipe } from '../tests/swipe-fixture.js'
 
 async function tab(page, name) {
   const menu = page.locator('details.profile-menu')
@@ -98,7 +98,7 @@ export async function checkRenewalReturn(page, title) {
   await page.getByRole('button', { name: 'View All Renewals', exact: true }).click()
   await at(page, 'messages/renewals')
   const message = page.locator('.message-title-button').first()
-  if (title) await expect(message).toHaveAccessibleName('Open ' + title)
+  await expect(message).toHaveAccessibleName('Open ' + title)
   await message.click()
   await expect(page.locator('.message-detail-modal')).toBeVisible()
   await swipe(page, '.message-detail-modal')
@@ -118,8 +118,8 @@ export async function checkCalendarReturn(page, date, booking) {
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await day.click()
   const events = page.getByRole('dialog', { name: 'Calendar sessions' }).locator('.calendar-event')
-  await (booking ? events.filter({ hasText: booking.name }) : events.first()).click()
-  if (booking) await at(page, 'sessions/' + booking.id)
+  await events.filter({ hasText: booking.name }).click()
+  await at(page, 'sessions/' + booking.id)
   await expect(page.getByRole('heading', { name: 'Session Overview' })).toBeVisible()
   await swipe(page); await at(page, 'dashboard')
   await expect(page.getByRole('dialog')).toHaveCount(0)

@@ -1,10 +1,10 @@
 import { account, expect, post, preparedDashboard, read, sessionView, signIn, staleFocus, test } from './fixtures.js'
 import {
   at, checkContentDraft, checkCreationCancel, checkPasswordBack, checkRouteHistory, creationRoutes, nav,
-} from '../tests/navigation-journeys.js'
+} from './navigation-journeys.js'
 import {
   checkAssignedClient, checkCalendarReturn, checkClientHistory, checkPayHistory, checkRenewalReturn,
-} from '../tests/navigation-history.js'
+} from './navigation-history.js'
 
 // Keep the expected destinations independent of the application's menu constants.
 // A missing item must fail its journey instead of disappearing from discovery.
@@ -27,7 +27,9 @@ async function start(page, role, scope = 'navwork') {
   await preparedDashboard(page, role)
   const { user } = await read(page, '/me')
   expect(user.role).toBe(role)
-  await expect(page.locator('.portal-shell')).toHaveAttribute('data-user-id', user.id)
+  const shell = page.locator('.portal-shell')
+  await expect(shell).toHaveAttribute('data-user-id', user.id)
+  await expect(shell).toHaveAttribute('aria-busy', 'false')
   await expect(page.locator('.role-switcher, .sidebar-footer')).toHaveCount(0)
   const labels = Object.values(destinations[role])
   const limited = role === 'admin' && scope === 'navmanage'

@@ -1,14 +1,14 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 15:24 SGT*
+*Last updated · 1 January 2027, 18:21 SGT*
 
 ## Current work
 
-**Staff demo retirement, third PR.** [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) merged on explicit approval at `51d3e5a1`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53097941184) and all other push workflows passed. The [#282 coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53093480004) was awaiting review and [#284](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53099962720) was queued at the last check. Neither release was approved here.
+**Staff demo retirement, fourth PR.** [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) merged on explicit approval at `34edf995`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444913/attempts/2) passed after retrying the API shard that failed during dependency setup. All other push workflows passed. At last check the [#282 release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53093480004) was waiting for review and a [#285 release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53123534110) was pending. Neither was approved here.
 
-**Current change.** `test/staff-api-history-navigation` adds the remaining six [M4 navigation journeys](docs/development.md#staff-navigation-migration) per device on the API-backed app. It retains the original suite and exercises [BR-044](docs/business-rules.md#br-044), [BR-045](docs/business-rules.md#br-045) and [BR-051](docs/business-rules.md#br-051). [Local evidence](docs/journey.md#navigation-history-through-the-api) covers discovery and test guards. Browser execution stays on GitHub.
+**Current change.** `test/retire-demo-navigation` removes only the duplicate [M4 navigation tests](docs/development.md#staff-navigation-migration). The API suite keeps every journey on each profile and now checks portal readiness explicitly. [Local evidence](docs/journey.md#retiring-the-duplicate-navigation-runs) covers discovery and checks for missing cases. The demo runtime and its other tests remain.
 
-**Next action.** Check the 618 API runs and 1,206 original browser runs on GitHub, including the 18 new history runs, alongside the full required checks. Report results and wait for LimYouSheng’s explicit instruction before this and every later campaign merge. Never enable auto-merge. Check fresh main separately after an approved merge. Leave AWS approval, the public website, Pages settings and the Owner account outside the test migration.
+**Next action.** Verify 1,128 frontend and 618 API browser results on GitHub, including all 114 navigation runs, alongside the other required checks. Wait for LimYouSheng’s explicit instruction before each campaign merge. Never enable auto-merge. Check fresh main separately after approval. Keep AWS, the public website, Pages settings and the Owner account outside this migration.
 
 **Coverage before retirement.** Retain the existing demo coverage while its replacement runs through CI. For each later migration, map the original scenario, role, device, assertions and failure cases to the API-backed app. Prove equivalent coverage against isolated fixtures before retiring any old case or its last supporting code. Preserve visual references, permissions, business rules and test gates. Separate unused-code removal and deployment changes into later reviews.
 
