@@ -45,6 +45,18 @@ async function invitedAdminAtTrainer(page) {
   return { admin, trainer }
 }
 
+// Give WebKit's first page to the short read-only route check. Each case
+// starts with a fresh context, including the three sign-ins in the next one.
+test('Trainer cannot open either Admin creation address or read the Admin directory', async ({ page }, info) => {
+  await signIn(page, 'trainer', info.project.name + '-navhistory@example.test')
+  for (const path of ['owner-profile/create-admin', 'admins/new']) {
+    await checkUnavailable(page, path)
+    await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
+    await expect(page.getByLabel('Staff email', { exact: true })).toHaveCount(0)
+  }
+  expect((await apiRequest(page, 'GET', '/api/staff/admins')).status()).toBe(403)
+})
+
 test('invited Admin creates a Trainer at default rates without pay or Admin access', async ({ page }) => {
   await invitedAdminAtTrainer(page)
   await expect(page.getByRole('heading', { name: 'Training & Rates' })).toHaveCount(0)
@@ -84,16 +96,6 @@ test('Admin creation validates fields and preserves edits through Back and Stay 
   await checkAdminDismissal(page, hasTouch)
   expect(await read(page, '/api/staff/admins')).toEqual(before)
   expect(writes).toEqual([])
-})
-
-test('Trainer cannot open either Admin creation address or read the Admin directory', async ({ page }, info) => {
-  await signIn(page, 'trainer', info.project.name + '-navhistory@example.test')
-  for (const path of ['owner-profile/create-admin', 'admins/new']) {
-    await checkUnavailable(page, path)
-    await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
-    await expect(page.getByLabel('Staff email', { exact: true })).toHaveCount(0)
-  }
-  expect((await apiRequest(page, 'GET', '/api/staff/admins')).status()).toBe(403)
 })
 
 test('invited Admin reloads My Profile and goes Back to the same Trainer', async ({ page }) => {
