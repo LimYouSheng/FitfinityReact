@@ -1,4 +1,5 @@
 import { account, expect, post, preparedDashboard, read, sessionView, signIn, staleFocus, test } from './fixtures.js'
+import { checkClientProfile, checkOwnProfile, checkTrainerProfile } from './navigation-profiles.js'
 import {
   at, checkContentDraft, checkCreationCancel, checkPasswordBack, checkRouteHistory, creationRoutes, nav,
 } from './navigation-journeys.js'
@@ -124,15 +125,20 @@ test('client history restores page two and the search after a real session refre
   expect(saved).toMatchObject({ name: refreshed, version: client.version + 1 })
 })
 
-test('swiping out of a nested client restores Assigned Clients and the trainer search', async ({ page }, info) => {
-  await start(page, 'owner', 'navhistory')
-  const query = info.project.name + ' navwork'
+async function assignedPair(page, project) {
+  const query = project + ' navwork'
   const { trainers, clients } = await read(page, '/api/directory')
   const trainer = trainers.find(row => row.name === query + ' Trainer')
   const client = clients.find(row => row.name === query)
   expect(trainer).toBeDefined()
   expect(client).toMatchObject({ trainer_id: trainer.id })
-  await checkAssignedClient(page, trainer, { ...client, query })
+  return { trainer, client: { ...client, query } }
+}
+
+test('swiping out of a nested client restores Assigned Clients and the trainer search', async ({ page }, info) => {
+  await start(page, 'owner', 'navhistory')
+  const { trainer, client } = await assignedPair(page, info.project.name)
+  await checkAssignedClient(page, trainer, client)
   await expect(page.getByLabel('Search trainer', { exact: true })).toHaveValue(trainer.name)
 })
 
@@ -149,4 +155,23 @@ test('calendar swipe closes the day first and session Back restores that booked 
   const booking = sessions.find(row => row.clientId === client.id && row.sessionNumber === 1)
   expect(booking).toBeDefined()
   await checkCalendarReturn(page, booking.date, { name: client.name, id: booking.id })
+})
+
+test('Owner changes client profile sections and cancels an unsaved edit', async ({ page }, info) => {
+  await start(page, 'owner', 'navmanage')
+  const { client } = await assignedPair(page, info.project.name)
+  await checkClientProfile(page, client)
+})
+
+test('Owner changes Trainer profile sections and sees the assigned client', async ({ page }, info) => {
+  await start(page, 'owner', 'navmanage')
+  const { trainer, client } = await assignedPair(page, info.project.name)
+  await checkTrainerProfile(page, trainer, client)
+})
+
+test('Trainer uses personal profile sections and finds the assigned client in Clients', async ({ page }, info) => {
+  await start(page, 'trainer')
+  const { trainer, client } = await assignedPair(page, info.project.name)
+  await expect(page.getByRole('heading', { name: 'Welcome back, ' + info.project.name + ' navwork', exact: true })).toBeVisible()
+  await checkOwnProfile(page, trainer, client)
 })

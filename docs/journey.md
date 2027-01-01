@@ -1,6 +1,28 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 18:45 SGT*
+*Last updated · 1 January 2027, 20:25 SGT*
+
+## Profile menu coverage on the staff API
+
+*1 January 2027*
+
+M1 adds three [profile journeys](../tests-api/navigation-profiles.js) to [API navigation](../tests-api/navigation.spec.js). They use the existing isolated client and Trainer, authenticate through the staff app and open records from the sidebar. The [original tests](../tests/m3-profile-navigation.spec.js) still run. The expected sections remain independent of the application. This change adds no demo fixtures, product behaviour or visual references.
+
+Playwright discovery preserved the 618 existing API cases and added nine, three per device. The [inventory guard](../scripts/verify-quality.test.mjs) rejected the prior list and each of nine isolated substitutions with the total unchanged. Local discovery does not run browsers. Verify all 627 cases and the unchanged frontend inventory on GitHub before considering a later retirement.
+
+On [#287 at `8531f142`](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53136716099/job/164545270682), the two Trainer journeys passed on all three profiles. The Owner’s client checks completed the UI steps and matched both stored versions. The final email assertion used [PersonSummary](../backend/app/api/schemas.py), which omits contact fields. The corrected test reads the same authorised directory projection before and after Cancel, finds the client by ID and still requires the original email, client and person IDs and both versions. No application or response schema change was needed.
+
+## Campaign review after navigation migration
+
+*1 January 2027*
+
+[#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) merged on explicit approval at `f9ea35d0`. Its source tree matches the tested `54c91068`. All 30 PR checks passed, including [staff verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53127667731) and [strict visuals](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53127667826). The demo runtime remains in place.
+
+On [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152), all 618 API browser cases passed. The 38 navigation titles matched the inventory on each of the three profiles. The progress PDF check after a lost audit reply also passed on all three. The backend groups, 3,181 unit tests, three master journeys, [1,530 visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255132), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255109) and [release evidence preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255217) passed. The [desktop browser job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152/job/164525211708) ended without a runner after 15 minutes. GitHub reported macOS capacity constraints. No test step ran in that job. Phone and tablet passed 376 cases each. The aggregate rejected the abandoned result. Only the unassigned job and its dependent check were requested again. [Attempt 2](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152/attempts/2) passed all 376 desktop cases and frontend verification. All 29 main jobs across four workflows passed. No deployment was performed.
+
+The [audit of the merged source](code-owners/staff-retirement-inventory.md) found 29 demo-only modules and 49 exports in 22 shared files rendered only by the demo build. Two obsolete Python helpers had lost their callers in #246. One still appears in release checks. The [campaign](../PROGRESS.md#delivery-order) now covers shared code and release references explicitly. It separates removal from optional complexity work. No API, business rule, user interface, deployment or provider change was made by this review.
+
+LimYouSheng confirmed full demo removal and authorised one reviewed campaign merge at a time without the earlier per-merge confirmation. Fresh main must pass between PRs. The PR range is a planning estimate. It carries no deployment, publication or live configuration authority.
 
 ## Progress PDF after a lost history reply
 
