@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 1 January 2027, 15:24 SGT*
+*Documentation review · 1 January 2027, 18:21 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -408,7 +408,7 @@ Source owners: [backend harness](../../scripts/verify-backend.mjs), [browser har
 
 [Real-API browser cases](../../tests-api), [backend tests](../../backend/tests) and [browser server](../../backend/tests/browser_server.py) own acceptance probes. Simulator tests are frontend evidence; synthetic Cognito is not live-provider acceptance. Physical-device, deployed-service and operational-drill evidence remain distinct.
 
-[Navigation coverage](../development.md#staff-navigation-migration) shares [route actions](../../tests/navigation-journeys.js), [history and popup checks](../../tests/navigation-history.js) and [responsive menu controls](../../tests/sidebar.js). The [API suite](../../tests-api/navigation.spec.js) owns authenticated role expectations and the versioned client update. [Browser fixtures](../../tests-api/fixtures.js) trigger a session refresh against the [isolated records](../../backend/tests/browser_server.py). The [original navigation suite](../../tests/m4-navigation.spec.js) keeps all 26 demo scenarios per profile.
+The [API navigation suite](../../tests-api/navigation.spec.js) owns [staff navigation coverage](../development.md#staff-navigation-migration), including role menus and the versioned client update. Its [route checks](../../tests-api/navigation-journeys.js) and [history checks](../../tests-api/navigation-history.js) use [responsive menu controls](../../tests/sidebar.js) and [swipe gestures](../../tests/swipe-fixture.js). [Browser fixtures](../../tests-api/fixtures.js) trigger a session refresh against the [isolated records](../../backend/tests/browser_server.py). The [quality check](../../scripts/verify-quality.test.mjs) verifies all 38 journeys on each device profile.
 
 ## 11. Business rule to owner index
 

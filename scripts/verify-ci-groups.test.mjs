@@ -3,12 +3,12 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { verifyNeeds, verifyBrowsers, verifyBackendGroups } from './verify-ci-groups.mjs'
 
-function browserEvidence() {
+function browserEvidence(perProfile = 376) {
   const profiles = ['desktop-chromium', 'phone', 'tablet']
   const reports = profiles.map(id => ({
     config: { shard: null, workers: 1, projects: profiles.map(id => ({ id, retries: 0, repeatEach: 1 })) }, errors: [],
-    stats: { expected: 402, unexpected: 0, flaky: 0, skipped: 0 },
-    suites: [{ title: 'suite', specs: Array.from({ length: 402 }, (_, i) => ({ id: `${id}-${i}`, file: 'synthetic.spec.js', line: i + 1, column: 1, title: `case ${i}`, tests: [{ projectId: id, expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }],
+    stats: { expected: perProfile, unexpected: 0, flaky: 0, skipped: 0 },
+    suites: [{ title: 'suite', specs: Array.from({ length: perProfile }, (_, i) => ({ id: `${id}-${i}`, file: 'synthetic.spec.js', line: i + 1, column: 1, title: `case ${i}`, tests: [{ projectId: id, expectedStatus: 'passed', status: 'expected', results: [{ status: 'passed', retry: 0, errors: [] }] }] })) }],
   }))
   return { reports, inventory: structuredClone({ errors: [], suites: reports.flatMap(report => report.suites) }) }
 }
@@ -31,6 +31,12 @@ test('CI aggregates require successful exact dependency sets including cancelled
 })
 test('browser aggregate accepts complete device coverage once', () => {
   const { reports, inventory } = browserEvidence(); verifyBrowsers(inventory, reports)
+})
+test('browser aggregate rejects matching reports for the old inventory or a missing scenario', () => {
+  for (const count of [402, 375]) {
+    const { reports, inventory } = browserEvidence(count)
+    assert.throws(() => verifyBrowsers(inventory, reports), assert.AssertionError)
+  }
 })
 test('browser inventory rejects a phone-only substitution even with equal counts and matching results', () => {
   const { reports, inventory } = browserEvidence()

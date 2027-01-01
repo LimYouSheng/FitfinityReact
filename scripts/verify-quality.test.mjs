@@ -323,7 +323,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('unit', 'Test Files 203 passed (203)\nTests 2098 passed (2098)', false)
   receipt('unit', 'Test Files 201 passed (201)\nTests 2063 passed (2063)', false)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
-  receipt('browser', '1206 passed (1m)', true)
+  receipt('browser', '1128 passed (1m)', true)
+  receipt('browser', '1206 passed (1m)', false)
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
@@ -426,6 +427,7 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 167 passed (167)\nTests 1623 passed (1623)', 'Test Files 159 passed (159)\nTests 1543 passed (1543)', 'Test Files 155 passed (155)\nTests 1519 passed (1519)', 'Test Files 155 passed (155)\nTests 1518 passed (1518)', 'Test Files 155 passed (155)\nTests 1517 passed (1517)', 'Test Files 155 passed (155)\nTests 1515 passed (1515)', 'Test Files 155 passed (155)\nTests 1513 passed (1513)', 'Test Files 155 passed (155)\nTests 1511 passed (1511)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)', 'Test Files 155 passed (155)\nTests 1504 passed (1504)\n1 skipped', 'Test Files 154 passed (154)\nTests 1499 passed (1499)', 'Test Files 155 passed (155)\nTests 1503 passed (1503)\n1 skipped', 'Test Files 153 passed (153)\nTests 1495 passed (1495)', 'Test Files 154 passed (154)\nTests 1499 passed (1499)\n1 skipped', 'Test Files 153 passed (153)\nTests 1494 passed (1494)', 'Test Files 153 passed (153)\nTests 1492 passed (1492)', 'Test Files 153 passed (153)\nTests 1490 passed (1490)', 'Test Files 153 passed (153)\nTests 1488 passed (1488)', 'Test Files 153 passed (153)\nTests 1486 passed (1486)', 'Test Files 151 passed (151)\nTests 1478 passed (1478)', 'Test Files 151 passed (151)\nTests 1476 passed (1476)', 'Test Files 150 passed (150)\nTests 1472 passed (1472)', 'Test Files 149 passed (149)\nTests 1436 passed (1436)', 'Test Files 149 passed (149)\nTests 1423 passed (1423)', 'Test Files 146 passed (146)\nTests 1392 passed (1392)', 'Test Files 145 passed (145)\nTests 1387 passed (1387)', 'Test Files 141 passed (141)\nTests 1247 passed (1247)', 'Test Files 86 passed (86)\nTests 940 passed (940)', 'Test Files 86 passed (86)\nTests 913 passed (913)', 'Test Files 86 passed (86)\nTests 899 passed (899)', 'Test Files 86 passed (86)\nTests 895 passed (895)', 'Test Files 86 passed (86)\nTests 887 passed (872)', 'Test Files 86 passed (86)\nTests 855 passed (855)', 'Test Files 84 passed (84)\nTests 781 passed (781)', 'Test Files 86 passed (86)\nTests 854 passed (854)', 'Test Files 86 passed (86)\nTests 780 passed (780)', 'Test Files 86 passed (86)\nTests 769 passed (769)', 'Test Files 86 passed (86)\nTests 767 passed (767)', 'Test Files 86 passed (86)\nTests 758 passed (758)', 'Test Files 86 passed (86)\nTests 750 passed (750)', 'Test Files 86 passed (86)\nTests 734 passed (734)', 'Test Files 86 passed (86)\nTests 717 passed (717)', 'Test Files 86 passed (86)\nTests 691 passed (691)', 'Test Files 80 passed (80)\nTests 595 passed (595)', 'Test Files 80 passed (80)\nTests 948 passed (948)', 'Tests 948 passed (948)', 'Test Files 153 passed (153)\nTests 1495 passed (1495)\n1 skipped']) receipt('unit', text, false)
 })
 test('browser receipt rejects partial totals, retries, skipped tests and errors', () => {
+  for (const suffix of ['1 skipped', '(retry #1)', 'Error: incomplete']) receipt('browser', '1128 passed\n' + suffix, false)
   for (const text of ['498 passed', '495 passed', '492 passed', '489 passed', '456 passed', '447 passed', '444 passed', '441 passed', '423 passed', '420 passed', '408 passed', '411 passed', '414 passed', '417 passed', '495 passed\n1 skipped', '495 passed\n(retry #1)', '495 passed\nError: incomplete', '396 passed', '393 passed', '402 passed\n1 skipped', '402 passed\n(retry #1)', '402 passed\nError: incomplete', '387 passed', '384 passed', '381 passed', '378 passed', '12 passed', '62 passed', '282 passed', '294 passed', '300 passed', '303 passed', '351 passed', '366 passed', '369 passed', '372 passed', '375 passed', '387 passed\n1 skipped', '387 passed\n(retry #1)', '387 passed\nError: incomplete']) receipt('api-browser', text, false)
   for (const text of ['1200 passed', '1194 passed', '1179 passed', '1173 passed', '1167 passed', '1155 passed', '1152 passed', '1153 passed', '849 passed', '837 passed', '819 passed', '810 passed', '804 passed', '792 passed', '791 passed', '765 passed', '791 passed', '723 passed', '717 passed', '714 passed', '711 passed', '708 passed', '696 passed', '707 passed', '1200 passed\n(retry #1)', '1200 passed\n1 skipped', '1200 passed\nError: incomplete']) receipt('browser', text, false)
 })
@@ -565,13 +567,43 @@ test('tablet API failure capture retains the trace, DOM and screenshot without c
   }
 })
 
+// Independent of both the app's menus and the test's route table. A matching
+// total and identical device lists can still hide a lost journey on all three.
+function checkStaffNavigation(suites) {
+  const expected = [
+    ...Object.entries({
+      owner: ['sessions', 'clients', 'trainers', 'packages', 'exercises', 'content', 'remuneration', 'messages', 'owner-profile', 'admins'],
+      admin: ['sessions', 'clients', 'trainers', 'packages', 'exercises', 'content', 'remuneration', 'messages', 'account'],
+      trainer: ['sessions', 'clients', 'remuneration', 'messages', 'my-profile'],
+    }).flatMap(([role, routes]) => [
+      ...routes.map(route => role + ' ' + route + ' supports chevron, swipe and native Forward'),
+      role + ' swipes from Change Password back to the right profile',
+    ]),
+    'Admin without pay access can still reach Profile and Messages',
+    'unsaved content swipe preserves the draft on Stay and exits once on Leave',
+    ...['content', 'packages', 'exercises'].map(route => route + ' creation Cancel restores its list without a history loop'),
+    ...['owner', 'trainer'].map(role => role + ' pay history restores the completed group, session and amounts across reload, Back and Forward'),
+    'client history restores page two and the search after a real session refresh during swipe',
+    'swiping out of a nested client restores Assigned Clients and the trainer search',
+    'renewal swipe closes the message first and restores the chosen calendar month',
+    'calendar swipe closes the day first and session Back restores that booked day',
+  ].sort()
+  const specs = suites.filter(suite => suite.file === 'navigation.spec.js').flatMap(suite => suite.specs)
+  for (const project of API_BROWSER_PROJECTS) {
+    const titles = specs.filter(spec => spec.tests.some(test => test.projectId === project)).map(spec => spec.title)
+    assert.deepEqual(titles.sort(), expected, project + ' staff API navigation')
+  }
+}
+
 for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['playwright.api.config.js', API_BROWSER_CASES]]) test(`declared ${config} inventory matches actual Playwright discovery`, () => {
   // Collect real case identities without starting browsers, providers or databases.
   const result = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
   assert.equal(result.status, 0, result.stderr)
-  const inventory = discoveredCases(JSON.parse(result.stdout), API_BROWSER_PROJECTS)
+  const discovery = JSON.parse(result.stdout)
+  const inventory = discoveredCases(discovery, API_BROWSER_PROJECTS)
   assert.equal(inventory.size, expected)
   if (config === 'playwright.api.config.js') {
+    checkStaffNavigation(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
       const workers = project === 'tablet' && shard === 1 ? 1 : 2
