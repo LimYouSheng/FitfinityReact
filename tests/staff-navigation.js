@@ -1,6 +1,13 @@
 import { expect } from '@playwright/test'
 import { expandSidebarSection } from './sidebar.js'
 
+export async function signOut(page) {
+  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Sign out?', exact: true }).getByRole('button', { name: 'Sign Out', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+}
+
 export async function checkOwnerProfileHistory(page, ownerName) {
   await expect(page.getByRole('heading', { name: 'Clients', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Open profile menu' }).click()
@@ -37,12 +44,12 @@ export async function checkContentAndUnknownPage(page) {
   await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
 }
 
-export async function checkTrainerProfileScope(page, userName, trainerName, unavailableMessage) {
+export async function checkTrainerProfileScope(page, userName, trainerName) {
   await expect(page.getByRole('heading', { name: 'Welcome back, ' + userName, exact: true })).toBeVisible()
   await page.evaluate(() => { location.hash = '#/owner-profile' })
   await expect(page).toHaveURL(/#\/owner-profile$/)
   await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
-  await expect(page.getByText(unavailableMessage, { exact: true })).toBeVisible()
+  await expect(page.getByText('This workflow is not available yet.', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'General Information' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Open profile menu' }).click()
   await page.getByRole('menuitem', { name: 'My Profile', exact: true }).click()

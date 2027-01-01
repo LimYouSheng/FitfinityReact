@@ -606,6 +606,26 @@ function checkStaffNavigation(suites) {
   ].sort())
 }
 
+function checkFrontendNavigation(suites) {
+  checkDeviceTitles(suites, 'm3-profile-navigation.spec.js', [
+    'M3 client profile menu names the active section and respects cancelled edits',
+    'M3 owner trainer menu reflects each selection and retains Assigned Clients',
+    'M3 trainer uses Clients and the profile menu reflects the remaining sections',
+  ].sort())
+  checkDeviceTitles(suites, 'm4-sidebar-sections.spec.js', [
+    'M4 hamburger locks background scrolling, restores its position and releases on desktop resize',
+    'M4 sidebar sections start collapsed and allow only one expanded category on every layout',
+    'M4 crossing the hamburger boundary keeps links accessible and restores collapsed sidebar sections',
+    'M4 destination navigation reveals its section and account changes start with the correct collapsed menu',
+    'M4 collapsed links leave Tab order and section buttons respond to Enter and Space',
+    'M4 a loading logo cannot move a sidebar target during a click',
+  ].sort())
+  checkDeviceTitles(suites, 'm4-staff-acceptance.spec.js', [
+    'M4 owner profile uses stored account details and preserves native Back',
+    'M4 content is available, unknown routes are explicit and owner profile is scoped',
+  ].sort())
+}
+
 function checkDeviceTitles(suites, file, expected) {
   // Keyboard and delayed-image scenarios have their own context settings.
   function collect(suite) {
@@ -614,7 +634,7 @@ function checkDeviceTitles(suites, file, expected) {
   const specs = suites.filter(suite => suite.file === file).flatMap(collect)
   for (const project of API_BROWSER_PROJECTS) {
     const titles = specs.filter(spec => spec.tests.some(test => test.projectId === project)).map(spec => spec.title)
-    assert.deepEqual(titles.sort(), expected, project + ' staff API navigation ' + file)
+    assert.deepEqual(titles.sort(), expected, project + ' staff navigation ' + file)
   }
 }
 
@@ -625,7 +645,8 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   const discovery = JSON.parse(result.stdout)
   const inventory = discoveredCases(discovery, API_BROWSER_PROJECTS)
   assert.equal(inventory.size, expected)
-  if (config === 'playwright.api.config.js') {
+  if (config === 'playwright.config.js') checkFrontendNavigation(discovery.suites)
+  else {
     checkStaffNavigation(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {

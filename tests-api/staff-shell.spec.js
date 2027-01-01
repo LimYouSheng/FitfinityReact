@@ -101,5 +101,5 @@ test('content and unknown routes preserve Owner profile restrictions after a Tra
   expect(trainer.name).toBe(name)
   const ownerProfile = await apiRequest(page, 'GET', '/api/owner-profile')
   expect(ownerProfile.status()).toBe(403)
-  await checkTrainerProfileScope(page, name, name + ' Trainer', 'This workflow is not available yet.')
+  await checkTrainerProfileScope(page, name, name + ' Trainer')
 })

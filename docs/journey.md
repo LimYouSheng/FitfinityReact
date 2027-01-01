@@ -1,6 +1,20 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 21:46 SGT*
+*Last updated · 1 January 2027, 23:08 SGT*
+
+## Navigation on the staff frontend
+
+*1 January 2027*
+
+[#288](https://github.com/LimYouSheng/FitfinityReact/pull/288) merged at `54ec6c8c`. The merged tree matched the tested revision `b8420aac`. All 30 PR checks passed, followed by all 29 main jobs. Both [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53147536445) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53149888264) passed 651 API cases, 1,128 frontend cases, all backend groups, 3,181 units and three master journeys. Both [PR visuals](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53147536441) and [main visuals](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53149888151) passed 1,530 comparisons. The corrected Trainer check passed on all three devices in both runs.
+
+On each revision, the 41 API navigation, eight staff and eleven original frontend titles per device matched discovery. This includes [#287’s profile coverage](#sidebar-and-account-coverage-on-the-staff-api). The two Pages jobs retired in [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) account for the move from 32 to 30 PR checks. Main has the same 29 workflow jobs. GitHub adds one combined CodeQL result to the PR.
+
+M1 now moves the [eleven original journeys](development.md#staff-navigation-migration) to the [staff frontend fixture](../tests/navigation-api-fixture.js). Sign-in, MFA and sign-out replace demo identity selection. Both browser suites now verify the staff route message for a restricted profile. Only the isolated API suite proves server refusal. The previous [demo wording](https://github.com/LimYouSheng/FitfinityReact/blob/54ec6c8c0b77138099be802b3fef22c5b7baf23a/tests/m4-staff-acceptance.spec.js) applied to that build alone. No application copy changes.
+
+Local discovery matched all titles and devices. Replacing any one of the 33 frontend or 147 API navigation cases with an unrelated title failed the inventory check even at the same total. Browser execution remains on GitHub.
+
+The [first macOS tablet run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53153069564/job/164596751013) for #289 passed 375 of 376 cases. The Assigned Clients filter read a missing list of weekly frequencies. The trace and the matching compiled bundle identified `weeklyFrequencies.map`. The [server contract](../backend/app/api/schemas.py) supplies one through seven. The new simulated directory omitted [that policy](../src/test/directory.js). The local directory check failed before adding it and passed afterwards for both roles. Both suites now open the filter and check every option. The isolated API journeys had passed with the server policy. GitHub assigned no runner to desktop or phone on this attempt. A full run is required after the fixture correction.
 
 ## Sidebar and account coverage on the staff API
 
