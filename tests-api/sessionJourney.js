@@ -1,3 +1,4 @@
+import { chooseInvitationPassword } from '../tests/invitation-password.js'
 import { provideCamera } from './camera.js'
 import { drawSignature } from '../tests/drawSignature.js'
 import { finishPreparation } from './mediaPreparation.js'
@@ -162,9 +163,7 @@ async function enterInvitedAccount(page, email, name) {
   await field(page, 'Email').fill(email)
   await field(page, 'Password').fill('browser-test-password-only')
   await button(page, 'Sign In').click()
-  await field(page, 'New password').fill('enrolled-journey-passphrase')
-  await field(page, 'Confirm new password').fill('enrolled-journey-passphrase')
-  await button(page, 'Continue').click()
+  await chooseInvitationPassword(page, 'enrolled-journey-passphrase')
   await expect(field(page, 'Authenticator setup key')).toBeVisible()
   const alternate = await page.context().newPage()
   await alternate.goto('about:blank')

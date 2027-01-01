@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 23:08 SGT*
+*Last updated · 1 January 2027, 23:49 SGT*
+
+## Invited Trainer password entry
+
+*1 January 2027*
+
+[#289](https://github.com/LimYouSheng/FitfinityReact/pull/289) merged at `1318747e` with the same tree as `5896163b`. All 30 PR checks passed. [Staff verification](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53156600734) passed 1,128 frontend cases, 651 API cases, all backend groups, 3,181 unit tests and three master journeys. All [1,530 visual cases](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53156600728) passed. All 180 navigation titles matched by device, including the Assigned Clients frequency choices.
+
+The [fresh main phone run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53159265481/job/164616244811) stopped during the [connected session](../tests-api/connected-session.spec.js). The invited Trainer reached Choose a new password. The trace showed an empty first input and a populated confirmation after the two fill actions. Continue sent no challenge request. The later expectation for the setup key timed out on the same form. Separately, GitHub cancelled [desktop](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53159265481/job/164616466852) after 15 minutes without assigning a macOS runner. Run the full suite on the corrected revision.
+
+[SignInPage](../src/features/account/SignInPage.jsx) focuses its heading after the challenge renders. The [standalone API case](../tests-api/authentication.spec.js) already waited for that focus. A [shared first sign-in step](../tests/invitation-password.js) now checks visibility and focus before typing and verifies both fields before submitting once. The [staff UI test](../tests/m6-authentication.spec.js), [session journey](../tests-api/sessionJourney.js) and [master walkthrough](../tests-api/master.walkthrough.js) use the same sequence. All later setup, app switching, verification, recording and completion checks remain. No retry or timeout changes.
 
 ## Navigation on the staff frontend
 
