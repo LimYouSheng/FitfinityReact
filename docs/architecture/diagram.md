@@ -1,6 +1,6 @@
 # System, test environment and verification diagrams
 
-*Documentation review · 16 December 2026, 13:05 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
 [Deployment resource inventory](../deployment/infrastructure.md) distinguishes operator-verified bucket setup from pending live drift/resource counts.
 
@@ -15,7 +15,7 @@ Solid connections describe existing source responsibilities or the selected host
 ```mermaid
 flowchart TB
   Staff["Staff browser: React portal"]
-  Pages["GitHub Pages: demo adapter and browser storage"]
+  Demo["Downloadable demo build and browser storage"]
   subgraph AWS["AWS infrastructure"]
     Assets["CloudFront: static frontend"]
     Gateway["API Gateway"]
@@ -49,7 +49,7 @@ flowchart TB
   Frontend --> Assets
   Release -->|"Bound intents and receipts"| Journal
   Assets --> Staff
-  Pages -->|"Explicit demo mode"| Staff
+  Demo -->|"Explicit demo mode"| Staff
   Staff -->|"Explicit API mode"| Gateway
   Gateway --> App
   App --> Identity
@@ -57,11 +57,12 @@ flowchart TB
   Staff -->|"Private signed upload/read"| Media
   App -->|"Verify bytes and durable cleanup"| Media
   Repo --> CI --> Merge
-  Merge -->|"Normal main verification and demo publishing"| Pages
+  CI -->|"Full runs retain builds"| Demo
+  Merge -->|"Fresh verification"| MainCI["Staff CI on main"]
   Target -->|"Target-bound OIDC and receipt hashes"| Image
   Target --> Templates
   Templates -.->|"Provisioning and adoption acceptance pending"| Release
-  Merge -->|"Separate manual initiation"| Image --> Release
+  MainCI -->|"Separate manual initiation"| Image --> Release
   Release -.->|"Separately authorized deployment"| AWS
   Supply -.->|"Reviewed update PRs"| Repo
   Security -.-> CI

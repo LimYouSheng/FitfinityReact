@@ -5,6 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from ci_scope import CI_WORKFLOW
 from deployment_profile import load
 from operator_checks import require
 from release_verification import api, discover
@@ -20,8 +21,8 @@ def context(event_name, event, repository, source):
             run.get("head_repository", {}).get("full_name") == repository
             and run.get("head_sha") == source
             and run.get("head_branch") == "main"
-            and run.get("event") in {"push", "workflow_dispatch", "schedule"}
-            and run.get("path") == ".github/workflows/pages.yml"
+            and run.get("event") in {"push", "workflow_dispatch"}
+            and run.get("path") == f".github/workflows/{CI_WORKFLOW}.yml"
             and run.get("status") == "completed"
             and run.get("conclusion") == "success",
             "Successful trusted current-main verification event required",

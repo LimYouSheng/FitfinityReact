@@ -1,6 +1,6 @@
 # Manual deployment steps
 
-*Documentation review · 30 December 2026, 08:57 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
 [Deployment](../index.md) · [Workflow reference](index.md) · [First installation](../master-script/index.md)
 
@@ -19,7 +19,7 @@ Use this guide with the selected repository open in GitHub. A **standalone scan*
 | Value | Where to get it | How to check it |
 | --- | --- | --- |
 | Branch and `source_sha` | **Code → branch selector → main → latest commit → Copy full SHA**. The commit page URL ends in the same hash. | Use all 40 lowercase hex characters. A squash merge gives the PR branch and main different hashes. |
-| `verification_run` | **Actions → CI - Verify And Publish Staff Demo → Branch main**. Open the successful push or manual run for that exact commit. Copy the digits immediately after `/actions/runs/` from the URL. | Open the run's commit link and match the full SHA. Check completion and the required verification jobs. Exclude PR runs, the displayed workflow number, `/job/…`, attempt suffixes, CodeQL and preparation IDs. |
+| `verification_run` | **Actions → CI - Staff Verification → Branch main**. Open the successful push or manual run for that exact commit. Copy the digits immediately after `/actions/runs/` from the URL. | Open the run's commit link and match the full SHA. Check completion and the required verification jobs. Exclude PR runs, the displayed workflow number, `/job/…`, attempt suffixes, CodeQL and preparation IDs. |
 | Attempt | On **Summary**, use the attempt selector if the run was retried. The API below also returns the attempt. | Keep it with the receipt. A retry retains its run ID. Enter only the run ID in `verification_run`. |
 | Other checks | In **Actions**, inspect the same commit's CodeQL, release preparation and applicable visual checks. | Check the actual jobs and [CI reuse decision](index.md#application-ci-reuse). A successful demo alone cannot establish eligibility. |
 
@@ -29,7 +29,7 @@ For a read-only cross-check, use a signed-in GitHub CLI in the intended reposito
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 sha=$(gh api "repos/$repo/commits/main" --jq .sha)
 printf 'Repository %s\nMain SHA %s\n' "$repo" "$sha"
-gh api "repos/$repo/actions/workflows/pages.yml/runs?branch=main&head_sha=$sha" \
+gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=main&head_sha=$sha" \
   --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") |
     [.id, .run_attempt, .event, .status, .conclusion, .head_sha, .html_url] | @tsv'
 ```
@@ -213,7 +213,7 @@ Use only for an identified historical operation. Keep these four workflows out o
 | Form | Where the values come from |
 | --- | --- |
 | [Verify Developer Infrastructure](../../../.github/workflows/aws-verify.yml) | No dispatch inputs. Verify the original developer account and environment before review. |
-| [Evaluate Existing Test Image](../../../.github/workflows/aws-image-accept.yml) | `digest` comes from the legacy candidate. `build_run` and `build_attempt` come from its original main Pages producer. Get `artifact_id` from that run's artifact download link. Only use a reviewed main policy's `approval_id` for an approved exception. Leave it blank for strict review. |
+| [Evaluate Existing Test Image](../../../.github/workflows/aws-image-accept.yml) | `digest` comes from the legacy candidate. `build_run` and `build_attempt` come from its original main Pages producer. This historical receipt applies only to legacy candidate evaluation. Get `artifact_id` from that run's artifact download link. Only use a reviewed main policy's `approval_id` for an approved exception. Leave it blank for strict review. |
 | [Prove Private Test Runtime](../../../.github/workflows/aws-private-runtime.yml) | Select the authorized `mode` from the original plan or receipt. Retain `operation_id` and the previous runtime URL ID as `resume_run` for continuation. |
 | [Manage Test Hosting](../../../.github/workflows/aws-test-hosting.yml) | Use the original hosting `operation_id` and appropriate `mode`. Get `release_run` from the successful release-mode URL for that main SHA, `review_token` from the prepared change set and `resume_run` from the previous hosting receipt's run. Keep `source_transition` false outside its single historical recovery. |
 

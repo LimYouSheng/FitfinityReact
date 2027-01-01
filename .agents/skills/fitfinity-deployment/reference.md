@@ -12,7 +12,7 @@ For implementation repairs, apply the [code-writing skill](../fitfinity-code-wri
 
 ## 1. Identify the intended operation
 
-State the target and outcome: read-only inspection, foundation preparation, ECR image publication, existing-image acceptance, Lambda/runtime rollout, frontend hosting release, configuration repair, activation or rollback. Distinguish GitHub Pages staff demo from the AWS API-connected site, and developer AWS from any customer production environment. A developer environment still has real costs and provider effects.
+State the target and outcome: read-only inspection, foundation preparation, ECR image publication, existing-image acceptance, Lambda/runtime rollout, frontend hosting release, configuration repair, activation or rollback. Distinguish the last retained GitHub Pages staff demo from the AWS API-connected site, and developer AWS from any customer production environment. A developer environment still has real costs and provider effects.
 
 Verify repository, branch/head, PR/merge state, workflow/event and actor. Confirm AWS account, region, exact resource IDs/ARNs and resource ownership against the current reviewed configuration. A connector login, role name, display name or available token does not prove target identity or authorization. Check separate verification, image-publication and runtime/hosting role scopes in the executable workflows; never substitute broader credentials to bypass a denied operation. Preserve unknown edits, existing resources and explicitly protected runs.
 
@@ -21,7 +21,7 @@ Record deployment defaults and the intended activation state explicitly. A close
 ## 2. Trace source to the release artifact
 
 - Bind repository/source SHA, successful verification run/attempt, expected job set, artifact identity/digest and release receipt. Full PR verification, fresh-main verification, image publication and deployment are different events. A skipped main-only publish on a PR is expected.
-- Inspect the manual image workflow’s exact main source input, activation variable, protected environment, account/role restrictions and complete verification prerequisites. Keep verification/demo publishing separate from approval-gated image release. Do not approve an obsolete image just to clear concurrency.
+- Inspect the manual image workflow’s exact main source input, activation variable, protected environment, account/role restrictions and complete verification prerequisites. Use current main `ci.yml` verification for release evidence. Keep retained demo builds separate from approval-gated image release. Do not approve an obsolete image just to clear concurrency.
 - Preserve trusted source/artifact rules and keep PR/fork/Dependabot execution away from deployment credentials. Inspect image scan findings for the exact digest; a clean npm audit does not scan OS/Python packages or the deployed image. Never renew an exception from historical approval alone.
 - For frontend release, retain the tested immutable artifact and its embedded public API configuration/base path. For Lambda, bind the exact reviewed image digest and current runtime configuration. Do not silently rebuild with different inputs or infer deployment from an image tag existing in ECR.
 - Inspect outgoing/incoming schema compatibility, migration readiness, previous artifact availability and rollback constraints. A source rollback cannot undo data writes, migrations, invitations or other provider effects. Do not edit applied migrations or reset storage to recover a release.

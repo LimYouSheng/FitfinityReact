@@ -1,6 +1,6 @@
 # Security infrastructure
 
-*Documentation review · 28 December 2026, 07:34 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
 The owner-journey candidate retains the configured server session lifetime, revocation, role and CSRF checks. A cryptographically valid expired access token is distinguished from an invalid token so the browser can refresh a still-valid session. A busy refresh permits a later attempt; uncertain refresh failures retain the existing block. The single-job release uses the existing dedicated OIDC roles, not a merged broad role, and still requires protected-environment approval and exact-source CI/CodeQL. No new IAM, Cognito, clinical storage or email activation is included.
 
@@ -182,7 +182,7 @@ Request-size and schema bounds, authentication attempt limits, finite database p
 
 [Dependabot](../../.github/dependabot.yml) configures bounded weekly npm, Actions and Dockerfile proposals, with separate eligible security grouping. [CI](../../.github/workflows/verify.yml) audits locked npm dependencies including development tooling and blocks high/critical findings. Python hashed locks, pinned Actions and reviewed container references constrain inputs; custom Python locks and Compose images still need manual maintenance. Clean npm output is not a complete OS/container/Python vulnerability assessment or proof against unknown compromise.
 
-The [manual image workflow](../../.github/workflows/aws-image.yml) checks the exact selected main revision, consumes successful verification for that exact main source and uses the protected `aws-test` environment and purpose-specific OIDC role for image publication/scanning. It does not deploy Lambda. Normal PR/main verification and Pages demo publishing remain separate. Deployment must bind source/artifact, account, resource identity, grants and migration compatibility; source-merge authority does not authorize AWS actions.
+The [manual image workflow](../../.github/workflows/aws-image.yml) checks the exact selected main revision, consumes successful verification for that exact main source and uses the protected `aws-test` environment and purpose-specific OIDC role for image publication/scanning. It does not deploy Lambda. Staff [CI](../../.github/workflows/ci.yml) has read-only repository access and no Pages deployment job. New release evidence must originate from the current main verification workflow. Deployment must bind source/artifact, account, resource identity, grants and migration compatibility; source-merge authority does not authorize AWS actions.
 
 The temporary developer-only scan exception is owned by [the runbook](../deployment/workflows/index.md#temporary-developer-image-exception). It retains the original findings, records explicit risk acceptance and rechecks target/runtime/finding bindings and expiry at downstream gates. This is not a false-positive dismissal or a production exception.
 

@@ -25,7 +25,7 @@ on:
         type: string
         default: ''
   workflow_run:
-    workflows: [CI - Verify And Publish Staff Demo]
+    workflows: [CI - Staff Verification]
     types: [completed]
     branches: [main]
 
@@ -54,7 +54,7 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_sha == github.sha &&
-        github.event.workflow_run.event != 'pull_request'))
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

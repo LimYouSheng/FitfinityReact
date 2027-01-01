@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from ci_scope import APP_JOBS
+from ci_scope import APP_JOBS, CI_WORKFLOW
 from deployment_profile import load
 from operator_checks import require
 
@@ -111,7 +111,7 @@ def verify(run_id, source, profile, read=api):
     repository = profile["github_repository"]
     root = f"repos/{repository}"
     run = read(f"{root}/actions/runs/{run_id}")
-    check_run(run, "pages", source, repository)
+    check_run(run, CI_WORKFLOW, source, repository)
     require(fresh(run, time.time()), "Application verification exceeds seven-day lifetime")
     require(str(run["id"]) == run_id, "Verification run identity differs")
     jobs = read(f"{root}/actions/runs/{run_id}/attempts/{run['run_attempt']}/jobs?per_page=100")
@@ -203,7 +203,7 @@ def discover(source, profile, read=api):
     current = read(root + "/git/ref/heads/main")
     require(current.get("object", {}).get("sha") == source, "Selected source is no longer main")
     payload = read(
-        f"{root}/actions/workflows/pages.yml/runs?head_sha={source}&branch=main&per_page=100"
+        f"{root}/actions/workflows/{CI_WORKFLOW}.yml/runs?head_sha={source}&branch=main&per_page=100"
     )
     rows = payload.get("workflow_runs", [])
     require(payload.get("total_count") == len(rows), "Incomplete verification run inventory")
@@ -217,7 +217,7 @@ def discover(source, profile, read=api):
     require(candidates, "No canonical main verification run found")
     selected = max(candidates, key=lambda row: row["id"])
     # A newer pending or failed verification must not be hidden by an older success.
-    check_run(selected, "pages", source, profile["github_repository"])
+    check_run(selected, CI_WORKFLOW, source, profile["github_repository"])
     result = verify(str(selected["id"]), source, profile, read)
     require(
         read(root + "/git/ref/heads/main").get("object", {}).get("sha") == source,

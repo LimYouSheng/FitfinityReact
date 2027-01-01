@@ -1,6 +1,6 @@
 # Fitfinity business rules
 
-*Documentation review · 31 December 2026, 11:52 SGT*
+*Documentation review · 1 January 2027, 11:50 SGT*
 
 Account offers opt-in local app-return diagnostics without changing authentication/cache decisions or uploading evidence. Package Deactivate shares Add New's section sizing. The existing weightlifting ripple begins grey and reveals brand colour left to right as an indeterminate animation; reduced-motion uses a static colour mark.
 
@@ -378,7 +378,7 @@ An authorized staff member may prepare the selected active person's 11 forms whe
 
 <a id="br-059"></a>
 
-**BR-059** — AWS image publication requires manual initiation for an explicitly entered main commit SHA, complete frontend/backend/API-browser verification of that same SHA, and the existing protected AWS environment approval. Ordinary verification/demo publishing must not wait on image approval. New manual candidate receipts bind the canonical workflow, run/attempt, source, artifact and image digest; historical candidates retain their original evidence rules. Publication is separate from Lambda deployment and migrations.
+**BR-059** — AWS image publication requires manual initiation for an explicitly entered main commit SHA, complete frontend/backend/API-browser verification of that same SHA, and the existing protected AWS environment approval. Ordinary staff verification retains test builds independently of publishing and image approval. New manual candidate receipts bind the canonical workflow, run/attempt, source, artifact and image digest; historical candidates retain their original evidence rules. Publication is separate from Lambda deployment and migrations.
 
 <a id="br-060"></a>
 
