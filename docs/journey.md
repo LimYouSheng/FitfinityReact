@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 20:25 SGT*
+*Last updated · 1 January 2027, 21:27 SGT*
+
+## Sidebar and account coverage on the staff API
+
+*1 January 2027*
+
+[#287](https://github.com/LimYouSheng/FitfinityReact/pull/287) merged at `75171c44`. Its tree matched the [tested revision](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53139012935). All 30 PR checks and all 29 [main jobs](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53141957647) passed. The corrected client email and version check passed on all three devices. On both revisions the 123 API navigation titles matched discovery. All nine original profile cases also ran. The API suite passed 627 cases, the frontend 1,128, the backend every required case, the unit suite 3,181 and the [strict visual checks](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53141957663) 1,530. All three master journeys passed.
+
+M1 next covers the [sidebar](../tests/m4-sidebar-sections.spec.js) and [staff walkthroughs](../tests/m4-staff-acceptance.spec.js) in the [API suite](../tests-api/staff-shell.spec.js). The shared interactions retain 70 sidebar and 20 account assertion lines from the two original files. The sign-in steps and account data differ. The API cases use ordinary sign-in, MFA, sign-out and isolated server records. The owner profile is read before and after Cancel. The delayed-logo case holds only a static image.
+
+Local discovery retained every original frontend and API title on its device. It added 24 API cases. The guard rejected the old inventory and 24 separate title substitutions with totals held constant. Browser execution remains a GitHub check. No old test is retired in this change.
 
 ## Profile menu coverage on the staff API
 

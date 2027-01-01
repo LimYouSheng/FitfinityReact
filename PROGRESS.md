@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 20:11 SGT*
+*Last updated · 1 January 2027, 21:27 SGT*
 
 ## Current work
 
@@ -8,9 +8,9 @@
 
 **Baseline.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) separated CI from Pages publishing. [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) and [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) proved the [API navigation journeys](docs/development.md#staff-navigation-migration). [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) retired their duplicate M4 cases at `f9ea35d0`. The demo still runs. See the [source and test inventory](docs/code-owners/staff-retirement-inventory.md) for counts, shared functions, stale candidates and the limits of the audit.
 
-**Current slice.** [Main CI after #286](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152/attempts/2) passed, including desktop after a runner became available. M1 starts on `docs/staff-retirement-plan` with the [three profile-menu journeys](docs/development.md#staff-navigation-migration) under [BR-051](docs/business-rules.md#br-051). The original frontend checks remain. No production or release code changes.
+**Current slice.** [#287](https://github.com/LimYouSheng/FitfinityReact/pull/287) merged as `75171c44`. [Fresh main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53141957647) passed all 29 jobs. M1 continues on `test/staff-navigation-shell` with [eight sidebar and account journeys](docs/development.md#staff-navigation-migration) under [BR-051](docs/business-rules.md#br-051). The original profile, sidebar and account tests continue to run. The same sidebar assertions now exercise both builds. No production behaviour changes.
 
-**Next action.** Verify 627 API cases on GitHub, including 41 navigation titles on each device, the 1,128 frontend cases and all other gates. After a reviewed merge, verify fresh main. Compare the original assertions with the nine new results before retiring any duplicate. Continue with sidebar and staff walkthroughs under M1. See the [audit and verification record](docs/journey.md#profile-menu-coverage-on-the-staff-api).
+**Next action.** Require all 651 API cases on GitHub, including the eight new journeys and the existing 41 navigation titles on each device. Verify the unchanged 1,128 frontend cases and all other gates. Check the merged revision again on main. Before retiring a duplicate, check the full [M1 comparison](docs/journey.md#sidebar-and-account-coverage-on-the-staff-api) and preserve macOS-specific coverage such as WebKit keyboard traversal on the API-mode frontend.
 
 ### Delivery order
 

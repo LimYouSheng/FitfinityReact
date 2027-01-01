@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 1 January 2027, 20:11 SGT*
+*Documentation review · 1 January 2027, 21:27 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -409,6 +409,8 @@ Source owners: [backend harness](../../scripts/verify-backend.mjs), [browser har
 [Real-API browser cases](../../tests-api), [backend tests](../../backend/tests) and [browser server](../../backend/tests/browser_server.py) own acceptance probes. Simulator tests are frontend evidence; synthetic Cognito is not live-provider acceptance. Physical-device, deployed-service and operational-drill evidence remain distinct.
 
 The [API navigation suite](../../tests-api/navigation.spec.js) owns [staff navigation coverage](../development.md#staff-navigation-migration), including role menus and the versioned client update. Its [route checks](../../tests-api/navigation-journeys.js) and [history checks](../../tests-api/navigation-history.js) use [responsive menu controls](../../tests/sidebar.js) and [swipe gestures](../../tests/swipe-fixture.js). [Browser fixtures](../../tests-api/fixtures.js) trigger a session refresh against the [isolated records](../../backend/tests/browser_server.py). The [quality check](../../scripts/verify-quality.test.mjs) verifies all 41 journeys on each device profile, including the [profile menu interactions](../../tests-api/navigation-profiles.js) and their [independent section lists](../../tests/profile-tabs.js).
+
+The [API sidebar and account suite](../../tests-api/staff-shell.spec.js) owns the real sign-in and account transitions for the eight additional [navigation journeys](../development.md#staff-navigation-migration). The [sidebar interactions](../../tests/sidebar-interactions.js), [staff interactions](../../tests/staff-navigation.js) and [physical orientation fixture](../../tests/physical-orientation.js) are shared across builds without importing demo identities. The quality check covers nested keyboard and image-delivery scenarios on every profile.
 
 The [staff retirement inventory](staff-retirement-inventory.md) maps demo dependencies, shared code, complexity and stale candidates to the [campaign](../../PROGRESS.md#delivery-order).
 
