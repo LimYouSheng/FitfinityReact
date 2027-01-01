@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 19:44 SGT*
+*Last updated · 1 January 2027, 19:46 SGT*
 
 ## Current work
 
@@ -35,7 +35,9 @@ Allow **33–57 cleanup PRs** through S2. C1 is a separate maintainability estim
 2. Add missing checks in the API-backed app with synthetic identities, isolated FastAPI and PostgreSQL. Test the business outcome independently. Preserve the original browser and device coverage, including macOS checks. Keep controlled failure simulations for faults they uniquely exercise alongside real API proof. Maintain current screenshot references, workflows and assertion strength.
 3. Require green replacement evidence on the PR and merged main before retiring the original in a later review. Check all mapped titles and assertions on each profile. Test that missing cases fail the inventory. Record and explain every count change. No skipped paths, reduced assertions, retries to mask failures or wholesale rebaselining.
 4. When the last caller goes, remove the obsolete path in its owning file. Keep live validation, shared calculations, API permissions, recovery, caches and saved-record compatibility. Defer still-reachable code to its last consumer. Keep structural refactors separate. Update relevant rules, contracts, diagrams, owners, tests, verification commands and handover in the same slice.
-5. Use GitHub for browser execution. Local static checks, discovery and affected non-browser tests come first. Require complete checks for the exact revision and explicit approval from LimYouSheng **before every merge**. Never auto-merge. Verify fresh main before the next PR. Record genuine runner non-assignment separately from test failures. Fix assertions at their cause and run full CI.
+5. Use GitHub for browser execution. Local static checks, discovery and affected non-browser tests come first. LimYouSheng approved individual source merges within this campaign without another sign-off. Review the full diff, require GitHub protections and all checks on the exact tested revision, then merge one PR at a time. Never enable unattended auto-merge. Verify fresh main before the next PR. Record genuine runner non-assignment separately from test failures. Fix assertions at their cause and run full CI.
+
+**Demo removal is complete only when** a clean checkout with the implementation deleted can build and run every staff check on GitHub. Verify the root and subpath builds, PWA offline and update paths, deployed API build configuration, test servers, unit tests, master journeys and both visual themes. No environment flag, URL, stale browser key or failed API request may load a demo identity or data. No copied demo service, hidden test mode or demo-backed preview may remain. Require evidence that reintroducing a demo import or fallback fails the relevant guard. Check every entry in the [shared inventory](docs/code-owners/staff-retirement-inventory.md#shared-files) against its remaining callers. Historical evidence, negative checks and isolated synthetic API records can remain.
 
 **Stop and resume.** Work on one slice at a time. Checkpoint after six substantive iterations or 90 active minutes, excluding CI waits. Change method after two attempts with no new evidence. Hold a removal if equivalence, dependencies or historical compatibility remain uncertain. Record the missing proof and continue independent review. Revert a regression in its own reviewed PR, restoring coverage as needed. Never roll back user data or change an applied migration.
 

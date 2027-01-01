@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 19:44 SGT*
+*Last updated · 1 January 2027, 19:46 SGT*
 
 ## Campaign review after navigation migration
 
@@ -11,6 +11,8 @@
 On [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152), all 618 API browser cases passed. The 38 navigation titles matched the inventory on each of the three profiles. The progress PDF check after a lost audit reply also passed on all three. The backend groups, 3,181 unit tests, three master journeys, [1,530 visual comparisons](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255132), [CodeQL](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255109) and [release evidence preparation](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255217) passed. The [desktop browser job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53130255152/job/164525211708) ended without a runner after 15 minutes. GitHub reported macOS capacity constraints. No test step ran in that job. Phone and tablet passed 376 cases each. The aggregate rejected the abandoned result. Only the unassigned job and its dependent check were requested again.
 
 The [audit of the merged source](code-owners/staff-retirement-inventory.md) found 29 demo-only modules and 49 exports in 22 shared files rendered only by the demo build. Two obsolete Python helpers had lost their callers in #246. One still appears in release checks. The [campaign](../PROGRESS.md#delivery-order) now covers shared code and release references explicitly. It separates removal from optional complexity work. No API, business rule, user interface, deployment or provider change was made by this review.
+
+LimYouSheng confirmed full demo removal and authorised one reviewed campaign merge at a time without the earlier per-merge confirmation. Fresh main must pass between PRs. The PR range is a planning estimate. It carries no deployment, publication or live configuration authority.
 
 ## Progress PDF after a lost history reply
 

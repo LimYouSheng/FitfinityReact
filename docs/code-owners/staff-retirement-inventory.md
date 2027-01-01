@@ -102,6 +102,12 @@ Shared behaviour also survives inside functions that both builds use. The API ou
 | Client, assessment and session export screens | Demo-only restrictions and fixture fallbacks | Assigned and cover access, read-only states, PDF and recording sharing, supported older records |
 | Tests, CI and build scripts | Obsolete preview and seed assumptions | Actual API mode, explicit fault fixtures, full inventories and protected release checks |
 
+### CI and build dependencies
+
+The [browser build](../../.github/workflows/verify.yml) still sets `VITE_PORTAL_MODE` to `demo`. It builds the root and subpath previews as well as a separate API test bundle. The [quality verifier](../../scripts/verify-quality.mjs) checks all three outputs, the PWA paths, source SHA and artifact identity. Preserve those checks when migrating the preview targets. The [negative tests](../../scripts/verify-quality.test.mjs) must continue to reject an incomplete artifact and accidental staff Pages publication.
+
+A search for the two storage keys, `selectDemoIdentity` and `demoSignedIn` matched 36 JS/JSX/MJS files, eight under `src` and 28 under `tests`. These overlap the import inventory. Classify each match as a runtime dependency, test setup or protective assertion. Also check configuration defaults, indirect service lookups and generated bundles. A clean search alone cannot prove successful removal. Published historical Pages content is a separate hosting decision.
+
 ## Cyclomatic complexity
 
 Use ESLint 10.11.0 classic `complexity` with maximum zero to enumerate production JS/JSX functions. For Python use Ruff 0.16.7 `C901` with isolated configuration and `lint.mccabe.max-complexity=0` across the 189 files under `backend/app`. The two tools count decisions differently. These are prioritisation signals, not defect counts or proposed CI limits.
