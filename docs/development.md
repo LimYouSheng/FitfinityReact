@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 1 January 2027, 11:50 SGT*
+*Documentation review · 1 January 2027, 13:26 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -294,7 +294,7 @@ The [full-suite diagram](architecture/diagram.md#full-verification-suite) explai
 
 CI runs four real-API shards in parallel. Each shard runs desktop, phone and tablet in sequence against its own backend and temporary storage. Within each device partition, Playwright uses two workers except for **tablet shard 1**, which uses one so the purchase access and connected session walkthroughs run separately. Device and worker identity select a database. Each journey retains its state through fresh sign-ins and simultaneous edits.
 
-The discovery check compares all twelve partitions with the complete 504-case inventory. Each device includes the [Owner and Admin verification paths](../tests-api/managed-admin-email.spec.js) for an Owner-initiated email change. The runner validates each device’s worker count before merging reports. The `verify / api-browser` gate checks the recorded `workersByProject` values and requires every case to pass exactly once across four successful shards. Missing, duplicated, skipped, retried or failed cases fail the gate.
+The discovery check compares all twelve partitions with the complete 600-case inventory. Each device includes the [Owner and Admin verification paths](../tests-api/managed-admin-email.spec.js) for an Owner-initiated email change. The runner validates each device’s worker count before merging reports. The `verify / api-browser` gate checks the recorded `workersByProject` values and requires every case to pass exactly once across four successful shards. Missing, duplicated, skipped, retried or failed cases fail the gate.
 
 Run `npm run test:api-browser` locally for the full suite. Append `-- --shard=1/4 --reporter=list,json` to diagnose the first shard and set `PLAYWRIGHT_JSON_OUTPUT_FILE` to select the report path. GitHub allows 60 minutes per simulator profile and backend group, 20 minutes each for quality, units, browser build, the master walkthrough and each API shard, and five minutes per aggregate gate. These limits are distinct from test and database timeouts.
 
@@ -306,7 +306,7 @@ The [Owner profile step](../tests-api/master.walkthrough.js) registers the POST 
 
 On the fresh database the Owner first verifies 49 active starter entries before creating any synthetic exercise. The Trainer opens the exercise picker with a blank search. Before typing, the master test checks that the menu and first library choice are in view and compares all displayed first-page names with the active catalogue API. It searches for a starter beyond the first page, selects the new library exercise, adds a custom exercise, saves the plan and checks the names again after reload. The Owner creates a synthetic library entry in this journey. These checks do not establish that a deployed database contains exercises.
 
-The `master-regression` job is separate from the 504 API cases. The API aggregate requires both the four shards and the master job. [Report validation](../scripts/verify-master.mjs) rejects missing or reordered checkpoints, incomplete devices, skips, retries and extra cases. CI retains the log, JSON and any failure traces for 14 days under `fitfinity-master-<run>-<attempt>`. The same application scope and verified baseline rules apply. An earlier baseline without this job cannot attest to it.
+The `master-regression` job is separate from the 600 API cases. The API aggregate requires both the four shards and the master job. [Report validation](../scripts/verify-master.mjs) rejects missing or reordered checkpoints, incomplete devices, skips, retries and extra cases. CI retains the log, JSON and any failure traces for 14 days under `fitfinity-master-<run>-<attempt>`. The same application scope and verified baseline rules apply. An earlier baseline without this job cannot attest to it.
 
 Linux API-browser preparation uses [prepare-browser-apt.py](../scripts/prepare-browser-apt.py) to select one ready HTTPS Ubuntu archive. Bounded probes validate signed metadata for the configured suites and a package-index checksum before writing a direct archive URI. Original suites, components, signing-key bindings and separate security sources remain unchanged; ordinary APT still verifies release validity and package hashes. If no approved archive passes, preparation fails without changing sources. This avoids keeping an unreachable mirror in subsequent index/package queues; readiness does not guarantee later network availability.
 
@@ -325,6 +325,27 @@ Browser media compatibility is a feature-specific acceptance question under the 
 Dependency updates: run `npm ci`, then `npm run versions:refresh` and review `docs/versions.md`; `npm run verify:dependencies` is the read-only CI/local gate. It validates Python manifest/runtime/test pins, Node/Action/Compose consistency, React pairing, browser metadata and the security override before checking generated inventory. Refresh is not permission to accept a version change or rewrite a security/resource guard. The generator requires the lock-matching installed Playwright package.
 
 For failed/queued CI, follow the [CI diagnosis skill](../.agents/skills/fitfinity-ci-diagnosis/SKILL.md) for exact-run evidence and bounded experiments; this document remains the setup/command owner.
+
+
+### Staff navigation migration
+
+[API navigation](../tests-api/navigation.spec.js) runs against the API-mode frontend, FastAPI and isolated PostgreSQL with the local identity provider. Each test signs in through the UI, completes MFA and checks the role and account returned by `/me`. The expected menu comes from the test, independently of the app’s menu. No demo identity switch, saved login or route substitute sets up these cases.
+
+The [original suite](../tests/m4-navigation.spec.js) and the API suite use the [same actions and assertions](../tests/navigation-journeys.js). Keep both sets during the migration. Counts below are per device and run on desktop, phone and tablet.
+
+| Journey | Existing demo | API | What must hold |
+| --- | ---: | ---: | --- |
+| Owner and Trainer navigation | 15 | 15 | All ten Owner and five Trainer destinations. Reopening the same route preserves history depth. Back, native Forward, swipe, Messages and Home restore the right screen without horizontal overflow. |
+| Admin navigation | 0 | 9 | All nine destinations across the seeded roles. The account with the remuneration grant can open pay. Admin management stays hidden. |
+| Restricted Admin | 0 | 1 | Remuneration stays hidden without the grant. Profile and Messages remain reachable. |
+| Change Password | 1 | 3 | A swipe returns each role to its own profile. Back returns to Dashboard. |
+| Cancel creation | 3 | 3 | Content, Packages and Exercise Library restore the list without an extra history entry. Package and exercise controls keep their positions. |
+| Unsaved content | 1 | 1 | Stay preserves the title. Leave discards it and returns once. |
+| **Total** | **20** | **32** | **60 existing runs and 96 real-API runs across three devices.** |
+
+The [shared inventory check](../scripts/verify-api-shards.mjs) requires the same scenario on each device in complete discovery, even if a substitution would leave every total unchanged. Each aggregate then matches the actual results to those identities. A partial shard is checked against the complete set during aggregation. Test discovery alone does not establish a passing run.
+
+Six data-dependent scenarios remain in the original navigation file for a later migration. They cover two prior pay-cycle histories, client history during refresh, a Trainer’s assigned client, renewals and calendar details. Preserve the original history, filter, page, refresh and overlay assertions when creating the matching API fixtures.
 
 ## Pagination coverage
 
@@ -409,4 +430,4 @@ Session pagination preparation is verified in `portalSessionPagePreparation.test
 
 ### Current implementation versus historical receipts
 
-Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation include a combined read for fresh logins, authenticated update reloads and installed apps restored in a new document. Other API groups and AWS performance still need measurement. The unit verifier requires 3,181 cases in 228 files. The backend collects 1,814 cases. The master walkthrough compares the downloaded PDF and saved recording to the files passed to the simulated native picker. Recipient delivery needs a device check. The simulator suite requires 1,206 browser cases and the integrated API browser suite requires 504. The regression suite covers 138 scenarios and each Oracle theme covers 186 scenarios at three viewport sizes for a total of 1,530 comparisons. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.
+Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation include a combined read for fresh logins, authenticated update reloads and installed apps restored in a new document. Other API groups and AWS performance still need measurement. The unit verifier requires 3,181 cases in 228 files. The backend collects 1,814 cases. The master walkthrough compares the downloaded PDF and saved recording to the files passed to the simulated native picker. Recipient delivery needs a device check. The simulator suite requires 1,206 browser cases and the integrated API browser suite requires 600. The regression suite covers 138 scenarios and each Oracle theme covers 186 scenarios at three viewport sizes for a total of 1,530 comparisons. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.

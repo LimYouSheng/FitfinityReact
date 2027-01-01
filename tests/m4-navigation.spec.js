@@ -1,24 +1,20 @@
 import { expandFilters } from './expand-filters.js'
 import { swipe } from './swipe-fixture.js'
-import { test, expect, expandSidebarSection, selectDemoIdentity } from './fixtures.js'
+import {
+  at, back, nav, checkRouteHistory, checkContentDraft, creationRoutes, checkCreationCancel, checkPasswordBack,
+} from './navigation-journeys.js'
+import { test, expect, selectDemoIdentity } from './fixtures.js'
 import { seed } from '../src/data/seed.js'
 import { OWNER_NAV, TRAINER_NAV } from '../src/app/constants.js'
 import { withNavigationHistory } from '../src/test/fixtures/navigation.js'
 
 const KEY = 'fitfinity-m2-demo-db-v4'
-const back = page => page.getByRole('button', { name: 'Back', exact: true })
-const at = (page, route) => expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/${route}`)
 async function start(page, route = 'dashboard', historyFixture = false) {
   if (historyFixture) await page.addInitScript(({ key, db }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(db))
   }, { key: KEY, db: withNavigationHistory(structuredClone(seed)) })
   await page.goto(`/#/${route}`)
   await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
-}
-async function nav(page, label) {
-  await expandSidebarSection(page, label, { keepOpen: true })
-  await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('button', { name: label, exact: true }).click()
-  await expect(page.locator('.sidebar')).not.toHaveClass(/mobile-open/)
 }
 async function tab(page, name) {
   const menu = page.locator('details.profile-menu')
@@ -28,25 +24,11 @@ async function tab(page, name) {
 
 for (const [role, id, items] of [['owner', 'u-owner', OWNER_NAV], ['trainer', 'u-marcus', TRAINER_NAV]]) {
   for (const item of items.filter(item => item.key !== 'dashboard')) {
-  test(`M4 ${role} ${item.key} supports chevron, swipe and native Forward`, async ({ page }) => {
-    await start(page)
-    if (id !== 'u-owner') await selectDemoIdentity(page, id)
-    await expect(back(page)).toHaveCount(0)
-      await nav(page, item.label); await at(page, item.key)
-      await expect(back(page)).toBeVisible()
-      const depth = await page.evaluate(() => history.state.fitfinityDepth)
-      await nav(page, item.label)
-      expect(await page.evaluate(() => history.state.fitfinityDepth)).toBe(depth)
-      await back(page).click(); await at(page, 'dashboard')
-      await page.goForward(); await at(page, item.key)
-      await swipe(page); await at(page, 'dashboard')
-      await expect(back(page)).toHaveCount(0)
-    await nav(page, 'Messages')
-    await page.getByRole('button', { name: 'Home', exact: true }).click()
-    await expect(back(page)).toBeVisible()
-    await swipe(page); await at(page, 'messages')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
-  })
+    test(`M4 ${role} ${item.key} supports chevron, swipe and native Forward`, async ({ page }) => {
+      await start(page)
+      if (id !== 'u-owner') await selectDemoIdentity(page, id)
+      await checkRouteHistory(page, item)
+    })
   }
 
   test(`M4 ${role} previous-cycle trainer and session history survive reload and both Back controls`, async ({ page }) => {
@@ -145,51 +127,19 @@ test('M4 dashboard renewal popup swipe closes only the popup then returns to the
 
 test('M4 unsaved content swipe keeps the draft on Cancel and traverses only once after confirmation', async ({ page }) => {
   await start(page)
-  await nav(page, 'Content Management')
-  await page.getByRole('button', { name: 'Add Content', exact: true }).click()
-  await page.getByLabel('Content title').fill('Keep my draft')
-  await swipe(page)
-  const dialog = page.getByRole('dialog', { name: 'Leave without saving?' })
-  await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
-  await at(page, 'content/new')
-  await expect(page.getByLabel('Content title')).toHaveValue('Keep my draft')
-  await swipe(page)
-  await dialog.getByRole('button', { name: 'Leave', exact: true }).click()
-  await at(page, 'content')
-  await back(page).click(); await at(page, 'dashboard')
+  await checkContentDraft(page)
 })
 
-for (const [route, label, add] of [
-  ['content', 'Content Management', 'Add Content'], ['packages', 'Packages', 'Add Package'], ['exercises', 'Exercise Library', 'Add Exercise'],
-]) {
+for (const [route, label, add] of creationRoutes) {
   test(`M4 ${route} creation Cancel restores its list without a history loop`, async ({ page }) => {
     await start(page)
-    await nav(page, label)
-    if (route === 'packages' || route === 'exercises') {
-      const heading = await page.getByRole('heading', { name: label, exact: true }).boundingBox()
-      const button = await page.getByRole('button', { name: add, exact: true }).boundingBox()
-      expect(button.x).toBeGreaterThanOrEqual(heading.x + heading.width)
-      expect(button.y + button.height).toBeLessThanOrEqual(heading.y)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
-    }
-    await page.getByRole('button', { name: add, exact: true }).click()
-    await at(page, `${route}/new`)
-    await page.getByRole('button', { name: route === 'exercises' ? 'Back' : 'Cancel', exact: true }).click()
-    await at(page, route)
-    await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toHaveCount(0)
-    expect(await page.evaluate(() => history.state.fitfinityDepth)).toBe(1)
-    await swipe(page); await at(page, 'dashboard')
+    await checkCreationCancel(page, route, label, add)
   })
 }
 
 test('M4 password screen returns to the profile through a swipe', async ({ page }) => {
   await start(page)
-  await nav(page, 'Profile')
-  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Change Password', exact: true }).click()
-  await at(page, 'change-password')
-  await swipe(page); await at(page, 'owner-profile')
-  await back(page).click(); await at(page, 'dashboard')
+  await checkPasswordBack(page, 'owner-profile')
 })
 
 test('M4 calendar popup swipe closes the day and session Back restores the calendar', async ({ page }) => {

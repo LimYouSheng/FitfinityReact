@@ -396,6 +396,9 @@ def seed(db, settings):
             "authchange",
             "authreset",
             "authnav",
+            "navwork",
+            "navmanage",
+            "navcreate",
             "email",
             "emailadmin",
             "emailapproval",
@@ -529,6 +532,10 @@ def seed(db, settings):
                     user = StaffUser(
                         name=f"{scope} {role}", email=f"{alias}@example.test", role=role
                     )
+                    # Only one navigation Admin has access to pay. Keep the second
+                    # account on the normal restricted defaults for comparison.
+                    if role == "admin" and scope == "navwork":
+                        user.manage_remuneration = True
                     session.add(user)
                     session.flush()
                     session.add(
@@ -663,6 +670,7 @@ def seed(db, settings):
                 "staffcover",
                 "onboardingcover",
                 "returncheck",
+                "navwork",
                 "availability",
             ):
                 label = f"{project} {purpose}"
@@ -694,6 +702,7 @@ def seed(db, settings):
                 ) or purpose in {
                     "availability",
                     "returncheck",
+                    "navwork",
                     "packagestale",
                     "packagerevoke",
                     "postponeauto",

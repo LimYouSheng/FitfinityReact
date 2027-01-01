@@ -32,6 +32,11 @@ test('CI aggregates require successful exact dependency sets including cancelled
 test('browser aggregate accepts complete device coverage once', () => {
   const { reports, inventory } = browserEvidence(); verifyBrowsers(inventory, reports)
 })
+test('browser inventory rejects a phone-only substitution even with equal counts and matching results', () => {
+  const { reports, inventory } = browserEvidence()
+  for (const suite of [inventory.suites[1], reports[1].suites[0]]) suite.specs[0].title = 'different scenario'
+  assert.throws(() => verifyBrowsers(inventory, reports), /missing device coverage/)
+})
 test('browser aggregate rejects missing duplicate foreign failed skipped and retried results', () => {
   for (const mutate of [
     r => r.pop(), r => { r[1] = r[0] }, r => { r[0].suites[0].specs[0].id = 'foreign' },
