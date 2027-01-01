@@ -1,4 +1,4 @@
-import { expectProfileTabs } from './profile-tabs.js'
+import { expectAssignedFrequencies, expectProfileTabs } from './profile-tabs.js'
 import { expandFilters } from './expand-filters.js'
 import { expect, openNavigation, switchToTrainer, test } from './navigation-api-fixture.js'
 
@@ -59,7 +59,10 @@ test('M3 owner trainer menu reflects each selection and retains Assigned Clients
   await expectProfileTabs(page, 'ownerViewingTrainer')
   for (const label of ['Permissions', 'Availability', 'Assigned Clients', 'Overview']) {
     await selectSection(page, label)
-    if (label === 'Assigned Clients') await expect(page.getByLabel('Assigned client list')).toContainText('API Client')
+    if (label === 'Assigned Clients') {
+      await expect(page.getByLabel('Assigned client list')).toContainText('API Client')
+      await expectAssignedFrequencies(page)
+    }
   }
 })
 

@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 22:37 SGT*
+*Last updated · 1 January 2027, 23:08 SGT*
 
 ## Current work
 
@@ -8,7 +8,7 @@
 
 **Baseline.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) separated CI from Pages publishing. [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) and [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) proved the [API navigation journeys](docs/development.md#staff-navigation-migration). [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) retired their duplicate M4 cases at `f9ea35d0`. The demo still runs. See the [source and test inventory](docs/code-owners/staff-retirement-inventory.md) for counts, shared functions, stale candidates and the limits of the audit.
 
-**Current slice.** M1 has real API evidence for [profiles](https://github.com/LimYouSheng/FitfinityReact/pull/287) and [staff navigation](https://github.com/LimYouSheng/FitfinityReact/pull/288). [Fresh main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53149888264) at `54ec6c8c` passed all 29 jobs. All 180 [navigation results](docs/journey.md#navigation-on-the-staff-frontend) matched on both revisions of #288. On `test/staff-navigation-api-frontend` the eleven original journeys per device now use the staff UI and controlled HTTP. They keep their macOS profiles, titles and keyboard coverage. The 651 isolated API cases continue to run separately. The demo remains elsewhere.
+**Current slice.** M1 has real API evidence for [profiles](https://github.com/LimYouSheng/FitfinityReact/pull/287) and [staff navigation](https://github.com/LimYouSheng/FitfinityReact/pull/288). [Fresh main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53149888264) at `54ec6c8c` passed all 29 jobs. All 180 [navigation results](docs/journey.md#navigation-on-the-staff-frontend) matched on both revisions of #288. On `test/staff-navigation-api-frontend` the eleven original journeys per device now use the staff UI and controlled HTTP. They keep their macOS profiles, titles and keyboard coverage. The [first tablet run](docs/journey.md#navigation-on-the-staff-frontend) exposed a missing onboarding policy in the simulated directory. Both suites now check the Assigned Clients frequency options. The 651 isolated API cases continue to run separately. The demo remains elsewhere.
 
 **Next action.** Require all 1,128 frontend cases, 651 API cases and the other gates on GitHub. Compare the eleven macOS journeys and 49 API navigation journeys by device and title against [the mapping](docs/development.md#staff-navigation-migration). Verify the merged tree on fresh main. Once both pass, start M2 with the staff account cases. Keep the original evidence for every role and check the negative paths before replacing the next demo setup.
 

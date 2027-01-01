@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 1 January 2027, 22:37 SGT*
+*Documentation review · 1 January 2027, 23:08 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -353,7 +353,7 @@ Three more [profile journeys](../tests-api/navigation-profiles.js) run on each d
 | Profile | Required behaviour on each device |
 | --- | --- |
 | Owner viewing a client | Visit all six sections. Save starts disabled and becomes available after editing the email. Back opens the warning. Stay keeps the edit. Cancel discards it. Package opens and the stored email, client and person versions remain unchanged. |
-| Owner viewing a Trainer | Verify the complete tab list including Security. Visit Permissions, Availability and Assigned Clients, verify the linked client, then return to Overview. |
+| Owner viewing a Trainer | Verify the complete tab list including Security. Visit Permissions, Availability and Assigned Clients, verify the linked client, open the frequency filter, check All frequencies and all seven weekly choices, then return to Overview. |
 | Trainer viewing their own profile | Check the signed-in greeting and Trainer name. Verify the three personal sections and absence of Assigned Clients. Open Clients, search for the assigned person and keep that result after filtering for Individual. |
 
 The [API sidebar and staff suite](../tests-api/staff-shell.spec.js) also runs eight journeys per device. The [sidebar checks](../tests/sidebar-interactions.js) and [staff checks](../tests/staff-navigation.js) are shared with the [macOS sidebar](../tests/m4-sidebar-sections.spec.js) and [macOS account](../tests/m4-staff-acceptance.spec.js) suites. The API tests use normal sign-in and sign-out in the same browser, including the account changes. They read the signed-in staff identity from `/me`. No API response is replaced.

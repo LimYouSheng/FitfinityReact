@@ -1,4 +1,4 @@
-import { directoryData, directoryId } from '../src/test/directory.js'
+import { directoryData, directoryId, onboardingPolicy } from '../src/test/directory.js'
 import { expect, passwordSignIn, verifyAuthenticator } from './auth-api-fixture.js'
 import { signOut } from './staff-navigation.js'
 
@@ -20,7 +20,8 @@ export async function openNavigation(page, staffApi) {
   const { state, origin } = staffApi
   state.step = 'SOFTWARE_TOKEN_MFA'
   state.directory = {
-    ...directoryData(), personalMessages: true, sessionReads: true, remunerationWorkflows: true,
+    ...directoryData(), clientOnboardingPolicy: onboardingPolicy,
+    personalMessages: true, sessionReads: true, remunerationWorkflows: true,
     exerciseLibraryWorkflows: true, contentWorkflows: true, clientPersonalWrites: true,
     clientAssessmentWorkflows: true, sessionOutcomeWrites: true,
   }
@@ -36,7 +37,7 @@ export async function switchToTrainer(page, staffApi) {
   const [trainer] = state.directory.trainers
   state.user = { id: directoryId(80), role: 'trainer', name: trainer.name, trainerId: trainer.id, email: trainer.email }
   state.directory = {
-    ...directoryData(), viewerId: state.user.id, packages: [],
+    ...directoryData(), clientOnboardingPolicy: onboardingPolicy, viewerId: state.user.id, packages: [],
     personalMessages: true, sessionReads: true, remunerationWorkflows: true,
   }
   await signIn(page, staffApi)

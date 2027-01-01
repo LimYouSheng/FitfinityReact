@@ -1,5 +1,5 @@
 import { expandFilters } from '../tests/expand-filters.js'
-import { expectProfileTabs } from '../tests/profile-tabs.js'
+import { expectAssignedFrequencies, expectProfileTabs } from '../tests/profile-tabs.js'
 import { expect, profileAction, read } from './fixtures.js'
 import { at, back, nav } from './navigation-journeys.js'
 
@@ -81,6 +81,7 @@ export async function checkTrainerProfile(page, trainer, client) {
       const assigned = page.getByLabel('Assigned client list')
       await expect(assigned).toContainText(client.name)
       await expect(assigned.getByRole('button', { name: 'View ' + client.name, exact: true })).toBeVisible()
+      await expectAssignedFrequencies(page)
     }
   }
 }
