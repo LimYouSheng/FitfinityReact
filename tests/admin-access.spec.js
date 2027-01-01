@@ -1,25 +1,25 @@
 import { expectCreated, watchCreation } from './creation-feedback.js'
 import {
   checkAdminDismissal, checkAdminFields, checkAdminHistory, checkCreatedPosition, checkRestrictedTrainerCreation,
-  createAdmin, fillAdminDetails, openAdminProfileMenu, openCreate, openSidebarItem, withoutRandomUUID,
+  checkUnavailable, createAdmin, fillAdminDetails, openAdminProfileMenu, openCreate, openSidebarItem, withoutRandomUUID,
 } from './admin-interactions.js'
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
-import { expect, test as demoTest, selectDemoIdentity, waitForPortal } from './fixtures.js'
-import { test as apiTest, passwordSignIn, verifyAuthenticator } from './auth-api-fixture.js'
-import { directoryData } from '../src/test/directory.js'
+import { expect, openNavigation, signIn, switchToTrainer, test as apiTest } from './navigation-api-fixture.js'
+import { setTrainerCreationDirectory } from './trainer-creation-api-fixture.js'
+import { signOut } from './staff-navigation.js'
+import { defaultAdminApprovals } from '../src/app/adminApprovals.js'
+import { directoryData, directoryId } from '../src/test/directory.js'
 
 const details = page => fillAdminDetails(page, 'admin@example.test', 'Operations Staff')
 
 async function apiSignIn(page, staffApi) {
   staffApi.state.step = 'SOFTWARE_TOKEN_MFA'
   await page.goto(staffApi.origin)
-  await passwordSignIn(page)
-  await verifyAuthenticator(page)
+  await signIn(page, staffApi)
 }
 
-demoTest('Owner creates Admin through System and the Admin cannot open rates or remuneration', async ({ page }) => {
-  await page.goto('/')
-  await waitForPortal(page)
+async function createdAdminAtTrainer(page, staffApi) {
+  await apiSignIn(page, staffApi)
   await openCreate(page)
   await checkAdminFields(page)
   await details(page)
@@ -27,58 +27,67 @@ demoTest('Owner creates Admin through System and the Admin cannot open rates or 
   await expect(page.locator('[data-created-row]')).toContainText('admin@example.test')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
-  const id = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).users.find(row => row.email === 'admin@example.test').id)
-  await selectDemoIdentity(page, id)
-  await page.goto('/#/trainers/t1')
-  await expect(page.getByRole('heading', { name: 'Marcus Tan', exact: true })).toBeVisible()
+  const { state } = staffApi
+  expect(state.adminAccounts.size).toBe(1)
+  const [admin] = state.adminAccounts.values()
+  expect(admin).toMatchObject({ role: 'admin', name: 'Operations Staff', email: 'admin@example.test', invitation: 'sent' })
+  await signOut(page)
+  expect(state.signedIn).toBe(false)
+  state.user = { id: admin.id, role: admin.role, email: admin.email, name: admin.name, trainerId: null }
+  setTrainerCreationDirectory(state)
+  await signIn(page, staffApi)
+  const [trainer] = state.directory.trainers
+  await page.goto(staffApi.origin + '/#/trainers/' + trainer.id)
+  await expect(page.getByRole('heading', { name: trainer.name, exact: true })).toBeVisible()
+  return trainer
+}
+
+apiTest('Owner creates Admin through System and the Admin cannot open rates or remuneration', async ({ page, staffApi }) => {
+  await createdAdminAtTrainer(page, staffApi)
   await expect(page.getByRole('heading', { name: 'Training & Rates' })).toHaveCount(0)
   await expect(page.getByText('$80 / session', { exact: true })).toHaveCount(0)
   await openAdminProfileMenu(page)
-  await page.goto('/#/remuneration')
-  await expect(page.getByText('Remuneration is unavailable for this account.')).toBeVisible()
+  await checkUnavailable(page, 'remuneration')
+  await expect(page.getByRole('heading', { name: 'Remuneration', exact: true })).toHaveCount(0)
   await checkRestrictedTrainerCreation(page, 'admin-coach@example.test')
-  const saved = await page.evaluate(() => {
-    const db = JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4'))
-    return { rates: db.trainers.find(row => row.email === 'admin-coach@example.test').rates, defaults: db.settings.trainerRates }
-  })
-  expect(saved.rates).toEqual(saved.defaults)
+  const { state } = staffApi
+  // PostgreSQL default rates are verified from the Owner session in tests-api.
+  expect(state.trainerCreationAttempts).toHaveLength(1)
+  expect(state.trainerCreationAttempts[0].body).not.toHaveProperty('rates')
+  expect(state.directory.trainerOnboardingPolicy).not.toHaveProperty('trainerRates')
+  const created = state.directory.trainers.filter(t => t.email === 'admin-coach@example.test')
+  expect(created).toHaveLength(1)
+  expect(created[0]).not.toHaveProperty('peak_rate_cents')
+  expect(created[0]).not.toHaveProperty('off_peak_rate_cents')
 })
 
-demoTest('Admin popup validates required fields and preserves the draft on browser Back until Close', async ({ page, hasTouch }) => {
-  await page.goto('/')
-  await waitForPortal(page)
+apiTest('Admin popup validates required fields and preserves the draft on browser Back until Close', async ({ page, hasTouch, staffApi }) => {
+  await apiSignIn(page, staffApi)
   await checkAdminDismissal(page, hasTouch)
+  expect(staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')).toHaveLength(0)
+  expect(staffApi.state.adminAccounts.size).toBe(0)
 })
 
-demoTest('Trainer cannot reach Admin creation by a direct URL', async ({ page }) => {
-  await page.goto('/')
-  await waitForPortal(page)
-  const id = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).users.find(row => row.role === 'trainer').id)
-  await selectDemoIdentity(page, id)
-  await page.goto('/#/owner-profile/create-admin')
-  await expect(page.getByText('This profile is available to the owner.')).toBeVisible()
-  await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
+apiTest('Trainer cannot reach Admin creation by a direct URL', async ({ page, staffApi }) => {
+  await openNavigation(page, staffApi)
+  await switchToTrainer(page, staffApi)
+  for (const path of ['owner-profile/create-admin', 'admins/new']) {
+    await checkUnavailable(page, path)
+    await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
+    await expect(page.getByLabel('Staff email', { exact: true })).toHaveCount(0)
+  }
+  expect(staffApi.state.adminAccounts.size).toBe(0)
 })
 
-demoTest('A created demo Admin can open My Profile, reload it and go Back to the previous page', async ({ page }) => {
-  await page.goto('/')
-  await waitForPortal(page)
-  await openCreate(page)
-  await details(page)
-  await createAdmin(page)
-  await expect(page.locator('[data-created-row]')).toContainText('admin@example.test')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  const id = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).users.find(row => row.email === 'admin@example.test').id)
-  await selectDemoIdentity(page, id)
-  await page.goto('/#/trainers/t1')
-  await expect(page.getByRole('heading', { name: 'Marcus Tan', exact: true })).toBeVisible()
-  await checkAdminHistory(page, 'admin@example.test', 'Marcus Tan')
+apiTest('A created Admin can open My Profile, reload it and go Back to the previous page', async ({ page, staffApi }) => {
+  const trainer = await createdAdminAtTrainer(page, staffApi)
+  await checkAdminHistory(page, 'admin@example.test', trainer.name)
+  await expect(page).toHaveURL(staffApi.origin + '/#/trainers/' + trainer.id)
 })
 
-demoTest('HTTP-preview capabilities allow Admin creation without randomUUID or a stuck submit button', async ({ page }) => {
+apiTest('HTTP-preview capabilities allow Admin creation without randomUUID or a stuck submit button', async ({ page, staffApi }) => {
   await withoutRandomUUID(page)
-  await page.goto('/')
-  await waitForPortal(page)
+  await apiSignIn(page, staffApi)
   expect(await page.evaluate(() => typeof crypto.randomUUID)).toBe('undefined')
   expect(await page.evaluate(() => typeof crypto.getRandomValues)).toBe('function')
   await openCreate(page)
@@ -88,8 +97,13 @@ demoTest('HTTP-preview capabilities allow Admin creation without randomUUID or a
   await expect(page.getByRole('button', { name: 'Creating', exact: true })).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
-  await waitForPortal(page)
-  const rows = await page.evaluate(() => JSON.parse(localStorage.getItem('fitfinity-m2-demo-db-v4')).users.filter(row => row.email === 'admin@example.test'))
+  await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible()
+  await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.getByLabel('Admin list', { exact: true })).toContainText('admin@example.test')
+  const rows = [...staffApi.state.adminProfiles.values()].filter(row => row.details.email === 'admin@example.test')
+  const writes = staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')
+  expect(writes).toHaveLength(1)
+  expect(writes[0].idempotencyKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   expect(rows).toHaveLength(1)
   expect(rows[0]).toMatchObject({ role: 'admin', status: 'active' })
   expect(rows[0].id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
@@ -288,24 +302,23 @@ apiTest('Admin creation waits on Confirm and returns without a receipt dialog', 
   expect(staffApi.state.mutations.filter(row => row.path === '/api/staff/admins')).toHaveLength(1)
 })
 
-demoTest('Admin creation opens page two and outlines row six even with a duplicate name', async ({ page }) => {
-  await page.goto('/')
-  await waitForPortal(page)
-  await page.evaluate(() => {
-    const key = 'fitfinity-m2-demo-db-v4'
-    const db = JSON.parse(localStorage.getItem(key))
-    const admins = db.users.filter(user => user.role === 'admin')
-    for (const user of admins) user.status = 'inactive'
-    for (let i = 0; i < 16; i++) {
-      db.users.push({ ...admins[0], id: 'zz-' + i, role: 'admin', status: 'active',
-        name: i === 15 ? 'Operations Staff' : 'A Staff ' + i, email: 'example' + i + '@example.test' })
-    }
-    localStorage.setItem(key, JSON.stringify(db))
-  })
+apiTest('Admin creation opens page two and outlines row six even with a duplicate name', async ({ page, staffApi }) => {
+  const { state } = staffApi
+  for (let i = 0; i < 17; i++) {
+    // The existing namesake sorts after the new account when names tie.
+    const id = directoryId(100 + i).replace(/^1/, '3')
+    const name = i === 15 ? 'Operations Staff' : i === 16 ? 'Retired Staff' : 'A Staff ' + i
+    state.adminProfiles.set(id, {
+      id, role: 'admin', version: 1, status: i === 16 ? 'inactive' : 'active', approvalNeeded: defaultAdminApprovals(),
+      details: { name, email: 'example' + i + '@example.test', phone_country_code: '+65', phone_number: '91234567', birthday: '1990-01-02', gender: 'Female' },
+    })
+  }
+  await apiSignIn(page, staffApi)
   await page.reload()
-  await waitForPortal(page)
+  await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
   await openCreate(page)
   await details(page)
   await createAdmin(page)
   await checkCreatedPosition(page, 'admin@example.test', 'example15@example.test')
+  await expect(page.locator('[aria-label="Admin list"] .compact-list-row').nth(7)).toContainText('Retired Staff')
 })

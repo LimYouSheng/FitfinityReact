@@ -619,6 +619,21 @@ function checkAdminAccounts(suites) {
 }
 
 function checkFrontendNavigation(suites) {
+  checkDeviceTitles(suites, 'admin-access.spec.js', [
+    'Owner creates Admin through System and the Admin cannot open rates or remuneration',
+    'Admin popup validates required fields and preserves the draft on browser Back until Close',
+    'Trainer cannot reach Admin creation by a direct URL',
+    'A created Admin can open My Profile, reload it and go Back to the previous page',
+    'HTTP-preview capabilities allow Admin creation without randomUUID or a stuck submit button',
+    'Live-mode Owner creation uses the authenticated API and preserves the same account after reload',
+    'An interrupted invitation resolves from its receipt without another account or invitation',
+    'An interrupted invitation keeps the form fixed and retries the same request without another account',
+    'Live Admin opens trainer and package directories with rates absent and creation unavailable',
+    'A delayed old-session expiry preserves a newer Owner login and its new Admin draft',
+    'An Admin draft cannot cross a replacement session discovered at submit',
+    'Admin creation waits on Confirm and returns without a receipt dialog',
+    'Admin creation opens page two and outlines row six even with a duplicate name',
+  ].sort())
   checkDeviceTitles(suites, 'm3-profile-navigation.spec.js', [
     'M3 client profile menu names the active section and respects cancelled edits',
     'M3 owner trainer menu reflects each selection and retains Assigned Clients',

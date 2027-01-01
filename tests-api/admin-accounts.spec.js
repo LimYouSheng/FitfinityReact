@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   checkAdminDismissal, checkAdminFields, checkAdminHistory, checkCreatedPosition, checkRestrictedTrainerCreation,
-  createAdmin, fillAdminDetails, openAdminProfileMenu, openCreate, withoutRandomUUID,
+  checkUnavailable, createAdmin, fillAdminDetails, openAdminProfileMenu, openCreate, withoutRandomUUID,
 } from '../tests/admin-interactions.js'
 import { account, apiRequest, expect, read, signIn, signOut, test } from './fixtures.js'
 import { enterInvitedAccount } from './invited-account.js'
@@ -45,19 +45,12 @@ async function invitedAdminAtTrainer(page) {
   return { admin, trainer }
 }
 
-async function unavailable(page, path) {
-  await page.goto('/#/' + path)
-  await expect(page).toHaveURL(url => url.hash === '#/' + path)
-  await expect(page.getByRole('heading', { name: 'Page unavailable', exact: true })).toBeVisible()
-  await expect(page.getByText('This workflow is not available yet.', { exact: true })).toBeVisible()
-}
-
 test('invited Admin creates a Trainer at default rates without pay or Admin access', async ({ page }) => {
   await invitedAdminAtTrainer(page)
   await expect(page.getByRole('heading', { name: 'Training & Rates' })).toHaveCount(0)
   await expect(page.getByText('$80 / session', { exact: true })).toHaveCount(0)
   await openAdminProfileMenu(page)
-  await unavailable(page, 'remuneration')
+  await checkUnavailable(page, 'remuneration')
   await expect(page.getByRole('heading', { name: 'Remuneration', exact: true })).toHaveCount(0)
   const email = uniqueEmail()
   const response = page.waitForResponse(r => r.url().endsWith('/api/staff/trainers') && r.request().method() === 'POST')
@@ -96,7 +89,7 @@ test('Admin creation validates fields and preserves edits through Back and Stay 
 test('Trainer cannot open either Admin creation address or read the Admin directory', async ({ page }, info) => {
   await signIn(page, 'trainer', info.project.name + '-navhistory@example.test')
   for (const path of ['owner-profile/create-admin', 'admins/new']) {
-    await unavailable(page, path)
+    await checkUnavailable(page, path)
     await expect(page.getByRole('dialog', { name: /^Add Admin(?: · |$)/ })).toHaveCount(0)
     await expect(page.getByLabel('Staff email', { exact: true })).toHaveCount(0)
   }

@@ -1,20 +1,13 @@
 import { recoverPortalOnReturn, expectBackgroundReadFailure } from './fixtures.js'
-import { directoryData, directoryId } from '../src/test/directory.js'
+import { directoryId } from '../src/test/directory.js'
+import { setTrainerCreationDirectory } from './trainer-creation-api-fixture.js'
 import { expect, passwordSignIn, test, verifyAuthenticator } from './auth-api-fixture.js'
 
 async function open(page, staffApi, role = 'owner') {
   const state = staffApi.state
   state.step = 'SOFTWARE_TOKEN_MFA'
   state.user = { ...state.user, role, ...(role === 'trainer' ? { trainerId: directoryId(1) } : {}) }
-  state.directory = { ...directoryData(), viewerId: state.user.id, trainerCreation: true, personalMessages: true,
-    trainerProfilePolicy: { defaultCountryCode: '+65', trainerTypes: ['Strength & Conditioning', 'Personal Trainer'] },
-    trainerOnboardingPolicy: { availability: { from: '18:00', to: '19:00' }, approvalDefaults: {
-      availability: role !== 'owner', sessionTime: role !== 'owner', trainerReassignment: role !== 'owner',
-      fixedWeeklySchedule: role !== 'owner', healthFormExchange: true, addClient: role === 'owner', managePackages: role === 'owner',
-    }, ...(role === 'owner' ? { trainerRates: { peak: 80, offPeak: 55 } } : {}) } }
-  state.messageRecords = []
-  if (role === 'admin') { delete state.directory.trainers[0].peak_rate_cents; delete state.directory.trainers[0].off_peak_rate_cents }
-  if (role === 'trainer') state.directory.packages = []
+  setTrainerCreationDirectory(state)
   await page.goto(staffApi.origin)
   await passwordSignIn(page)
   await verifyAuthenticator(page)
