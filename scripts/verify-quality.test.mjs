@@ -328,12 +328,13 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '627 passed (1m)', true)
+  receipt('api-browser', '651 passed (1m)', true)
+  receipt('api-browser', '627 passed (1m)', false)
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '627 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '627 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '651 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '651 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -592,10 +593,28 @@ function checkStaffNavigation(suites) {
     'Owner changes Trainer profile sections and sees the assigned client',
     'Trainer uses personal profile sections and finds the assigned client in Clients',
   ].sort()
-  const specs = suites.filter(suite => suite.file === 'navigation.spec.js').flatMap(suite => suite.specs)
+  checkDeviceTitles(suites, 'navigation.spec.js', expected)
+  checkDeviceTitles(suites, 'staff-shell.spec.js', [
+    'drawer locks a client profile, restores scroll and releases on resize',
+    'sidebar categories start closed and expand one at a time',
+    'sidebar links remain usable across the drawer breakpoint',
+    'sidebar tracks Messages and resets its groups on Trainer sign-in',
+    'keyboard expands categories and skips collapsed links in both directions',
+    'a delayed logo cannot shift the sidebar during a click',
+    'Owner profile uses stored details and returns to Clients exactly once',
+    'content and unknown routes preserve Owner profile restrictions after a Trainer signs in',
+  ].sort())
+}
+
+function checkDeviceTitles(suites, file, expected) {
+  // Keyboard and delayed-image scenarios have their own context settings.
+  function collect(suite) {
+    return [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(collect)]
+  }
+  const specs = suites.filter(suite => suite.file === file).flatMap(collect)
   for (const project of API_BROWSER_PROJECTS) {
     const titles = specs.filter(spec => spec.tests.some(test => test.projectId === project)).map(spec => spec.title)
-    assert.deepEqual(titles.sort(), expected, project + ' staff API navigation')
+    assert.deepEqual(titles.sort(), expected, project + ' staff API navigation ' + file)
   }
 }
 
@@ -627,7 +646,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 627) {
+function shardFixture(count = 651) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -754,12 +773,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 627)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 651)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618]) {
+  for (const oldTotal of [498, 504, 600, 618, 627]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 627 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 651 cases/)
   }
 })
 for (const [name, mutate] of [
