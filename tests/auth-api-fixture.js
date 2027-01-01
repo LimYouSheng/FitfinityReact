@@ -134,6 +134,10 @@ export const test = base.extend({
               else error('not_found', 404)
               return
             }
+            if (path === '/api/exercise-library' && state.directory.exerciseLibraryWorkflows && state.user.role === 'owner') {
+              json({ items: [], categories: [] })
+              return
+            }
             if (path === '/api/owner-profile') {
               if (state.user.role !== 'owner') error('forbidden', 403)
               else json({ ...ownerProfile, id: state.user.id, name: state.user.name, email: state.user.email })
@@ -260,8 +264,8 @@ export const test = base.extend({
   },
 })
 
-export async function passwordSignIn(page) {
-  await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+export async function passwordSignIn(page, email = 'owner@example.test') {
+  await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill('initial-password')
   await page.getByRole('button', { name: 'Sign In', exact: true }).click()
 }

@@ -1,7 +1,6 @@
 import { expect } from '@playwright/test'
 
-// These interactions run against both builds. Authentication and record
-// selection stay outside so no API scenario needs a demo identity or seed.
+// Both browser suites drive the staff UI. Each provides its own sign-in and records.
 export async function checkScrollLock(page, browserName) {
   await expect(page.locator('.profile-identity-card')).toBeVisible()
   await page.evaluate(() => scrollTo(0, 120))

@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 1 January 2027, 21:46 SGT*
+*Documentation review · 1 January 2027, 22:37 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -348,7 +348,7 @@ The API suite owns the [route checks](../tests-api/navigation-journeys.js) and [
 | Calendar day | 1 | 1 | Close a booked day by swiping, reopen it and select a session. Swipe back to the same day with no dialog left open. |
 | **M4 navigation** | **26** | **38** | **114 API runs across three devices cover all 78 retired journeys plus 36 additional checks.** |
 
-Three more [profile journeys](../tests-api/navigation-profiles.js) run on each device alongside the [original M3 scenarios](../tests/m3-profile-navigation.spec.js). Each checks the active label, selected button, mobile menu closure and viewport bounds. All use the [independent tab lists](../tests/profile-tabs.js).
+Three more [profile journeys](../tests-api/navigation-profiles.js) run on each device alongside the [macOS profile scenarios](../tests/m3-profile-navigation.spec.js). Each checks the active label, selected button, mobile menu closure and viewport bounds. All use the [independent tab lists](../tests/profile-tabs.js).
 
 | Profile | Required behaviour on each device |
 | --- | --- |
@@ -356,7 +356,7 @@ Three more [profile journeys](../tests-api/navigation-profiles.js) run on each d
 | Owner viewing a Trainer | Verify the complete tab list including Security. Visit Permissions, Availability and Assigned Clients, verify the linked client, then return to Overview. |
 | Trainer viewing their own profile | Check the signed-in greeting and Trainer name. Verify the three personal sections and absence of Assigned Clients. Open Clients, search for the assigned person and keep that result after filtering for Individual. |
 
-The [API sidebar and staff suite](../tests-api/staff-shell.spec.js) also runs eight journeys per device. The [sidebar checks](../tests/sidebar-interactions.js) and [staff checks](../tests/staff-navigation.js) are shared with the original UI suite. The API tests use normal sign-in and sign-out in the same browser, including the account changes. They read the signed-in staff identity from `/me`. No API response is replaced.
+The [API sidebar and staff suite](../tests-api/staff-shell.spec.js) also runs eight journeys per device. The [sidebar checks](../tests/sidebar-interactions.js) and [staff checks](../tests/staff-navigation.js) are shared with the [macOS sidebar](../tests/m4-sidebar-sections.spec.js) and [macOS account](../tests/m4-staff-acceptance.spec.js) suites. The API tests use normal sign-in and sign-out in the same browser, including the account changes. They read the signed-in staff identity from `/me`. No API response is replaced.
 
 | Journey | What must hold |
 | --- | --- |
@@ -367,9 +367,11 @@ The [API sidebar and staff suite](../tests-api/staff-shell.spec.js) also runs ei
 | Keyboard | Enter and Space toggle sections. Forward and reverse Tab skip hidden links. Keep Option-Tab on macOS WebKit. |
 | Delayed image | Deliver the actual logo between pointer down and up. Verify stable geometry and successful navigation. Only this case blocks service workers. |
 | Owner profile | Compare the saved Owner details, cancel editing and verify one Back event to Clients, Forward and no horizontal overflow. |
-| Restricted profile | Open Content and an unknown route. After a Trainer signs in, the API must refuse the Owner profile with HTTP 403. Verify the unavailable heading, the exact message for each build, absence of General Information and both URLs. My Profile must open the Trainer’s own record. |
+| Restricted profile | Open Content and an unknown route. After a Trainer signs in, the API must refuse the Owner profile with HTTP 403. Verify the unavailable heading, the exact staff message, absence of General Information and both URLs. My Profile must open the Trainer’s own record. |
 
-The [quality check](../scripts/verify-quality.test.mjs) compares all 41 navigation and eight sidebar and staff titles per profile against lists independent of both the portal and the tests. Replacing a journey across all three devices fails even when the totals stay the same. The [shared inventory check](../scripts/verify-api-shards.mjs) requires the same scenario on each device in complete discovery, even if a substitution would leave every total unchanged. Each aggregate then matches the actual results to those identities. A partial shard is checked against the complete set during aggregation. Test discovery alone does not establish a passing run.
+All eleven macOS cases per profile use [the staff bundle and controlled HTTP](../tests/navigation-api-fixture.js). Sign in as the Owner and complete the authenticator step. For a role change, sign out before switching the server fixture to the assigned Trainer, then sign in again. Use the Owner’s synthetic directory with one Trainer and one client. An empty exercise catalogue supports the breakpoint check. The controlled client cancellation must send no personal-details write and leave the directory record unchanged. The matching isolated API test checks server records.
+
+The [quality check](../scripts/verify-quality.test.mjs) compares the eleven frontend titles, 41 API navigation titles and eight API sidebar and staff titles per profile against lists independent of both the portal and the tests. Replacing a journey across all three devices fails even when the totals stay the same. The [shared inventory check](../scripts/verify-api-shards.mjs) requires the same scenario on each device in complete discovery, even if a substitution would leave every total unchanged. Each aggregate then matches the actual results to those identities. A partial shard is checked against the complete set during aggregation. Test discovery alone does not establish a passing run.
 
 The [browser seed](../backend/tests/browser_server.py) uses the two-session template for eleven historical purchases per device. The 22 separate bookings fall in the cycle ending 15 September 2020. Each has signed completion evidence and a credit debit. The API refresh case saves through the versioned personal details endpoint, advances the test clock beyond the five-minute cache interval and verifies the updated server record. A separate client supplies the assigned profile, renewal and booked day. The API calendar uses the server’s Singapore date. In December, choose the previous month to stay within the allowed year.
 

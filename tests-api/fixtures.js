@@ -76,12 +76,7 @@ export async function signIn(page, role = 'owner', email = `${role}@example.test
   }
 }
 
-export async function signOut(page) {
-  await page.getByRole('button', { name: 'Open profile menu', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Sign out?', exact: true }).getByRole('button', { name: 'Sign Out', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
-}
+export { signOut } from '../tests/staff-navigation.js'
 
 /** Initial preparation completes within the scenario's unchanged overall deadline. */
 export async function preparedDashboard(page, role = 'owner') {
