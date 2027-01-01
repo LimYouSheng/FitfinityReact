@@ -1,14 +1,14 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 13:26 SGT*
+*Last updated · 1 January 2027, 15:24 SGT*
 
 ## Current work
 
-**Staff demo retirement, second PR.** [#282](https://github.com/LimYouSheng/FitfinityReact/pull/282) merged at `3463e4b8` after explicit approval. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53091053476) and the other three push workflows passed. The protected AWS coordinator reached review. No deployment approval was given for this step.
+**Staff demo retirement, third PR.** [#284](https://github.com/LimYouSheng/FitfinityReact/pull/284) merged on explicit approval at `51d3e5a1`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53097941184) and all other push workflows passed. The [#282 coordinator](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53093480004) was awaiting review and [#284](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53099962720) was queued at the last check. Neither release was approved here.
 
-**Current change.** [Navigation coverage](docs/development.md#staff-navigation-migration) uses the API-backed app for 20 existing scenarios plus 12 additional role checks per device. All prior tests remain. [Local evidence](docs/journey.md#staff-navigation-through-the-api) covers inventory and rejection checks. Only GitHub browser results establish device-profile execution.
+**Current change.** `test/staff-api-history-navigation` adds the remaining six [M4 navigation journeys](docs/development.md#staff-navigation-migration) per device on the API-backed app. It retains the original suite and exercises [BR-044](docs/business-rules.md#br-044), [BR-045](docs/business-rules.md#br-045) and [BR-051](docs/business-rules.md#br-051). [Local evidence](docs/journey.md#navigation-history-through-the-api) covers discovery and test guards. Browser execution stays on GitHub.
 
-**Next action.** Verify the 600 API runs and 1,206 existing browser runs on GitHub alongside the full required checks. Report results and wait for LimYouSheng’s explicit instruction before this and every later campaign merge. Never enable auto-merge. After each authorized merge check fresh main separately. Keep AWS approval, the public website, Pages settings and the Owner account outside the test migration.
+**Next action.** Check the 618 API runs and 1,206 original browser runs on GitHub, including the 18 new history runs, alongside the full required checks. Report results and wait for LimYouSheng’s explicit instruction before this and every later campaign merge. Never enable auto-merge. Check fresh main separately after an approved merge. Leave AWS approval, the public website, Pages settings and the Owner account outside the test migration.
 
 **Coverage before retirement.** Retain the existing demo coverage while its replacement runs through CI. For each later migration, map the original scenario, role, device, assertions and failure cases to the API-backed app. Prove equivalent coverage against isolated fixtures before retiring any old case or its last supporting code. Preserve visual references, permissions, business rules and test gates. Separate unused-code removal and deployment changes into later reviews.
 
