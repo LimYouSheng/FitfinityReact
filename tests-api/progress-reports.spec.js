@@ -1,4 +1,4 @@
-import { apiRequest, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
+import { apiRequest, focusClientProfile, test, expect, signIn, read, post, account, freshContext } from './fixtures.js'
 
 async function open(page, info, purpose, role = 'trainer') {
   await page.addInitScript(() => {
@@ -105,11 +105,18 @@ for (const recovery of ['inline', 'refresh']) test(`lost audit response uses ${r
   if (recovery === 'refresh') {
     await expect(page.getByRole('alert')).toContainText('history could not be saved')
     expect(await page.evaluate(() => window.receiptChecks)).toBe(3)
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    const [progress] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api/clients/${client.id}/progress`),
+      focusClientProfile(page, client.id),
+    ])
+    expect(progress.status()).toBe(200)
+    await progress.finished()
     await expect(page.locator('.recovery-panel')).toHaveCount(0)
     // Focus alone must settle the matching private receipt. The next deliberate
     // tap prepares a fresh PDF and must never repeat the previous handoff.
     await expect(page.getByRole('alert').filter({ hasText: 'history could not be saved' })).toHaveCount(0)
+    expect(await page.evaluate(() => window.receiptChecks)).toBe(4)
+    await expect(action).toBeEnabled()
     await action.click()
     await expect(page.getByRole('status').filter({ hasText: 'Tap Share again to send or save your PDF.' })).toBeVisible()
   }

@@ -200,6 +200,25 @@ export async function checkQuietReturn(page, path, whileHeld, { reconnect = fals
   }
 }
 
+// A recovered write can clear its warning before the returning client view
+// finishes checking access. Observe the real reads before the next action.
+export async function focusClientProfile(page, clientId) {
+  const [identity, access, profile] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/me'),
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/context'),
+    page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname === '/api/portal/directory' && url.searchParams.get('resource') === 'clients' &&
+        url.searchParams.get('subject') === clientId
+    }),
+    page.evaluate(() => window.dispatchEvent(new Event('focus'))),
+  ])
+  for (const response of [identity, access, profile]) {
+    expect(response.status()).toBe(200)
+    await response.finished()
+  }
+}
+
 /** Exercise the approved five-minute detail freshness boundary without sleeping. */
 export async function staleFocus(page) {
   await page.clock.setFixedTime(new Date(await page.evaluate(() => Date.now()) + 301000))

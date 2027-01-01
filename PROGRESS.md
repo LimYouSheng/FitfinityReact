@@ -1,12 +1,12 @@
 # Fitfinity current progress and handover
 
-*Last updated · 1 January 2027, 18:21 SGT*
+*Last updated · 1 January 2027, 18:45 SGT*
 
 ## Current work
 
 **Staff demo retirement, fourth PR.** [#285](https://github.com/LimYouSheng/FitfinityReact/pull/285) merged on explicit approval at `34edf995`. [Main CI](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53110444913/attempts/2) passed after retrying the API shard that failed during dependency setup. All other push workflows passed. At last check the [#282 release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53093480004) was waiting for review and a [#285 release](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53123534110) was pending. Neither was approved here.
 
-**Current change.** `test/retire-demo-navigation` removes only the duplicate [M4 navigation tests](docs/development.md#staff-navigation-migration). The API suite keeps every journey on each profile and now checks portal readiness explicitly. [Local evidence](docs/journey.md#retiring-the-duplicate-navigation-runs) covers discovery and checks for missing cases. The demo runtime and its other tests remain.
+**Current change.** [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) removes only the duplicate [M4 navigation tests](docs/development.md#staff-navigation-migration). The API suite keeps every journey on each profile and now checks portal readiness explicitly. [Local evidence](docs/journey.md#retiring-the-duplicate-navigation-runs) covers discovery and checks for missing cases. The demo runtime and its other tests remain. All 114 navigation cases passed on the first PR run. A separate [progress PDF check](docs/journey.md#progress-pdf-after-a-lost-history-reply) tapped Share during the client access check. The updated test waits for the same client’s profile and progress before tapping again.
 
 **Next action.** Verify 1,128 frontend and 618 API browser results on GitHub, including all 114 navigation runs, alongside the other required checks. Wait for LimYouSheng’s explicit instruction before each campaign merge. Never enable auto-merge. Check fresh main separately after approval. Keep AWS, the public website, Pages settings and the Owner account outside this migration.
 

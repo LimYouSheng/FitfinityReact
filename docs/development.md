@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 1 January 2027, 18:21 SGT*
+*Documentation review · 1 January 2027, 18:45 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -351,6 +351,10 @@ The API suite owns the [route checks](../tests-api/navigation-journeys.js) and [
 The [quality check](../scripts/verify-quality.test.mjs) compares all 38 navigation titles per profile against a list independent of both the portal and the tests. Replacing a journey across all three devices fails even when the totals stay the same. The [shared inventory check](../scripts/verify-api-shards.mjs) requires the same scenario on each device in complete discovery, even if a substitution would leave every total unchanged. Each aggregate then matches the actual results to those identities. A partial shard is checked against the complete set during aggregation. Test discovery alone does not establish a passing run.
 
 The [browser seed](../backend/tests/browser_server.py) uses the two-session template for eleven historical purchases per device. The 22 separate bookings fall in the cycle ending 15 September 2020. Each has signed completion evidence and a credit debit. The API refresh case saves through the versioned personal details endpoint, advances the test clock beyond the five-minute cache interval and verifies the updated server record. A separate client supplies the assigned profile, renewal and booked day. The API calendar uses the server’s Singapore date. In December, choose the previous month to stay within the allowed year.
+
+### Client checks on return
+
+In the [interrupted report](../tests-api/progress-reports.spec.js) and [concurrent notes](../tests-api/offline-recovery.spec.js) journeys, a warning can clear before the profile finishes checking access. [Focus the client profile](../tests-api/fixtures.js) and wait for the identity, portal context and specific client response. For a recovered progress report, also wait for that client’s measurements and confirm the original history receipt before tapping the enabled Share button. Check that no duplicate handoff or write occurred.
 
 ## Pagination coverage
 

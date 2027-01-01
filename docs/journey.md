@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 1 January 2027, 18:21 SGT*
+*Last updated · 1 January 2027, 18:45 SGT*
+
+## Progress PDF after a lost history reply
+
+*1 January 2027*
+
+On [#286](https://github.com/LimYouSheng/FitfinityReact/pull/286) at `444eb44c`, all 114 API navigation cases passed. [API shard 2](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53125462220/job/164510116612) failed the desktop progress report check. The trace showed the warning clearing after the fourth receipt lookup. The test located an enabled Share button, but the return check disabled it during the click. No second preparation request reached the API. The phone and tablet cases passed. The aggregate correctly rejected the incomplete result.
+
+The [progress report test](../tests-api/progress-reports.spec.js) now shares the [client focus check](../tests-api/fixtures.js) with the [notes test](../tests-api/offline-recovery.spec.js). It waits for the current client’s progress too, verifies the fourth receipt lookup before the next tap and requires Share to be enabled. The prompt, one device share, one audit write, one history row and zero downloads remain required under [BR-027](business-rules.md#br-027). No retry, sleep, deadline change or application change was added. All 42 focused component and service tests passed locally. GitHub owns the browser rerun.
 
 ## Retiring the duplicate navigation runs
 

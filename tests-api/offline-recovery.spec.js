@@ -1,4 +1,4 @@
-import { fetchRoute, profileAction, test, expect, preparedDashboard, signIn, signOut, read, account, freshContext } from './fixtures.js'
+import { fetchRoute, focusClientProfile, profileAction, test, expect, preparedDashboard, signIn, signOut, read, account, freshContext } from './fixtures.js'
 
 /** The overview owns Remarks. Wait for the active client’s notes before editing. */
 async function openNotesEditor(page, panel) {
@@ -174,22 +174,7 @@ test('an active notes draft survives a concurrent directory version and still re
     await otherPanel.getByRole('button', { name: 'Save', exact: true }).click()
     await another.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(otherPanel.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
-    // Login can finish while the profile is still checking access. Wait for the
-    // exact client and return context before trying the original draft.
-    const [identity, access, profile] = await Promise.all([
-      page.waitForResponse(response => new URL(response.url()).pathname === '/me'),
-      page.waitForResponse(response => new URL(response.url()).pathname === '/api/portal/context'),
-      page.waitForResponse(response => {
-        const url = new URL(response.url())
-        return url.pathname === '/api/portal/directory' && url.searchParams.get('resource') === 'clients' &&
-          url.searchParams.get('subject') === client.id
-      }),
-      page.evaluate(() => window.dispatchEvent(new Event('focus'))),
-    ])
-    for (const response of [identity, access, profile]) {
-      expect(response.status()).toBe(200)
-      await response.finished()
-    }
+    await focusClientProfile(page, client.id)
     await expect(page.getByRole('textbox', { name: 'Remarks', exact: true })).toHaveValue(draft)
     const save = panel.getByRole('button', { name: 'Save', exact: true })
     await expect(save).toBeEnabled()
