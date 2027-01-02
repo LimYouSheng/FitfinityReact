@@ -1,21 +1,14 @@
-import { next } from './onboarding-step.js'
 import { confirmCreation } from './creation-feedback.js'
-import { checkCreationDraft } from './dialog-dismissal.js'
-import { waitForDialogLayout } from './dialog-layout.js'
-import { removeAvailability, checkTimeRow } from './availability-controls.js'
+import { checkClientFields, checkClientLeave, checkClientShortcut, checkRestrictedTrainer,
+  continueTo, noHorizontalOverflow, stepHeading } from './client-onboarding.js'
+import { checkClientLayout, checkClientScroll } from './client-form-layout.js'
+import { removeAvailability } from './availability-controls.js'
 import { mockPhysicalOrientation, expectRequiredFieldHighlights, fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity } from './fixtures.js'
 
 // Historical September purchase fixtures need a deterministic, earlier Singapore date.
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('2026-08-31T04:00:00Z')) })
 
 const DB_KEY = 'fitfinity-m2-demo-db-v4'
-const stepHeading = (page, name) => page.getByRole('heading', { level: 2, name, exact: true })
-const continueTo = async (page, name) => {
-  if (name === 'Package Details' && await stepHeading(page, 'General Information').isVisible()) {
-    await page.getByRole('checkbox', { name: 'Add package now' }).check()
-  }
-  await next(page, name)
-}
 const backTo = async (page, name) => {
   await page.getByRole('button', { name: `Back to ${name}`, exact: true }).click()
 }
@@ -93,57 +86,12 @@ async function savedClient(page, name) {
   }, { key: DB_KEY, name })
 }
 
-async function noHorizontalOverflow(page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-}
-
 test('M3 Add Client shows only the current section, labels required fields and validates Continue', async ({ page }) => {
   await page.goto('/#/clients/new')
   await waitForPortal(page)
   const before = await page.evaluate(key => localStorage.getItem(key), DB_KEY)
-  await expect(stepHeading(page, 'General Information')).toBeVisible()
-  await expect(page.locator('.client-onboarding .panel')).toHaveCount(1)
-  await expect(page.getByLabel('Available from', { exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Create Client', exact: true })).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: 'Add package now' })).not.toBeChecked()
-  await expect(page.getByLabel('Creation progress', { exact: true })).toHaveText('Step 1 of 1')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveAttribute('aria-required', 'true')
-  await expect(page.getByLabel('Client birthday', { exact: true })).toHaveAttribute('aria-required', 'true')
-  await expectRequiredFieldHighlights(page, 10)
-  await expect(page.getByLabel('Client health or limitation notes', { exact: true })).toHaveCount(0)
-  for (const label of ['Remarks']) {
-    await expect(page.getByLabel(label, { exact: true })).not.toHaveAttribute('required')
-    await expect(page.getByLabel(label, { exact: true })).toHaveCSS('border-top-color', 'rgb(59, 66, 81)')
-  }
-
-  await continueTo(page, 'Package Details')
-  await expect(stepHeading(page, 'General Information')).toBeVisible()
-  await expect(page.getByLabel('Creation progress', { exact: true })).toHaveText('Step 1 of 5')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-  await expectRequiredFieldHighlights(page, 10)
-  await page.getByLabel('Client name', { exact: true }).fill('Sequential Client')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveCSS('border-top-color', 'rgb(59, 66, 81)')
-  await page.getByLabel('Client name', { exact: true }).fill(' ')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveCSS('border-top-color', 'rgb(59, 66, 81)')
-  await page.getByLabel('Client name', { exact: true }).fill('Sequential Client')
-  await fillClientRequiredFields(page)
-  await expectRequiredFieldHighlights(page, 10)
-  await continueTo(page, 'Package Details')
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Available from', { exact: true })).toHaveAttribute('aria-required', 'true')
-  await continueTo(page, 'Client Availability')
-  await expect(stepHeading(page, 'Package Details')).toBeVisible()
-  await expect(page.getByLabel('Available from', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-  await page.getByLabel('Available from', { exact: true }).fill('2026-09-07')
-  await continueTo(page, 'Client Availability')
-  await expect(stepHeading(page, 'Package Details')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Find Matching Trainers', exact: true })).toHaveCount(0)
-  await continueTo(page, 'Trainer Matching')
-  await expect(stepHeading(page, 'Client Availability')).toBeVisible()
-  await expect(page.getByRole('alert')).toContainText('Add at least one availability block.')
+  await checkClientFields(page, '2026-09-07')
   expect(await page.evaluate(key => localStorage.getItem(key), DB_KEY)).toBe(before)
-  await noHorizontalOverflow(page)
 })
 
 test('M3 Add Client reset clears only availability and matching, then rematching works again', async ({ page }) => {
@@ -214,153 +162,12 @@ test('M3 owner creates a once-weekly 12-session / 90-day client through the serv
 test('M3 Add Client keeps Client name clear of Client type and uses compact action buttons', async ({ page, isMobile }) => {
   if (isMobile) await mockPhysicalOrientation(page)
   await page.goto('/#/clients/new')
-  await waitForDialogLayout(page.locator('.new-person'))
-  const type = await page.getByLabel('Client type', { exact: true }).boundingBox()
-  const label = await page.locator('.onboarding-field').filter({ has: page.getByLabel('Client name', { exact: true }) }).locator('.onboarding-label').boundingBox()
-  const input = await page.getByLabel('Client name', { exact: true }).boundingBox()
-  expect(type).not.toBeNull(); expect(label).not.toBeNull(); expect(input).not.toBeNull()
-  expect(label.x + label.width).toBeLessThan(type.x)
-  expect(input.x + input.width).toBeLessThan(type.x)
-  if (page.viewportSize().width < 768) expect(Math.abs(type.y - input.y)).toBeLessThan(2)
-  else expect(type.y).toBeGreaterThan(input.y + input.height)
-  expect(input.y).toBeGreaterThan(label.y + label.height)
-  await noHorizontalOverflow(page)
-  await page.getByLabel('Client name', { exact: true }).fill('Size Test')
-  await fillClientRequiredFields(page)
-  await page.getByLabel('Client gender', { exact: true }).click()
-  const choices = page.getByRole('listbox', { name: 'Client gender', exact: true })
-  await expect(choices).toBeVisible()
-  const menuBox = await choices.boundingBox()
-  expect(menuBox.height).toBeLessThan(page.viewportSize().height * .65)
-  expect(menuBox.x).toBeGreaterThanOrEqual(0)
-  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(page.viewportSize().width)
-  await choices.getByRole('option', { name: 'Female', exact: true }).click()
-  await expect(choices).toHaveCount(0)
-  const birthday = page.getByLabel('Client birthday', { exact: true })
-  await expect(birthday).toHaveAttribute('type', 'text')
-  await birthday.click()
-  const calendar = page.getByRole('dialog', { name: 'Client birthday calendar', exact: true })
-  await expect(calendar).toBeVisible()
-  const calendarBox = await calendar.boundingBox()
-  expect(calendarBox.width).toBeLessThanOrEqual(310)
-  expect(calendarBox.x).toBeGreaterThanOrEqual(0)
-  expect(calendarBox.x + calendarBox.width).toBeLessThanOrEqual(page.viewportSize().width)
-  await calendar.getByLabel('Calendar picker month', { exact: true }).click()
-  await calendar.getByRole('listbox', { name: 'Calendar picker month' }).getByRole('option', { name: 'February', exact: true }).click()
-  await calendar.getByRole('button', { name: '03/02/1990', exact: true }).click()
-  await expect(birthday).toHaveValue('03/02/1990')
-  await expect(calendar).toHaveCount(0)
-  if (isMobile) {
-    await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'portrait-primary' : 'landscape-primary'; screen.orientation.dispatchEvent(new Event('change')) })
-    await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
-    // The modal leaves the page behind it inert while the form stays interactive.
-    await expect(page.locator('#root')).toHaveAttribute('inert', '')
-    const activeName = page.getByLabel('Client name', { exact: true })
-    await expect(activeName).toBeEditable()
-    await activeName.click()
-    await expect(activeName).toBeFocused()
-    await page.evaluate(() => { screen.orientation.type = /iPad/.test(navigator.userAgent) ? 'landscape-primary' : 'portrait-primary'; screen.orientation.dispatchEvent(new Event('change')) })
-    await expect(page.getByRole('dialog', { name: 'Please rotate your device' })).toHaveCount(0)
-    await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Size Test')
-    await expect(birthday).toHaveValue('03/02/1990')
-    if (test.info().project.name === 'tablet') {
-      // Switch the same open draft from a Safari tab to simulated Home Screen mode.
-      const original = page.viewportSize()
-      const prompt = page.getByRole('dialog', { name: 'Rotate your iPad' })
-      await expect(prompt).toHaveCount(0)
-      await page.evaluate(() => {
-        Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
-        screen.orientation.type = 'portrait-primary'
-        screen.orientation.dispatchEvent(new Event('change'))
-      })
-      await page.setViewportSize({ width: 820, height: 1180 })
-      await expect(prompt).toHaveCount(0)
-      await expect(activeName.locator('xpath=ancestor::*[@inert]')).toHaveCount(0)
-      await expect(activeName).toBeEditable()
-      await expect(activeName).toHaveValue('Size Test')
-      await activeName.fill('Edited in portrait')
-      await expect(birthday).toHaveValue('03/02/1990')
-      await noHorizontalOverflow(page)
-      await expect(page.locator('body')).toHaveCSS('position', 'fixed')
-      await page.evaluate(() => {
-        screen.orientation.type = 'landscape-secondary'
-        screen.orientation.dispatchEvent(new Event('change'))
-      })
-      await page.setViewportSize({ width: 1180, height: 820 })
-      await expect(prompt).toHaveCount(0)
-      await expect(activeName).toBeFocused()
-      await expect(activeName).toHaveValue('Edited in portrait')
-      await noHorizontalOverflow(page)
-      await page.setViewportSize(original)
-      await expect(birthday).toHaveValue('03/02/1990')
-    }
-  }
-  await continueTo(page, 'Package Details')
-  await page.getByLabel('Available from', { exact: true }).fill('2026-09-07')
-  await continueTo(page, 'Client Availability')
-  await checkTimeRow(page)
-  await noHorizontalOverflow(page)
+  await checkClientLayout(page, isMobile, '2026-09-07')
 })
 
 test('M3 current section scrolls without CSS overrides on desktop and mobile WebKit', async ({ page, browserName, isMobile }) => {
   if (isMobile) await mockPhysicalOrientation(page)
-  const originalViewport = page.viewportSize()
-  await page.setViewportSize({ width: originalViewport.width, height: 480 })
-  await page.goto('/#/clients/new')
-  const continueButton = page.getByRole('button', { name: 'Create Client', exact: true })
-  // Navigation can finish before React renders the form. Wait for the actual
-  // section and its layout before measuring overflow in the short viewport.
-  await expect(continueButton).toBeVisible()
-  await waitForDialogLayout(continueButton)
-  await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0)
-  await expect(page.locator('body')).toHaveCSS('position', 'fixed')
-
-  if (browserName === 'chromium') {
-    // Exercise native touch scrolling in Chrome's narrow phone emulation too;
-    // programmatic scrollTo and mouse-wheel input bypass touch cancellation.
-    const input = await page.context().newCDPSession(page)
-    try {
-      await page.setViewportSize({ width: 390, height: 480 })
-      await input.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
-      await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, 0))
-      // Send the actual move sequence: synthesizeScrollGesture in Chromium
-      // 1248 emitted start/end without touchmove and never exercised scrolling.
-      const swipe = async (start, end) => {
-        await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 368, y: start }] })
-        const step = Math.sign(end - start) * 20
-        for (let y = start + step; step > 0 ? y <= end : y >= end; y += step) {
-          await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 368, y }] })
-          await page.evaluate(() => new Promise(requestAnimationFrame))
-        }
-        await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      }
-      await swipe(360, 120)
-      await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBeGreaterThan(0)
-      const lowerPosition = await page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)
-      await swipe(140, 300)
-      await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBeLessThan(lowerPosition)
-    } finally {
-      await input.send('Emulation.setTouchEmulationEnabled', { enabled: false })
-      await input.detach()
-      await page.setViewportSize({ width: originalViewport.width, height: 480 })
-      await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, 0))
-    }
-  }
-
-  if (browserName === 'webkit' && isMobile) {
-    // Mobile WebKit has no mouse-wheel command. Exercise document scrolling
-    // without modifying styles; physical finger-swipe feel remains manual QA.
-    await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, node.scrollHeight))
-  } else {
-    await page.locator('.new-person .modal-body').hover()
-    await page.mouse.wheel(0, 10000)
-  }
-  await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBeGreaterThan(0)
-  await expect(continueButton).toBeInViewport()
-  await page.locator('.new-person .modal-body').evaluate(node => node.scrollTo(0, 0))
-  await expect.poll(() => page.locator('.new-person .modal-body').evaluate(node => node.scrollTop)).toBe(0)
-  await expect(page.getByLabel('Client type', { exact: true })).toBeInViewport()
-  await noHorizontalOverflow(page)
+  await checkClientScroll(page, browserName, isMobile)
 })
 
 test('M3 Couple requires both names and creates one account with two people and 24 sessions', async ({ page }) => {
@@ -432,17 +239,7 @@ test('M3 final confirmation can be cancelled without creating records and then r
 
 test('M3 cancel uses the existing unsaved-edit guard without losing the draft when staying', async ({ page, hasTouch }) => {
   await page.goto('/#/clients/new')
-  await page.getByLabel('Client name', { exact: true }).fill('Keep My Draft')
-  await checkCreationDraft(page, hasTouch, page.getByLabel('Client name', { exact: true }), 'Keep My Draft')
-  await fillClientRequiredFields(page)
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Stay', exact: true }).click()
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Keep My Draft')
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Leave', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Clients', level: 1, exact: true })).toBeVisible()
+  await checkClientLeave(page, hasTouch)
 })
 
 test('M3 automatic matching shows the dropdown and a recoverable no-results state without another button', async ({ page }) => {
@@ -503,26 +300,13 @@ test('booking-aware onboarding excludes occupied package dates and reserves a ne
 
 test('M3 owner dashboard Add Client quick action opens the canonical form and returns to the dashboard', async ({ page }) => {
   await page.goto('/#/dashboard')
-  const action = page.getByRole('button', { name: 'Add Client', exact: true })
-  await expect(action).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
-  expect((await action.boundingBox()).height).toBe(36)
-  await noHorizontalOverflow(page)
-  await action.click()
-  await expect(page).toHaveURL(/#\/clients\/new$/)
-  await expect(page.getByRole('heading', { name: 'Add Client', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Close dialog', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
+  await checkClientShortcut(page, 'Chau')
 })
 
 test('M3 trainer has no owner dashboard quick action or trainer-creation route', async ({ page }) => {
   await page.goto('/#/dashboard')
   await selectDemoIdentity(page, 'u-marcus')
-  await expect(page.getByRole('heading', { name: 'Welcome back, Marcus Tan', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add Client', exact: true })).toHaveCount(0)
-  await page.evaluate(() => { location.hash = '#/trainers/new' })
-  await expect(page.getByRole('heading', { name: 'Add Trainer', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('form', { name: 'Trainer creation', exact: true })).toHaveCount(0)
+  await checkRestrictedTrainer(page, 'Marcus Tan')
 })
 
 const clientSummary = (page, title) => page.getByRole('region', { name: title, exact: true })

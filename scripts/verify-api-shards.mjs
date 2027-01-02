@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const API_BROWSER_SHARDS = [1, 2, 3, 4]
-export const API_BROWSER_CASES = 711
+export const API_BROWSER_CASES = 729
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 // Keep the two long tablet journeys from competing for the same WebKit runner.
