@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 2 January 2027, 13:36 SGT*
+*Documentation review · 2 January 2027, 14:45 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -442,13 +442,13 @@ The [two-account journey](../tests-api/connected-trainer.spec.js) completes the 
 
 ### Trainer replacement coverage
 
-For desktop, phone and tablet, run the two [macOS cases](../tests/trainer-deactivation.spec.js) and both [real API cases](../tests-api/trainer-replacements.spec.js). They share [pointer, eligibility and profile checks](../tests/trainer-replacements.js). The original cases still use demo records at this stage. The API cases use the staff build, an Owner signed in with MFA and [isolated PostgreSQL records](../backend/tests/browser_server.py).
+For desktop, phone and tablet, run the two [macOS cases](../tests/trainer-deactivation.spec.js) and both [real API cases](../tests-api/trainer-replacements.spec.js). They share [pointer, eligibility and profile checks](../tests/trainer-replacements.js). Both suites sign an Owner into the staff build with MFA. The macOS cases use [controlled HTTP responses](../tests/trainer-deactivation-api-fixture.js). The API cases use [isolated PostgreSQL records](../backend/tests/browser_server.py).
 
 | Action | Evidence |
 | --- | --- |
 | Scroll from a replacement field with ten bookings | A cancelled gesture scrolls the dialog without making a choice. Chromium exercises a native touch sequence. WebKit checks cancellation and scroll position separately. Mouse release opens the list, touch devices also reopen by tap, and Escape and backdrop leave the review intact. Attach the event sequence on failure. |
-| Cancel after choosing a replacement | The original case checks the saved assignments. On the staff build, Stay keeps the choice and Leave closes the review. Require no save request, an active Trainer and the same ten bookings on a fresh read. |
-| Review and confirm | Exclude the departing Trainer, an inactive Trainer and one with a half-hour conflict. Allow a free Trainer without saved hours. Check the disabled action and unchanged bookings before submission. Reopen the inactive profile from the list. The API case verifies one submission covering both bookings, unchanged conflicting sessions and purchase terms, the cover indicator and loss of access for the signed-in Trainer. |
+| Cancel after choosing a replacement | Stay keeps the choice and Leave closes the review in both suites. Require no save, an active Trainer and the same ten bookings. Verify no receipt on macOS and read the bookings again from PostgreSQL in the API case. |
+| Review and confirm | Exclude the departing Trainer, an inactive Trainer and one with a half-hour conflict. Allow a free Trainer without saved hours. Check the disabled action and unchanged bookings before submission. Reopen the inactive profile from the list. On macOS, supply the conflict response and require one exact replacement, one receipt and the original client and package. The API case creates the actual overlapping bookings and verifies one submission, unchanged conflicting sessions and purchase terms, the cover indicator and loss of access for the signed-in Trainer. |
 
 Keep the [twelve-booking case](../tests-api/records.spec.js) separate. It checks both pages, Assign Later, reactivation and later assignment. Keep [controlled recovery](../tests/m6-trainer-deactivation.spec.js) and [server persistence and replay](../backend/tests/test_trainer_deactivation.py). The [inventory check](../scripts/verify-quality.test.mjs) requires the two titles in each suite on each device and rejects the old API total.
 

@@ -12,6 +12,7 @@ export function trainerDeactivationApiFixture({ state, path, request, body, json
   const trainer = state.directory.trainers.find(t => t.id === target[1])
   if (!trainer || trainer.status !== 'active') { error('state_conflict', 409); return true }
   const viewed = { ...trainerDeactivationReview(), id: trainer.id, version: trainer.version, name: trainer.name, expected: trainer.version.toString(16).padStart(64, '0') }
+  if (state.trainerDeactivationSessions) viewed.sessions = state.trainerDeactivationSessions
   if (state.trainerDeactivationBatch) viewed.sessions = replacementReviewSessions()
   if (state.trainerDeactivationEmpty) viewed.sessions = []
   if (state.trainerDeactivationOpen) viewed.sessions = viewed.sessions.map(s => ({ ...s, scheduleState: 'open', date: null, startsAt: null, endsAt: null }))
