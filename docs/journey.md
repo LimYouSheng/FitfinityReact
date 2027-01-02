@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 09:40 SGT*
+*Last updated · 2 January 2027, 10:03 SGT*
 
 ## Automatic matching before first sign-in
 
@@ -11,6 +11,10 @@
 Both commits passed 3,184 unit tests, three master journeys and all backend groups. All 1,830 browser results matched by file, location, title and device, including the twelve new creation checks, with 702 API and 1,128 macOS cases. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53221112736) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53225445943) visual runs each passed 1,530 comparisons.
 
 The [matching journey](development.md#automatic-trainer-matching) adds one case per device for a total of 705 API cases. Keep all original checks until both revisions have passed. The [remaining estimates](../PROGRESS.md#delivery-order) separate Trainer work, client work, demo removal and stale code cleanup.
+
+On [the first phone job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53230914428/job/164844035504) at `f0e36027`, 375 of 376 cases passed. The root update scenario displayed the dashboard in under 0.6 seconds and fetched the worker script successfully. It then waited for `serviceWorker.ready` until the 30-second test deadline, before any edit or update. The trace contains no activation state. All 705 real API cases passed, including all three new matching journeys.
+
+The [active shell check](../tests/active-shell.js) observes the installed worker and the controller before asking for readiness. Keep both readiness and cache checks. No application code, time limits or update behaviour changed. The cause inside WebKit is unconfirmed.
 
 ## Trainer creation and invitation checks
 

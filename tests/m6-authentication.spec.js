@@ -1,3 +1,4 @@
+import { expectActiveShell } from './active-shell.js'
 import { chooseInvitationPassword } from './invitation-password.js'
 import { expandFilters } from './expand-filters.js'
 import { expandSidebarSection, recoverPortalOnReturn } from './fixtures.js'
@@ -137,15 +138,14 @@ test('expired-access reload recovers CSRF; private responses stay out of storage
   // Establish active shell caching before auth traffic and reload. Otherwise a
   // fast login/reload can interrupt first installation, leaving this cache-safety
   // scenario waiting for a worker it never established as a precondition.
-  await page.evaluate(async () => { await navigator.serviceWorker.ready })
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated')
+  await expectActiveShell(page, staffApi.origin + '/')
   await passwordSignIn(page)
   await verifyAuthenticator(page)
   staffApi.state.accessExpired = true
   await page.reload()
   await expect(page.getByRole('heading', { name: /^Welcome back/ })).toBeVisible()
   expect(staffApi.state.refreshes).toBe(1)
-  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await expectActiveShell(page, staffApi.origin + '/')
   const persisted = await page.evaluate(async () => ({
     local: JSON.stringify(localStorage), session: JSON.stringify(sessionStorage),
     caches: (await Promise.all((await caches.keys()).map(async name => (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname)))).flat(),

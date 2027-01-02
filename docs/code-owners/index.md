@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 2 January 2027, 09:40 SGT*
+*Documentation review · 2 January 2027, 10:03 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -407,6 +407,8 @@ CI["verify.yml · required gates"]
 Source owners: [backend harness](../../scripts/verify-backend.mjs), [browser harness](../../scripts/verify-api-browser.mjs), [shard aggregate](../../scripts/verify-api-shards.mjs), [frontend/backend group verification](../../scripts/verify-ci-groups.mjs), [backend partition ownership](../../backend/scripts/test-groups.json), [quality gates](../../scripts/verify-quality.mjs), [result inventory](../../scripts/verify-test-results.mjs), [source health](../../scripts/verify-code-health.mjs).
 
 [Real-API browser cases](../../tests-api), [backend tests](../../backend/tests) and [browser server](../../backend/tests/browser_server.py) own acceptance probes. Simulator tests are frontend evidence; synthetic Cognito is not live-provider acceptance. Physical-device, deployed-service and operational-drill evidence remain distinct.
+
+The [active shell helper](../../tests/active-shell.js) owns the [service worker activation checks](../development.md#service-worker-activation-in-browser-checks) shared by the [PWA journeys](../../tests/m4-pwa.spec.js) and the [authentication cache test](../../tests/m6-authentication.spec.js).
 
 The [invitation password step](../../tests/invitation-password.js) owns the focus and input checks for [macOS first sign-in](../../tests/m6-authentication.spec.js), [API authentication](../../tests-api/authentication.spec.js) and [session walkthroughs](../../tests-api/sessionJourney.js). [SignInPage](../../src/features/account/SignInPage.jsx) owns the application transition.
 

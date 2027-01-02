@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 09:40 SGT*
+*Last updated · 2 January 2027, 10:03 SGT*
 
 ## Current work
 
@@ -13,6 +13,8 @@
 **M2 Trainer onboarding.** [#294](https://github.com/LimYouSheng/FitfinityReact/pull/294) proved [seven form journeys](docs/development.md#trainer-creation-before-confirmation) per device. [#295](https://github.com/LimYouSheng/FitfinityReact/pull/295) proved [four saves](docs/development.md#trainer-creation-and-first-sign-in) per device. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53225445948/attempts/2) passed all 29 jobs at `0b36698c`. All 1,830 browser results matched the inventory.
 
 **Current branch.** `test/trainer-matching-staff-api` adds the [twelfth onboarding journey](docs/development.md#automatic-trainer-matching) per device. Match the new Trainer automatically before first sign-in. Verify the real assignment, invitation, profile limits and both sessions. All original macOS cases still run. The demo remains available.
+
+**CI follow-up.** All three new matching cases passed on the [first run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53230914428). The existing phone update scenario timed out waiting for its first service worker before opening an edit. The [activation check](docs/development.md#service-worker-activation-in-browser-checks) now verifies registration and control before readiness and checks the cached document. The trace cannot establish why WebKit stalled.
 
 **Next action.** Match all 705 API and 1,128 frontend results on the PR and fresh main. Check all twelve Trainer onboarding journeys per suite and device, plus unit, backend, master and visual results. After both passes, move the original onboarding tests to the staff build with controlled HTTP and keep the real API checks. Trainer deactivation follows.
 
