@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 2 January 2027, 11:46 SGT*
+*Documentation review · 2 January 2027, 12:10 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -399,6 +399,8 @@ The [twelve macOS cases](../tests/m3-trainer-onboarding.spec.js) run on the staf
 - For each unsaved form, compare the directory and check for unexpected requests, receipts, invitations or messages. A rejected duplicate must leave the same data after one request. The corrected submission must produce a single receipt.
 - For a successful confirmation, require one active Trainer waiting for first sign-in. Check each person’s inbox through their own session. The Owner has zero unread messages in this fixture. Sign out, complete the invitation and MFA and require one unread welcome for the new Trainer.
 - Check the selected Sunday time and Trainer in the client request. Verify the new client and purchase reference that Trainer. Sign in as the Trainer and check their profile controls and client list. The other Trainer’s client must be absent.
+
+The [shared step check](../tests/onboarding-step.js) measures Back and Continue in the same layout on the Trainer and client forms. Require a single submit button beside Back, positive dimensions, no overlap and bottom edges within two pixels. A matching response can move the entire row between separate reads.
 
 The macOS fixtures supply controlled responses. The real API cases below check database writes, recipient selection, matching, access and bookings independently. Keep both suites and the [interrupted invitation cases](../tests/m6-trainer-creation.spec.js).
 

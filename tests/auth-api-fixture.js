@@ -74,7 +74,10 @@ export const test = base.extend({
       const path = new URL(request.url, 'http://localhost').pathname
       response.setHeader('Cache-Control', 'no-store')
       const json = (value, status = 200) => { response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(value)) }
-      const error = (code, status = 401) => json({ error: { code, message: code === 'AUTH_FAILED' ? 'The code is incorrect.' : 'Staff service unavailable. Please retry.', requestId: 'browser-fixture' } }, status)
+      const error = (code, status = 401, message) => json({ error: {
+        code, message: message ?? (code === 'AUTH_FAILED' ? 'The code is incorrect.' : 'Staff service unavailable. Please retry.'),
+        requestId: 'browser-fixture',
+      } }, status)
       try {
         if (path.startsWith('/auth/') || path === '/me' || path.startsWith('/api/')) {
           if (state.unavailable) { error('service_unavailable', 503); return }

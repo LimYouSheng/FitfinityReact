@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 11:46 SGT*
+*Last updated · 2 January 2027, 12:10 SGT*
 
 ## Current work
 
@@ -13,6 +13,8 @@
 **M2 Trainer onboarding.** [#294](https://github.com/LimYouSheng/FitfinityReact/pull/294) proved [seven form journeys](docs/development.md#trainer-creation-before-confirmation) per device. [#295](https://github.com/LimYouSheng/FitfinityReact/pull/295) proved [four saves](docs/development.md#trainer-creation-and-first-sign-in). [#296](https://github.com/LimYouSheng/FitfinityReact/pull/296) proved [automatic matching and first sign-in](docs/development.md#automatic-trainer-matching). [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53238904035/attempts/2) passed 29 jobs at `5d0d3143` after [one image fetch retry](docs/journey.md#trainer-onboarding-on-the-staff-build). All 1,833 results matched discovery.
 
 **Current branch.** `test/trainer-onboarding-staff-build` moves all twelve [macOS Trainer onboarding cases](docs/development.md#trainer-onboarding-on-macos) per device to the staff build. Replace demo storage and identity switching with controlled HTTP and staff sign-in. Keep every real API case. The runtime demo and other test groups remain available.
+
+**CI follow-up.** The [first macOS run](docs/journey.md#trainer-onboarding-on-the-staff-build) returned generic error text for a duplicate email. The controlled response now matches the server. The [shared step check](tests/onboarding-step.js) measures Back and Continue together when matching moves the row.
 
 **Next action.** On the PR and fresh main, match all 705 API and 1,128 macOS results. Check the Trainer journeys in both suites, existing recovery cases, client creation and both inboxes, along with unit, backend, master and visual results. Then check the Trainer deactivation journeys against the real API before migrating their macOS coverage.
 

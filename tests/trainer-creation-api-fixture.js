@@ -40,7 +40,7 @@ export function trainerCreationApiFixture({ state, path, request, body, json, er
   state.trainerCreationAttempts.push({ key, body: structuredClone(body) })
   if (saved && ['sent', 'unknown'].includes(saved.invitation)) { json(saved); return true }
   if (state.directory.trainers.some(row => row.email.toLowerCase() === body.email.toLowerCase())) {
-    error('STAFF_EMAIL_EXISTS', 409)
+    error('STAFF_EMAIL_EXISTS', 409, 'This email already belongs to a staff account or trainer.')
     return true
   }
   if (state.trainerCreationPending) {
