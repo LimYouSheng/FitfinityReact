@@ -314,6 +314,48 @@ def add_navigation_history(session, graph, client, owner_id):
             )
 
 
+def add_matching_choices(session, owner):
+    """Only these two Trainers cover the early window. No Trainer covers Sunday then."""
+    for total in (12, 24):
+        template = PackageTemplate()
+        session.add(template)
+        session.flush()
+        session.add(
+            PackageTemplateRevision(
+                template_id=template.id,
+                revision=1,
+                name=f"Weekly {total}",
+                total_sessions=total,
+                validity_days=90,
+                actor_id=owner.id,
+                actor_name=owner.name,
+            )
+        )
+    for name, weekdays in (("Monday", (0,)), ("Twice", (0, 2))):
+        trainer = Trainer(
+            name=f"Weekly {name}",
+            email=f"weekly-{name.lower()}@example.test",
+            birthday=date(1985, 1, 1),
+            phone_country_code="+65",
+            phone_number="91234569",
+            gender="Other",
+            trainer_type="Strength",
+            peak_rate_cents=8000,
+            off_peak_rate_cents=5500,
+        )
+        session.add(trainer)
+        session.flush()
+        for weekday in weekdays:
+            session.add(
+                TrainerAvailability(
+                    trainer_id=trainer.id,
+                    weekday=weekday,
+                    starts_at=clock_time(6),
+                    ends_at=clock_time(7),
+                )
+            )
+
+
 def seed(db, settings):
     with db.transaction() as session:
         users = {
@@ -374,6 +416,7 @@ def seed(db, settings):
             )
         )
         session.flush()
+        add_matching_choices(session, users["owner"])
         # Dates derive from the server's business clock; assertions use returned evidence.
         start = session.scalar(
             text("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Singapore')::date")
@@ -555,6 +598,7 @@ def seed(db, settings):
             "adminapproval",
             "admincatalogue",
             "onboarding",
+            "matching",
             "journey",
             "interrupted",
             "catalogue",

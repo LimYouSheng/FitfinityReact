@@ -1,6 +1,18 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 15:44 SGT*
+*Last updated · 2 January 2027, 17:11 SGT*
+
+## Client matching and review
+
+*2 January 2027*
+
+[#300](https://github.com/LimYouSheng/FitfinityReact/pull/300) passed all 30 checks at `a6597cab`. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53267937686) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53270193781) matched the same tree, 729 API and 1,128 macOS results by full identity and device. This includes all eighteen new client entry results and all 51 original onboarding results. All 29 main jobs passed at `46104cfe` on the first attempt. Both runs passed all backend groups, 3,184 units and three master journeys. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53267937633) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53270193795) each passed 1,530 visual comparisons.
+
+The [matching proof](development.md#client-matching-and-review) adds four journeys per device for 741 API and 1,128 macOS cases. Retain all original onboarding tests while proving that matching and reviewing a client make no changes to saved records. The new schedules and offers live only in the isolated browser database. No staff behaviour or visual expectations change.
+
+At `969686a0`, [all twelve matching cases passed](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53274393345/job/164982656605). In [API shard 4](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53274393345/job/164982656580), the duplicate Trainer email tablet test reached 30 seconds after the corrected row appeared. The trace records 20.94 seconds of WebKit click stability checks, including 4.72 seconds for Edit General Information. The duplicate and corrected submissions returned 409 and 200. Final frame and persistence checks were incomplete. The failed aggregate correctly rejected that result. The assigned job was not retried.
+
+Schedule independent tests in tablet shard 4 one at a time on the same runner, as in shard 1. Compare the new duration with the original 7.0-minute tablet partition and 18-minute 13-second job. Keep concurrent edits within each journey, all twelve partitions, tracing, real clicks, frame sampling, the original test and job limits and zero retries. Verify each expected worker count and reject mismatches in both device and aggregate reports.
 
 ## Client form entry and validation
 
