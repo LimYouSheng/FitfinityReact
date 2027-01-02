@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 05:31 SGT*
+*Last updated · 2 January 2027, 08:10 SGT*
 
 ## Current work
 
@@ -10,9 +10,11 @@
 
 **Current slice.** M1 passed at `0c1bc9ce`. [#291](https://github.com/LimYouSheng/FitfinityReact/pull/291) and [#292](https://github.com/LimYouSheng/FitfinityReact/pull/292) covered [Admin creation and access](docs/development.md#admin-account-migration). [#293](https://github.com/LimYouSheng/FitfinityReact/pull/293) corrected the first exercise edit after #292’s main failure. [Fresh main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53198996089) passed all 29 jobs at `a271332d`.
 
-**M2 Trainer onboarding.** In `test/trainer-onboarding-staff-api`, seven [Trainer form journeys](docs/development.md#trainer-creation-before-confirmation) per device now exercise the staff build, API and isolated database. Verify no creation attempt, an unchanged Trainer directory and no page errors. Keep all twelve original macOS scenarios per device. The demo still runs.
+**M2 Trainer onboarding.** [#294](https://github.com/LimYouSheng/FitfinityReact/pull/294) proved [seven Trainer form journeys](docs/development.md#trainer-creation-before-confirmation) per device before submission. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53209093789/attempts/4) passed all 29 jobs at `54f12c61`. All 1,818 browser results matched the inventory.
 
-**Next action.** Check 690 API and 1,128 frontend results, including the 21 new and 36 original Trainer cases, plus all unit, backend, master and visual checks on the PR and fresh main. Then prove the five Trainer creation and persistence cases per device before replacing any original. Trainer deactivation follows.
+**Current branch.** `test/trainer-creation-staff-api` adds [four Trainer saves](docs/development.md#trainer-creation-and-first-sign-in) per device. Check cancellation, duplicate email recovery, review edits and both recipients’ messages. Keep all twelve original macOS Trainer onboarding cases. The demo still runs.
+
+**Next action.** Verify all 702 API and 1,128 frontend cases on the PR and fresh main, including the 12 new saves and 36 original Trainer cases. Check the unit, backend, master and visual groups too. Then prove the remaining journey from creating a Trainer through automatic client matching, first sign-in, personal profile access and the assigned client. Move the original onboarding journeys off demo only after all twelve have passed on both the PR and main. Trainer deactivation follows.
 
 ### Delivery order
 

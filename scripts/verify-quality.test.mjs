@@ -328,15 +328,16 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '690 passed (1m)', true)
+  receipt('api-browser', '702 passed (1m)', true)
+  receipt('api-browser', '690 passed (1m)', false)
   receipt('api-browser', '669 passed (1m)', false)
   receipt('api-browser', '651 passed (1m)', false)
   receipt('api-browser', '627 passed (1m)', false)
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '690 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '690 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '702 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '702 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -623,7 +624,7 @@ function checkAdminAccounts(suites) {
   ].sort())
 }
 
-function checkTrainerDrafts(suites) {
+function checkTrainerOnboarding(suites) {
   checkDeviceTitles(suites, 'trainer-drafts.spec.js', [
     'Owner checks Trainer required fields, qualification rows and default rates before submission',
     'Trainer availability removal and Back preserve rates, identity and permissions',
@@ -632,6 +633,12 @@ function checkTrainerDrafts(suites) {
     'Trainer review requires a valid email before returning from General Information',
     'Trainer review keeps permissions and both days after resolving pending availability',
     'Trainer review wraps long qualifications and keeps the full text after Stay',
+  ].sort())
+  checkDeviceTitles(suites, 'trainer-creation.spec.js', [
+    'Owner cancels Trainer confirmation and saves exactly one invitation on the next confirmation',
+    'Owner saves Trainer details and only the invited Trainer receives an unread welcome',
+    'Duplicate Trainer email is rejected without a write and the corrected draft saves once',
+    'Trainer review edits persist the final rates and permissions only after confirmation',
   ].sort())
 }
 
@@ -707,7 +714,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   else {
     checkStaffNavigation(discovery.suites)
     checkAdminAccounts(discovery.suites)
-    checkTrainerDrafts(discovery.suites)
+    checkTrainerOnboarding(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
       const workers = project === 'tablet' && shard === 1 ? 1 : 2
@@ -727,7 +734,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 690) {
+function shardFixture(count = 702) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -854,12 +861,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 690)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 702)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 690 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 702 cases/)
   }
 })
 for (const [name, mutate] of [
