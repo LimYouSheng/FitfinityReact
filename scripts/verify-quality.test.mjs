@@ -810,7 +810,7 @@ function shardFixture(count = 756) {
     }
   })
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2,
-    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 5].includes(current) ? 1 : 2 },
+    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 2, 5].includes(current) ? 1 : 2 },
     projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
@@ -900,6 +900,9 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
 for (const outcome of ['passed', 'failed', 'missing']) test(`API shard wrapper executes all devices and preserves ${outcome} evidence`, () => {
   checkShardWrapper(1, outcome)
 })
+test('client onboarding shard runs all devices with a single tablet worker', () => {
+  checkShardWrapper(2, 'passed')
+})
 test('final API shard wrapper runs all three devices and collects the fifth report', () => {
   checkShardWrapper(5, 'passed')
 })
@@ -983,7 +986,8 @@ for (const [name, mutate] of [
   ['concurrent first tablet partition', data => { data.reports[0].config.workersByProject.tablet = 2 }],
   ['concurrent fifth tablet partition', data => { data.reports[4].config.workersByProject.tablet = 2 }],
   ['serial fourth tablet partition', data => { data.reports[3].config.workersByProject.tablet = 1 }],
-  ['serial second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 1 }],
+  ['concurrent second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 2 }],
+  ['serial third tablet partition', data => { data.reports[2].config.workersByProject.tablet = 1 }],
   ['changed workers', data => { data.reports[0].config.workers = 4 }],
   ['changed retries', data => { data.reports[0].config.projects[0].retries = 1 }],
   ['partial discovery', data => { data.inventory.suites[0].specs.pop() }],

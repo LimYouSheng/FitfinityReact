@@ -1,12 +1,9 @@
 import { expect } from '@playwright/test'
 
-// This function runs in the document. Do not call getRegistration on every
-// frame while the browser is still installing its first controller.
-async function shellState(requireActive) {
+async function shellState() {
   const workers = navigator.serviceWorker
-  if (requireActive && workers.controller?.state !== 'activated') return false
   const registration = await workers.getRegistration()
-  const state = {
+  return {
     scope: registration?.scope,
     installing: registration?.installing?.state,
     waiting: registration?.waiting?.state,
@@ -15,24 +12,22 @@ async function shellState(requireActive) {
     controller: workers.controller?.state,
     controllingScript: workers.controller?.scriptURL,
   }
-  if (requireActive && (state.active !== 'activated' || state.controller !== 'activated')) return false
-  return state
 }
 
 export async function expectActiveShell(page, scope) {
   const script = new URL('sw.js', scope).href
-  // Backoff polling can leave almost a second unobserved. Watch in-page
-  // through the same five-second budget, without starting a second install.
-  const result = await page.waitForFunction(shellState, true, { timeout: 5000 }).catch(async error => {
+  // Test the controller synchronously on each frame. Playwright treats a
+  // Promise as truthy even when it will resolve to false.
+  const active = await page.waitForFunction(() =>
+    navigator.serviceWorker.controller?.state === 'activated', undefined, { timeout: 5000 }).catch(async error => {
     if (error.name !== 'TimeoutError') throw error
-    const state = await page.evaluate(shellState, false)
+    const state = await page.evaluate(shellState)
     throw new Error('The installed shell did not take control in time. Last state ' + JSON.stringify(state), { cause: error })
   })
-  try {
-    expect(await result.jsonValue()).toMatchObject({
-      scope, active: 'activated', script, controller: 'activated', controllingScript: script,
-    })
-  } finally { await result.dispose() }
+  await active.dispose()
+  expect(await page.evaluate(shellState)).toMatchObject({
+    scope, active: 'activated', script, controller: 'activated', controllingScript: script,
+  })
   expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(scope)
   expect(await page.evaluate(async url => Boolean((await caches.match(url))?.ok), scope)).toBe(true)
 }
