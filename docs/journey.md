@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 10:03 SGT*
+*Last updated · 2 January 2027, 11:46 SGT*
+
+## Trainer onboarding on the staff build
+
+*2 January 2027*
+
+[#296](https://github.com/LimYouSheng/FitfinityReact/pull/296) passed 30 checks at `83d6a980`. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53238904035/attempts/2) passed 29 jobs at `5d0d3143` with the same tree. Each run matched all 705 API and 1,128 macOS results, including twelve onboarding cases per suite and device. All 3,184 unit tests, three master journeys and backend groups passed. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53233349063) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53238904060) visual checks each passed 1,530 comparisons.
+
+The [updated phone check](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53233349138/attempts/2) passed on its first assigned runner. Desktop and tablet ran after GitHub could not assign their initial runners. On main, [API shard 3](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53238904035/job/164869564912) received HTTP 502 from Docker Hub while requesting the Python image before browser execution. The [targeted retry](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53238904035/job/164875700271) and the check of all four shards passed on the same commit.
+
+The [macOS onboarding suite](development.md#trainer-onboarding-on-macos) now uses staff sign-in and controlled responses. The client fixture previously copied the first sample purchase’s Trainer. It now checks the submitted Trainer and package and records them on the new purchase. One test title on each device now describes the invited Trainer signing in. The inventory stays at 1,833 cases. Production behaviour and visual references are unchanged.
 
 ## Automatic matching before first sign-in
 
