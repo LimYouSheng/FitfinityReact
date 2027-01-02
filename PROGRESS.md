@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 16:47 SGT*
+*Last updated · 2 January 2027, 17:11 SGT*
 
 ## Current work
 
@@ -16,7 +16,7 @@
 
 **M2 Client entry.** [#300](https://github.com/LimYouSheng/FitfinityReact/pull/300) proved [six client entry and validation journeys](docs/development.md#client-creation-before-matching) per device. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53270193781) passed 29 jobs at `46104cfe` with [all 1,857 results matched](docs/journey.md#client-matching-and-review).
 
-**Current branch.** `test/client-matching-staff-api` adds [four journeys per device](docs/development.md#client-matching-and-review) covering rematching, a change of package and frequency, an unavailable day and review before saving. Keep all seventeen original macOS onboarding cases.
+**Current branch.** `test/client-matching-staff-api` adds [four journeys per device](docs/development.md#client-matching-and-review) covering rematching, a change of package and frequency, an unavailable day and review before saving. Keep all seventeen original macOS onboarding cases. Verify the [tablet scheduling change](docs/journey.md#client-matching-and-review) against the original Trainer timeout and job duration.
 
 **Next action.** Verify 741 API and 1,128 macOS results on the PR and fresh main. Check all onboarding titles, recovery, device interactions, units, backend, master and visual results. Seven onboarding journeys per device still need real save evidence, including reserved dates, individual and couple records and separate assessments. Keep the demo setup until those pass.
 

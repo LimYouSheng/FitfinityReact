@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { verifyMaster, checkpoints } from './verify-master.mjs'
-import { API_BROWSER_CASES, API_BROWSER_PROJECTS, API_BROWSER_SHARDS, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
+import { API_BROWSER_CASES, API_BROWSER_PROJECTS, API_BROWSER_SHARDS, apiBrowserWorkers, mergeApiProjectReports, cases as discoveredCases, verifyApiShards } from './verify-api-shards.mjs'
 import { BROWSER_CASES, verifyTestResults } from './verify-test-results.mjs'
 import { test } from 'node:test'
 import { ESLint } from 'eslint'
@@ -769,7 +769,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
     checkClientForms(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
-      const workers = project === 'tablet' && shard === 1 ? 1 : 2
+      const workers = apiBrowserWorkers(shard, project)
       const selected = spawnSync(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', `--config=${config}`, '--list', `--project=${project}`, `--workers=${workers}`, `--shard=${shard}/${API_BROWSER_SHARDS.length}`, '--reporter=json'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
       assert.equal(selected.status, 0, selected.stderr)
       const report = JSON.parse(selected.stdout)
@@ -796,7 +796,7 @@ function shardFixture(count = 741) {
     }
   })
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2,
-    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: current === 1 ? 1 : 2 },
+    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 4].includes(current) ? 1 : 2 },
     projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
@@ -883,6 +883,19 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 })
 
+test('each device partition requires its designated concurrency in discovery and receipts', () => {
+  for (const report of shardFixture().reports) {
+    const { current } = report.config.shard
+    for (const project of API_BROWSER_PROJECTS) {
+      const expected = report.config.workersByProject[project]
+      assert.equal(apiBrowserWorkers(current, project), expected)
+      const devices = deviceReports(report)
+      devices.find(d => d.suites[0].specs[0].tests[0].projectId === project).config.workers = expected === 1 ? 2 : 1
+      assert.throws(() => mergeApiProjectReports(devices), /device execution settings changed/)
+    }
+  }
+})
+
 test('per-device partitions retain every original case in the final shard aggregate', () => {
   const { inventory, reports } = shardFixture()
   const combined = reports.map(report => mergeApiProjectReports(deviceReports(report).reverse()))
@@ -945,6 +958,7 @@ for (const [name, mutate] of [
   ['incomplete summary', data => { data.reports[0].stats.expected-- }],
   ['missing device worker counts', data => { delete data.reports[0].config.workersByProject }],
   ['concurrent first tablet partition', data => { data.reports[0].config.workersByProject.tablet = 2 }],
+  ['concurrent fourth tablet partition', data => { data.reports[3].config.workersByProject.tablet = 2 }],
   ['serial second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 1 }],
   ['changed workers', data => { data.reports[0].config.workers = 4 }],
   ['changed retries', data => { data.reports[0].config.projects[0].retries = 1 }],
