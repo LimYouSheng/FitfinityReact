@@ -328,7 +328,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '729 passed (1m)', true)
+  receipt('api-browser', '741 passed (1m)', true)
+  receipt('api-browser', '729 passed (1m)', false)
   receipt('api-browser', '711 passed (1m)', false)
   receipt('api-browser', '705 passed (1m)', false)
   receipt('api-browser', '702 passed (1m)', false)
@@ -339,8 +340,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '729 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '729 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '741 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '741 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -628,6 +629,12 @@ function checkAdminAccounts(suites) {
 }
 
 function checkClientForms(suites) {
+  checkDeviceTitles(suites, 'onboarding-matching.spec.js', [
+    'Owner removes and restores availability without losing the package, date, client or remarks',
+    'Changing to 24 sessions requires a second day and removes the Monday-only Trainer',
+    'No Sunday match blocks review until the Owner replaces that time with Monday',
+    'Client review shows the entered details, chosen Trainer and four Edit actions before any save',
+  ].sort())
   checkDeviceTitles(suites, 'onboarding-drafts.spec.js', [
     'Owner checks client required fields, package date and missing availability before matching',
     'Client fields, birthday calendar and time controls fit through rotation and installed tablet portrait',
@@ -779,7 +786,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 729) {
+function shardFixture(count = 741) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -906,12 +913,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 729)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 741)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705, 711]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705, 711, 729]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 729 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 741 cases/)
   }
 })
 for (const [name, mutate] of [

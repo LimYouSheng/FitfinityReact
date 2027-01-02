@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 15:44 SGT*
+*Last updated · 2 January 2027, 16:47 SGT*
+
+## Client matching and review
+
+*2 January 2027*
+
+[#300](https://github.com/LimYouSheng/FitfinityReact/pull/300) passed all 30 checks at `a6597cab`. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53267937686) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53270193781) matched the same tree, 729 API and 1,128 macOS results by full identity and device. This includes all eighteen new client entry results and all 51 original onboarding results. All 29 main jobs passed at `46104cfe` on the first attempt. Both runs passed all backend groups, 3,184 units and three master journeys. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53267937633) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53270193795) each passed 1,530 visual comparisons.
+
+The [matching proof](development.md#client-matching-and-review) adds four journeys per device for 741 API and 1,128 macOS cases. Retain all original onboarding tests while proving that matching and reviewing a client make no changes to saved records. The new schedules and offers live only in the isolated browser database. No staff behaviour or visual expectations change.
 
 ## Client form entry and validation
 
