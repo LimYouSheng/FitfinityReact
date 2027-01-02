@@ -391,6 +391,23 @@ def seed(db, settings):
         )
         session.add(other_trainer)
         session.flush()
+        # The deactivation review must distinguish a free Trainer without saved
+        # hours from an inactive one. Neither has a client or upcoming booking.
+        for status in ("active", "inactive"):
+            session.add(
+                Trainer(
+                    name=f"Reserve {status.title()}",
+                    email=f"reserve-{status}@example.test",
+                    birthday=date(1986, 1, 1),
+                    phone_country_code="+65",
+                    phone_number="91234669",
+                    gender="Other",
+                    trainer_type="Strength",
+                    peak_rate_cents=8000,
+                    off_peak_rate_cents=5500,
+                    status=status,
+                )
+            )
         other_person = person("Other Client")
         other_person.email = "other-client@example.test"
         other_person.phone_number = "91234667"
@@ -529,6 +546,7 @@ def seed(db, settings):
             "adminpurchase",
             "messages",
             "staff",
+            "staffexit",
             "content",
             "retry",
             "create",
@@ -706,6 +724,8 @@ def seed(db, settings):
                 "adminpurchase",
                 "messages",
                 "staff",
+                "staffscroll",
+                "staffexit",
                 "assignmentcover",
                 "staffcover",
                 "onboardingcover",
@@ -745,6 +765,7 @@ def seed(db, settings):
                     "returncheck",
                     "navwork",
                     "navhistory",
+                    "staffexit",
                     "packagestale",
                     "packagerevoke",
                     "postponeauto",
@@ -848,6 +869,13 @@ def seed(db, settings):
                     else start,
                     stage="current",
                 )
+                if purpose == "staffexit":
+                    # Overlap Other Trainer's 10:00–11:00 bookings by half an hour.
+                    slot = slots[0]
+                    slot.starts_at = slot.purchased_starts_at = clock_time(10, 30)
+                    slot.ends_at = slot.purchased_ends_at = clock_time(11, 30)
+                    for booking in bookings:
+                        booking.starts_at, booking.ends_at = slot.starts_at, slot.ends_at
                 if purpose in {"renewal", "adminpurchase"}:
                     preferences.append(
                         PurchasePreference(
@@ -863,10 +891,11 @@ def seed(db, settings):
                     add_navigation_history(
                         session, graph, cohort_client, cohort_owners[(project, purpose)]
                     )
-                if purpose == "staff":
-                    # Use the normal two-session template across six purchases. Every
-                    # booking has the same client label and a distinct weekly slot.
-                    for week in range(2, 12, 2):
+                if purpose in {"staff", "staffscroll"}:
+                    # Keep the ten-row scroll case independent of the twelve-row
+                    # pagination journey. Each purchase adds two distinct weeks.
+                    count = 12 if purpose == "staff" else 10
+                    for week in range(2, count, 2):
                         batch = purchase_parts(graph, start + timedelta(weeks=week))
                         add_purchase(session, *batch, expected_client_version=cohort_client.version)
                 if purpose.startswith("video"):
