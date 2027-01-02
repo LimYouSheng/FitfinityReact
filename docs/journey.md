@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 21:34 SGT*
+*Last updated · 2 January 2027, 22:09 SGT*
 
 ## Individual client saves
 
@@ -19,6 +19,8 @@ Elapsed time includes queues from the earliest workflow creation through final c
 [Individual client saves](development.md#individual-client-saves) add fifteen API cases. The original macOS tests stay in place. Keep the previous API count as a rejection case in the verification tests.
 
 The [first #303 run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53302573281/job/165071806748) failed the same name correction on all three devices at `73d3c249`. General Information discarded the API match, sending the user back to Trainer Matching even though the schedule was unchanged. A [component test](../src/features/clients/ClientPackageAccess.test.jsx) reproduced that failure. Keep the same [matching request](api-contract/clients-and-packages.md#client-onboarding-and-renewal) active through contact edits from review. Retain the direct return assertion, all schedule checks and the server’s final validation. The unit inventory increases from 3,184 to 3,185.
+
+At `c1d9b340`, [all fifteen new client saves passed](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53305874535/job/165082253814). The [macOS phone job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53305874535/job/165082376835) passed 375 of 376 cases. Before sign-in, the final worker probe still saw installation about four seconds into a five-second assertion. The polling interval left the end of that window unobserved. The trace does not establish when installation finished. [Check in the document](development.md#service-worker-activation-in-browser-checks) through the same deadline. Keep all activation, script, scope, readiness and cache assertions. No retry, application worker change or longer timeout.
 
 ## Five API browser shards
 

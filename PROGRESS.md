@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 21:34 SGT*
+*Last updated · 2 January 2027, 22:09 SGT*
 
 ## Current work
 
@@ -20,7 +20,7 @@
 
 **API timing.** [#302](https://github.com/LimYouSheng/FitfinityReact/pull/302) split the same API cases across five jobs. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53298813417) passed all 30 jobs at `d1f18e6f` in 27m 25s. [Timings and results](docs/journey.md#individual-client-saves) include the macOS runner delays on the PR.
 
-**Current branch.** `test/client-onboarding-saves` adds [five individual client saves per device](docs/development.md#individual-client-saves). Check every scheduled date, edits, cancellation, the Owner and Trainer messages and the last available slot. Retain all seventeen macOS onboarding tests. [#303](https://github.com/LimYouSheng/FitfinityReact/pull/303) also corrects the extra matching step after editing contact details.
+**Current branch.** `test/client-onboarding-saves` adds [five individual client saves per device](docs/development.md#individual-client-saves). Check every scheduled date, edits, cancellation, the Owner and Trainer messages and the last available slot. Retain all seventeen macOS onboarding tests. [#303](https://github.com/LimYouSheng/FitfinityReact/pull/303) also corrects the extra matching step after editing contact details. The phone job exposed a separate [activation check](docs/development.md#service-worker-activation-in-browser-checks) that stopped observing early.
 
 **Next action.** Verify 756 API and 1,128 macOS results on the PR and fresh main, plus the backend, unit, master and visual suites. Then prove both couple saves and each person’s separate health forms before migrating the macOS setup.
 

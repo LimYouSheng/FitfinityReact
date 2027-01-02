@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 2 January 2027, 21:34 SGT*
+*Documentation review · 2 January 2027, 22:09 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -496,7 +496,7 @@ Keep the two couple cases in the original suite pending real purchase and assess
 
 ### Service worker activation in browser checks
 
-The [update tests](../tests/m4-pwa.spec.js) and [authentication cache check](../tests/m6-authentication.spec.js) use [the same startup check](../tests/active-shell.js). A successful worker script download can precede installation. Inspect the registration and controlling worker for the current page. Require both to be activated with the expected script and scope, then check the ready registration and a successful cached document response. If activation stalls, the assertion shows the observed state. Keep the existing checks for offline behaviour, waiting updates, cache isolation and private data.
+The [update tests](../tests/m4-pwa.spec.js) and [authentication cache check](../tests/m6-authentication.spec.js) use [the same startup check](../tests/active-shell.js). A successful worker script download can precede installation. Observe the controller in the document on animation frames within the five-second assertion budget. Once active, inspect the registration and controlling worker for the current page. Require both to be activated with the expected script and scope, then check the ready registration and a successful cached document response. If activation stalls, the assertion shows the observed state. Keep the existing checks for offline behaviour, waiting updates, cache isolation and private data.
 
 ### Client checks on return
 
