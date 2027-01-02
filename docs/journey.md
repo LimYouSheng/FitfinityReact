@@ -1,6 +1,20 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 17:11 SGT*
+*Last updated · 2 January 2027, 18:58 SGT*
+
+## Five API browser shards
+
+*2 January 2027*
+
+[#301](https://github.com/LimYouSheng/FitfinityReact/pull/301) passed all 30 checks at `73d3bb9f`. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53276917033) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53279286171/attempts/4) matched the same tree, 741 API results and 1,128 macOS results by full identity and device. All 29 main jobs passed at `69b5dd73`. Each of the three macOS profiles initially received no runner. Each passed all 376 tests on its first assigned runner. Both revisions passed all backend groups, 3,184 units and three master journeys. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53276917030) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53279286223) each passed 1,530 visual comparisons. The duplicate Trainer email tablet case passed in 11.2 seconds on the PR and 11.5 seconds on main.
+
+| #301 full API jobs | Shard 1 | Shard 2 | Shard 3 | Shard 4 | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cases | 186 | 201 | 174 | 180 | 741 |
+| PR elapsed, min and sec | 15:09 | 14:09 | 15:08 | 14:55 | 59:21 |
+| Main elapsed, min and sec | 14:25 | 13:43 | 14:51 | 16:58 | 59:57 |
+
+An [earlier API job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297609/attempts/1) reached its 20-minute limit. The [five-way split](development.md#verification-commands) keeps the same limit and the same 247 cases per device. Discovery assigns 50, 51, 48, 52 and 46 per device. Tablet shards 1 and 5 run independent journeys one at a time. The Trainer cases moved to the final shard. Keep all interactive windows and simultaneous edits within each journey. Require all five groups for full CI, application CI reuse and release verification. Historical results keep their original inventory.
 
 ## Client matching and review
 

@@ -48,6 +48,7 @@ class VerificationTests(unittest.TestCase):
             "api-browser-shard (2)",
             "api-browser-shard (3)",
             "api-browser-shard (4)",
+            "api-browser-shard (5)",
             "master-regression",
         ]
         self.jobs = {
@@ -194,6 +195,7 @@ class VerificationTests(unittest.TestCase):
             "source",
             "run",
             "paged",
+            "four shards",
             "extra",
         ):
             with self.subTest(defect=defect):
@@ -205,8 +207,15 @@ class VerificationTests(unittest.TestCase):
                     self.jobs["jobs"][-1] = deepcopy(self.jobs["jobs"][0])
                 elif defect == "paged":
                     self.jobs["total_count"] += 1
+                elif defect == "four shards":
+                    self.jobs["jobs"] = [
+                        job
+                        for job in self.jobs["jobs"]
+                        if job["name"] != "verify / api-browser-shard (5)"
+                    ]
+                    self.jobs["total_count"] = len(self.jobs["jobs"])
                 elif defect == "extra":
-                    self.jobs["jobs"].append(self.job("verify / api-browser-shard (5)", 123))
+                    self.jobs["jobs"].append(self.job("verify / api-browser-shard (6)", 123))
                     self.jobs["total_count"] += 1
                 else:
                     field, value = {

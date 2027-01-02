@@ -1,6 +1,6 @@
 # System, test environment and verification diagrams
 
-*Documentation review · 1 January 2027, 11:50 SGT*
+*Documentation review · 2 January 2027, 18:58 SGT*
 
 [Deployment resource inventory](../deployment/infrastructure.md) distinguishes operator-verified bucket setup from pending live drift/resource counts.
 
@@ -121,7 +121,7 @@ flowchart TB
     Unit["Frontend units: components, services and business rules"]
     Simulator["Simulator browser: three concurrent macOS profiles; one worker each"]
     Database["Backend and PostgreSQL: three isolated domain groups"]
-    Browser["Real-API browser: four isolated shards, identity, persistence and recovery"]
+    Browser["Real-API browser: five isolated shards, identity, persistence and recovery"]
     Master["Stateful walkthrough: nine checkpoints on desktop, phone and tablet"]
     ObjectTests["Media tests: signed IO, exact bytes, CORS and interrupted cleanup on real local storage"]
     Recovery["HTTP crash/restart; operator MFA recovery drill with synthetic provider"]
