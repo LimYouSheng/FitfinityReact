@@ -1,3 +1,4 @@
+import { next } from './onboarding-step.js'
 import { confirmCreation } from './creation-feedback.js'
 import { checkCreationDraft } from './dialog-dismissal.js'
 import { waitForDialogLayout } from './dialog-layout.js'
@@ -13,16 +14,7 @@ const continueTo = async (page, name) => {
   if (name === 'Package Details' && await stepHeading(page, 'General Information').isVisible()) {
     await page.getByRole('checkbox', { name: 'Add package now' }).check()
   }
-  await page.getByRole('button', { name: `Continue to ${name}`, exact: true }).click()
-  const actions = page.locator('.onboarding-step-actions')
-  const backButton = actions.getByRole('button', { name: /^Back to / })
-  if (await backButton.count()) {
-    await waitForDialogLayout(backButton)
-    const back = await backButton.boundingBox()
-    const next = await actions.locator('button[type="submit"]').boundingBox()
-    expect(back.x + back.width).toBeLessThanOrEqual(next.x)
-    expect(Math.abs(back.y + back.height - next.y - next.height)).toBeLessThanOrEqual(2)
-  }
+  await next(page, name)
 }
 const backTo = async (page, name) => {
   await page.getByRole('button', { name: `Back to ${name}`, exact: true }).click()

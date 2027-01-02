@@ -655,7 +655,7 @@ function checkFrontendNavigation(suites) {
     'M3 trainer confirmation can be cancelled and retried without duplicate records',
     'M3 duplicate trainer email leaves the draft recoverable and writes nothing until corrected',
     'M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trainers',
-    'M3 a newly created trainer is immediately available in automatic client matching and demo identity',
+    'M3 a newly created Trainer matches automatically and sees the assigned client after sign-in',
     'M3 trainer summary shows all sections and saves the reviewed rate and approval quick edits once',
     'M3 trainer summary General Information edit cannot return with an invalid required email',
     'M3 trainer summary availability quick edit checks pending blocks and preserves the other draft sections',

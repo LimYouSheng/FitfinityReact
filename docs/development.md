@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 2 January 2027, 10:03 SGT*
+*Documentation review · 2 January 2027, 12:10 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -392,6 +392,18 @@ All thirteen [macOS Admin cases](../tests/admin-access.spec.js) use the staff bu
 
 Both suites check “This workflow is not available yet.” for denied routes and keep [shared interactions](../tests/admin-interactions.js) on the current staff origin. On macOS, sign out of the Owner account before signing in with the created Admin identity. Verify the Trainer creation request omits rates and the restricted response contains neither pay field. Verify default pay against PostgreSQL in the API suite. The duplicate-name scenario keeps an inactive row and checks the returned order, selected page and highlighted email.
 
+### Trainer onboarding on macOS
+
+The [twelve macOS cases](../tests/m3-trainer-onboarding.spec.js) run on the staff build with [controlled HTTP](../tests/auth-api-fixture.js). Use the test server’s own origin for every navigation, including the shared relative URLs. Sign the Owner in with MFA. Fail on any page error. Check each stage on desktop, phone and tablet. The [title inventory](../scripts/verify-quality.test.mjs) requires every case on all three profiles.
+
+- For each unsaved form, compare the directory and check for unexpected requests, receipts, invitations or messages. A rejected duplicate must leave the same data after one request. The corrected submission must produce a single receipt.
+- For a successful confirmation, require one active Trainer waiting for first sign-in. Check each person’s inbox through their own session. The Owner has zero unread messages in this fixture. Sign out, complete the invitation and MFA and require one unread welcome for the new Trainer.
+- Check the selected Sunday time and Trainer in the client request. Verify the new client and purchase reference that Trainer. Sign in as the Trainer and check their profile controls and client list. The other Trainer’s client must be absent.
+
+The [shared step check](../tests/onboarding-step.js) measures Back and Continue in the same layout on the Trainer and client forms. Require a single submit button beside Back, positive dimensions, no overlap and bottom edges within two pixels. A matching response can move the entire row between separate reads.
+
+The macOS fixtures supply controlled responses. The real API cases below check database writes, recipient selection, matching, access and bookings independently. Keep both suites and the [interrupted invitation cases](../tests/m6-trainer-creation.spec.js).
+
 ### Trainer creation before confirmation
 
 All twelve [original cases](../tests/m3-trainer-onboarding.spec.js) still run on macOS. The [API draft suite](../tests-api/trainer-drafts.spec.js) uses the [same interactions](../tests/trainer-onboarding.js) after an Owner signs in with MFA against the isolated server. For each device and case, compare the viewer and stored Trainers before and after. Observe the real requests and fail on any Trainer creation attempt or page error.
@@ -417,11 +429,11 @@ The [API creation suite](../tests-api/trainer-creation.spec.js) and [macOS onboa
 | Duplicate email | Submit the uppercase address of an existing Trainer. Require the conflict response, one banner and no inline duplicate. Check the directory before correcting only the email. Save once and preserve the original Trainer. |
 | Review edits | Check all four summary sections. Edit the rate and turn off Manage Schedules. Verify no early submission, then check the qualification, both rates and the seven underlying values for the four displayed permissions. |
 
-The API reports each viewer’s read state separately. Its read timestamp belongs to that recipient’s receipt. The demo checks its own storage format separately. The [backend tests](../backend/tests/test_trainer_creation.py) verify the two message rows, account identity, invitation count and rollback.
+The API reports each viewer’s read state separately. Its read timestamp belongs to that recipient’s receipt. The macOS case checks the read timestamp against the confirmation time and verifies the unread count in the header. The [backend tests](../backend/tests/test_trainer_creation.py) verify the two message rows, account identity, invitation count and rollback.
 
 ### Automatic Trainer matching
 
-The [two-account journey](../tests-api/connected-trainer.spec.js) completes the set of twelve API onboarding cases per device. Keep the [original macOS journey](../tests/m3-trainer-onboarding.spec.js) alongside it until the PR and merged main pass. Both use [the same Sunday availability, selection and profile checks](../tests/trainer-matching.js).
+The [two-account journey](../tests-api/connected-trainer.spec.js) completes the set of twelve API onboarding cases per device. The [macOS journey](../tests/m3-trainer-onboarding.spec.js) also signs in as the invited Trainer. Both use [the same Sunday availability, selection and profile checks](../tests/trainer-matching.js).
 
 1. An Owner creates a Trainer with Sunday availability from 14:00 to 15:00. Verify the active record is still waiting for first sign-in.
 2. Use the server’s Singapore date to pick a Sunday at least a week ahead. Create a client with the two-session package. The new Trainer sorts first among equally suitable matches. Require alternatives and check the selected value without choosing a Trainer manually. Check the selected hour and the creation receipt.

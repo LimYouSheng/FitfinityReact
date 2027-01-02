@@ -1,3 +1,4 @@
+import { next } from './onboarding-step.js'
 import { expect } from '@playwright/test'
 import { expectRequiredFieldHighlights } from './required-fields.js'
 import { checkCreationDraft } from './dialog-dismissal.js'
@@ -5,18 +6,7 @@ import { waitForDialogLayout } from './dialog-layout.js'
 import { removeAvailability, checkTimeRow } from './availability-controls.js'
 
 export const heading = (page, name) => page.getByRole('heading', { level: 2, name, exact: true })
-export const next = async (page, name) => {
-  await page.getByRole('button', { name: `Continue to ${name}`, exact: true }).click()
-  const actions = page.locator('.onboarding-step-actions')
-  const backButton = actions.getByRole('button', { name: /^Back to / })
-  if (await backButton.count()) {
-    await waitForDialogLayout(backButton)
-    const back = await backButton.boundingBox()
-    const next = await actions.locator('button[type="submit"]').boundingBox()
-    expect(back.x + back.width).toBeLessThanOrEqual(next.x)
-    expect(Math.abs(back.y + back.height - next.y - next.height)).toBeLessThanOrEqual(2)
-  }
-}
+export { next }
 const back = (page, name) => page.getByRole('button', { name: `Back to ${name}`, exact: true }).click()
 
 export async function begin(page, name = 'M3 New Trainer', email = 'm3-trainer@example.com') {
