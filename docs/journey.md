@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 08:10 SGT*
+*Last updated · 2 January 2027, 09:40 SGT*
+
+## Automatic matching before first sign-in
+
+*2 January 2027*
+
+[#295](https://github.com/LimYouSheng/FitfinityReact/pull/295) passed all 30 checks at `90c5ab82`. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53225445948/attempts/2) passed all 29 jobs at `0b36698c` with an identical tree. The first macOS tablet job on the [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53221112743/attempts/2) and on main received no runner. The targeted retries passed on the first assigned runners.
+
+Both commits passed 3,184 unit tests, three master journeys and all backend groups. All 1,830 browser results matched by file, location, title and device, including the twelve new creation checks, with 702 API and 1,128 macOS cases. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53221112736) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53225445943) visual runs each passed 1,530 comparisons.
+
+The [matching journey](development.md#automatic-trainer-matching) adds one case per device for a total of 705 API cases. Keep all original checks until both revisions have passed. The [remaining estimates](../PROGRESS.md#delivery-order) separate Trainer work, client work, demo removal and stale code cleanup.
 
 ## Trainer creation and invitation checks
 

@@ -1,9 +1,10 @@
+import { checkPersonalEdits, matchSunday, offerSunday } from './trainer-matching.js'
 import {
   checkDuplicateTrainerEmail, confirmTrainer, correctTrainerEmail, editTrainerReview,
   fillTrainerQualification, setTrainerRatesAndPermissions,
 } from './trainer-confirmation.js'
 import {
-  begin, block, checkPendingAvailability, checkTrainerAvailability, checkTrainerBack,
+  begin, checkPendingAvailability, checkTrainerAvailability, checkTrainerBack,
   checkTrainerEmail, checkTrainerFields, checkTrainerLeave, heading, next, noOverflow, openAddTrainer, ready,
   reviewLongQualifications, reviewRestrictedSchedule, reviewTrainer, stayOnTrainerReview,
 } from './trainer-onboarding.js'
@@ -117,10 +118,7 @@ test('M3 trainer Cancel uses the existing unsaved-edit guard and returns to Trai
 test('M3 a newly created trainer is immediately available in automatic client matching and demo identity', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-08-31T04:00:00Z'))
   await begin(page)
-  await next(page, 'Training & Rates')
-  await next(page, 'Trainer Availability')
-  await block(page, 'Sunday', '14:00', '15:00')
-  await next(page, 'Permissions')
+  await offerSunday(page)
   await confirmTrainer(page, 'M3 New Trainer')
   await page.locator('[data-created-row]').click()
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
@@ -131,11 +129,7 @@ test('M3 a newly created trainer is immediately available in automatic client ma
   await page.getByRole('checkbox', { name: 'Add package now' }).check()
   await next(page, 'Package Details')
   await page.getByLabel('Available from', { exact: true }).fill('2026-09-07')
-  await next(page, 'Client Availability')
-  await block(page, 'Sunday', '14:00', '15:00')
-  await next(page, 'Trainer Matching')
-  await expect(page.getByRole('button', { name: 'Find Matching Trainers', exact: true })).toHaveCount(0)
-  await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveValue(trainer.trainer.id)
+  await matchSunday(page, trainer.trainer.id)
   await next(page, 'Review & Confirm')
   await expect(heading(page, 'Review & Confirm')).toBeVisible()
   await page.getByRole('button', { name: 'Create Client', exact: true }).click()
@@ -146,19 +140,7 @@ test('M3 a newly created trainer is immediately available in automatic client ma
   await expect(page.getByRole('heading', { name: 'Welcome back, M3 New Trainer', exact: true })).toBeVisible()
   await page.evaluate(() => { location.hash = '#/my-profile' })
   await expect(page.getByRole('heading', { name: 'M3 New Trainer', level: 1, exact: true })).toBeVisible()
-  const general = page.locator('.panel').filter({ has: page.getByRole('heading', { name: 'General Information', exact: true }) })
-  // Only personal details can be edited. Manager controls stay unavailable.
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(1)
-  await expect(general.getByText('Public profile', { exact: true })).toHaveCount(0)
-  await general.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(general.getByLabel('Trainer name', { exact: true })).toBeDisabled()
-  await expect(general.getByLabel('Trainer email', { exact: true })).toBeDisabled()
-  await expect(general.getByLabel('Trainer public profile', { exact: true })).toHaveCount(0)
-  await expect(general.getByLabel('Trainer phone number', { exact: true })).toBeEnabled()
-  await expect(general.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-  await general.getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(page.locator('.content')).not.toHaveClass(/edit-active/)
-  await expect(page.locator('.profile-menu button').filter({ hasText: 'Assigned Clients' })).toHaveCount(0)
+  await checkPersonalEdits(page)
   await page.evaluate(() => { location.hash = '#/clients' })
   await expect(page.getByRole('heading', { name: 'Clients', level: 1, exact: true })).toBeVisible()
   await expect(page.getByText('Assigned To New Trainer', { exact: true })).toBeVisible()

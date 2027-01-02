@@ -328,7 +328,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '702 passed (1m)', true)
+  receipt('api-browser', '705 passed (1m)', true)
+  receipt('api-browser', '702 passed (1m)', false)
   receipt('api-browser', '690 passed (1m)', false)
   receipt('api-browser', '669 passed (1m)', false)
   receipt('api-browser', '651 passed (1m)', false)
@@ -336,8 +337,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '702 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '702 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '705 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '705 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -625,6 +626,9 @@ function checkAdminAccounts(suites) {
 }
 
 function checkTrainerOnboarding(suites) {
+  checkDeviceTitles(suites, 'connected-trainer.spec.js', [
+    'New Trainer automatically matches a client before first sign-in and sees the assigned package after enrolment',
+  ])
   checkDeviceTitles(suites, 'trainer-drafts.spec.js', [
     'Owner checks Trainer required fields, qualification rows and default rates before submission',
     'Trainer availability removal and Back preserve rates, identity and permissions',
@@ -734,7 +738,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 702) {
+function shardFixture(count = 705) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -861,12 +865,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 702)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 705)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 702 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 705 cases/)
   }
 })
 for (const [name, mutate] of [
