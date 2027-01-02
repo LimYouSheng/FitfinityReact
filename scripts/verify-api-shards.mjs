@@ -3,12 +3,12 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const API_BROWSER_SHARDS = [1, 2, 3, 4, 5]
-export const API_BROWSER_CASES = 741
+export const API_BROWSER_CASES = 756
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
-// Avoid concurrent tablet rendering for the long purchase, session and Trainer form journeys.
+// Avoid competing WebKit renders in the long purchase, client, session and Trainer journeys.
 export function apiBrowserWorkers(shard, project) {
-  return project === 'tablet' && (shard === API_BROWSER_SHARDS[0] || shard === API_BROWSER_SHARDS.at(-1)) ? 1 : 2
+  return project === 'tablet' && [1, 2, 5].includes(shard) ? 1 : 2
 }
 
 const fail = message => { throw new Error(`API browser shards: ${message}`) }

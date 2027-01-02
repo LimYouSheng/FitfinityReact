@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 18:58 SGT*
+*Last updated · 2 January 2027, 22:30 SGT*
 
 ## Current work
 
@@ -18,20 +18,22 @@
 
 **M2 Client matching.** [#301](https://github.com/LimYouSheng/FitfinityReact/pull/301) proved [rematching, edits to the package and frequency, unavailable days and review](docs/development.md#client-matching-and-review). [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53279286171/attempts/4) passed 29 jobs at `69b5dd73` with [all 1,869 browser results matched](docs/journey.md#five-api-browser-shards).
 
-**Current branch.** `ci/five-staff-api-shards` gives the growing browser suite a fifth isolated API job. Compare the slowest and combined job durations with [#301](docs/journey.md#five-api-browser-shards). Preserve 741 API cases, 1,128 macOS cases and the master walkthrough. Check the same five groups in the workflow, report validation, baseline selection and release evidence.
+**API timing.** [#302](https://github.com/LimYouSheng/FitfinityReact/pull/302) split the same API cases across five jobs. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53298813417) passed all 30 jobs at `d1f18e6f` in 27m 25s. [Timings and results](docs/journey.md#individual-client-saves) include the macOS runner delays on the PR.
 
-**Next action.** After five groups pass on both the PR and main, prove the seven remaining client onboarding journeys per device against real saves, including reserved dates, individual and couple records and separate assessments. Keep the original tests until the replacements pass.
+**Current branch.** `test/client-onboarding-saves` adds [five individual client saves per device](docs/development.md#individual-client-saves). Check every scheduled date, edits, cancellation, the Owner and Trainer messages and the last available slot. Retain all seventeen macOS onboarding tests. [#303](https://github.com/LimYouSheng/FitfinityReact/pull/303) also corrects the extra matching step after editing contact details. The phone job exposed a separate [activation check](docs/development.md#service-worker-activation-in-browser-checks) that stopped observing early. Compare tablet group 2 timings after isolating its long WebKit form journeys.
+
+**Next action.** Verify 756 API and 1,128 macOS results on the PR and fresh main, plus the backend, unit, master and visual suites. Then prove both couple saves and each person’s separate health forms before migrating the macOS setup.
 
 ### Delivery order
 
-These estimates start after #301 and include the fifth API job. Split where evidence or rollback would otherwise span unrelated features. Re-estimate after each group. A count is not a completion criterion.
+These estimates start after #302 and include the individual client saves. Split where evidence or rollback would otherwise span unrelated features. Re-estimate after each group. A count is not a completion criterion.
 
 | Gate | Depends on | Work and completion evidence | Remaining PRs |
 | --- | --- | --- | ---: |
 | M1 | #286 main | Profile menus, sidebar and staff walkthroughs passed through #290. | 0 |
 | M2 · Staff | M1 | Admin access, Trainer onboarding and replacement passed in both suites through #299. | 0 |
-| CI · API timing | #301 main | Verify the five-way split and all fifteen device partitions. | 1 |
-| M2 · Clients | CI timing | Ten of seventeen onboarding cases per device proved. Cover individual and couple creation before the macOS switch. | 2–3 |
+| CI · API timing | #301 main | Five groups and all fifteen device partitions passed through #302. | 0 |
+| M2 · Clients | CI timing | Ten of seventeen onboarding cases per device proved. Cover individual and couple creation separately before the macOS switch. | 3 |
 | M2 · Assessments | M2 clients | Five assessment cases per device. Preserve drafts, completion and separate access to each person’s forms. | 1–2 |
 | M2 · Packages | M2 clients | Forty-four cases per device across package management, profiles and renewal follow-ups. Include role restrictions, conflicts, recovery and persistence. | 3–6 |
 | M3 | M2 | Sessions and schedules, messages and pay, content and exercises. Preserve concurrent changes, quiet actions, read state, attribution and media behaviour. | 6–10 |
@@ -43,7 +45,7 @@ These estimates start after #301 and include the fifth API job. Split where evid
 | S2 | S1 | Resolve remaining [stale candidates](docs/code-owners/staff-retirement-inventory.md#stale-code-review) in small groups. Remove verified leftovers in UI, styles, API helpers and tooling, including duplicate or outdated tests after their intent is covered. Record evidence for retained compatibility code. | 3–6 |
 | C1 | S2 | Remeasure complexity. Review the adapter, capability decisions, large components and backend hotspots separately. Extract responsibilities with matching tests only where this simplifies real code. | 3–8 optional |
 
-Allow **21–36 PRs** through test migration, **25–45** through demo removal and **29–52** through S2. These totals are cumulative. The original estimate after #286 was 33–57. Fifteen PRs have merged since then. The old estimate grouped all 66 client, assessment and package cases per device into 3–5 PRs. The [inventory](docs/code-owners/staff-retirement-inventory.md#test-inventory) and separate proof and migration steps support budgeting 6–11 more for those groups. The seven remaining journeys actually save records and include two couple assessment paths. Combine related cases where their evidence can be reviewed together. C1 is a separate maintainability estimate. Do not make a score or an unrelated refactor a release requirement.
+Allow **21–35 PRs** through test migration, **25–44** through demo removal and **29–51** through S2. These totals are cumulative. The original estimate after #286 was 33–57. Sixteen PRs have merged since then. The old estimate grouped all 66 client, assessment and package cases per device into 3–5 PRs. The [inventory](docs/code-owners/staff-retirement-inventory.md#test-inventory) and separate proof and migration steps support budgeting 7–11 more for those groups. The seven remaining journeys actually save records and include two couple assessment paths. Combine related cases where their evidence can be reviewed together. C1 is a separate maintainability estimate. Do not make a score or an unrelated refactor a release requirement.
 
 ### Rules for each feature
 

@@ -599,6 +599,7 @@ def seed(db, settings):
             "admincatalogue",
             "onboarding",
             "matching",
+            "clientsave",
             "journey",
             "interrupted",
             "catalogue",
@@ -773,6 +774,7 @@ def seed(db, settings):
                 "assignmentcover",
                 "staffcover",
                 "onboardingcover",
+                "clientsave",
                 "returncheck",
                 "navwork",
                 "navhistory",
@@ -806,6 +808,7 @@ def seed(db, settings):
                     )
                 ) or purpose in {
                     "availability",
+                    "clientsave",
                     "returncheck",
                     "navwork",
                     "navhistory",

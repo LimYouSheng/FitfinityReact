@@ -1,8 +1,8 @@
-import { confirmCreation } from './creation-feedback.js'
+import { cancelClient, correctName, correctSchedule, createClient, reviewWeeklyTime } from './client-confirmation.js'
 import { checkClientFields, checkClientLeave, checkClientShortcut, checkRestrictedTrainer,
   continueTo, stepHeading } from './client-onboarding.js'
 import { checkClientLayout, checkClientScroll } from './client-form-layout.js'
-import { addPreference, backTo, beginClient as startClient, checkCadence, checkClientReview, checkNoMatches,
+import { beginClient as startClient, checkCadence, checkClientReview, checkNoMatches,
   checkReset, clientSummary, finishMatching, reviewClient } from './client-matching.js'
 import { mockPhysicalOrientation, expectRequiredFieldHighlights, fillClientRequiredFields, waitForPortal, expect, test, selectDemoIdentity } from './fixtures.js'
 
@@ -36,16 +36,6 @@ async function saveBalance(page, seconds) {
   await expect(dialog).toHaveCount(0)
 }
 
-async function createClient(page, name) {
-  await reviewClient(page)
-  await page.getByRole('button', { name: 'Create Client', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: `Create ${name}?`, exact: true })
-  await expect(dialog).toBeVisible()
-  await confirmCreation(page)
-  await page.locator('[data-created-row]').click()
-  await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
-}
-
 async function savedClient(page, name) {
   return page.evaluate(({ key, name }) => {
     const db = JSON.parse(localStorage.getItem(key))
@@ -74,26 +64,7 @@ test('M3 Add Client reset clears only availability and matching, then rematching
 test('M3 owner creates a once-weekly 12-session / 90-day client through the service boundary', async ({ page }) => {
   const runtimeErrors = []
   page.on('pageerror', error => runtimeErrors.push(error.message))
-  await beginClient(page)
-  await continueTo(page, 'Client Availability')
-  await page.getByRole('button', { name: 'Monday', exact: true }).click()
-  await page.getByRole('button', { name: 'Tuesday', exact: true }).click()
-  await page.getByLabel('Availability from').fill('18:00')
-  await page.getByLabel('Availability to').fill('20:00')
-  await page.getByRole('button', { name: 'Add Time' }).click()
-  await continueTo(page, 'Trainer Matching')
-  await page.getByLabel('Matched trainer', { exact: true }).selectOption({ label: 'Daniel Lee' })
-  const starts = page.getByLabel('Start time', { exact: true })
-  await expect(starts).toHaveValue('18:00')
-  await page.getByRole('radio', { name: /Tuesday/ }).check()
-  await page.getByRole('radio', { name: /Monday/ }).check()
-  await starts.fill('19:01')
-  await expect(starts).toHaveAttribute('aria-invalid', 'true')
-  await starts.fill('18:15')
-  await expect(page.getByLabel('End time', { exact: true })).toHaveValue('19:15')
-  await reviewClient(page)
-  await backTo(page, 'Trainer Matching')
-  await expect(starts).toHaveValue('18:15')
+  await reviewWeeklyTime(page, plan, 'M3 Created Client', 'Daniel Lee')
   await createClient(page, 'M3 Created Client')
   await expect(page.locator('.info-row').filter({ has: page.getByText('Birthday', { exact: true }) }).locator('strong')).toHaveText('02/01/1990')
   expect(runtimeErrors).toEqual([])
@@ -158,14 +129,7 @@ test('M3 editing earlier scheduling choices clears stale matches and revalidates
 })
 
 test('M3 final confirmation can be cancelled without creating records and then retried', async ({ page }) => {
-  await beginClient(page, 'Confirmation Client')
-  await finishMatching(page)
-  await reviewClient(page)
-  const before = await page.evaluate(key => localStorage.getItem(key), DB_KEY)
-  await page.getByRole('button', { name: 'Create Client', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Create Confirmation Client?', exact: true }).getByRole('button', { name: 'Cancel', exact: true }).click()
-  await expect(stepHeading(page, 'Review & Confirm')).toBeVisible()
-  expect(await page.evaluate(key => localStorage.getItem(key), DB_KEY)).toBe(before)
+  await cancelClient(page, plan, () => page.evaluate(key => localStorage.getItem(key), DB_KEY))
   await createClient(page, 'Confirmation Client')
   expect((await savedClient(page, 'Confirmation Client')).count).toBe(1)
 })
@@ -223,8 +187,6 @@ test('M3 trainer has no owner dashboard quick action or trainer-creation route',
   await checkRestrictedTrainer(page, 'Marcus Tan')
 })
 
-const returnToClientReview = page => page.getByRole('button', { name: 'Return to Review & Confirm', exact: true }).click()
-
 test('M3 client summary displays all entered information and section-specific Edit links before saving', async ({ page }) => {
   await page.goto('/#/clients/new')
   await waitForPortal(page)
@@ -234,23 +196,7 @@ test('M3 client summary displays all entered information and section-specific Ed
 })
 
 test('M3 client summary quick edit validates the selected section and returns directly with all other values retained', async ({ page }) => {
-  await beginClient(page, 'Before Quick Edit', '1', 'Keep account remark')
-  await finishMatching(page)
-  const trainerId = await page.getByLabel('Matched trainer', { exact: true }).inputValue()
-  await reviewClient(page)
-  const before = await page.evaluate(key => localStorage.getItem(key), DB_KEY)
-  await page.getByRole('button', { name: 'Edit General Information', exact: true }).click()
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveValue('Before Quick Edit')
-  await page.getByLabel('Client name', { exact: true }).fill('')
-  await returnToClientReview(page)
-  await expect(stepHeading(page, 'General Information')).toBeVisible()
-  await expect(page.getByLabel('Client name', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-  await page.getByLabel('Client name', { exact: true }).fill('After Quick Edit')
-  await returnToClientReview(page)
-  await expect(stepHeading(page, 'Review & Confirm')).toBeVisible()
-  await expect(clientSummary(page, 'General Information')).toContainText('After Quick Edit')
-  await expect(clientSummary(page, 'General Information')).toContainText('Keep account remark')
-  expect(await page.evaluate(key => localStorage.getItem(key), DB_KEY)).toBe(before)
+  const trainerId = await correctName(page, plan, () => page.evaluate(key => localStorage.getItem(key), DB_KEY))
   await createClient(page, 'After Quick Edit')
   const saved = await savedClient(page, 'After Quick Edit')
   expect(saved.client.trainerId).toBe(trainerId)
@@ -259,37 +205,7 @@ test('M3 client summary quick edit validates the selected section and returns di
 })
 
 test('M3 client summary scheduling edit revalidates availability and matching instead of saving stale choices', async ({ page }) => {
-  await beginClient(page, 'Review Schedule Client')
-  await finishMatching(page)
-  await reviewClient(page)
-  await page.getByRole('button', { name: 'Edit Package Details', exact: true }).click()
-  await page.getByLabel('PT Package', { exact: true }).selectOption('package-24')
-  await page.getByLabel('Weekly frequency', { exact: true }).selectOption('2')
-  await returnToClientReview(page)
-  await expect(stepHeading(page, 'Client Availability')).toBeVisible()
-  await expect(page.getByRole('alert')).toContainText('two possible days')
-  // Sunday evening satisfies the day count but no trainer can cover both days.
-  await addPreference(page, ['Sunday'])
-  await returnToClientReview(page)
-  await expect(stepHeading(page, 'Trainer Matching')).toBeVisible()
-  await expect(page.getByText(/No active trainer is free for every session/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Return to Review & Confirm' })).toBeDisabled()
-  await backTo(page, 'Client Availability')
-  const blocks = page.getByLabel('Client availability blocks', { exact: true })
-  await expect(blocks).toContainText('Monday')
-  await blocks.getByRole('button', { name: 'Remove Sunday 18:00–19:00', exact: true }).click()
-  await addPreference(page, ['Wednesday'])
-  await returnToClientReview(page)
-  await expect(stepHeading(page, 'Trainer Matching')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Find Matching Trainers', exact: true })).toHaveCount(0)
-  await expect(page.locator('.matching-day')).toHaveCount(2)
-  await expect(page.getByLabel('Matched trainer', { exact: true })).toHaveAttribute('aria-invalid', 'false')
-  await expect(page.getByText('Choose a matched trainer.', { exact: true })).toHaveCount(0)
-  await returnToClientReview(page)
-  await expect(stepHeading(page, 'Review & Confirm')).toBeVisible()
-  await expect(clientSummary(page, 'Package Details')).toContainText('Twice per week')
-  await expect(clientSummary(page, 'Trainer Matching')).toContainText('Wednesday')
-  await expect(clientSummary(page, 'Client Availability')).not.toContainText('Sunday')
+  await correctSchedule(page, plan)
   await createClient(page, 'Review Schedule Client')
   const saved = await savedClient(page, 'Review Schedule Client')
   expect(saved.count).toBe(1)

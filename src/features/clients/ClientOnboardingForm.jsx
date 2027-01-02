@@ -173,8 +173,11 @@ export default function ClientOnboardingForm({ editable: canEdit = true, onName,
   )
   // A pending exact lookup can retain this offer. Keep the existing match
   // until we know whether the package version actually changed.
+  // Contact edits from Review leave the scheduling query intact. Leaving
+  // for package or availability edits still requires a new match.
+  const editingContacts = returningToReview && step.key === 'general'
   const remoteMatches = useClientMatches(previewMatches, { ...draft, packageVersion: selectedPack?.version }, trainers,
-    !removedPackage && ['matching', 'review'].includes(step.key) && !submitted && !created && Boolean(selectedPack) &&
+    !removedPackage && (editingContacts || step.key === 'matching' || reviewing) && !submitted && !created && Boolean(selectedPack) &&
     !correction && (!checkingPackage || choices.checking), matchBody)
   const visibleMatches = previewMatches ? remoteMatches.matches : localMatches
   const matchingBusy = saveDisabled || loading || (previewMatches && remoteMatches.loading)

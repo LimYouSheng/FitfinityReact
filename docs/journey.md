@@ -1,6 +1,30 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 18:58 SGT*
+*Last updated · 2 January 2027, 22:41 SGT*
+
+## Individual client saves
+
+*2 January 2027*
+
+[#302](https://github.com/LimYouSheng/FitfinityReact/pull/302) passed 31 checks at `4db2f9e0`. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53287842514) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53298813417) had identical trees. Each matched all 741 API and 1,128 macOS results by case and device. Both passed all backend groups, 3,184 units and three master journeys. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53287842522) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53298813447) each passed 1,530 visual comparisons.
+
+| #302 | Group 1 | Group 2 | Group 3 | Group 4 | Group 5 | Combined job time | Full CI elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| API cases | 150 | 153 | 144 | 156 | 138 | | |
+| PR | 12m 29s | 13m 24s | 14m 49s | 10m 07s | 12m 57s | 63m 46s | 1h 40m 29s |
+| Main | 14m 26s | 11m 48s | 14m 55s | 11m 06s | 16m 09s | 68m 24s | 27m 25s |
+
+Elapsed time includes queues from the earliest workflow creation through final completion. Four macOS queue windows ended without a runner on the PR. Only those unassigned jobs were retried individually. Main passed all 30 jobs on the first attempt at `d1f18e6f`. The slowest API group finished 49 seconds sooner than on #301 main with 3m 51s left in its budget. Combined API job time rose 8m 27s. More runs are needed to establish a trend.
+
+[Individual client saves](development.md#individual-client-saves) add fifteen API cases. The original macOS tests stay in place. Keep the previous API count as a rejection case in the verification tests.
+
+The [first #303 run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53302573281/job/165071806748) failed the same name correction on all three devices at `73d3c249`. General Information discarded the API match, sending the user back to Trainer Matching even though the schedule was unchanged. A [component test](../src/features/clients/ClientPackageAccess.test.jsx) reproduced that failure. Keep the same [matching request](api-contract/clients-and-packages.md#client-onboarding-and-renewal) active through contact edits from review. Retain the direct return assertion, all schedule checks and the server’s final validation. The unit inventory increases from 3,184 to 3,185.
+
+At `c1d9b340`, [all fifteen new client saves passed](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53305874535/job/165082253814). The [macOS phone job](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53305874535/job/165082376835) passed 375 of 376 cases. Before sign-in, the final worker probe still saw installation about four seconds into a five-second assertion. The polling interval left the end of that window unobserved. The trace does not establish when installation finished. [Check in the document](development.md#service-worker-activation-in-browser-checks) through the same deadline. Keep all activation, script, scope, readiness and cache assertions. No retry, application worker change or longer timeout.
+
+The [tablet API traces](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53308655567/job/165090963081) at `51af9712` show two overlapping form journeys taking 0.7 to 2.2 seconds per click. One deadline landed during the assigned Trainer’s separate sign-in after the saved profile reloaded. The other landed on Create Client after correcting the schedule. Run independent tablet tests in group 2 one at a time on the existing runner, as in groups 1 and 5. Compare against 5.9 minutes for this tablet partition. Keep each scenario’s simultaneous actions, traces, 30-second test budget, all fifteen partitions and the 20-minute job limit. The separate macOS tablet job received no runner.
+
+The same revision failed [phone](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53308655567/job/165091100091) and [desktop](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53308655567/job/165091100099) activation checks. The first in-page predicate returned a promise, which this Playwright version treated as truthy before it resolved to false. Check for an activated controller synchronously. Read the registration separately and still verify both states, script URLs, ready scope and cache. The local check now exercises the transition from no controller through activation.
 
 ## Five API browser shards
 

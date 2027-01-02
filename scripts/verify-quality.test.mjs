@@ -324,7 +324,8 @@ function receipt(kind, contents, valid) {
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 }
 test('complete unit and browser receipts pass exact inventory validation', () => {
-  receipt('unit', 'Test Files 228 passed (228)\nTests 3184 passed (3184)', true)
+  receipt('unit', 'Test Files 228 passed (228)\nTests 3185 passed (3185)', true)
+  receipt('unit', 'Test Files 228 passed (228)\nTests 3184 passed (3184)', false)
   receipt('unit', 'Test Files 203 passed (203)\nTests 2098 passed (2098)', false)
   receipt('unit', 'Test Files 201 passed (201)\nTests 2063 passed (2063)', false)
   receipt('unit', 'Test Files 166 passed (166)\nTests 1619 passed (1619)', false)
@@ -333,7 +334,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '741 passed (1m)', true)
+  receipt('api-browser', '756 passed (1m)', true)
+  receipt('api-browser', '741 passed (1m)', false)
   receipt('api-browser', '729 passed (1m)', false)
   receipt('api-browser', '711 passed (1m)', false)
   receipt('api-browser', '705 passed (1m)', false)
@@ -345,8 +347,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '741 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '741 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '756 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '756 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -412,8 +414,8 @@ test('unit receipt rejects old totals, missing files, truncation and skipped tes
     'Test Files 228 passed (228)\nTests 3180 passed (3180)',
     'Test Files 228 passed (228)\nTests 3181 passed (3181)',
     'Test Files 228 passed (228)\nTests 3183 passed (3183)',
-    'Test Files 227 passed (227)\nTests 3184 passed (3184)',
-    'Test Files 228 passed (228)\nTests 3184 passed (3184)\n1 skipped',
+    'Test Files 227 passed (227)\nTests 3185 passed (3185)',
+    'Test Files 228 passed (228)\nTests 3185 passed (3185)\n1 skipped',
     'Test Files 227 passed (227)\nTests 3170 passed (3170)',
     'Test Files 227 passed (227)\nTests 3155 passed (3155)',
     'Test Files 228 passed (228)\nTests 3155 passed (3155)',
@@ -634,6 +636,13 @@ function checkAdminAccounts(suites) {
 }
 
 function checkClientForms(suites) {
+  checkDeviceTitles(suites, 'onboarding-saves.spec.js', [
+    'Owner saves twelve Monday visits at the edited time with a read confirmation and an unread Trainer assignment',
+    'Cancelling the confirmation keeps review intact and the next confirmation saves one client',
+    'Correcting a blank name on review retains the original Trainer and remarks on save',
+    'Replacing an unavailable Sunday with Wednesday on review saves all 24 visits on the corrected days',
+    'A later overlap excludes one Trainer and saving the other immediately closes the last matching slot',
+  ].sort())
   checkDeviceTitles(suites, 'onboarding-matching.spec.js', [
     'Owner removes and restores availability without losing the package, date, client or remarks',
     'Changing to 24 sessions requires a second day and removes the Monday-only Trainer',
@@ -791,7 +800,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 741) {
+function shardFixture(count = 756) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -801,7 +810,7 @@ function shardFixture(count = 741) {
     }
   })
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2,
-    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 5].includes(current) ? 1 : 2 },
+    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 2, 5].includes(current) ? 1 : 2 },
     projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
@@ -891,6 +900,9 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
 for (const outcome of ['passed', 'failed', 'missing']) test(`API shard wrapper executes all devices and preserves ${outcome} evidence`, () => {
   checkShardWrapper(1, outcome)
 })
+test('client onboarding shard runs all devices with a single tablet worker', () => {
+  checkShardWrapper(2, 'passed')
+})
 test('final API shard wrapper runs all three devices and collects the fifth report', () => {
   checkShardWrapper(5, 'passed')
 })
@@ -939,12 +951,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 741)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 756)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705, 711, 729]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705, 711, 729, 741]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 741 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 756 cases/)
   }
 })
 for (const [name, mutate] of [
@@ -974,7 +986,8 @@ for (const [name, mutate] of [
   ['concurrent first tablet partition', data => { data.reports[0].config.workersByProject.tablet = 2 }],
   ['concurrent fifth tablet partition', data => { data.reports[4].config.workersByProject.tablet = 2 }],
   ['serial fourth tablet partition', data => { data.reports[3].config.workersByProject.tablet = 1 }],
-  ['serial second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 1 }],
+  ['concurrent second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 2 }],
+  ['serial third tablet partition', data => { data.reports[2].config.workersByProject.tablet = 1 }],
   ['changed workers', data => { data.reports[0].config.workers = 4 }],
   ['changed retries', data => { data.reports[0].config.projects[0].retries = 1 }],
   ['partial discovery', data => { data.inventory.suites[0].specs.pop() }],

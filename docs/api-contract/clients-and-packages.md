@@ -1,6 +1,6 @@
 # Clients and packages
 
-*Documentation review · 31 December 2026, 11:59 SGT*
+*Documentation review · 2 January 2027, 21:34 SGT*
 
 [API menu](index.md) · [Shared rules](identity-and-staff.md#transport-authority-and-recovery) · [OpenAPI](../../backend/contracts/openapi.json)
 
@@ -80,6 +80,8 @@ For active clients, `scope.personalWrite` also permits an active Trainer with th
 ## Client onboarding and renewal
 
 [Matching](../../src/features/clients/useClientMatches.js) prefers the authorised Trainer name returned by the preview. An older response without a name requires an active roster match by ID and version. If that check fails, repeat the preview once for the same draft. A second mismatch leaves the choice unavailable. A late response cannot select a Trainer for a different draft or submit a purchase.
+
+When editing General Information from Review & Confirm, keep the selected Trainer and time while the [match request](../../src/services/apiClientCreation.js) is unchanged. Correcting contact details returns directly to the review. A changed request, package version or visit to availability still requires fresh matching. The API checks the booking again on save.
 
 Check [the permission combinations](../business-rules.md#br-038) before showing **Add package now**. Creating a client without a purchase requires **Add and Edit Clients**. Matching and submitting a first purchase at signup also require **Manage Client Packages**. Omitting the package leaves the client Pending. A subsequent purchase on an eligible existing client requires only the package grant. A disabled control returns HTTP 403 before the write. Refresh permissions on rejection and preserve the unsaved personal details.
 

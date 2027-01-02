@@ -1,23 +1,31 @@
 import { expect } from '@playwright/test'
 
-/** A visible dashboard and a downloaded script can both precede activation.
- * Inspect the live registration before asking for the one-shot ready promise,
- * which can otherwise consume the entire test without reporting any state.
- */
+async function shellState() {
+  const workers = navigator.serviceWorker
+  const registration = await workers.getRegistration()
+  return {
+    scope: registration?.scope,
+    installing: registration?.installing?.state,
+    waiting: registration?.waiting?.state,
+    active: registration?.active?.state,
+    script: registration?.active?.scriptURL,
+    controller: workers.controller?.state,
+    controllingScript: workers.controller?.scriptURL,
+  }
+}
+
 export async function expectActiveShell(page, scope) {
   const script = new URL('sw.js', scope).href
-  await expect.poll(() => page.evaluate(async () => {
-    const workers = navigator.serviceWorker
-    const registration = await workers.getRegistration()
-    return {
-      scope: registration?.scope,
-      installing: registration?.installing?.state,
-      active: registration?.active?.state,
-      script: registration?.active?.scriptURL,
-      controller: workers.controller?.state,
-      controllingScript: workers.controller?.scriptURL,
-    }
-  }), { message: 'The installed shell must control this page at its own scope' }).toMatchObject({
+  // Test the controller synchronously on each frame. Playwright treats a
+  // Promise as truthy even when it will resolve to false.
+  const active = await page.waitForFunction(() =>
+    navigator.serviceWorker.controller?.state === 'activated', undefined, { timeout: 5000 }).catch(async error => {
+    if (error.name !== 'TimeoutError') throw error
+    const state = await page.evaluate(shellState)
+    throw new Error('The installed shell did not take control in time. Last state ' + JSON.stringify(state), { cause: error })
+  })
+  await active.dispose()
+  expect(await page.evaluate(shellState)).toMatchObject({
     scope, active: 'activated', script, controller: 'activated', controllingScript: script,
   })
   expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)).toBe(scope)
