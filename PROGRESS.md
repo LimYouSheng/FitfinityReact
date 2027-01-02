@@ -1,6 +1,6 @@
 # Fitfinity current progress and handover
 
-*Last updated · 2 January 2027, 14:45 SGT*
+*Last updated · 2 January 2027, 15:44 SGT*
 
 ## Current work
 
@@ -12,21 +12,23 @@
 
 **M2 Trainer onboarding.** [#294](https://github.com/LimYouSheng/FitfinityReact/pull/294) proved [seven form journeys](docs/development.md#trainer-creation-before-confirmation) per device. [#295](https://github.com/LimYouSheng/FitfinityReact/pull/295) proved [four saves](docs/development.md#trainer-creation-and-first-sign-in). [#296](https://github.com/LimYouSheng/FitfinityReact/pull/296) proved [automatic matching and first sign-in](docs/development.md#automatic-trainer-matching). [#297](https://github.com/LimYouSheng/FitfinityReact/pull/297) moved all twelve [macOS cases](docs/development.md#trainer-onboarding-on-macos) per device to the staff build. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53251594004) passed 29 jobs at `a8544422` with [all 1,833 results matched](docs/journey.md#trainer-replacement-coverage).
 
-**M2 Trainer deactivation.** [#298](https://github.com/LimYouSheng/FitfinityReact/pull/298) proved [two real API journeys per profile](docs/development.md#trainer-replacement-coverage). [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297609/attempts/2) passed at `dacde436` after [one targeted rerun](docs/journey.md#trainer-replacement-on-the-staff-build). All 1,839 browser results matched. Review shard 1 timing before increasing its workload.
+**M2 Trainer deactivation.** [#298](https://github.com/LimYouSheng/FitfinityReact/pull/298) proved [two real API journeys per profile](docs/development.md#trainer-replacement-coverage). [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297609/attempts/2) passed at `dacde436` after [one targeted rerun](docs/journey.md#trainer-replacement-on-the-staff-build). All 1,839 browser results matched. Review shard 1 timing before increasing its workload. [#299](https://github.com/LimYouSheng/FitfinityReact/pull/299) moved both original macOS cases to staff sign-in. [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53264535752) passed 29 jobs with all 1,839 browser results at `2d11ab87`.
 
-**Current branch.** `test/trainer-deactivation-staff-build` moves both original replacement tests to staff sign-in and controlled HTTP. Keep their names, gestures, cancellation and save checks alongside the API proof of booking conflicts, retained package terms and loss of Trainer access. The demo runtime still serves other tests.
+**Current branch.** `test/client-onboarding-staff-api` adds [six client entry and validation cases](docs/development.md#client-creation-before-matching) per device to the API suite. Check the saved records as well as the controls. Keep all seventeen original macOS onboarding tests and the demo runtime.
 
-**Next action.** Match all 711 API and 1,128 macOS results on the PR and fresh main. Verify all replacement, paging and recovery paths, the backend groups, unit suite, three master journeys and all visual comparisons. Then review client onboarding against the staff build and map the existing cases to real API coverage.
+**Next action.** Match all 729 API and 1,128 macOS results on the PR and fresh main. Check all client and Trainer onboarding titles, recovery, device interactions, units, backend, master and visual results. Then cover matching, edits to earlier steps, review and real individual and couple saves before retiring any demo setup.
 
 ### Delivery order
 
-These estimates start after #298 and include the current macOS migration. Split where evidence or rollback would otherwise span unrelated features. Re-estimate after each group. A count is not a completion criterion.
+These estimates start after #299 and include the first client proof branch. Split where evidence or rollback would otherwise span unrelated features. Re-estimate after each group. A count is not a completion criterion.
 
 | Gate | Depends on | Work and completion evidence | Remaining PRs |
 | --- | --- | --- | ---: |
 | M1 | #286 main | Profile menus, sidebar and staff walkthroughs passed through #290. | 0 |
-| M2 · Staff | M1 | Admin and Trainer onboarding passed in both suites. Trainer deactivation passed against the API. Move the original macOS cases off demo. | 1 |
-| M2 · Clients | M2 staff | Client onboarding, assessments, packages and renewals. Prove roles, denials, persistence, validation and recovery. | 3–5 |
+| M2 · Staff | M1 | Admin access, Trainer onboarding and replacement passed in both suites through #299. | 0 |
+| M2 · Clients | M2 staff | Seventeen onboarding cases per device. Cover the form, matching, reviews, individual and couple creation before the macOS switch. | 3–4 |
+| M2 · Assessments | M2 clients | Five assessment cases per device. Preserve drafts, completion and separate access to each person’s forms. | 1–2 |
+| M2 · Packages | M2 clients | Forty-four cases per device across package management, profiles and renewal follow-ups. Include role restrictions, conflicts, recovery and persistence. | 3–6 |
 | M3 | M2 | Sessions and schedules, messages and pay, content and exercises. Preserve concurrent changes, quiet actions, read state, attribution and media behaviour. | 6–10 |
 | M4 | M3 | Touch, device interactions, cross-feature smoke cases, offline shell and updates. Split the large smoke file by behaviour. Preserve root and subpath coverage. | 4–7 |
 | M5 | M4 | Close remaining simulator, unit, fixture, master and visual dependencies. Reconcile the [test inventory](docs/code-owners/staff-retirement-inventory.md#test-inventory) with actual API cases, including each negative path. | 4–7 |
@@ -36,7 +38,7 @@ These estimates start after #298 and include the current macOS migration. Split 
 | S2 | S1 | Resolve remaining [stale candidates](docs/code-owners/staff-retirement-inventory.md#stale-code-review) in small groups. Remove verified leftovers in UI, styles, API helpers and tooling, including duplicate or outdated tests after their intent is covered. Record evidence for retained compatibility code. | 3–6 |
 | C1 | S2 | Remeasure complexity. Review the adapter, capability decisions, large components and backend hotspots separately. Extract responsibilities with matching tests only where this simplifies real code. | 3–8 optional |
 
-Allow **18–30 PRs** through test migration, **22–39** through demo removal and **26–46** through S2. These totals are cumulative. The original estimate after #286 was 33–57. Twelve PRs have merged since then, and the split between proof and migration for Trainer and client workflows now has more room. C1 is a separate maintainability estimate. Do not make a score or an unrelated refactor a release requirement.
+Allow **21–36 PRs** through test migration, **25–45** through demo removal and **29–52** through S2. These totals are cumulative. The original estimate after #286 was 33–57. Thirteen PRs have merged since then. The old estimate grouped all 66 client, assessment and package cases per device into 3–5 PRs. The [inventory](docs/code-owners/staff-retirement-inventory.md#test-inventory) and separate proof and migration steps support budgeting 7–12 for those groups. Combine related cases where their evidence can be reviewed together. C1 is a separate maintainability estimate. Do not make a score or an unrelated refactor a release requirement.
 
 ### Rules for each feature
 

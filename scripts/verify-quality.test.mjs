@@ -328,7 +328,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '711 passed (1m)', true)
+  receipt('api-browser', '729 passed (1m)', true)
+  receipt('api-browser', '711 passed (1m)', false)
   receipt('api-browser', '705 passed (1m)', false)
   receipt('api-browser', '702 passed (1m)', false)
   receipt('api-browser', '690 passed (1m)', false)
@@ -338,8 +339,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '711 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '711 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '729 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '729 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -626,6 +627,17 @@ function checkAdminAccounts(suites) {
   ].sort())
 }
 
+function checkClientForms(suites) {
+  checkDeviceTitles(suites, 'onboarding-drafts.spec.js', [
+    'Owner checks client required fields, package date and missing availability before matching',
+    'Client fields, birthday calendar and time controls fit through rotation and installed tablet portrait',
+    'Client creation scrolls both ways in a short viewport without changing styles',
+    'Client creation keeps entered details on Stay and returns to Clients on Leave',
+    'Owner opens Add Client from the dashboard and closes back to the same greeting',
+    'Trainer without client creation has no dashboard shortcut or Add Trainer route',
+  ].sort())
+}
+
 function checkTrainerOnboarding(suites) {
   checkDeviceTitles(suites, 'trainer-replacements.spec.js', [
     'Owner can scroll through ten Trainer replacements and leave without moving a booking',
@@ -652,6 +664,25 @@ function checkTrainerOnboarding(suites) {
 }
 
 function checkFrontendNavigation(suites) {
+  checkDeviceTitles(suites, 'm3-client-onboarding.spec.js', [
+    'M3 Add Client shows only the current section, labels required fields and validates Continue',
+    'M3 Add Client reset clears only availability and matching, then rematching works again',
+    'M3 owner creates a once-weekly 12-session / 90-day client through the service boundary',
+    'M3 Add Client keeps Client name clear of Client type and uses compact action buttons',
+    'M3 current section scrolls without CSS overrides on desktop and mobile WebKit',
+    'M3 Couple requires both names and creates one account with two people and 24 sessions',
+    'M3 editing earlier scheduling choices clears stale matches and revalidates the cadence',
+    'M3 final confirmation can be cancelled without creating records and then retried',
+    'M3 cancel uses the existing unsaved-edit guard without losing the draft when staying',
+    'M3 automatic matching shows the dropdown and a recoverable no-results state without another button',
+    'booking-aware onboarding excludes occupied package dates and reserves a new client slot immediately',
+    'M3 owner dashboard Add Client quick action opens the canonical form and returns to the dashboard',
+    'M3 trainer has no owner dashboard quick action or trainer-creation route',
+    'M3 client summary displays all entered information and section-specific Edit links before saving',
+    'M3 client summary quick edit validates the selected section and returns directly with all other values retained',
+    'M3 client summary scheduling edit revalidates availability and matching instead of saving stale choices',
+    'M3 Couple summary shows both people and the saved profile isolates their completed forms',
+  ].sort())
   checkDeviceTitles(suites, 'trainer-deactivation.spec.js', [
     'trainer reassignment dropdown waits for release and permits scrolling from the field',
     'trainer deactivation offers free replacements only and saves the chosen assignment',
@@ -728,6 +759,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
     checkStaffNavigation(discovery.suites)
     checkAdminAccounts(discovery.suites)
     checkTrainerOnboarding(discovery.suites)
+    checkClientForms(discovery.suites)
     const seen = new Set()
     for (const shard of API_BROWSER_SHARDS) for (const project of API_BROWSER_PROJECTS) {
       const workers = project === 'tablet' && shard === 1 ? 1 : 2
@@ -747,7 +779,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 711) {
+function shardFixture(count = 729) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -874,12 +906,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 711)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 729)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705, 711]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 711 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 729 cases/)
   }
 })
 for (const [name, mutate] of [

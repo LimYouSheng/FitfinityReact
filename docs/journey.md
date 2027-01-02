@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 14:45 SGT*
+*Last updated · 2 January 2027, 15:44 SGT*
+
+## Client form entry and validation
+
+*2 January 2027*
+
+[#299](https://github.com/LimYouSheng/FitfinityReact/pull/299) passed 30 checks on `4e43bc7c`. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53262336413) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53264535752) matched the same tree, all 711 API results and all 1,128 macOS results by device and full case identity. All 29 main jobs passed on `2d11ab87` without a rerun. Backend groups, 3,184 unit tests and all three master journeys passed. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53262336439) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53264535757) each passed 1,530 visual comparisons.
+
+The first [client onboarding proof](development.md#client-creation-before-matching) adds eighteen API cases across the three profiles, bringing discovery to 729 API and 1,128 macOS cases. The six journeys on each device stop before saving. Retain their original versions, all eleven other onboarding journeys and the separate creation and persistence tests. No staff behaviour or visual expectations change.
 
 ## Trainer replacement on the staff build
 
