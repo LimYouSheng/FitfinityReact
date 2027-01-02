@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const API_BROWSER_SHARDS = [1, 2, 3, 4, 5]
-export const API_BROWSER_CASES = 741
+export const API_BROWSER_CASES = 756
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 // Avoid concurrent tablet rendering for the long purchase, session and Trainer form journeys.

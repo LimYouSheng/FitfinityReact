@@ -15,7 +15,7 @@ async function setTerms(page, plan) {
 export async function beginClient(page, plan, name, frequency = '1', remarks = '') {
   await page.goto('/#/clients/new')
   await page.getByLabel('Client name', { exact: true }).fill(name)
-  await fillClientRequiredFields(page)
+  await fillClientRequiredFields(page, 'Client', plan.email)
   await page.getByLabel('Remarks', { exact: true }).fill(remarks)
   await continueTo(page, 'Package Details')
   await setTerms(page, plan)
@@ -29,7 +29,7 @@ export async function addPreference(page, days = ['Monday'], { from = '18:00', t
   await page.getByRole('button', { name: 'Add Time', exact: true }).click()
 }
 
-async function expectMatched(page) {
+export async function expectMatched(page) {
   const matches = page.getByLabel('Matched trainer', { exact: true })
   await expect(matches).toBeVisible()
   await expect(matches).toBeEnabled()

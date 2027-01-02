@@ -1,6 +1,22 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 18:58 SGT*
+*Last updated · 2 January 2027, 21:15 SGT*
+
+## Individual client saves
+
+*2 January 2027*
+
+[#302](https://github.com/LimYouSheng/FitfinityReact/pull/302) passed 31 checks at `4db2f9e0`. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53287842514) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53298813417) had identical trees. Each matched all 741 API and 1,128 macOS results by case and device. Both passed all backend groups, 3,184 units and three master journeys. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53287842522) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53298813447) each passed 1,530 visual comparisons.
+
+| #302 | Group 1 | Group 2 | Group 3 | Group 4 | Group 5 | Combined job time | Full CI elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| API cases | 150 | 153 | 144 | 156 | 138 | | |
+| PR | 12m 29s | 13m 24s | 14m 49s | 10m 07s | 12m 57s | 63m 46s | 1h 40m 29s |
+| Main | 14m 26s | 11m 48s | 14m 55s | 11m 06s | 16m 09s | 68m 24s | 27m 25s |
+
+Elapsed time includes queues from the earliest workflow creation through final completion. Four macOS queue windows ended without a runner on the PR. Only those unassigned jobs were retried individually. Main passed all 30 jobs on the first attempt at `d1f18e6f`. The slowest API group finished 49 seconds sooner than on #301 main with 3m 51s left in its budget. Combined API job time rose 8m 27s. More runs are needed to establish a trend.
+
+[Individual client saves](development.md#individual-client-saves) add fifteen API cases. The original macOS tests stay in place. Keep the previous API count as a rejection case in the verification tests.
 
 ## Five API browser shards
 
