@@ -533,6 +533,7 @@ def seed(db, settings):
             "retry",
             "create",
             "admincreate",
+            "trainercreate",
             "adminapproval",
             "admincatalogue",
             "onboarding",

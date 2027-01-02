@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 05:53 SGT*
+*Last updated · 2 January 2027, 08:10 SGT*
+
+## Trainer creation and invitation checks
+
+*2 January 2027*
+
+[#294](https://github.com/LimYouSheng/FitfinityReact/pull/294) passed all 30 checks on `a95280bd`. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53205583123) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53209093789/attempts/4) had identical trees. All 29 main jobs passed at `54f12c61`. GitHub assigned no runner to the first tablet and phone jobs or to the next two phone attempts. Only those unassigned jobs and their dependent check ran again. The first assigned runner passed each profile.
+
+Both revisions passed 3,184 unit tests, all backend groups, three master journeys and exactly 1,818 browser cases by file, location, title and device. Those include 690 API and 1,128 macOS cases. The [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53205583184) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53209093782) visual runs each passed 1,530 comparisons.
+
+The [next Trainer checks](development.md#trainer-creation-and-first-sign-in) add four creation cases on three devices, increasing API discovery to 702. Original macOS tests keep the storage assertions. No live account, message or invitation is involved.
 
 ## Trainer form checks before submission
 
