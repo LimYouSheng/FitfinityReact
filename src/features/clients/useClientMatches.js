@@ -6,7 +6,7 @@ export default function useClientMatches(preview, draft, trainers, enabled, matc
   const [attempt, setAttempt] = useState(0)
   const query = preview && enabled ? JSON.stringify(matchBody(draft)) : null
   // Returning from Availability starts a new check even if the draft is unchanged.
-  // Only an uninterrupted visit to Matching and Review shares its result.
+  // The same query stays active through Review and its contact-only edits.
   const request = useMemo(() => query ? { query, attempt, preview } : null, [query, attempt, preview])
   const resolveMatches = useEffectEvent(matches => matches.map(match => {
     // Current matching responses own their display label. Older servers require

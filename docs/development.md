@@ -1,6 +1,6 @@
 # Continuous development guide
 
-*Documentation review · 2 January 2027, 21:15 SGT*
+*Documentation review · 2 January 2027, 21:34 SGT*
 
 [Staff CI](../.github/workflows/ci.yml) verifies PRs, main and manual runs. For a demo preview, download the [browser build artifact](deployment/workflows/index.md#staff-verification-and-downloadable-builds) from a successful full run. The last staff Pages site stays at its previous deployment. AWS coordination remains separately protected and opt-in. GitHub macOS WebKit gates provide the browser evidence. Keep 30-minute PWA view retention separate from the configured server session lifetime. Physical device and live email checks remain separate.
 
@@ -488,7 +488,7 @@ Run [these five journeys](../tests-api/onboarding-saves.spec.js) on all three de
 | --- | --- |
 | Switch days and change the time | Reject 19:01, retain 18:15 through review and Back, then check every Monday visit ends at 19:15. Keep the birthday and profile after reload. The Owner sees a read confirmation. The assigned Trainer signs in separately and sees an unread assignment. |
 | Cancel the final confirmation | Return to review without a creation request or directory change. Confirm once and check the saved Trainer. |
-| Edit the name in review | A blank name prevents return. Keep the corrected name, original Trainer and remarks without creating the previous name. |
+| Edit the name in review | A blank name prevents return. Return directly to review with the corrected name, original Trainer and remarks. [Check that the match runs once](../src/features/clients/ClientPackageAccess.test.jsx) and that no record keeps the previous name. |
 | Edit the purchase in review | Require two days, reject an unavailable Sunday, then save 24 visits on Monday and Wednesday. |
 | Reserve the final available time | Create a separate purchase overlapping part of the second Monday. Exclude that Trainer, save all twelve visits with the other and verify that a third client cannot be booked. |
 
@@ -585,4 +585,4 @@ Session pagination preparation is verified in `portalSessionPagePreparation.test
 
 ### Current implementation versus historical receipts
 
-Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation include a combined read for fresh logins, authenticated update reloads and installed apps restored in a new document. Other API groups and AWS performance still need measurement. The unit verifier requires 3,184 cases in 228 files. The backend collects 1,814 cases. The master walkthrough compares the downloaded PDF and saved recording to the files passed to the simulated native picker. Recipient delivery needs a device check. The frontend browser suite requires 1,128 cases and the integrated API browser suite requires 756. The regression suite covers 138 scenarios and each Oracle theme covers 186 scenarios at three viewport sizes for a total of 1,530 comparisons. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.
+Use [Progress](../PROGRESS.md) for source/PR/deployment state. Journey preserves earlier “local candidate” and deferred-work receipts; they do not override current code. Portal read caching and initial preparation include a combined read for fresh logins, authenticated update reloads and installed apps restored in a new document. Other API groups and AWS performance still need measurement. The unit verifier requires 3,185 cases in 228 files. The backend collects 1,814 cases. The master walkthrough compares the downloaded PDF and saved recording to the files passed to the simulated native picker. Recipient delivery needs a device check. The frontend browser suite requires 1,128 cases and the integrated API browser suite requires 756. The regression suite covers 138 scenarios and each Oracle theme covers 186 scenarios at three viewport sizes for a total of 1,530 comparisons. Read [Runbook performance diagnosis](runbook.md#performance-diagnosis-before-capacity-changes) before proposing Lambda capacity or another identity cache.

@@ -1,6 +1,6 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 21:15 SGT*
+*Last updated · 2 January 2027, 21:34 SGT*
 
 ## Individual client saves
 
@@ -17,6 +17,8 @@
 Elapsed time includes queues from the earliest workflow creation through final completion. Four macOS queue windows ended without a runner on the PR. Only those unassigned jobs were retried individually. Main passed all 30 jobs on the first attempt at `d1f18e6f`. The slowest API group finished 49 seconds sooner than on #301 main with 3m 51s left in its budget. Combined API job time rose 8m 27s. More runs are needed to establish a trend.
 
 [Individual client saves](development.md#individual-client-saves) add fifteen API cases. The original macOS tests stay in place. Keep the previous API count as a rejection case in the verification tests.
+
+The [first #303 run](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53302573281/job/165071806748) failed the same name correction on all three devices at `73d3c249`. General Information discarded the API match, sending the user back to Trainer Matching even though the schedule was unchanged. A [component test](../src/features/clients/ClientPackageAccess.test.jsx) reproduced that failure. Keep the same [matching request](api-contract/clients-and-packages.md#client-onboarding-and-renewal) active through contact edits from review. Retain the direct return assertion, all schedule checks and the server’s final validation. The unit inventory increases from 3,184 to 3,185.
 
 ## Five API browser shards
 

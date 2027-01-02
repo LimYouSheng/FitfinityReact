@@ -51,8 +51,26 @@ async function startCreation() {
   click('Add Time')
   click('Continue to Trainer Matching')
   await waitFor(() => expect(screen.getByLabelText('Matched trainer')).toHaveValue(user.trainerId))
-  return { user, gate, write, onCreated, grants: (allowed, checking = false) => rerender(view(allowed, checking)) }
+  return { user, gate, write, onCreated, preview: props.previewMatches, grants: (allowed, checking = false) => rerender(view(allowed, checking)) }
 }
+
+it('returns a corrected name directly to review without losing or repeating the API match', async () => {
+  const { preview, write } = await startCreation()
+  click('Continue to Review & Confirm')
+  click('Edit General Information')
+  enter('Client name', '')
+  click('Return to Review & Confirm')
+  expect(screen.getByLabelText('Client name')).toHaveAttribute('aria-invalid', 'true')
+  enter('Client name', 'Corrected Client')
+  click('Return to Review & Confirm')
+  const review = screen.getByLabelText('Form summary')
+  expect(review).toHaveTextContent('Corrected Client')
+  expect(review).toHaveTextContent('API Trainer')
+  expect(review).toHaveTextContent('10:00–11:00')
+  expect(button('Create Client')).toBeEnabled()
+  expect(preview).toHaveBeenCalledOnce()
+  expect(write).not.toHaveBeenCalled()
+})
 
 it('keeps contact details and removes the proposed purchase only after checking access before final review', async () => {
   const { grants, write } = await startCreation()
