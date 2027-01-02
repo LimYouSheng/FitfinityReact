@@ -32,6 +32,7 @@ APP_JOBS = {
     "api-browser-shard (2)",
     "api-browser-shard (3)",
     "api-browser-shard (4)",
+    "api-browser-shard (5)",
     "master-regression",
 }
 

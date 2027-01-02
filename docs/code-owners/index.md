@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 2 January 2027, 16:47 SGT*
+*Documentation review · 2 January 2027, 18:58 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -398,7 +398,7 @@ CI["verify.yml · required gates"]
   Front --> FOwners["src/**/*.test.* + tests<br/>verify-lint, verify-quality and verify-code-health scripts"]
   CI --> Back["backend · Docker<br/>Actual isolated PostgreSQL and infrastructure verification"]
   Back --> BOwners["verify-backend.mjs + backend/scripts + backend/tests<br/>Transactions, authority, migrations and recovery"]
-  CI --> Browser["api-browser · four shards, master walkthrough and required aggregate<br/>Actual UI to FastAPI to PostgreSQL"]
+  CI --> Browser["api-browser · five shards, master walkthrough and required aggregate<br/>Actual UI to FastAPI to PostgreSQL"]
   Browser --> Harness["verify-api-browser.mjs + backend/tests/browser_server.py<br/>Synthetic identity, real database and media isolation"]
   Browser --> Cases["tests-api + playwright.api.config.js<br/>UI persistence, scope, conflicts and interrupted writes"]
   Browser --> Aggregate["verify-api-shards.mjs<br/>Complete discovered inventory, no omitted cases"]

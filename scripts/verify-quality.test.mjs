@@ -169,6 +169,11 @@ const mutations = [
   ['forged master result', setup => { setup.verify.jobs['api-browser'].steps.find(step => step.env?.MASTER_RESULT).env.MASTER_RESULT = 'success' }],
   ['optional master', setup => { setup.verify.jobs['master-regression'].steps.find(step => step.run?.includes('npm run test:master'))['continue-on-error'] = true }],
   ['missing shard', setup => { delete setup.verify.jobs['api-browser-shard'] }],
+  ['previous four-shard matrix', setup => { setup.verify.jobs['api-browser-shard'].strategy.matrix.shard = [1, 2, 3, 4] }],
+  ['previous shard denominator', setup => {
+    const step = setup.verify.jobs['api-browser-shard'].steps.find(step => step.run?.includes('npm run test:api-browser'))
+    step.run = step.run.replace('matrix.shard }}/5', 'matrix.shard }}/4')
+  }],
   ['partial shard matrix', setup => { setup.verify.jobs['api-browser-shard'].strategy.matrix.shard = [1] }],
   ['optional aggregate', setup => { setup.verify.jobs['api-browser'].if = 'success()' }],
   ['lost aggregate dependencies', setup => { delete setup.verify.jobs['api-browser'].needs }],
@@ -796,7 +801,7 @@ function shardFixture(count = 741) {
     }
   })
   const report = (items, current) => ({ errors: [], config: { shard: current ? { current, total: API_BROWSER_SHARDS.length } : null, workers: 2,
-    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 4].includes(current) ? 1 : 2 },
+    workersByProject: { 'desktop-chromium': 2, phone: 2, tablet: [1, 5].includes(current) ? 1 : 2 },
     projects: [{ retries: 0, repeatEach: 1 }] }, suites: [{ title: 'workflow.spec.js', specs: items }], stats: { expected: items.length, unexpected: 0, flaky: 0, skipped: 0, duration: 1 } })
   return { inventory: report(specs), reports: API_BROWSER_SHARDS.map((current, index) => report(structuredClone(specs.slice(Math.floor(index * count / API_BROWSER_SHARDS.length), Math.floor(current * count / API_BROWSER_SHARDS.length))), current)) }
 }
@@ -839,11 +844,11 @@ function deviceReports(report) {
   })
 }
 
-for (const outcome of ['passed', 'failed', 'missing']) test(`API shard wrapper executes all devices and preserves ${outcome} evidence`, () => {
+function checkShardWrapper(number, outcome) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'fitfinity-shard-wrapper-'))
   try {
-    const firstShard = shardFixture().reports[0]
-    const reports = deviceReports(firstShard)
+    const shard = shardFixture().reports[number - 1]
+    const reports = deviceReports(shard)
     const fixtures = path.join(folder, 'fixtures.json'), calls = path.join(folder, 'calls.jsonl'), output = path.join(folder, 'combined.json')
     fs.writeFileSync(fixtures, JSON.stringify(Object.fromEntries(API_BROWSER_PROJECTS.map((name, index) => [name, reports[index]]))))
     const prelude = `#!${process.execPath}\nconst fs = require('node:fs'); const args = process.argv.slice(2); fs.appendFileSync(process.env.SHARD_CALLS, JSON.stringify([require('node:path').basename(process.argv[1]), args]) + '\\n');\n`
@@ -861,7 +866,7 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     const portal = path.join(folder, 'portal')
     fs.mkdirSync(portal)
     prepareApiFixture(portal)
-    const run = spawnSync(process.execPath, [path.join(portal, 'scripts/verify-api-browser.mjs'), '--shard=1/4', '--reporter=list,json'], {
+    const run = spawnSync(process.execPath, [path.join(portal, 'scripts/verify-api-browser.mjs'), `--shard=${number}/5`, '--reporter=list,json'], {
       encoding: 'utf8', env: { ...process.env, PATH: `${folder}${path.delimiter}${process.env.PATH}`, FITFINITY_BROWSER_RUNNER_IMAGE: '',
         FITFINITY_BROWSER_BACKEND_IMAGE: 'synthetic-test-only', SHARD_CALLS: calls, SHARD_FIXTURES: fixtures, SHARD_OUTCOME: outcome, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
     })
@@ -869,7 +874,7 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     const commands = fs.readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
     const browsers = commands.filter(([name]) => name === 'npx').map(([, args]) => args)
     assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--project='))), (outcome === 'missing' ? API_BROWSER_PROJECTS.slice(0, 2) : API_BROWSER_PROJECTS).map(name => `--project=${name}`))
-    assert.ok(browsers.every(args => args.includes('--shard=1/4')))
+    assert.ok(browsers.every(args => args.includes(`--shard=${number}/5`)))
     assert.deepEqual(browsers.map(args => args.find(arg => arg.startsWith('--workers='))),
       outcome === 'missing' ? ['--workers=2', '--workers=2'] : ['--workers=2', '--workers=2', '--workers=1'])
     assert.equal(commands.filter(([name, args]) => name === 'docker' && args.includes('up')).length, 1)
@@ -877,13 +882,21 @@ if (project === 'phone' && process.env.SHARD_OUTCOME === 'failed') process.exit(
     if (outcome === 'missing') assert.equal(fs.existsSync(output), false)
     else {
       const combined = JSON.parse(fs.readFileSync(output, 'utf8'))
-      assert.deepEqual(new Set(discoveredCases(combined).keys()), new Set(discoveredCases(firstShard).keys()))
+      assert.deepEqual(new Set(discoveredCases(combined).keys()), new Set(discoveredCases(shard).keys()))
       assert.equal(combined.stats.unexpected, outcome === 'failed' ? 1 : 0)
     }
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
+}
+
+for (const outcome of ['passed', 'failed', 'missing']) test(`API shard wrapper executes all devices and preserves ${outcome} evidence`, () => {
+  checkShardWrapper(1, outcome)
+})
+test('final API shard wrapper runs all three devices and collects the fifth report', () => {
+  checkShardWrapper(5, 'passed')
 })
 
 test('each device partition requires its designated concurrency in discovery and receipts', () => {
+  assert.deepEqual(API_BROWSER_SHARDS, [1, 2, 3, 4, 5])
   for (const report of shardFixture().reports) {
     const { current } = report.config.shard
     for (const project of API_BROWSER_PROJECTS) {
@@ -944,6 +957,7 @@ for (const [name, mutate] of [
     for (const report of [data.inventory, data.reports[0]]) report.suites[0].specs[2].title = 'different scenario'
   }],
   ['missing shard', data => data.reports.pop()],
+  ['previous four-shard declaration', data => { data.reports[0].config.shard.total = 4 }],
   ['old shard total', data => { data.reports[0].config.shard.total = 3 }],
   ['duplicate shard', data => { data.reports[1].config.shard.current = 1 }],
   ['missing case', data => { data.reports[1].suites[0].specs.pop(); data.reports[1].stats.expected-- }],
@@ -958,7 +972,8 @@ for (const [name, mutate] of [
   ['incomplete summary', data => { data.reports[0].stats.expected-- }],
   ['missing device worker counts', data => { delete data.reports[0].config.workersByProject }],
   ['concurrent first tablet partition', data => { data.reports[0].config.workersByProject.tablet = 2 }],
-  ['concurrent fourth tablet partition', data => { data.reports[3].config.workersByProject.tablet = 2 }],
+  ['concurrent fifth tablet partition', data => { data.reports[4].config.workersByProject.tablet = 2 }],
+  ['serial fourth tablet partition', data => { data.reports[3].config.workersByProject.tablet = 1 }],
   ['serial second tablet partition', data => { data.reports[1].config.workersByProject.tablet = 1 }],
   ['changed workers', data => { data.reports[0].config.workers = 4 }],
   ['changed retries', data => { data.reports[0].config.projects[0].retries = 1 }],

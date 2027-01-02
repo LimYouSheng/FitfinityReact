@@ -496,7 +496,7 @@ These SHA256 values identify the source inputs used above. The dependency guard 
 | [.github/workflows/codeql.yml](../.github/workflows/codeql.yml) | `f273e0ef326ecef0a50a86e1c3542244dbd94bd13611df6eac50253f6c70f0bc` |
 | [.github/workflows/infrastructure.yml](../.github/workflows/infrastructure.yml) | `dd2e7c7ed6840b7ba4369aa5ca1ddce347a152243a059e3efefc603babeaa644` |
 | [.github/workflows/ui-visual.yml](../.github/workflows/ui-visual.yml) | `482a4f04c54aafd0d7c2052d70e2af5bc334c3309ef4d7ffdf7bc6dcf58c1250` |
-| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `2cdc4c3cf8f910ba97d9efffab055bf34bc7c2f613672fbfb20d7aa38d11b2ef` |
+| [.github/workflows/verify.yml](../.github/workflows/verify.yml) | `b5ebb37db0fa3a05c90b9cf2689d86a5630dd29419307af776e3dfbb9e0f5b26` |
 | [.github/actions/release-stage/action.yml](../.github/actions/release-stage/action.yml) | `77e6c4a558d4e1f0e73871c73b490a54d409bd6d33a966664dd8fd62d6b7b299` |
 
 Run `npm run verify:dependencies` after updating workflow files, manifests, locks or image inputs. Review every changed fingerprint before publishing.

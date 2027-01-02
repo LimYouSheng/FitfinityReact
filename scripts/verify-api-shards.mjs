@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const API_BROWSER_SHARDS = [1, 2, 3, 4]
+export const API_BROWSER_SHARDS = [1, 2, 3, 4, 5]
 export const API_BROWSER_CASES = 741
 export const API_BROWSER_PROJECTS = ['desktop-chromium', 'phone', 'tablet']
 
 // Avoid concurrent tablet rendering for the long purchase, session and Trainer form journeys.
 export function apiBrowserWorkers(shard, project) {
-  return project === 'tablet' && (shard === 1 || shard === 4) ? 1 : 2
+  return project === 'tablet' && (shard === API_BROWSER_SHARDS[0] || shard === API_BROWSER_SHARDS.at(-1)) ? 1 : 2
 }
 
 const fail = message => { throw new Error(`API browser shards: ${message}`) }
@@ -77,7 +77,7 @@ export function verifyApiShards(inventory, reports, jobResult) {
   if (jobResult !== 'success') fail('all shard jobs must succeed')
   const expected = cases(inventory, API_BROWSER_PROJECTS)
   if (inventory.config?.shard != null || expected.size !== API_BROWSER_CASES) fail(`full inventory must contain exactly ${API_BROWSER_CASES} cases`)
-  if (reports.length !== API_BROWSER_SHARDS.length) fail('exactly four shard reports required')
+  if (reports.length !== API_BROWSER_SHARDS.length) fail(`exactly ${API_BROWSER_SHARDS.length} shard reports required`)
   const seen = new Set(), shards = new Set()
   for (const report of reports) {
     const shard = report.config?.shard
@@ -103,6 +103,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     const [inventory, ...reports] = process.argv.slice(2).map(file => JSON.parse(readFileSync(file, 'utf8')))
     const count = verifyApiShards(inventory, reports, process.env.API_BROWSER_SHARD_RESULT)
-    console.log(`${count}/${count} real API browser cases passed once across four isolated shards.`)
+    console.log(`${count}/${count} real API browser cases passed once across ${API_BROWSER_SHARDS.length} isolated shards.`)
   } catch (error) { console.error(error.message); process.exitCode = 1 }
 }

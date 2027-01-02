@@ -19,7 +19,10 @@ try {
   run('docker', [...compose, 'up', '-d', '--wait', ...(process.env.FITFINITY_BROWSER_BACKEND_IMAGE ? ['--no-build'] : ['--build']), 'browser-api'])
   const requested = process.argv.slice(2), shard = requested.find(arg => arg.startsWith('--shard='))
   const shardIndex = API_BROWSER_SHARDS.find(index => shard === `--shard=${index}/${API_BROWSER_SHARDS.length}`)
-  if (shard && (!shardIndex || requested.some(arg => arg.startsWith('--project')))) throw new Error('API shards require one of 1/4, 2/4, 3/4 or 4/4 across all devices.')
+  if (shard && (!shardIndex || requested.some(arg => arg.startsWith('--project')))) {
+    const options = API_BROWSER_SHARDS.map(i => `${i}/${API_BROWSER_SHARDS.length}`).join(', ')
+    throw new Error(`API shards require one of ${options} across all devices.`)
+  }
   const runBrowser = args => {
     if (process.env.FITFINITY_BROWSER_RUNNER_IMAGE) {
       const container = execFileSync('docker', [...compose, 'ps', '-q', 'browser-api'], { cwd: root, encoding: 'utf8' }).trim()
