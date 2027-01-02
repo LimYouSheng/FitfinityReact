@@ -1,6 +1,14 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 12:10 SGT*
+*Last updated · 2 January 2027, 13:36 SGT*
+
+## Trainer replacement coverage
+
+*2 January 2027*
+
+[#297](https://github.com/LimYouSheng/FitfinityReact/pull/297) passed 30 checks at `cde3d0c4`. [Desktop passed and tablet and phone ran after the first jobs received no runner](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53246437727/attempts/2). [Main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53251594004) passed all 29 jobs at `a8544422` with the same tree. Both runs matched 705 API and 1,128 macOS case results, including all twelve Trainer onboarding journeys per suite and device. The 3,184 unit tests, three master journeys and backend groups passed. Both [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53246437611) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53251593982) passed all 1,530 visual comparisons.
+
+The next [replacement checks](development.md#trainer-replacement-coverage) add two real API cases per profile. Discovery now requires 711 API and 1,128 macOS cases. All existing titles and device assignments remain. Substituting an unrelated title in each of the 207 guarded API and 114 guarded macOS cases failed validation. No application code, visual references or demo workflows changed.
 
 ## Trainer onboarding on the staff build
 

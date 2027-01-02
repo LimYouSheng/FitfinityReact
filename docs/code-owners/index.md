@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 2 January 2027, 12:10 SGT*
+*Documentation review · 2 January 2027, 13:36 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -421,6 +421,8 @@ The [step alignment check](../../tests/onboarding-step.js) covers the [client jo
 The [Trainer save suite](../../tests-api/trainer-creation.spec.js) checks [creation and first sign-in](../development.md#trainer-creation-and-first-sign-in) with an isolated Owner. The [shared Trainer confirmation steps](../../tests/trainer-confirmation.js) drive both browser suites. The [creation feedback checks](../../tests/creation-feedback.js) sample the save transition and the [invitation helper](../../tests-api/invited-account.js) completes sign-in for the new Trainer.
 
 The [matching journey](../../tests-api/connected-trainer.spec.js) covers [automatic assignment and first sign-in](../development.md#automatic-trainer-matching). The [matching steps](../../tests/trainer-matching.js) and [required client fields](../../tests/required-fields.js) run in both suites. [Frontend fixtures](../../tests/fixtures.js) retain the original default address. The API case supplies a unique synthetic address.
+
+The [Trainer replacement API cases](../../tests-api/trainer-replacements.spec.js) use [isolated accounts and bookings](../../backend/tests/browser_server.py). The [original macOS cases](../../tests/trainer-deactivation.spec.js) share [interaction and profile checks](../../tests/trainer-replacements.js). Follow the [coverage map](../development.md#trainer-replacement-coverage) for [paging](../../tests-api/records.spec.js), [recovery](../../tests/m6-trainer-deactivation.spec.js) and [server checks](../../backend/tests/test_trainer_deactivation.py).
 
 The [macOS Admin suite](../../tests/admin-access.spec.js) uses the [staff sign-in helper](../../tests/navigation-api-fixture.js) for account switches and the [controlled server](../../tests/auth-api-fixture.js) for Admin list responses. [Trainer creation setup](../../tests/trainer-creation-api-fixture.js) is shared with the [macOS Trainer suite](../../tests/m6-trainer-creation.spec.js).
 

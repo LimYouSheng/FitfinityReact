@@ -328,7 +328,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('browser', '1188 passed (1m)', false)
   receipt('browser', '1182 passed (1m)', false)
   receipt('browser', '1164 passed (1m)', false)
-  receipt('api-browser', '705 passed (1m)', true)
+  receipt('api-browser', '711 passed (1m)', true)
+  receipt('api-browser', '705 passed (1m)', false)
   receipt('api-browser', '702 passed (1m)', false)
   receipt('api-browser', '690 passed (1m)', false)
   receipt('api-browser', '669 passed (1m)', false)
@@ -337,8 +338,8 @@ test('complete unit and browser receipts pass exact inventory validation', () =>
   receipt('api-browser', '618 passed (1m)', false)
   receipt('api-browser', '600 passed (1m)', false)
   receipt('api-browser', '504 passed (1m)', false)
-  receipt('api-browser', '705 passed (1m)\n1 skipped', false)
-  receipt('api-browser', '705 passed (1m)\n(retry #1)', false)
+  receipt('api-browser', '711 passed (1m)\n1 skipped', false)
+  receipt('api-browser', '711 passed (1m)\n(retry #1)', false)
 })
 test('unit receipt rejects old totals, missing files, truncation and skipped tests', () => {
   for (const text of [
@@ -626,6 +627,10 @@ function checkAdminAccounts(suites) {
 }
 
 function checkTrainerOnboarding(suites) {
+  checkDeviceTitles(suites, 'trainer-replacements.spec.js', [
+    'Owner can scroll through ten Trainer replacements and leave without moving a booking',
+    'Owner assigns only free replacements and deactivation closes the linked Trainer session',
+  ].sort())
   checkDeviceTitles(suites, 'connected-trainer.spec.js', [
     'New Trainer automatically matches a client before first sign-in and sees the assigned package after enrolment',
   ])
@@ -647,6 +652,10 @@ function checkTrainerOnboarding(suites) {
 }
 
 function checkFrontendNavigation(suites) {
+  checkDeviceTitles(suites, 'trainer-deactivation.spec.js', [
+    'trainer reassignment dropdown waits for release and permits scrolling from the field',
+    'trainer deactivation offers free replacements only and saves the chosen assignment',
+  ].sort())
   checkDeviceTitles(suites, 'm3-trainer-onboarding.spec.js', [
     'M3 Add Trainer shows one validated section, required fields and default rates',
     'M3 owner creates a trainer with rates, phone, availability, controls, identity and routed messages',
@@ -738,7 +747,7 @@ for (const [config, expected] of [['playwright.config.js', BROWSER_CASES], ['pla
   }
 })
 
-function shardFixture(count = 705) {
+function shardFixture(count = 711) {
   const specs = Array.from({ length: count }, (_, index) => {
     const scenario = Math.floor(index / 3)
     return {
@@ -865,12 +874,12 @@ for (const [name, mutate] of [
 
 test('complete complementary shard identities pass regardless of report order', () => {
   const { inventory, reports } = shardFixture()
-  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 705)
+  assert.equal(verifyApiShards(inventory, reports.reverse(), 'success'), 711)
 })
 test('matching discovery and shard receipts for the old API inventory fail', () => {
-  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702]) {
+  for (const oldTotal of [498, 504, 600, 618, 627, 651, 669, 690, 702, 705]) {
     const { inventory, reports } = shardFixture(oldTotal)
-    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 705 cases/)
+    assert.throws(() => verifyApiShards(inventory, reports, 'success'), /full inventory must contain exactly 711 cases/)
   }
 })
 for (const [name, mutate] of [
