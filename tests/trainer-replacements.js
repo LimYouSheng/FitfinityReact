@@ -10,6 +10,22 @@ export async function attachPointerEvents(page, testInfo) {
   })
 }
 
+export async function openReplacementReview(page, trainer, clientName, count) {
+  await page.goto(new URL('/#/trainers/' + trainer.id, page.url()).href)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: trainer.name, level: 1, exact: true })).toBeVisible()
+  await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
+  const menu = page.locator('details.profile-menu')
+  await expect(menu).toBeVisible()
+  if (await menu.locator('summary').isVisible() && await menu.getAttribute('open') === null) await menu.locator('summary').click()
+  await menu.getByRole('button', { name: 'Deactivate Trainer', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Deactivate ' + trainer.name + '?', exact: true })
+  const controls = dialog.getByRole('combobox', { name: 'Reassign ' + clientName, exact: true })
+  await expect(controls).toHaveCount(count)
+  await expect(controls.first()).toBeEnabled()
+  return { dialog, controls }
+}
+
 export async function scrollAndChoose({ page, browserName, hasTouch, dialog, clientName, replacementId }) {
   const select = dialog.getByRole('combobox', { name: 'Reassign ' + clientName }).first()
   await expect(select).toBeEnabled()
@@ -86,6 +102,19 @@ export async function scrollAndChoose({ page, browserName, hasTouch, dialog, cli
   }
   await checkProtectedDialog(page, hasTouch, dialog)
   await expect(select).toHaveValue(replacementId)
+}
+
+export async function cancelAndLeave(page, dialog, controls, replacementId) {
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true })
+  const leave = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })
+  await cancel.click()
+  await leave.getByRole('button', { name: 'Stay', exact: true }).click()
+  await expect(controls.first()).toHaveValue(replacementId)
+  await cancel.click()
+  await leave.getByRole('button', { name: 'Leave', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(leave).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')
 }
 
 export async function checkAvailable(select, { current, busy, inactive, free }) {

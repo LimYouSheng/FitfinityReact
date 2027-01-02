@@ -1,7 +1,7 @@
 import { checkProtectedDialog } from '../tests/dialog-dismissal.js'
 import { mockPhysicalOrientation } from '../tests/physical-orientation.js'
-import { attachPointerEvents, checkAvailable, confirmAndReopen, scrollAndChoose } from '../tests/trainer-replacements.js'
-import { account, apiRequest, expect, freshContext, profileAction, read, signIn, test } from './fixtures.js'
+import { attachPointerEvents, cancelAndLeave, checkAvailable, confirmAndReopen, openReplacementReview, scrollAndChoose } from '../tests/trainer-replacements.js'
+import { account, apiRequest, expect, freshContext, read, signIn, test } from './fixtures.js'
 
 const scrollTitle = 'Owner can scroll through ten Trainer replacements and leave without moving a booking'
 
@@ -27,15 +27,7 @@ async function openReview(page, purpose, count) {
   page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === path) saves.push(request.postDataJSON())
   })
-  await page.goto('/#/trainers/' + trainer.id)
-  await page.reload()
-  await expect(page.getByRole('heading', { name: trainer.name, level: 1, exact: true })).toBeVisible()
-  await expect(page.locator('.portal-shell')).toHaveAttribute('aria-busy', 'false')
-  await profileAction(page, 'Deactivate Trainer')
-  const dialog = page.getByRole('dialog', { name: 'Deactivate ' + trainer.name + '?', exact: true })
-  const controls = dialog.getByRole('combobox', { name: 'Reassign ' + name, exact: true })
-  await expect(controls).toHaveCount(count)
-  await expect(controls.first()).toBeEnabled()
+  const { dialog, controls } = await openReplacementReview(page, trainer, name, count)
   return { directory, trainer, client, free, before, rows, saves, dialog, controls }
 }
 
@@ -45,16 +37,7 @@ test(scrollTitle, async ({ page, browserName, hasTouch }) => {
   await page.setViewportSize({ width: 390, height: 480 })
   const { trainer, client, free, rows, saves, dialog, controls } = await openReview(page, 'staffscroll', 10)
   await scrollAndChoose({ page, browserName, hasTouch, dialog, clientName: client.name, replacementId: free.id })
-  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true })
-  const leave = page.getByRole('dialog', { name: 'Leave without saving?', exact: true })
-  await cancel.click()
-  await leave.getByRole('button', { name: 'Stay', exact: true }).click()
-  await expect(controls.first()).toHaveValue(free.id)
-  await cancel.click()
-  await leave.getByRole('button', { name: 'Leave', exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-  await expect(leave).toHaveCount(0)
-  await expect(page.locator('body')).not.toHaveCSS('position', 'fixed')
+  await cancelAndLeave(page, dialog, controls, free.id)
   expect(saves).toEqual([])
   const after = await read(page, '/api/directory')
   expect(after.trainers.find(t => t.id === trainer.id)).toEqual(trainer)

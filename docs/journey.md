@@ -1,6 +1,16 @@
 # Fitfinity complete journey
 
-*Last updated · 2 January 2027, 13:36 SGT*
+*Last updated · 2 January 2027, 14:45 SGT*
+
+## Trainer replacement on the staff build
+
+*2 January 2027*
+
+[#298](https://github.com/LimYouSheng/FitfinityReact/pull/298) passed 30 checks at `341fb28f`. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53255146214) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297609/attempts/2) had identical trees. All 29 main jobs passed at `dacde436`. Both runs matched all 711 API and 1,128 macOS cases including both replacement journeys per suite and device. Backend groups, 3,184 units and the three master journeys passed. [PR](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53255146249) and [main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297575) each passed 1,530 visual comparisons.
+
+[API shard 1 on main](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297609/job/164928434601) reached the 20-minute job deadline after 179 of 180 cases. The remaining tablet navigation case had no result. Setup took 26 seconds longer than on the PR and 155 completed cases ran more slowly. The logs show no failed assertion. The cause of the slowdown is unknown. [One targeted rerun](https://github.com/LimYouSheng/FitfinityReact/actions/runs/53257297609/job/164936114306) passed all 180 cases on unchanged code and the aggregate verified all four shards. The new replacement cases ran in shard 4.
+
+The two [macOS replacement cases](development.md#trainer-replacement-coverage) now use the staff build. Both check the same gestures and assignment behaviour as before. The real API verifies the conflicting Trainer’s bookings and the departing Trainer’s loss of access. Controlled HTTP verifies the submitted choice, receipt and reopened profile. The inventory and production app stay unchanged.
 
 ## Trainer replacement coverage
 
