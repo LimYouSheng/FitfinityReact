@@ -32,3 +32,12 @@ export async function expectRequiredFieldHighlights(page, count) {
     await expect(field).toHaveCSS('border-top-color', invalid ? 'rgb(238, 128, 147)' : empty ? 'rgb(150, 80, 110)' : normal)
   }
 }
+
+export async function fillClientRequiredFields(page, prefix = 'Client', email = `${prefix.toLowerCase().replace(/ /g, '-')}@example.com`) {
+  await page.getByLabel(`${prefix} phone number`, { exact: true }).fill('91234567')
+  await page.getByLabel(`${prefix} email`, { exact: true }).fill(email)
+  await page.getByLabel(`${prefix} birthday`, { exact: true }).fill('1990-01-02')
+  await page.getByLabel(`${prefix} gender`, { exact: true }).selectOption('Female')
+  await page.getByLabel(`${prefix} emergency contact name`, { exact: true }).fill('Emergency Contact')
+  await page.getByLabel(`${prefix} emergency contact phone number`, { exact: true }).fill('98765432')
+}

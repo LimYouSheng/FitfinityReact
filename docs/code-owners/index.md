@@ -1,6 +1,6 @@
 # Code owners and feature map
 
-*Documentation review · 2 January 2027, 08:10 SGT*
+*Documentation review · 2 January 2027, 10:03 SGT*
 
 The [product requirements](../business-rules.md#product-requirements) are implemented in existing authentication, onboarding, date/dropdown, PWA and session-video owners. [Technical behavior](technical-behavior.md) records the recovery and source/final-video boundaries. The new [inline coordinator](../../backend/infrastructure/release_inline.py), [stage adapter](../../backend/infrastructure/release_inline_stages.py) and [credential owner](../../backend/infrastructure/release_credentials.py) sequence existing deployment operations in one protected job. The [Permissions control](../../src/features/trainers/TrainerPermissions.jsx) and [client access rules](../../src/app/permissions.js) use Add and Edit Clients for client creation, and eligible contact edits. Manage Health Forms separately controls form edits and file exchange. Manage Client Packages covers first purchases and reactivation within assignment scope. The [directory](../../backend/app/api/portal_directory_models.py) reports access. [Authorization](../../backend/app/authorization.py) and [client details](../../backend/app/api/client_details.py) enforce it on save and recovery.
 
@@ -408,6 +408,8 @@ Source owners: [backend harness](../../scripts/verify-backend.mjs), [browser har
 
 [Real-API browser cases](../../tests-api), [backend tests](../../backend/tests) and [browser server](../../backend/tests/browser_server.py) own acceptance probes. Simulator tests are frontend evidence; synthetic Cognito is not live-provider acceptance. Physical-device, deployed-service and operational-drill evidence remain distinct.
 
+The [active shell helper](../../tests/active-shell.js) owns the [service worker activation checks](../development.md#service-worker-activation-in-browser-checks) shared by the [PWA journeys](../../tests/m4-pwa.spec.js) and the [authentication cache test](../../tests/m6-authentication.spec.js).
+
 The [invitation password step](../../tests/invitation-password.js) owns the focus and input checks for [macOS first sign-in](../../tests/m6-authentication.spec.js), [API authentication](../../tests-api/authentication.spec.js) and [session walkthroughs](../../tests-api/sessionJourney.js). [SignInPage](../../src/features/account/SignInPage.jsx) owns the application transition.
 
 [Admin account tests](../../tests-api/admin-accounts.spec.js) own [the six API journeys](../development.md#admin-account-migration). They share [Admin interactions](../../tests/admin-interactions.js) with the [macOS tests](../../tests/admin-access.spec.js) and [invited staff sign-in](../../tests-api/invited-account.js) with the [session journey](../../tests-api/sessionJourney.js). The [browser server](../../backend/tests/browser_server.py) owns the fixed duplicate-name fixture.
@@ -415,6 +417,8 @@ The [invitation password step](../../tests/invitation-password.js) owns the focu
 The [Trainer form checks](../../tests-api/trainer-drafts.spec.js) compare the Owner’s directory and observe creation requests around each [pre-confirmation journey](../development.md#trainer-creation-before-confirmation). The [macOS Trainer form tests](../../tests/m3-trainer-onboarding.spec.js) share [onboarding interactions](../../tests/trainer-onboarding.js) and [required field checks](../../tests/required-fields.js) with the API suite.
 
 The [Trainer save suite](../../tests-api/trainer-creation.spec.js) checks [creation and first sign-in](../development.md#trainer-creation-and-first-sign-in) with an isolated Owner. The [shared Trainer confirmation steps](../../tests/trainer-confirmation.js) drive both browser suites. The [creation feedback checks](../../tests/creation-feedback.js) sample the save transition and the [invitation helper](../../tests-api/invited-account.js) completes sign-in for the new Trainer.
+
+The [matching journey](../../tests-api/connected-trainer.spec.js) covers [automatic assignment and first sign-in](../development.md#automatic-trainer-matching). The [matching steps](../../tests/trainer-matching.js) and [required client fields](../../tests/required-fields.js) run in both suites. [Frontend fixtures](../../tests/fixtures.js) retain the original default address. The API case supplies a unique synthetic address.
 
 The [macOS Admin suite](../../tests/admin-access.spec.js) uses the [staff sign-in helper](../../tests/navigation-api-fixture.js) for account switches and the [controlled server](../../tests/auth-api-fixture.js) for Admin list responses. [Trainer creation setup](../../tests/trainer-creation-api-fixture.js) is shared with the [macOS Trainer suite](../../tests/m6-trainer-creation.spec.js).
 

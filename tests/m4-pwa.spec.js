@@ -1,3 +1,4 @@
+import { expectActiveShell } from './active-shell.js'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { resolve, extname } from 'node:path'
@@ -56,8 +57,7 @@ const test = base.extend({
 async function controlled(page, release) {
   await page.goto(`${release.url}#/dashboard`)
   await expect(page.getByRole('heading', { name: 'Welcome back, Chau', exact: true })).toBeVisible()
-  await page.evaluate(async () => { await navigator.serviceWorker.ready })
-  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+  await expectActiveShell(page, release.url)
 }
 
 async function cacheKeys(page, name) {

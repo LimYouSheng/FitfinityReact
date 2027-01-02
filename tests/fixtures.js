@@ -56,19 +56,9 @@ export async function mockPdfSharing(page, { supported = true, outcomes = [] } =
 export { expandSidebarSection } from './sidebar.js'
 
 // Valid personal details for successful creation scenarios under the required-field contract.
-export async function fillClientRequiredFields(page, prefix = 'Client') {
-  await page.getByLabel(`${prefix} phone number`, { exact: true }).fill('91234567')
-  await page.getByLabel(`${prefix} email`, { exact: true }).fill(`${prefix.toLowerCase().replace(/ /g, '-')}@example.com`)
-  await page.getByLabel(`${prefix} birthday`, { exact: true }).fill('1990-01-02')
-  await page.getByLabel(`${prefix} gender`, { exact: true }).selectOption('Female')
-  await page.getByLabel(`${prefix} emergency contact name`, { exact: true }).fill('Emergency Contact')
-  await page.getByLabel(`${prefix} emergency contact phone number`, { exact: true }).fill('98765432')
-}
-
-
 export { mockPhysicalOrientation } from './physical-orientation.js'
 
-export { expectRequiredFieldHighlights } from './required-fields.js'
+export { expectRequiredFieldHighlights, fillClientRequiredFields } from './required-fields.js'
 
 // Warm read failures leave the current workspace visible instead of replacing it.
 export async function expectBackgroundReadFailure(page) {
